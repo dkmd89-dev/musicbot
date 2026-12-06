@@ -52,7 +52,9 @@ def _extract_genre_names(song_info: Dict[str, Any]) -> List[str]:
     names = [
         g.get("name")
         for g in raw
-        if isinstance(g, dict) and isinstance(g.get("name"), str) and g.get("name").strip()
+        if isinstance(g, dict)
+        and isinstance(g.get("name"), str)
+        and g.get("name").strip()
     ]
     return list(dict.fromkeys(names))
 
@@ -72,8 +74,12 @@ class _NavidromeSubsonicClient:
         salt = secrets.token_hex(6)
         token = hashlib.md5((self.password + salt).encode()).hexdigest()
         params = {
-            "u": self.user, "t": token, "s": salt,
-            "v": "1.16.1", "c": "MusicBot", "f": "json",
+            "u": self.user,
+            "t": token,
+            "s": salt,
+            "v": "1.16.1",
+            "c": "MusicBot",
+            "f": "json",
             **extra,
         }
         try:
@@ -99,6 +105,14 @@ class PlayHistoryPoller:
     # TTL für Songs im Tracker: Nach dieser Zeit ohne Sichtung in
     # getNowPlaying wird der Song noch einmal geprüft und dann entfernt.
     TRACKER_TTL_MINUTES = 30
+
+    # Fix B (Init-Record): Obergrenze, wie viele historische Plays
+    # beim ECHTEN Erstkontakt eines Songs maximal nachgetragen werden.
+    # Schützt vor einer Flut, wenn der State neu aufgesetzt wird und
+    # die Navidrome-Library bereits hohe playCounts hat. Für normales
+    # Hörverhalten (playCount beim ersten Sehen meist 0–3) greift der
+    # Cap praktisch nie.
+    MAX_INIT_RECORDS = 3
 
     def __init__(self, navidrome_api, repository: PlayHistoryRepository, logger=None):
         self.api = navidrome_api
@@ -178,11 +192,13 @@ class PlayHistoryPoller:
                 username = play_data.get("user")
                 if not song_info or not username or username == "Unbekannter Nutzer":
                     continue
-                current_songs_by_user.setdefault(username, []).append({
-                    "song_id": song_info.get("id"),
-                    "player": play_data.get("player", "N/A"),
-                    "song_info": song_info,
-                })
+                current_songs_by_user.setdefault(username, []).append(
+                    {
+                        "song_id": song_info.get("id"),
+                        "player": play_data.get("player", "N/A"),
+                        "song_info": song_info,
+                    }
+                )
 
             # Wenn aktuell nichts läuft: trotzdem alle bekannten Tracker
             # abarbeiten (z. B. Repeat, das zwischen zwei Polls endete).
@@ -191,12 +207,13 @@ class PlayHistoryPoller:
             # 2. Alle User aus dem State prüfen
             state_files = list(self._state_dir.glob("play_count_state_*.json"))
             users = {
-                f.stem.replace("play_count_state_", "")
-                for f in state_files
+                f.stem.replace("play_count_state_", "") for f in state_files
             } | set(current_songs_by_user.keys())
 
             for username in users:
-                if await self._process_user(username, current_songs_by_user.get(username, [])):
+                if await self._process_user(
+                    username, current_songs_by_user.get(username, [])
+                ):
                     new_entries_added = True
 
             return new_entries_added
@@ -217,23 +234,71 @@ class PlayHistoryPoller:
         return self._state_dir / f"play_count_state_{safe}.json"
 
     def _load_state(self, username: str) -> Dict[str, Any]:
+        """Lädt den State. Bei korruptem/fehlendem Haupt-File wird auf
+        `.bak` zurückgefallen (Fix C). Ist auch `.bak` unbrauchbar,
+        wird leer zurückgegeben (Migration greift dann wie beim
+        allerersten Start — kein Crash, aber Baseline-Verlust)."""
         path = self._state_path(username)
-        if not path.exists():
-            return {}
-        try:
-            return json.loads(path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError) as e:
-            self.logger.warning(f"State für '{username}' unlesbar: {e}")
-            return {}
+        bak = path.with_name(f"{path.name}.bak")
+
+        for candidate in (path, bak):
+            if not candidate.exists():
+                continue
+            try:
+                state = json.loads(candidate.read_text(encoding="utf-8"))
+                if candidate is bak:
+                    self.logger.warning(
+                        f"⚠️ State für '{username}' aus Backup geladen "
+                        f"({candidate.name}) — Haupt-Datei war unlesbar."
+                    )
+                return state
+            except (json.JSONDecodeError, OSError) as e:
+                self.logger.warning(
+                    f"State für '{username}' unlesbar ({candidate.name}): {e}"
+                )
+                continue
+
+        return {}
 
     def _save_state(self, username: str, state: Dict[str, Any]) -> None:
+        """Atomarer Write + .bak-Sicherung der letzten guten Version (Fix C).
+
+        Ablauf:
+          1. Neuen State in `.tmp` schreiben.
+          2. Bisherige State-Datei als `.bak` kopieren (NUR als Kopie —
+             die Original-Datei bleibt unverändert, bis Schritt 3
+             erfolgreich war; ein .bak-Fehler verhindert den Save nicht).
+          3. Atomarer Replace `.tmp` → `path`.
+
+        Fällt der Save in Schritt 3 aus, existiert `path` unverändert
+        weiter — kein Zwischenzustand. Bei korruptem `path` kann
+        `_load_state()` auf `.bak` zurückgreifen.
+        """
         path = self._state_path(username)
+        bak = path.with_name(f"{path.name}.bak")
         tmp = path.with_name(f".{path.name}.tmp")
         try:
-            tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp.write_text(
+                json.dumps(state, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            # Letzte bekannte gute Version als .bak sichern, BEVOR die
+            # aktuelle Datei überschrieben wird. Fehler hier blockieren
+            # den Save NICHT.
+            if path.exists():
+                try:
+                    bak.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+                except OSError as bak_err:
+                    self.logger.warning(
+                        f"State-Backup für '{username}' fehlgeschlagen: {bak_err}"
+                    )
             tmp.replace(path)
         except OSError as e:
             self.logger.error(f"State für '{username}' nicht speicherbar: {e}")
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     async def _process_user(
         self,
@@ -241,18 +306,38 @@ class PlayHistoryPoller:
         current_songs: List[Dict[str, Any]],
     ) -> bool:
         """
-        Verarbeitet einen User:
-          - Aktualisiert Tracker-State für aktuell laufende Songs.
-          - Prüft playCount für alle Tracker-Einträge (aktiv + kürzlich gesehen).
-          - Legt History-Einträge für erhöhte playCounts an.
+        Verarbeitet einen User.
+
+        Fix A+B (kein Play geht mehr verloren):
+          - `tracker` bleibt kurzlebig (TTL 30 min, nur Polling-Kandidaten).
+          - `baselines` ist NEU und persistent (kein TTL): letzter bestätigter
+            playCount pro Song-ID. Auch nach TTL-Ablauf bleibt die Baseline
+            erhalten → der nächste Sighting rechnet korrekt weiter.
+          - Erst-Sichtung eines Songs, der NIRGENDS bekannt ist: Init-Record
+            (min(playCount, MAX_INIT_RECORDS) Einträge). Bisher wurde die
+            Baseline nur gesetzt und der Play verschluckt.
         """
         state = self._load_state(username)
         tracker: Dict[str, Any] = state.get("tracker", {})
 
-        # Alle Song-IDs, die wir jetzt prüfen müssen
+        # ── Fix A: Migration alter State-Dateien (einmalig) ────────────────
+        if "baselines" in state:
+            baselines: Dict[str, int] = state["baselines"]
+        else:
+            baselines = {
+                sid: info.get("last_playcount")
+                for sid, info in tracker.items()
+                if isinstance(info.get("last_playcount"), int)
+            }
+            if baselines:
+                self.logger.info(
+                    f"🔁 State-Migration für '{username}': "
+                    f"{len(baselines)} Baselines aus Tracker übernommen."
+                )
+
+        # ── Polling-Kandidaten zusammenstellen (unverändert) ───────────────
         song_ids_to_check: Dict[str, Dict[str, Any]] = {}
 
-        # 1. Aktuell laufende Songs
         current_ids = set()
         for entry in current_songs:
             song_id = entry.get("song_id")
@@ -261,7 +346,6 @@ class PlayHistoryPoller:
             current_ids.add(song_id)
             song_ids_to_check[song_id] = entry
 
-        # 2. Bereits bekannte Tracker-Songs (noch nicht TTL-abgelaufen)
         now = datetime.now()
         ttl = timedelta(minutes=self.TRACKER_TTL_MINUTES)
         expired_ids = []
@@ -279,9 +363,12 @@ class PlayHistoryPoller:
                 expired_ids.append(song_id)
                 continue
             if song_id not in song_ids_to_check:
-                song_ids_to_check[song_id] = {"song_id": song_id, "song_info": info.get("track")}
+                song_ids_to_check[song_id] = {
+                    "song_id": song_id,
+                    "song_info": info.get("track"),
+                }
 
-        # 3. playCount für alle prüfen und Deltas anwenden
+        # ── Fix A+B: Delta pro Song gegen PERSISTENTE Baseline ─────────────
         new_entries_added = False
         for song_id, entry in song_ids_to_check.items():
             playcount_data = self._subsonic.get_song(song_id)
@@ -292,43 +379,61 @@ class PlayHistoryPoller:
                 # Navidrome zählt für diesen Song/User nicht
                 continue
 
-            prev = tracker.get(song_id, {})
-            last_known = prev.get("last_playcount", 0)
+            track = self._build_track_dict(playcount_data, entry)
 
-            # Erste Sichtung: kein Delta anlegen, nur State initialisieren
-            if song_id not in tracker:
-                tracker[song_id] = {
-                    "last_playcount": current_playcount,
-                    "last_seen": now.isoformat(),
-                    "track": self._build_track_dict(playcount_data, entry),
-                }
-                continue
+            if song_id in baselines:
+                # ── Bekannter Song (auch nach TTL-Ablauf) ──────────────────
+                last_known = baselines[song_id]
+                delta = current_playcount - last_known
 
-            delta = current_playcount - last_known
-            if delta > 0:
-                # delta neue Einträge anlegen
-                track = self._build_track_dict(playcount_data, entry)
-                for _ in range(delta):
-                    self._append_history_entry(username, track)
-                new_entries_added = True
-                self.logger.info(
-                    f"✅ {delta} neue(r) Play(s) für '{track.get('title')}' "
-                    f"(playCount {last_known} -> {current_playcount}) bei '{username}'."
-                )
+                if delta > 0:
+                    for _ in range(delta):
+                        self._append_history_entry(username, track)
+                    new_entries_added = True
+                    self.logger.info(
+                        f"✅ {delta} neue(r) Play(s) für '{track.get('title')}' "
+                        f"(playCount {last_known} -> {current_playcount}) "
+                        f"bei '{username}'."
+                    )
+                elif delta < 0:
+                    # playCount gesunken (Navidrome-Reset, DB-Restore o. ä.) -
+                    # Baseline einfach nachziehen, kein Eintrag.
+                    self.logger.warning(
+                        f"⚠️ playCount für '{track.get('title')}' gesunken "
+                        f"({last_known} -> {current_playcount}) bei '{username}'. "
+                        "Baseline wird zurückgesetzt."
+                    )
+            else:
+                # ── Fix B: ECHTE Erst-Sichtung ─────────────────────────────
+                if current_playcount > 0:
+                    to_record = min(current_playcount, self.MAX_INIT_RECORDS)
+                    for _ in range(to_record):
+                        self._append_history_entry(username, track)
+                    new_entries_added = True
+                    if to_record < current_playcount:
+                        self.logger.info(
+                            f"🩹 Init-Record: {to_record}/{current_playcount} "
+                            f"Plays für '{track.get('title')}' bei '{username}' "
+                            f"nachgetragen (Cap MAX_INIT_RECORDS={self.MAX_INIT_RECORDS})."
+                        )
+                    else:
+                        self.logger.info(
+                            f"🩹 Init-Record: {to_record} Play(s) für "
+                            f"'{track.get('title')}' bei '{username}' nachgetragen."
+                        )
 
             tracker[song_id] = {
                 "last_playcount": current_playcount,
                 "last_seen": now.isoformat(),
-                "track": self._build_track_dict(playcount_data, entry),
+                "track": track,
             }
+            baselines[song_id] = current_playcount
 
-        # 4. TTL-abgelaufene Einträge entfernen
+        # ── TTL: nur aus tracker entfernen, baselines bleiben ─────────────
         for song_id in expired_ids:
             tracker.pop(song_id, None)
 
-        # 5. State speichern
-        self._save_state(username, {"tracker": tracker})
-
+        self._save_state(username, {"tracker": tracker, "baselines": baselines})
         return new_entries_added
 
     def _build_track_dict(
@@ -345,7 +450,8 @@ class PlayHistoryPoller:
             "artist": playcount_data.get("artist") or song_info.get("artist") or "N/A",
             "album": playcount_data.get("album") or song_info.get("album") or "N/A",
             "genre": playcount_data.get("genre") or song_info.get("genre") or "",
-            "genres": _extract_genre_names(playcount_data) or _extract_genre_names(song_info),
+            "genres": _extract_genre_names(playcount_data)
+            or _extract_genre_names(song_info),
             "id": playcount_data.get("id") or song_info.get("id") or "N/A",
             "duration": playcount_data.get("duration") or song_info.get("duration"),
             "player": entry.get("player") or "N/A",
