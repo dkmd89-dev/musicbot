@@ -10,200 +10,18 @@
     return decodeURIComponent(parts[parts.length - 1] || "");
   }
 
-  // Master-Detail (Phase E, CC-LIB-FINAL, Freigabe-Layout "Final —
-  // Hybrid"): ein Album links auswaehlen, dessen Tracks + album-weite
-  // Aktionen rechts - ersetzt die vorherige "alle Alben mit allen Tracks
-  // untereinander aufgeklappt"-Ansicht. Gruppierung bleibt
-  // verzeichnisbasiert (album_directory, NICHT der ©alb-Tag-Wert, der
-  // abweichen kann, z.B. "Skyr" vs. "2019 - Skyr") - identische
-  // Konvention wie body.albums[].album (beide stammen aus demselben
-  // album_dir, siehe services/library_health/scoring.py), Tracks und
-  // Alben lassen sich damit verlustfrei ueber denselben Schluessel
-  // zuordnen.
-  let _selectedAlbumKey = null;
-
-  // Reine Datenfunktion (kein Rendering) - liefert je Album (inkl. der
-  // "Ohne Album"/Singles-Sammelgruppe) einen stabilen Schluessel, eine
-  // Anzeige-Bezeichnung, die Dateizahl und - falls vorhanden - den
-  // Health-Score aus body.albums (Singles haben keinen eigenen
-  // Alben-Score). Sortierung wie zuvor: alphabetisch, "de"-Locale.
-  function _artistDetailAlbumEntries(body) {
-    const entries = (body.albums || []).slice()
-      .sort((a, b) => a.album.localeCompare(b.album, "de"))
-      .map((a) => ({
-        key: a.album, label: a.album, fileCount: a.file_count,
-        healthScore: a.health_score, isSingles: false,
-      }));
-    const singles = (body.tracks || []).filter((t) => !t.album_directory);
-    if (singles.length) {
-      entries.push({
-        key: "__singles__", label: "Ohne Album", fileCount: singles.length,
-        healthScore: null, isSingles: true,
-      });
-    }
-    return entries;
-  }
-
-  // Tracks eines Albums, sortiert nach Tracknummer dann Titel (de) -
-  // identische Sortierlogik wie zuvor.
-  function _tracksForAlbumKey(body, key) {
-    const tracks = (body.tracks || []).filter((t) =>
-      key === "__singles__" ? !t.album_directory : t.album_directory === key);
-    return tracks.slice().sort((a, b) => {
-      const aNum = (typeof a.track_number === "number") ? a.track_number : 9999;
-      const bNum = (typeof b.track_number === "number") ? b.track_number : 9999;
-      if (aNum !== bNum) return aNum - bNum;
-      return (a.title || a.filename).localeCompare(b.title || b.filename, "de");
-    });
-  }
-
-  // CC-UI L3a: Tabler-list-group statt row-list/select-row (U2); Name wird
-  // gekürzt, Anzahl/Score stehen als Badge rechts (U17: kein Überlauf).
-  function _renderAlbumListHtml(entries) {
-    if (!entries.length) return '<div class="card-body text-secondary">Keine Alben vorhanden.</div>';
-    return '<div class="list-group list-group-flush">' + entries.map((e) => `
-      <button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-2${e.key === _selectedAlbumKey ? " active" : ""}" data-album-key="${_escapeHtml(e.key)}">
-        ${ccIcon(e.isSingles ? "music" : "disc", "text-secondary flex-shrink-0")}
-        <span class="flex-fill text-truncate">${_escapeHtml(e.label)}</span>
-        <span class="badge bg-secondary-lt flex-shrink-0" title="Titel${e.healthScore != null ? " · Score" : ""}">${e.fileCount}${e.healthScore != null ? " · " + e.healthScore : ""}</span>
-      </button>
-    `).join("") + "</div>";
-  }
-
-  // CC-AC-9-Muster (natives <button>, keine eigene Tastatur-Nachbildung)
-  // fortgesetzt: pro Track ZWEI Geschwister-Buttons - der bestehende
-  // .track-row (oeffnet den Track-Drawer, unveraendertes Verhalten ueber
-  // die bereits vorhandene #artist-content-Klick-Delegation weiter unten)
-  // und ein neuer, IMMER sichtbarer (nicht nur bei Hover - Touch hat kein
-  // Hover, Auftrag §15) Quick-Edit-Button fuer "Titel bearbeiten" (Auftrag
-  // §12 Context-First: das einzige echte Track-Feld - Genre/Artist/
-  // Album/Albuminterpret sind Artist- bzw. Album-weite Aktionen und
-  // bleiben dort, siehe unten bzw. den Track-Drawer fuer den
-  // vollstaendigen Aktions-Umfang).
-  function _renderAlbumDetailHtml(body, entries) {
-    const selected = entries.find((e) => e.key === _selectedAlbumKey);
-    if (!selected) return '<div class="card-body text-secondary">Kein Album ausgewählt.</div>';
-    const tracks = _tracksForAlbumKey(body, selected.key);
-
-    const trackRows = tracks.length
-      ? tracks.map((t) => `
-          <div class="list-group-item d-flex align-items-center gap-1 p-0">
-            <button type="button" class="track-row list-group-item-action d-flex align-items-center gap-2 flex-fill min-w-0 border-0 bg-transparent text-start px-3 py-2" data-track-path="${_escapeHtml(t.relative_path)}" title="${_escapeHtml(t.relative_path)}">
-              ${t.track_number ? `<span class="text-secondary flex-shrink-0">${_escapeHtml(String(t.track_number))}.</span>` : ""}
-              <span class="flex-fill text-truncate">${_escapeHtml(t.title || t.filename)}</span>
-              ${t.issue_codes.length ? `<span class="badge bg-yellow-lt flex-shrink-0" title="${_escapeHtml(t.issue_codes.map((c) => _ISSUE_LABELS[c] || c).join(", "))}">${ccIcon("alert", "icon-sm me-1")}${t.issue_codes.length}</span>` : ""}
-            </button>
-            <button type="button" class="btn btn-sm btn-ghost-teal quick-edit-btn me-2 flex-shrink-0" data-quick-edit-title="${_escapeHtml(t.relative_path)}" title="Titel bearbeiten" aria-label="Titel bearbeiten: ${_escapeHtml(t.title || t.filename)}">${ccIcon("edit")}</button>
-          </div>
-        `).join("")
-      : '<div class="card-body text-secondary">Keine Tracks in diesem Album.</div>';
-
-    // Album-/Albuminterpret-Aktionen nur fuer echte Mehr-Track-Alben
-    // (identische Einschraenkung wie der bestehende Track-Drawer via
-    // _trackAlbumValue() weiter unten - die "Ohne Album"-Sammelgruppe
-    // mischt mehrere voneinander unabhaengige Singles, hat also keinen
-    // gemeinsamen Album-/Albuminterpret-Scope).
-    const toolbar = selected.isSingles ? "" : `
-      <div class="d-flex gap-2 flex-wrap">
-        <button type="button" class="btn btn-sm" id="album-detail-edit-album-btn">${ccIcon("disc", "me-1")}Album bearbeiten</button>
-        <button type="button" class="btn btn-sm" id="album-detail-edit-albumartist-btn">${ccIcon("users", "me-1")}Albuminterpret</button>
-      </div>
-    `;
-
-    return `
-      <div class="card-header flex-wrap gap-2">
-        <div class="min-w-0 flex-fill">
-          <h3 class="card-title text-truncate">${ccIcon(selected.isSingles ? "music" : "disc", "me-2 text-teal")}${_escapeHtml(selected.label)}</h3>
-          <div class="card-subtitle">${tracks.length} Titel${selected.healthScore != null ? " · Score " + selected.healthScore : ""}</div>
-        </div>
-        ${toolbar}
-      </div>
-      <div class="segment-nav d-flex gap-3 px-3 pt-3 small">
-        <span class="text-teal fw-medium">${ccIcon("music", "icon-sm me-1")}Tracks</span>
-        ${_trackDrawerIsAdmin ? `<a href="#" id="artist-detail-open-metadata">${ccIcon("edit", "icon-sm me-1")}Metadaten bearbeiten</a>` : ""}
-      </div>
-      <div class="list-group list-group-flush mt-2">${trackRows}</div>
-    `;
-  }
-
-  // Nach Album-Wahl (Klick auf einen Eintrag der linken Liste) beide
-  // Haelften neu rendern - kein neuer API-Call, dieselben bereits
-  // geladenen body.tracks/body.albums.
-  function _rerenderAlbumMasterDetail() {
-    if (!_artistDetailLastBody) return;
-    const entries = _artistDetailAlbumEntries(_artistDetailLastBody);
-    document.getElementById("artist-album-list").innerHTML = _renderAlbumListHtml(entries);
-    document.getElementById("artist-album-detail").innerHTML = _renderAlbumDetailHtml(_artistDetailLastBody, entries);
-  }
-
   // CC-AC-9: Nachschlagetabelle fuer den Track Detail Drawer - dieselben
   // body.tracks wie oben, keyed nach relative_path (eindeutig je Track,
   // bereits als Tooltip/Titel-Edit-Scope-Wert verwendet). KEIN neuer
   // API-Call.
   let _artistDetailTracksByPath = {};
-  // Letzte artists-overview/{artist}-Antwort - fuer den Album-Wechsel
-  // (kein neuer Request pro Klick auf einen Album-Listeneintrag).
-  let _artistDetailLastBody = null;
 
+  // Darstellung (Kopf, Reiter, Übersicht) liegt in library_artist_overview.js;
+  // hier bleiben nur die Nachschlagetabellen für Drawer und Editor.
   function renderArtistDetail(el, body) {
     _artistDetailTracksByPath = {};
     body.tracks.forEach((t) => { _artistDetailTracksByPath[t.relative_path] = t; });
-    _artistDetailLastBody = body;
-
-    document.getElementById("artist-title").textContent = body.artist;
-    document.getElementById("breadcrumb-artist").textContent = body.artist;
-    document.title = `${body.artist} – Library – MusicBot Control Center`;
-
-    const staleNote = body.stale
-      ? ` · <span class="text-warning">Stand: ${_escapeHtml(body.generated_at || "unbekannt")} (nicht mehr aktuell)</span>`
-      : (body.generated_at ? ` · <span class="small">Stand: ${_escapeHtml(body.generated_at)}</span>` : "");
-    document.getElementById("artist-subtitle").innerHTML =
-      `${body.file_count} Dateien · ${body.album_count} Alben${staleNote}`;
-
-    // Schwellen 90/70 wie der Health-Punkt in der Library-Liste (ok/warn/error).
-    const scoreColor = body.health_score >= 90 ? "green"
-      : body.health_score >= 70 ? "yellow" : "red";
-
-    // 4. KPI-Kachel "Offene Findings" (Auftrag §9/§10 Dashboard) - Summe
-    // der bereits geladenen Track-issue_codes, kein zusaetzlicher Request.
-    const openFindings = body.tracks.reduce((sum, t) => sum + (t.issue_codes || []).length, 0);
-
-    const entries = _artistDetailAlbumEntries(body);
-    if (!_selectedAlbumKey || !entries.some((e) => e.key === _selectedAlbumKey)) {
-      _selectedAlbumKey = entries.length ? entries[0].key : null;
-    }
-
-    const kpi = (icon, color, label, value, id) => `
-      <div class="col-6 col-lg-3">
-        <div class="card card-sm h-100"><div class="card-body"><div class="row align-items-center g-3">
-          <div class="col-auto"><span class="avatar bg-${color}-lt">${ccIcon(icon)}</span></div>
-          <div class="col min-w-0"><div class="subheader">${label}</div>
-            <div class="h2 mb-0" data-kpi="${id}">${value}</div></div>
-        </div></div></div>
-      </div>`;
-
-    el.innerHTML = `
-      <div class="row row-cards mb-3">
-        ${kpi("health", scoreColor, "Health Score", `<span class="text-${scoreColor}">${body.health_score}</span>`, "health")}
-        ${kpi("music", "teal", "Dateien", body.file_count, "files")}
-        ${kpi("disc", "blue", "Alben", body.album_count, "albums")}
-        ${kpi("alert", openFindings ? "yellow" : "secondary", "Offene Findings", openFindings, "findings")}
-      </div>
-      <div class="row row-cards mb-3">
-        <div class="col-lg-4">
-          <div class="card h-100">
-            <div class="card-header"><h3 class="card-title">${ccIcon("disc", "me-2 text-teal")}Alben</h3></div>
-            <div id="artist-album-list">${_renderAlbumListHtml(entries)}</div>
-          </div>
-        </div>
-        <div class="col-lg-8">
-          <div class="card h-100">
-            <div id="artist-album-detail">${_renderAlbumDetailHtml(body, entries)}</div>
-          </div>
-        </div>
-      </div>
-    `;
-
+    renderArtistOverview(el, body);
     _populateAlbumPickers(body);
     _populateTrackPickers(body);
   }
@@ -592,6 +410,7 @@
   function _autoArtistPreview() {
     const content = document.getElementById("artist-edit-content");
     const value = document.getElementById("artist-edit-new-artist").value.trim();
+    _avSyncArtistPreviewBoxes();
     _setExecuteButton(document.getElementById("artist-edit-execute-btn"), 0);
     _nextPreviewSeq("artist");
     clearTimeout(_previewTimers.artist);
@@ -2077,6 +1896,7 @@
 
   function _prefillArtistInput() {
     const input = document.getElementById("artist-edit-new-artist");
+    document.getElementById("artist-edit-current").value = currentArtistFromPath();
     if (input && !input.value) {
       input.value = currentArtistFromPath();
       _autoArtistPreview();
@@ -2096,7 +1916,6 @@
     openMetadataEditor(_MD_TAB_ALIASES[tabId] || tabId || "artist");
   }
 
-  document.getElementById("artist-edit-open-btn").addEventListener("click", () => openMetadataEditor("artist"));
   document.getElementById("md-tabs").addEventListener("click", (event) => {
     const link = event.target.closest("[data-md-tab]");
     if (!link) return;
@@ -2271,35 +2090,15 @@
   // ausschliesslich bereits bestehende Funktionen auf (siehe oben) -
   // keine neue Ausfuehrungslogik.
   document.getElementById("artist-content").addEventListener("click", (event) => {
-    const albumBtn = event.target.closest("[data-album-key]");
-    if (albumBtn) {
-      _selectedAlbumKey = albumBtn.dataset.albumKey;
-      _rerenderAlbumMasterDetail();
-      return;
-    }
     const quickEditBtn = event.target.closest("[data-quick-edit-title]");
     if (quickEditBtn) {
       const track = _artistDetailTracksByPath[quickEditBtn.dataset.quickEditTitle];
       if (track) _quickEditTitleForTrack(track);
       return;
     }
-    if (event.target.closest("#album-detail-edit-album-btn")) {
-      _openMetadataEditPanel();
-      _quickEditAlbumField(_selectedAlbumKey, "album-edit-album-select", "album-edit-new-album");
-      return;
-    }
-    if (event.target.closest("#album-detail-edit-albumartist-btn")) {
-      _openMetadataEditPanel();
-      _quickEditAlbumField(_selectedAlbumKey, "albumartist-edit-album-select", "albumartist-edit-new-albumartist");
-      return;
-    }
-    if (event.target.closest("#artist-detail-open-metadata")) {
-      event.preventDefault();
-      openMetadataEditor("artist");
-      return;
-    }
-    const btn = event.target.closest(".track-row");
+    const btn = event.target.closest("[data-track-path]");
     if (!btn) return;
+    event.preventDefault();
     const track = _artistDetailTracksByPath[btn.dataset.trackPath];
     if (track) openTrackDrawer(track);
   });
@@ -2314,7 +2113,6 @@
       // UI-Check als alleiniger Schutz), dies ist zusaetzlich die
       // sichtbare UX-Schranke.
       const isAdmin = who.access_level === "ADMIN" || who.access_level === "OWNER";
-      document.getElementById("artist-edit-open-btn").hidden = !isAdmin;
       _trackDrawerIsAdmin = isAdmin;
       loadArtistDetail();
     });

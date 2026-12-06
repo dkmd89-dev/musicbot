@@ -286,6 +286,85 @@ class EnhancedMetadataProcessor(SingletonMixin):
         self.cache_handler.invalidate(artist, title)
 
     # ─────────────────────────────────────────────────────────────────────────
+    # Artist/Titel-Swap ("Titel - Artist"-Schreibweise)
+    # ─────────────────────────────────────────────────────────────────────────
+    _TRAILING_BRACKET_RE = re.compile(r"\s*[\(\[][^\(\)\[\]]*[\)\]]\s*$")
+
+    @classmethod
+    def _split_trailing_brackets(cls, text: str) -> Tuple[str, str]:
+        """Trennt angehängte Klammerzusätze ab: 'X (extended version)' →
+        ('X', '(extended version)')."""
+        core = (text or "").strip()
+        suffix_parts: List[str] = []
+        while True:
+            m = cls._TRAILING_BRACKET_RE.search(core)
+            if not m or m.start() == 0:
+                break
+            suffix_parts.insert(0, m.group(0).strip())
+            core = core[: m.start()].strip()
+        return core, " ".join(suffix_parts)
+
+    def _swap_artist_title_if_known_artist_in_title(
+        self, youtube_parsed: Dict[str, Any]
+    ) -> bool:
+        """Korrigiert die Schreibweise "Titel - Artist" (Live-Fund 2026-11-21:
+        "Cumbia del olvido - Nicola Cruz (extended version)").
+
+        Der YouTube-Parser ist zustandslos und liest immer "Artist - Titel".
+        Steht hinten aber ein MANUELL bekannter Artist (artist_override /
+        known_artist) und vorne ein NICHT bekannter Name (library_identity /
+        parser), werden Artist und Titel getauscht.
+
+        Bewusst konservativ (falscher Swap schadet mehr als ein verpasster):
+          * nur Einzel-Artist links, keine Features, nichts bei Kollabs
+          * rechte Seite (ohne Klammerzusatz) mindestens 2 Wörter
+          * links darf KEIN override/known_artist/auto_learned_alias sein
+
+        Gibt True zurück, wenn getauscht wurde (youtube_parsed wird in-place
+        geändert), sonst False. Fehler führen nie zum Abbruch.
+        """
+        try:
+            all_artists = youtube_parsed.get("all_artists") or []
+            left = (youtube_parsed.get("artist") or "").strip()
+            song_title = (youtube_parsed.get("song_title") or "").strip()
+            if len(all_artists) != 1 or not left or not song_title:
+                return False
+            if youtube_parsed.get("featuring"):
+                return False
+
+            right_core, right_suffix = self._split_trailing_brackets(song_title)
+            if not right_core or len(right_core.split()) < 2:
+                return False
+            if right_core.casefold() == left.casefold():
+                return False
+
+            right_ident = self.artist_identity_resolver.resolve(right_core)
+            if right_ident.source not in ("artist_override", "known_artist"):
+                return False
+            left_ident = self.artist_identity_resolver.resolve(left)
+            if left_ident.source in (
+                "artist_override",
+                "known_artist",
+                "auto_learned_alias",
+            ):
+                return False
+
+            new_title = f"{left} {right_suffix}".strip()
+            youtube_parsed["artist"] = right_core
+            youtube_parsed["all_artists"] = [right_core]
+            youtube_parsed["raw_artist_string"] = right_core
+            youtube_parsed["song_title"] = new_title
+            self.logger.info(
+                f"🔀 6️⃣pre Artist/Titel getauscht: '{left}' | '{song_title}' → "
+                f"Artist '{right_core}' (Quelle: {right_ident.source}), "
+                f"Titel '{new_title}'"
+            )
+            return True
+        except Exception as e:
+            self.logger.debug(f"Artist/Titel-Swap-Prüfung fehlgeschlagen: {e}")
+            return False
+
+    # ─────────────────────────────────────────────────────────────────────────
     # Hauptverarbeitung
     # ─────────────────────────────────────────────────────────────────────────
     async def process_single_track(
@@ -506,6 +585,14 @@ class EnhancedMetadataProcessor(SingletonMixin):
             _first_artist = None
             if not _is_podcast_channel and _all_parsed_artists:
                 _first_artist = _all_parsed_artists[0].strip()
+
+            # ── 6pre. "Titel - Artist"-Swap (nur bei bekanntem Artist rechts) ─
+            if not _is_podcast_channel and _first_artist:
+                if self._swap_artist_title_if_known_artist_in_title(
+                    youtube_parsed
+                ):
+                    _all_parsed_artists = youtube_parsed.get("all_artists", [])
+                    _first_artist = _all_parsed_artists[0].strip()
 
             # ── 6a. Kollaborations-Override auf dem UNGESPLITTETEN Roh-String ──
             # Der YouTube-Parser zerlegt Mehrfach-Künstler ("A & B", "A x B",

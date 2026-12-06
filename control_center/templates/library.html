@@ -1,169 +1,195 @@
 {% extends "_base.html" %}
 {% block title %}Library – MusicBot Control Center{% endblock %}
 {% block content %}
-{# CC-UI Library L2 nach docs/CONTROL_CENTER_UI_STANDARD.md: die Library ist
-   die Metadaten-Werkstatt (Nutzerentscheidung 2026-09-28) - Artists finden,
-   nach offenen Metadaten-Themen filtern, zum Bearbeiten springen. Element-IDs
-   sind Vertrag mit static/pages/library.js und den Tests. #}
 <div class="page-header d-print-none mb-3">
   <div class="row g-2 align-items-center">
     <div class="col-12 col-md">
-      <div class="page-pretitle">Music</div>
-      <h2 class="page-title"><svg class="icon me-2 text-teal"><use href="#i-books"/></svg>Library</h2>
-      <div class="text-secondary mt-1">Metadaten prüfen, bearbeiten und aktualisieren.</div>
-      <div class="text-secondary small mt-1" id="library-last-scan"></div>
+      <div class="page-pretitle">Music · Metadaten-Werkstatt</div>
+      <h2 class="page-title">
+        <svg class="icon me-2 text-teal"><use href="#i-books"/></svg>Library
+      </h2>
+      <div class="text-secondary mt-1">Metadaten finden, prüfen und bearbeiten.</div>
     </div>
-  </div>
-</div>
-
-<!-- Kennzahlen (aus GET /api/v1/library/health/cached) -->
-<div class="row row-cards mb-3" id="library-kpi-tiles" hidden>
-  <div class="col-6 col-lg-3">
-    <div class="card card-sm h-100"><div class="card-body"><div class="row align-items-center g-3">
-      <div class="col-auto"><span class="avatar bg-teal-lt"><svg class="icon"><use href="#i-music"/></svg></span></div>
-      <div class="col min-w-0"><div class="subheader">Tracks</div><div class="h2 mb-0" id="library-kpi-tracks">–</div></div>
-    </div></div></div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <div class="card card-sm h-100"><div class="card-body"><div class="row align-items-center g-3">
-      <div class="col-auto"><span class="avatar bg-purple-lt"><svg class="icon"><use href="#i-microphone"/></svg></span></div>
-      <div class="col min-w-0"><div class="subheader">Artists</div><div class="h2 mb-0" id="library-kpi-artists">–</div></div>
-    </div></div></div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <div class="card card-sm h-100"><div class="card-body"><div class="row align-items-center g-3">
-      <div class="col-auto"><span class="avatar bg-blue-lt"><svg class="icon"><use href="#i-disc"/></svg></span></div>
-      <div class="col min-w-0"><div class="subheader">Alben</div><div class="h2 mb-0" id="library-kpi-albums">–</div></div>
-    </div></div></div>
-  </div>
-  <!-- CC-LIB-FINAL: Schnellzugriff auf den Live-Scan (natives :target-Öffnen
-       von <details id="library-metadata-details">, kein JS). -->
-  <div class="col-6 col-lg-3">
-    <a href="#library-metadata-details" class="card card-sm card-link h-100 text-reset text-decoration-none"><div class="card-body"><div class="row align-items-center g-3">
-      <div class="col-auto"><span class="avatar bg-orange-lt"><svg class="icon"><use href="#i-tool"/></svg></span></div>
-      <div class="col min-w-0"><div class="subheader text-truncate">Live-Scan</div><div class="h2 mb-0">Wartung</div></div>
-    </div></div></a>
-  </div>
-</div>
-
-<!-- Health + Aufmerksamkeit -->
-<div class="row row-cards mb-3">
-  <div class="col-lg-6">
-    <div class="card h-100" id="library-health-panel">
-      <div class="card-header">
-        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-health"/></svg>Library Health</h3>
-      </div>
-      <div class="card-body">
-        <div id="library-health-content"><div class="placeholder-glow" aria-busy="true"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div>
-        <div id="library-health-sparkline"></div>
-      </div>
-    </div>
-  </div>
-  <div class="col-lg-6">
-    <div class="card h-100" id="library-attention-panel">
-      <div class="card-header">
-        <div>
-          <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-alert"/></svg>Aufmerksamkeit</h3>
-          <div class="card-subtitle">Thema anklicken, um die betroffenen Artists zu sehen.</div>
-        </div>
-      </div>
-      <div class="card-body">
-        <div id="library-attention-content"><div class="placeholder-glow" aria-busy="true"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div>
+    <div class="col-12 col-md-auto ms-md-auto">
+      <div class="btn-list">
+        <a href="{{ base_path }}/health" class="btn btn-outline-primary">
+          <svg class="icon me-1"><use href="#i-health"/></svg>Health
+        </a>
+        <a href="#library-metadata-details" class="btn btn-primary">
+          <svg class="icon me-1"><use href="#i-tool"/></svg>Werkzeuge
+        </a>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Artists: Einstieg zum Bearbeiten -->
-<div class="card mb-3" id="library-artists-card">
-  <div class="card-header">
-    <div>
-      <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-microphone"/></svg>Artists</h3>
-      <div class="card-subtitle">Artist wählen, um Metadaten zu bearbeiten.</div>
-    </div>
-    <div class="card-actions"><span class="text-secondary small" id="artists-overview-count"></span></div>
-  </div>
-  <div class="card-body border-bottom">
-    <div class="row g-2">
-      <div class="col-12 col-md">
-        <div class="input-icon">
-          <span class="input-icon-addon"><svg class="icon"><use href="#i-search"/></svg></span>
-          <input type="text" id="artist-search" class="form-control" placeholder="Artist suchen …"
-                 autocomplete="off" aria-label="Artist suchen">
-        </div>
-      </div>
-      <div class="col-12 col-sm-6 col-md-auto">
-        <div class="input-group">
-          <span class="input-group-text"><svg class="icon"><use href="#i-filter"/></svg></span>
-          <select id="artist-issue-filter" class="form-select" aria-label="Nach Metadaten-Thema filtern">
-            <option value="">Alle Artists</option>
-          </select>
-        </div>
-      </div>
-      <div class="col-12 col-sm-6 col-md-auto">
-        <select id="artist-sort" class="form-select" aria-label="Sortierung">
-          <option value="name">Sortieren: Name (A–Z)</option>
-          <option value="files">Sortieren: Dateien</option>
-          <option value="albums">Sortieren: Alben</option>
-          <option value="health">Sortieren: Health (hoch → niedrig)</option>
-          <option value="health_asc">Sortieren: Health (niedrig → hoch)</option>
-        </select>
-      </div>
-    </div>
-    <div id="artists-overview-stale" class="small text-warning mt-2" hidden></div>
-    <button type="button" id="artists-refresh-btn" class="btn btn-sm btn-outline-warning mt-2" hidden
-            title="Startet einen Library-Scan (dauert bis zu einer Minute) und speichert den Report">
-      <svg class="icon me-1" aria-hidden="true"><use href="#i-refresh"/></svg>Report aktualisieren
-    </button>
-  </div>
-  <div id="artists-overview-content">
-    <div class="card-body"><div class="placeholder-glow" aria-busy="true"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div>
-  </div>
-</div>
+<div class="page-body">
+  <div class="container-xl">
 
-<!-- Live-Scan (Library-Metadata): vollständiger Scan nur auf Klick -->
-<div class="card mb-3">
-  <details id="library-metadata-details">
-    <summary class="card-header cc-summary">
-      <div>
-        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-scan"/></svg>Library-Metadata · Live-Scan</h3>
-        <div class="card-subtitle">Vollständiger Scan auf Klick – kann eine Weile dauern, läuft nie automatisch.</div>
-      </div>
-    </summary>
-    <div class="card-body">
-      <div class="row g-3 align-items-end mb-3">
-        <div class="col-12 col-lg-auto">
-          <div class="form-label">Anzeigen</div>
-          <div class="btn-group w-100" role="group" aria-label="Live-Scan anzeigen">
-            <button type="button" id="metadata-tracks-btn" class="btn">Tracks</button>
-            <button type="button" id="metadata-artists-btn" class="btn">Artists</button>
-            <button type="button" id="metadata-albums-btn" class="btn">Alben</button>
-            <button type="button" id="metadata-mapping-btn" class="btn">Mapping</button>
+    <div class="card card-sm mb-3" id="library-kpi-tiles" hidden>
+      <div class="card-body py-3">
+        <div class="row align-items-center g-3">
+          <div class="col-6 col-md">
+            <div class="d-flex align-items-center gap-2">
+              <span class="avatar avatar-sm bg-teal-lt"><svg class="icon"><use href="#i-microphone"/></svg></span>
+              <div class="min-w-0">
+                <div class="h2 mb-0" id="library-kpi-artists">–</div>
+                <div class="text-secondary small">Artists</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md border-md-start">
+            <div class="d-flex align-items-center gap-2">
+              <span class="avatar avatar-sm bg-purple-lt"><svg class="icon"><use href="#i-music"/></svg></span>
+              <div class="min-w-0">
+                <div class="h2 mb-0" id="library-kpi-tracks">–</div>
+                <div class="text-secondary small">Tracks</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md border-md-start">
+            <div class="d-flex align-items-center gap-2">
+              <span class="avatar avatar-sm bg-blue-lt"><svg class="icon"><use href="#i-disc"/></svg></span>
+              <div class="min-w-0">
+                <div class="h2 mb-0" id="library-kpi-albums">–</div>
+                <div class="text-secondary small">Alben</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md border-md-start">
+            <div class="d-flex align-items-center gap-2">
+              <span class="avatar avatar-sm bg-orange-lt"><svg class="icon"><use href="#i-health"/></svg></span>
+              <div class="min-w-0">
+                <div class="d-flex align-items-baseline gap-2">
+                  <div class="h2 mb-0" id="library-kpi-health">–</div>
+                  <span class="small" id="library-kpi-health-trend"></span>
+                </div>
+                <div class="text-secondary small">Health</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-md border-md-start text-md-end">
+            <div class="text-secondary small">Zuletzt gescannt</div>
+            <div class="fw-medium" id="library-last-scan-inline">–</div>
           </div>
         </div>
-        <div class="col-12 col-lg">
-          <label for="metadata-missing-filter" class="form-label">Tracks mit fehlender Angabe</label>
-          <select id="metadata-missing-filter" class="form-select">
-            <option value="">— kein Filter —</option>
-            <option value="META_ARTIST_MISSING">Artist fehlt</option>
-            <option value="META_ALBUM_MISSING">Album fehlt</option>
-            <option value="META_ALBUM_ARTIST_MISSING">Album-Artist fehlt</option>
-            <option value="META_TITLE_MISSING">Titel fehlt</option>
-            <option value="META_GENRE_MISSING">Genre fehlt</option>
-            <option value="META_YEAR_MISSING">Jahr fehlt</option>
-            <option value="META_TRACK_NUMBER_MISSING">Tracknummer fehlt</option>
-            <option value="META_ISRC_MISSING">ISRC fehlt</option>
-            <option value="META_MB_RECORDING_MISSING">MusicBrainz Recording-ID fehlt</option>
-            <option value="META_MB_RELEASE_MISSING">MusicBrainz Release-ID fehlt</option>
-            <option value="ARTWORK_MISSING">Cover fehlt</option>
-            <option value="LYRICS_MISSING">Lyrics fehlen</option>
-            <option value="LOUDNESS_TAG_MISSING">Loudness-Tag fehlt</option>
-          </select>
+      </div>
+    </div>
+
+    <div class="card mb-3" id="library-artists-card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-microphone"/></svg>Artists</h3>
+          <div class="card-subtitle">Artist auswählen, um Metadaten zu bearbeiten.</div>
+        </div>
+        <div class="card-actions">
+          <span class="badge bg-danger-lt" id="artists-open-issues-badge" hidden></span>
+          <span class="text-secondary small ms-2" id="artists-overview-count"></span>
         </div>
       </div>
-      <div id="metadata-content"></div>
+
+      <div class="card-body border-bottom">
+        <div class="row g-2 align-items-center">
+          <div class="col-12 col-md">
+            <div class="input-icon">
+              <span class="input-icon-addon"><svg class="icon"><use href="#i-search"/></svg></span>
+              <input type="text" id="artist-search" class="form-control" placeholder="Artist suchen …"
+                     autocomplete="off" aria-label="Artist suchen">
+            </div>
+          </div>
+          <div class="col-12 col-md-auto">
+            <select id="artist-sort" class="form-select" aria-label="Sortierung">
+              <option value="name">Sortieren: Name (A–Z)</option>
+              <option value="files">Sortieren: Dateien</option>
+              <option value="albums">Sortieren: Alben</option>
+              <option value="health">Sortieren: Health (hoch → niedrig)</option>
+              <option value="health_asc">Sortieren: Health (niedrig → hoch)</option>
+            </select>
+          </div>
+        </div>
+        <div class="mt-3 d-flex flex-wrap gap-3 align-items-center" id="artist-filter-chips"
+             role="group" aria-label="Nach Metadaten-Thema filtern"></div>
+        <div id="artists-overview-stale" class="small text-warning mt-2" hidden></div>
+        <button type="button" id="artists-refresh-btn" class="btn btn-sm btn-outline-warning mt-2" hidden
+                title="Startet einen Library-Scan (dauert bis zu einer Minute) und speichert den Report">
+          <svg class="icon me-1" aria-hidden="true"><use href="#i-refresh"/></svg>Report aktualisieren
+        </button>
+      </div>
+
+      <div id="artists-overview-content">
+        <div class="card-body"><div class="placeholder-glow" aria-busy="true">
+          <div class="placeholder col-9 mb-2"></div>
+          <div class="placeholder col-7 mb-2"></div>
+          <div class="placeholder col-5"></div>
+        </div></div>
+      </div>
     </div>
-  </details>
+
+    <details class="card card-sm mb-3" id="library-health-sparkline-details">
+      <summary class="card-body cc-summary d-flex align-items-center gap-2">
+        <svg class="icon text-teal"><use href="#i-chart"/></svg>
+        <span class="fw-medium">Score-Verlauf</span>
+        <span class="text-secondary small ms-auto">letzte 20 Scans</span>
+      </summary>
+      <div class="card-body border-top">
+        <div id="library-health-sparkline"></div>
+      </div>
+    </details>
+
+    <div class="card mb-3">
+      <details id="library-metadata-details">
+        <summary class="card-body cc-summary d-flex align-items-center gap-3">
+          <span class="avatar bg-blue-lt"><svg class="icon"><use href="#i-scan"/></svg></span>
+          <div class="flex-fill min-w-0">
+            <div class="h3 mb-0">Library-Metadaten-Scan</div>
+            <div class="text-secondary small">Vollständigen Scan manuell ausführen – läuft nie automatisch.</div>
+          </div>
+          <span class="btn btn-outline-primary">
+            Öffnen <svg class="icon ms-1"><use href="#i-chevron-right"/></svg>
+          </span>
+        </summary>
+        <div class="card-body border-top">
+          <div class="row g-3 align-items-end mb-3">
+            <div class="col-12 col-lg-auto">
+              <div class="form-label">Anzeigen</div>
+              <div class="btn-group w-100" role="group" aria-label="Live-Scan anzeigen">
+                <button type="button" id="metadata-tracks-btn" class="btn">Tracks</button>
+                <button type="button" id="metadata-artists-btn" class="btn">Artists</button>
+                <button type="button" id="metadata-albums-btn" class="btn">Alben</button>
+                <button type="button" id="metadata-mapping-btn" class="btn">Mapping</button>
+              </div>
+            </div>
+            <div class="col-12 col-lg">
+              <label for="metadata-missing-filter" class="form-label">Tracks mit fehlender Angabe</label>
+              <select id="metadata-missing-filter" class="form-select">
+                <option value="">— kein Filter —</option>
+                <option value="META_ARTIST_MISSING">Artist fehlt</option>
+                <option value="META_ALBUM_MISSING">Album fehlt</option>
+                <option value="META_ALBUM_ARTIST_MISSING">Album-Artist fehlt</option>
+                <option value="META_TITLE_MISSING">Titel fehlt</option>
+                <option value="META_GENRE_MISSING">Genre fehlt</option>
+                <option value="META_YEAR_MISSING">Jahr fehlt</option>
+                <option value="META_TRACK_NUMBER_MISSING">Tracknummer fehlt</option>
+                <option value="META_ISRC_MISSING">ISRC fehlt</option>
+                <option value="META_MB_RECORDING_MISSING">MusicBrainz Recording-ID fehlt</option>
+                <option value="META_MB_RELEASE_MISSING">MusicBrainz Release-ID fehlt</option>
+                <option value="ARTWORK_MISSING">Cover fehlt</option>
+                <option value="LYRICS_MISSING">Lyrics fehlen</option>
+                <option value="LOUDNESS_TAG_MISSING">Loudness-Tag fehlt</option>
+              </select>
+            </div>
+          </div>
+          <div id="metadata-content"></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="text-secondary small">
+      <svg class="icon me-1"><use href="#i-info-circle"/></svg>
+      Bearbeitung erfolgt im Artist-Kontext. Navidrome bleibt die Musikbibliothek.
+    </div>
+
+  </div>
 </div>
 {% endblock %}
 

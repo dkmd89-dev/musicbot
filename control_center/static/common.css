@@ -994,7 +994,10 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 
 /* CC-UI L4: Metadaten-Editor als breites Seitenpanel (Handy: volle Breite),
    Übernehmen-Leiste bleibt beim Scrollen unten sichtbar. */
-.cc-md-editor { --tblr-offcanvas-width: 640px; }
+.cc-md-editor { --tblr-offcanvas-width: 480px; }
+.cc-md-cover { width: 3rem; }
+/* Die alte Breitenbegrenzung für Textfelder (320px, Abschnitt 4) gilt im Editor nicht. */
+.cc-md-editor input.form-control.w-100 { max-width: none; }
 @media (max-width: 700px) { .cc-md-editor { --tblr-offcanvas-width: 100vw; } }
 .cc-md-editor .md-footer {
   position: sticky; bottom: 0; z-index: 2;
@@ -1049,3 +1052,39 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 .cc-mapping-tree-toggle.cc-mapping-tree-closed .icon { transform: rotate(-90deg); }
 .cc-mapping-errors { margin: 0; padding-left: 1.1rem; }
 @media (max-width: 480px) { .cc-mapping-tree-children { margin-left: 0.5rem; padding-left: 0.35rem; } }
+
+/* === Library Artist-Detail: Kopf === */
+/* Tabler kennt weder einen Ring-Indikator noch feste Cover-Größen:
+   Health-Ring (SVG-Kreis, Fortschritt über stroke-dasharray) und
+   quadratische Artist-Bilder in Kopf und Info-Karte. */
+.cc-ring { width: 4.5rem; height: 4.5rem; }
+.cc-artist-cover { width: 5.5rem; }
+.cc-artist-cover-lg { width: 7.5rem; }
+/* Album-Kachel ist ein <button>: Tabler-Button-Grundstil zurücknehmen. */
+.cc-album-tile { border: 0; background: none; padding: 0; text-align: left; width: 100%; }
+.cc-track-health { width: 4.5rem; }
+.cc-track-search { width: 14rem; }
+.cc-track-album { width: 9rem; }
+@media (max-width: 576px) { .cc-track-search, .cc-track-album { width: 100%; } }
+
+.cc-album-tile .nav-cover { max-width: 200px; margin: 0 auto; }
+.cc-artist-cover-lg .nav-cover { max-width: 180px; margin: 0; }
+.cc-artist-cover .nav-cover { max-width: 140px; margin: 0; }
+
+/* Alben-Karten: Breite an das Cover angleichen, kein seitlicher Leerraum. */
+/* Alben-Grid: feste Kartenbreite, damit Abstände konstant bleiben */
+.cc-albums-grid { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.cc-albums-grid > .col { flex: 0 0 auto; width: auto; max-width: 100%; padding: 0; }
+.cc-album-tile-card { width: 200px; margin: 0; }
+/* Metadaten-Editor: etwas breiter als der Bootstrap-Standard (400px). */
+.offcanvas.cc-md-editor-offcanvas { width: 520px; max-width: 94vw; }
+
+/* Track-Tabelle: kompakte Zeilen */
+#av-table-overview .table > :not(caption) > * > *,
+#av-table-tracks .table > :not(caption) > * > * {
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+}
+#av-table-overview .table td,
+#av-table-tracks .table td { font-size: 0.875rem; }
+/* Editor-Breite auf 520px gesetzt */

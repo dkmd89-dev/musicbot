@@ -35,6 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CC_DIR = ROOT / "control_center"
 COMMON_JS = CC_DIR / "static" / "common.js"
 ARTIST_JS = CC_DIR / "static" / "pages" / "library_artist.js"
+OVERVIEW_JS = CC_DIR / "static" / "pages" / "library_artist_overview.js"
 ARTIST_HTML = CC_DIR / "templates" / "library_artist_detail.html"
 _NODE = shutil.which("node")
 needs_node = pytest.mark.skipif(_NODE is None, reason="node nicht verfuegbar")
@@ -53,10 +54,18 @@ async def client():
         await c.aclose()
 
 
+def _page_js(tmp_path: Path) -> Path:
+    """Beide Seiten-Skripte in Ladereihenfolge als eine Datei für die node-Harnesses."""
+    combined = tmp_path / "artist_page_combined.js"
+    combined.write_text(ARTIST_JS.read_text(encoding="utf-8") + "\n" + OVERVIEW_JS.read_text(encoding="utf-8"),
+                        encoding="utf-8")
+    return combined
+
+
 def _l3a_js() -> str:
-    """Die in L3a umgestellten JS-Bereiche (Master-Detail + Drawer)."""
+    """Die in L3a umgestellten JS-Bereiche (Übersicht + Drawer)."""
     js = ARTIST_JS.read_text(encoding="utf-8")
-    master = js[js.index("function _renderAlbumListHtml"):js.index("function _artistAlbumOptions")]
+    master = OVERVIEW_JS.read_text(encoding="utf-8")
     drawer = js[js.index("let _trackDrawerIsAdmin = false;"):js.index("function initPage()")]
     loader = js[js.index("async function loadArtistDetail"):js.index("function _diffSummary")]
     return master + drawer + loader
@@ -75,8 +84,12 @@ def test_l3a_areas_have_no_emoji_or_legacy_list_classes():
 @pytest.mark.asyncio
 async def test_header_breadcrumb_and_offcanvas_markup(client):
     html = (await client.get("/library/Bausa")).text
-    assert '<ol class="breadcrumb mb-1"' in html and 'id="breadcrumb-artist"' in html
-    assert '<use href="#i-microphone"/></svg><span id="artist-title">' in html
+    assert '<ol class="breadcrumb mb-0"' in html and 'id="breadcrumb-artist"' in html
+    assert 'href="/library#library-artists-card">Artists</a>' in html
+    assert '<span id="artist-title">' in html and 'id="artist-hero" hidden' in html
+    for tab in ("overview", "albums", "tracks", "genre", "dupes"):
+        assert f'data-av-tab="{tab}"' in html, tab
+    assert html.index("library_artist.js") < html.index("library_artist_overview.js")
     assert '<use href="#i-arrow-left"/></svg>Zurück zu Artists' in html
     oc = html[html.index('id="track-drawer"'):]
     oc = oc[:oc.index("<!-- CC-UI L4: Metadaten-Editor")]
@@ -138,6 +151,9 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
     if (op.op === "open") {
       document.activeElement = document.getElementById("trigger-row");
       api.openTrackDrawer(op.track);
+    } else if (op.op === "emit") {
+      const target = { closest: (sel) => (op.closest || {})[sel] || null, dataset: {}, ...(op.target || {}) };
+      (document.getElementById(op.id).listeners[op.type] || []).forEach((f) => f({ target, preventDefault() {} }));
     } else if (op.op === "close") fire("track-drawer-close", "click");
     else if (op.op === "action") {
       (document.getElementById("track-drawer-actions").listeners.click || []).forEach((f) =>
@@ -146,7 +162,7 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
     await tick();
   }
   const out = { log, els: {} };
-  Object.keys(els).forEach((id) => { out.els[id] = { html: els[id].innerHTML, text: String(els[id].textContent) }; });
+  Object.keys(els).forEach((id) => { out.els[id] = { html: els[id].innerHTML, text: String(els[id].textContent), hidden: els[id].hidden }; });
   process.stdout.write(JSON.stringify(out) + "\n", () => process.exit(0));
 })();
 """
@@ -155,7 +171,7 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
 def _run(tmp_path: Path, scenario: dict) -> dict:
     harness = tmp_path / "harness.js"
     harness.write_text(_HARNESS, encoding="utf-8")
-    proc = subprocess.run([_NODE, str(harness), str(COMMON_JS), str(ARTIST_JS), json.dumps(scenario)],
+    proc = subprocess.run([_NODE, str(harness), str(COMMON_JS), str(_page_js(tmp_path)), json.dumps(scenario)],
                           capture_output=True, text=True, timeout=30)
     assert proc.returncode == 0, proc.stderr
     return json.loads(proc.stdout.strip().splitlines()[-1])
@@ -168,7 +184,7 @@ def _track(path, **kw):
     t = {"relative_path": path, "filename": path.rsplit("/", 1)[-1], "extension": ".m4a",
          "album_directory": None, "title": None, "artist": "Bausa", "album": None, "album_artist": None,
          "genre": None, "year": None, "track_number": None, "disc_number": None, "mb_recording_id": None,
-         "mb_release_id": None, "isrc": None, "issue_codes": []}
+         "mb_release_id": None, "isrc": None, "issue_codes": [], "health_score": 90.0}
     t.update(kw)
     return t
 
@@ -190,25 +206,83 @@ def _body():
 _OVERVIEW = "/api/v1/library/artists-overview/Bausa"
 
 
+def _wide_body():
+    """Bausa mit 30 Tracks in einem Album, damit Suche und Seitenwechsel greifen."""
+    body = _body()
+    body["issue_codes"] = ["META_GENRE_MISSING", "ARTWORK_MISSING"]
+    body["tracks"] += [
+        _track(f"Bausa/{_LONG}/{n:02d}.m4a", album_directory=_LONG, title=f"Song {n}", track_number=n,
+               album="Ghetto", year="2024-05-17", genre="Deutschrap, Hip Hop")
+        for n in range(3, 31)
+    ]
+    body["file_count"] = len(body["tracks"])
+    return body
+
+
 @needs_node
-def test_render_kpis_album_list_and_tracks(tmp_path):
-    out = _run(tmp_path, {"routes": {_OVERVIEW: {"status": 200, "body": _body()}}})
+def test_render_hero_health_ring_topics_and_overview_cards(tmp_path):
+    out = _run(tmp_path, {"routes": {_OVERVIEW: {"status": 200, "body": _body() | {"issue_codes": [
+        "META_GENRE_MISSING", "ARTWORK_MISSING"]}}}})
+    els = out["els"]
+    assert els["artist-title"]["text"] == "Bausa" and els["breadcrumb-artist"]["text"] == "Bausa"
+    assert "3 Tracks · 1 Alben · 2 offene Themen" in els["artist-subtitle"]["html"]
+    # Health 81 -> gelb (Schwellen 90/70 wie Library-Liste), Ring als SVG mit Prozent-Dasharray
+    assert 'stroke-dasharray="81 19"' in els["artist-health-card"]["html"]
+    assert "text-yellow" in els["artist-health-card"]["html"] and "Gut" in els["artist-health-card"]["html"]
+    assert "Genre-Tag leer" in els["artist-topics-card"]["html"] or "Genre fehlt" in els["artist-topics-card"]["html"]
+    assert "Cover fehlt" in els["artist-topics-card"]["html"]
+    assert els["artist-hero"]["hidden"] is False and els["artist-tabs"]["hidden"] is False
+    html = els["artist-content"]["html"]
+    # Übersicht: Info-Datagrid, Schnellaktionen (ein Primärbutton), Albumkarten, Track-Tabelle
+    assert 'text-secondary">Genre (aktuell)</div>' in html and 'id="artist-edit-open-btn"' in html
+    overview = html[:html.index('data-av-pane="albums"')]
+    assert overview.count("btn btn-primary") == 1  # genau eine Primäraktion je Bereich
+    assert 'data-av-open-editor="dupes"' in html and 'id="artist-navidrome-link" class="btn" hidden' in html
+    assert 'data-av-album-filter="' + _LONG + '"' in html
+    for pane in ("overview", "albums", "tracks", "genre", "dupes"):
+        assert f'data-av-pane="{pane}"' in html, pane
+    table = els["av-table-overview"]["html"]
+    assert "&lt;b&gt;Powers&lt;/b&gt;" in table and "<b>Powers</b>" not in table  # Escaping
+    assert 'title="Genre fehlt, Cover fehlt">' in table or 'title="Genre-Tag leer, Cover fehlt">' in table
+    assert table.count('data-quick-edit-title=') == 3  # Admin: Stift je Track
+    assert 'aria-valuenow="90"' in table and "cc-track-health" in table  # Health-Balken je Track
+
+
+@needs_node
+def test_track_table_search_album_filter_and_paging(tmp_path):
+    ops = [
+        {"op": "emit", "id": "artist-content", "type": "click",
+         "closest": {"[data-av-page]": {"dataset": {"avPage": "2", "avPane": "overview"}}}},
+    ]
+    out = _run(tmp_path, {"routes": {_OVERVIEW: {"status": 200, "body": _wide_body()}}, "ops": ops})
+    table = out["els"]["av-table-overview"]["html"]
+    assert "31 Tracks insgesamt" in table  # 3 + 28
+    # Seite 2 der Übersicht (5 pro Seite): Tracknummern 6–10
+    assert table.count("<tr>") == 1 + 5 and "Song 6" in table and "Song 10" in table and "Song 5<" not in table
+    assert out["els"]["av-table-tracks"]["html"].count("<tr>") == 1 + 25  # Reiter "Tracks": 25 pro Seite
+    # Suche setzt zurück auf Seite 1 und filtert
+    out = _run(tmp_path, {"routes": {_OVERVIEW: {"status": 200, "body": _wide_body()}}, "ops": [
+        {"op": "emit", "id": "artist-content", "type": "input",
+         "target": {"dataset": {"avSearch": "tracks"}, "value": "song 2"}}]})
+    table = out["els"]["av-table-tracks"]["html"]
+    assert "von 31" in table and "Song 2" in table and "Song 30" not in table
+    # Nichts gefunden -> Leerhinweis
+    out = _run(tmp_path, {"routes": {_OVERVIEW: {"status": 200, "body": _wide_body()}}, "ops": [
+        {"op": "emit", "id": "artist-content", "type": "input",
+         "target": {"dataset": {"avSearch": "tracks"}, "value": "gibtsnicht"}}]})
+    assert "Keine passenden Tracks." in out["els"]["av-table-tracks"]["html"]
+
+
+@needs_node
+def test_genre_pane_counts_split_genres_and_admin_gating(tmp_path):
+    out = _run(tmp_path, {"routes": {_OVERVIEW: {"status": 200, "body": _wide_body()}}})
     html = out["els"]["artist-content"]["html"]
-    assert out["els"]["artist-title"]["text"] == "Bausa"
-    assert out["els"]["breadcrumb-artist"]["text"] == "Bausa"
-    # Kennzahlen: Health 81 -> gelb (Schwellen 90/70 wie Library-Liste)
-    assert '<span class="text-yellow">81</span>' in html
-    assert '<div class="h2 mb-0" data-kpi="findings">2</div>' in html
-    # U17: Albumname gekürzt, Zahl als Badge daneben
-    assert '<span class="flex-fill text-truncate">' + _LONG + "</span>" in html
-    assert 'class="badge bg-secondary-lt flex-shrink-0"' in html
-    # Tracks: Themen-Badge mit Klartext im Tooltip, Stift, Escaping
-    assert 'title="Genre-Tag leer, Cover fehlt">' in html
-    assert "&lt;b&gt;Powers&lt;/b&gt;" in html and "<b>Powers</b>" not in html
-    assert html.count('<use href="#i-edit"/>') >= 3  # 2 Tracks + Metadaten-Sprung
-    # CC-UI L4: ein Link "Metadaten bearbeiten" (Admin) statt Metadaten/Wartung
-    assert 'class="segment-nav' in html and 'id="artist-detail-open-metadata"' in html
-    assert 'id="artist-detail-open-wartung"' not in html
+    assert 'class="badge bg-teal-lt">Deutschrap</span>' in html and 'class="badge bg-teal-lt">Hip Hop</span>' in html
+    assert 'style="width: 90%"' in html or 'style="width: 8' in html or 'style="width: 9' in html  # Anteil als Balken
+    out = _run(tmp_path, {"access": "USER", "routes": {_OVERVIEW: {"status": 200, "body": _wide_body()}}})
+    html = out["els"]["artist-content"]["html"]
+    assert "data-av-open-editor" not in html and "data-quick-edit-title" not in html
+    assert "Bearbeiten benötigt Admin-Berechtigung." in html
 
 
 @needs_node
@@ -372,7 +446,7 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
 def _run_l3b(tmp_path: Path, scenario: dict) -> dict:
     harness = tmp_path / "harness_l3b.js"
     harness.write_text(_HARNESS_L3B, encoding="utf-8")
-    proc = subprocess.run([_NODE, str(harness), str(COMMON_JS), str(ARTIST_JS), json.dumps(scenario)],
+    proc = subprocess.run([_NODE, str(harness), str(COMMON_JS), str(_page_js(tmp_path)), json.dumps(scenario)],
                           capture_output=True, text=True, timeout=30)
     assert proc.returncode == 0, proc.stderr
     return json.loads(proc.stdout.strip().splitlines()[-1])
@@ -592,7 +666,6 @@ def test_title_list_renders_tracks_and_selecting_prefills_title(tmp_path):
 def test_editor_stays_closed_for_non_admin(tmp_path):
     out = _run_l3b(tmp_path, {"access": "USER", "ops": [{"fn": "openMetadataEditor", "args": ["artist"]}]})
     assert "md-editor+show" not in out["log"]
-    assert out["els"]["artist-edit-open-btn"]["hidden"] is True
 
 
 @needs_node

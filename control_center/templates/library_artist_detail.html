@@ -1,32 +1,54 @@
 {% extends "_base.html" %}
-{% block title %}Artist – MusicBot Control Center{% endblock %}
+{% block title %}Artist – MusicBot Control Center
+{% endblock %}
 {% block content %}
-{# CC-UI Library L3a nach docs/CONTROL_CENTER_UI_STANDARD.md: Kopf, Kennzahlen,
-   Alben/Tracks als list-group, Track-Detail als Tabler-Offcanvas. Element-IDs
-   sind Vertrag mit static/pages/library_artist.js und den Tests. #}
-<div class="page-header d-print-none mb-3">
-  <div class="row g-2 align-items-center">
-    <div class="col-12 col-md min-w-0">
-      <ol class="breadcrumb mb-1" aria-label="Pfad">
-        <li class="breadcrumb-item"><a href="{{ base_path }}/library"><svg class="icon me-1"><use href="#i-books"/></svg>Library</a></li>
-        <li class="breadcrumb-item active text-truncate" aria-current="page" id="breadcrumb-artist">…</li>
-      </ol>
-      <h2 class="page-title text-truncate"><svg class="icon me-2 text-teal"><use href="#i-microphone"/></svg><span id="artist-title">…</span></h2>
-      <div class="text-secondary mt-1" id="artist-subtitle"></div>
-    </div>
-    <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
-      <a href="{{ base_path }}/library" class="btn">
-        <svg class="icon me-1"><use href="#i-arrow-left"/></svg>Zurück zu Artists
-      </a>
-      <!-- CC-UI L4: öffnet den Metadaten-Editor (nur Admin, siehe initPage) -->
-      <button type="button" id="artist-edit-open-btn" class="btn btn-primary" hidden>
-        <svg class="icon me-1"><use href="#i-edit"/></svg>Metadaten bearbeiten
-      </button>
-    </div>
+{# Artist-Detail nach Nutzer-Mockup 2026-09-30 (docs/CONTROL_CENTER_UI_STANDARD.md):
+   Kopf mit Health-Ring, Reiter, Übersicht. Kopf und Reiter sind statisch und
+   bleiben bis zum erfolgreichen Laden verborgen; die Bereiche darunter rendert
+   static/pages/library_artist_overview.js in #artist-content. Element-IDs sind
+   Vertrag mit den Seiten-Skripten und den Tests. #}
+<div class="row row-cards mb-3" id="artist-hero" hidden>
+  <div class="col-lg-6 col-xl-7">
+    <div class="card"><div class="card-body">
+      <!-- Breadcrumb + Zurück (aus page-header hierher verschoben) -->
+      <div class="d-flex align-items-center gap-2 mb-3">
+        <ol class="breadcrumb mb-0 flex-grow-1" aria-label="Pfad">
+          <li class="breadcrumb-item"><a href="{{ base_path }}/library"><svg class="icon me-1"><use href="#i-books"/></svg>Library</a></li>
+          <li class="breadcrumb-item"><a href="{{ base_path }}/library#library-artists-card">Artists</a></li>
+          <li class="breadcrumb-item active text-truncate" aria-current="page" id="breadcrumb-artist">…</li>
+        </ol>
+        <a href="{{ base_path }}/library" class="btn btn-sm">
+          <svg class="icon me-1"><use href="#i-arrow-left"/></svg>Zurück
+        </a>
+      </div>
+      <div class="d-flex align-items-center gap-3">
+        <div class="cc-artist-cover nav-cover flex-shrink-0" id="artist-hero-cover">
+          <div class="nav-cover-wrap"><div class="nav-cover-fallback"><svg class="icon icon-lg"><use href="#i-microphone"/></svg></div></div>
+        </div>
+        <div class="min-w-0">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <h2 class="page-title text-truncate mb-0"><span id="artist-title">…</span></h2>
+            <span class="badge bg-teal-lt">Artist</span>
+          </div>
+          <div class="text-secondary mt-1" id="artist-subtitle"></div>
+          <div class="d-flex flex-wrap gap-1 mt-2" id="artist-hero-topics"></div>
+        </div>
+      </div>
+    </div></div>
   </div>
+  <div class="col-6 col-lg-3 col-xl-2"><div class="card h-100"><div class="card-body text-center" id="artist-health-card"></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body" id="artist-topics-card"></div></div></div>
 </div>
 
-<!-- Artist overview / tracks -->
+<ul class="nav nav-tabs mb-3" id="artist-tabs" role="tablist" hidden>
+  <li class="nav-item"><a href="#" class="nav-link active" data-av-tab="overview" role="tab" aria-selected="true"><svg class="icon me-1"><use href="#i-home"/></svg>Übersicht</a></li>
+  <li class="nav-item"><a href="#" class="nav-link" data-av-tab="albums" role="tab" aria-selected="false"><svg class="icon me-1"><use href="#i-disc"/></svg>Alben</a></li>
+  <li class="nav-item"><a href="#" class="nav-link" data-av-tab="tracks" role="tab" aria-selected="false"><svg class="icon me-1"><use href="#i-music"/></svg>Tracks</a></li>
+  <li class="nav-item"><a href="#" class="nav-link" data-av-tab="genre" role="tab" aria-selected="false"><svg class="icon me-1"><use href="#i-tag"/></svg>Genre</a></li>
+  <li class="nav-item"><a href="#" class="nav-link" data-av-tab="dupes" role="tab" aria-selected="false"><svg class="icon me-1"><use href="#i-copy"/></svg>Duplikate</a></li>
+</ul>
+
+<!-- Bereiche der Reiter (Laden / Fehler / Inhalt) -->
 <div id="artist-content">
   <div class="card"><div class="card-body">
     <div class="placeholder-glow" aria-busy="true"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div>
@@ -35,7 +57,7 @@
 
 <!-- Track-Detail als Tabler-Offcanvas (Standard §6; vorher eigener Drawer).
      Fokus-Falle, Escape und Backdrop übernimmt Tabler/Bootstrap. -->
-<div class="offcanvas offcanvas-end" tabindex="-1" id="track-drawer"
+<div class="offcanvas offcanvas-end cc-md-editor-offcanvas" tabindex="-1" id="track-drawer"
      role="dialog" aria-modal="true" aria-labelledby="track-drawer-title">
   <div class="offcanvas-header">
     <div class="min-w-0">
@@ -64,19 +86,25 @@
 <div class="offcanvas offcanvas-end cc-md-editor" tabindex="-1" id="md-editor"
      role="dialog" aria-modal="true" aria-labelledby="md-editor-title">
   <div class="offcanvas-header">
-    <div class="min-w-0">
-      <h2 class="offcanvas-title text-truncate" id="md-editor-title"><svg class="icon me-2 text-teal"><use href="#i-edit"/></svg>Metadaten bearbeiten</h2>
-      <div class="text-secondary small">Nichts wird geschrieben, bevor du bestätigst. Jede Änderung mit Backup.</div>
-    </div>
+    <h2 class="offcanvas-title text-truncate" id="md-editor-title">Metadaten bearbeiten</h2>
     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Editor schließen"></button>
   </div>
-  <div class="border-bottom px-3 py-2">
-    <ul class="nav nav-pills gap-1 flex-nowrap overflow-auto" id="md-tabs" role="tablist">
-      <li class="nav-item"><a href="#" class="nav-link active" data-md-tab="artist" role="tab"><svg class="icon me-1"><use href="#i-microphone"/></svg>Artist</a></li>
-      <li class="nav-item"><a href="#" class="nav-link" data-md-tab="title" role="tab"><svg class="icon me-1"><use href="#i-music"/></svg>Titel</a></li>
-      <li class="nav-item"><a href="#" class="nav-link" data-md-tab="album" role="tab"><svg class="icon me-1"><use href="#i-disc"/></svg>Album</a></li>
-      <li class="nav-item"><a href="#" class="nav-link" data-md-tab="genre" role="tab"><svg class="icon me-1"><use href="#i-tag"/></svg>Genre</a></li>
-      <li class="nav-item"><a href="#" class="nav-link" data-md-tab="dupes" role="tab"><svg class="icon me-1"><use href="#i-copy"/></svg>Duplikate</a></li>
+  <div class="px-3 py-3 d-flex align-items-center gap-3">
+    <div class="cc-md-cover nav-cover flex-shrink-0" id="md-editor-cover">
+      <div class="nav-cover-wrap" data-av-artist-cover="1"><div class="nav-cover-fallback"><svg class="icon"><use href="#i-microphone"/></svg></div></div>
+    </div>
+    <div class="min-w-0">
+      <div class="fw-bold text-truncate" id="md-editor-name"></div>
+      <div class="text-secondary small" id="md-editor-sub"></div>
+    </div>
+  </div>
+  <div class="border-bottom px-3">
+    <ul class="nav nav-tabs border-0" id="md-tabs" role="tablist">
+      <li class="nav-item"><a href="#" class="nav-link active" data-md-tab="artist" role="tab">Artist</a></li>
+      <li class="nav-item"><a href="#" class="nav-link" data-md-tab="title" role="tab">Titel</a></li>
+      <li class="nav-item"><a href="#" class="nav-link" data-md-tab="album" role="tab">Album</a></li>
+      <li class="nav-item"><a href="#" class="nav-link" data-md-tab="genre" role="tab">Genre</a></li>
+      <li class="nav-item"><a href="#" class="nav-link" data-md-tab="dupes" role="tab">Duplikate</a></li>
     </ul>
   </div>
   <div class="offcanvas-body p-0">
@@ -84,14 +112,31 @@
     <!-- Reiter: Artist -->
     <section class="md-pane" data-md-pane="artist" role="tabpanel">
       <div class="p-3">
-        <label class="form-label" for="artist-edit-new-artist">Artist-Name</label>
-        <div class="input-group">
-          <input type="text" id="artist-edit-new-artist" class="form-control" autocomplete="off">
-          <button id="artist-edit-preview-btn" type="button" class="btn" title="Vorschau aktualisieren" aria-label="Vorschau aktualisieren"><svg class="icon"><use href="#i-refresh"/></svg></button>
-        </div>
-        <div class="form-hint">Vorbelegt mit dem aktuellen Namen. Schreibt nur die Tags (©ART/ARTISTS) — der Ordner bleibt. Kein Casing-Mapping, keine Normalisierung.</div>
-        <div id="artist-edit-content" class="md-diff mt-3" aria-live="polite"></div>
-          <div id="artist-edit-result-content" class="mt-3"></div>
+        <h3 class="mb-3">Artist-Name</h3>
+        <label class="form-label" for="artist-edit-current">Aktueller Wert</label>
+        <input type="text" id="artist-edit-current" class="form-control w-100 mb-3" readonly aria-readonly="true">
+        <label class="form-label" for="artist-edit-new-artist">Neuer Wert</label>
+        <input type="text" id="artist-edit-new-artist" class="form-control w-100" autocomplete="off">
+        <div class="alert alert-info mt-3 mb-3" role="note"><svg class="icon me-2"><use href="#i-info"/></svg>Ändert nur die Artist-Tags (©ART/ARTISTS). Der Ordner bleibt unverändert, kein Casing-Mapping.</div>
+        <button id="artist-edit-preview-btn" type="button" class="btn w-100"><svg class="icon me-2"><use href="#i-refresh"/></svg>Änderung prüfen</button>
+
+        <div class="card mt-3"><div class="card-body">
+          <div class="fw-bold mb-2">Vorschau</div>
+          <div class="row g-2 mb-2">
+            <div class="col-6"><div class="border rounded p-2 h-100"><div class="text-teal small">Aktuell</div><div class="text-truncate" id="artist-preview-current">–</div></div></div>
+            <div class="col-6"><div class="border rounded p-2 h-100"><div class="text-teal small">Neu</div><div class="text-truncate" id="artist-preview-new">–</div></div></div>
+          </div>
+          <div id="artist-edit-content" class="md-diff" aria-live="polite"></div>
+          <div id="artist-edit-result-content" class="mt-2"></div>
+        </div></div>
+
+        <h3 class="mt-4 mb-2">Genre</h3>
+        <div class="text-secondary small mb-2">Aktuelle Zuordnung</div>
+        <div class="d-flex flex-wrap gap-2 mb-2" id="md-editor-genre-chips"></div>
+        <button type="button" class="btn w-100" data-av-md-tab="genre"><svg class="icon me-2"><use href="#i-edit"/></svg>Genre bearbeiten</button>
+
+        <div class="alert alert-info mt-3 mb-0" role="note"><svg class="icon me-2"><use href="#i-info"/></svg>Nach dem Übernehmen werden die Änderungen in die entsprechenden Tags der Mediendateien geschrieben. Es wird vorher ein Backup angelegt.</div>
+
         <div class="subheader mt-4 mb-2">Weitere Werkzeuge</div>
         <div class="border rounded p-3">
           <div class="d-flex align-items-center gap-3">
@@ -105,7 +150,8 @@
           <div id="artist-casing-result-content" class="mt-2"></div>
         </div>
       </div>
-      <div class="md-footer p-3">
+      <div class="md-footer p-3 d-flex justify-content-between">
+        <button type="button" class="btn" data-bs-dismiss="offcanvas">Abbrechen</button>
         <button id="artist-edit-execute-btn" type="button" class="btn btn-primary" data-count-label="Übernehmen" disabled>
           <svg class="icon me-1"><use href="#i-check"/></svg>Übernehmen
         </button>
@@ -162,7 +208,8 @@
           <div id="feature-artists-edit-result-content" class="mt-2"></div>
         </div>
       </div>
-      <div class="md-footer p-3">
+      <div class="md-footer p-3 d-flex justify-content-between">
+        <button type="button" class="btn" data-bs-dismiss="offcanvas">Abbrechen</button>
         <button id="title-edit-execute-btn" type="button" class="btn btn-primary" data-count-label="Übernehmen" disabled>
           <svg class="icon me-1"><use href="#i-check"/></svg>Übernehmen
         </button>
@@ -208,7 +255,8 @@
         <div id="albumartist-edit-result-content" class="mt-2"></div>
         <div id="year-edit-result-content" class="mt-2"></div>
       </div>
-      <div class="md-footer p-3">
+      <div class="md-footer p-3 d-flex justify-content-between">
+        <button type="button" class="btn" data-bs-dismiss="offcanvas">Abbrechen</button>
         <button id="album-edit-execute-btn" type="button" class="btn btn-primary" data-count-label="Übernehmen" disabled>
           <svg class="icon me-1"><use href="#i-check"/></svg>Übernehmen
         </button>
@@ -309,8 +357,8 @@
     </section>
 
   </div>
-</div>
 {% endblock %}
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/library_artist.js"></script>
+<script src="{{ base_path }}/static/pages/library_artist_overview.js"></script>
 {% endblock %}

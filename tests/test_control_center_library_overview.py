@@ -446,3 +446,15 @@ async def test_refresh_requires_same_origin(client, monkeypatch):
     monkeypatch.setattr("control_center.routers.library_overview.run_health_scan", fake_scan)
 
     assert (await client.post(_REFRESH)).status_code == 403
+
+
+def test_track_schema_passes_file_health_score_through():
+    from control_center.schemas.metadata import _track_to_schema
+
+    entry = {
+        "relative_path": "A/B/01.m4a", "filename": "01.m4a", "extension": ".m4a", "file_size": 1,
+        "library_section": "music", "issue_codes": [], "file_health_score": 87.5,
+    }
+    assert _track_to_schema(entry).health_score == 87.5
+    del entry["file_health_score"]
+    assert _track_to_schema(entry).health_score is None  # älterer Report ohne Wert

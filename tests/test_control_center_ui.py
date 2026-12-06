@@ -608,7 +608,8 @@ async def test_artist_detail_page_has_metadata_edit_panel_hidden_by_default(clie
     # Seitenpanel, Karte "Library-Wartung" entfällt, L3 nur noch auf der Health-Seite.
     html = (await client.get("/library/Bausa")).text
 
-    assert '<button type="button" id="artist-edit-open-btn" class="btn btn-primary" hidden>' in html
+    # Der Öffnen-Button wird nur für Admins gerendert (library_artist_overview.js)
+    assert 'id="artist-edit-open-btn"' not in html
     assert 'id="md-editor"' in html
     assert 'id="artist-metadata-edit-panel"' not in html
 
@@ -620,7 +621,7 @@ async def test_artist_detail_page_metadata_edit_gated_by_access_level(client):
     html = await _page_with_scripts(client, "/library/Bausa")
 
     assert 'who.access_level === "ADMIN" || who.access_level === "OWNER"' in html
-    assert 'getElementById("artist-edit-open-btn").hidden = !isAdmin' in html
+    assert 'data-av-open-editor="artist"' in html and "_trackDrawerIsAdmin ? `" in html or "const admin = _trackDrawerIsAdmin;" in html
     assert "if (!_trackDrawerIsAdmin) return;" in html  # openMetadataEditor()
 
 
@@ -1042,7 +1043,8 @@ async def test_artist_detail_tracks_are_interactive(client):
     Tastatur-Nachbildung."""
     html = await _page_with_scripts(client, "/library/Bausa")
 
-    assert 'class="track-row ' in html  # CC-UI L3a: list-group statt row-item
+    # Titel = Link, Details-Auge = natives <button>; beide öffnen den Drawer
+    assert 'data-track-path="${_escapeHtml(t.relative_path)}" title="Details"' in html
     assert "data-track-path=" in html
     assert "openTrackDrawer(track)" in html
 
