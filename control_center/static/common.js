@@ -643,3 +643,41 @@ document.addEventListener("DOMContentLoaded", () => {
   _ccSyncThemeToggleIcon();
   btn.addEventListener("click", () => ccSetTheme(_ccCurrentTheme() === "dark" ? "light" : "dark"));
 });
+
+// --- Globales Debug-System (ccDebug) ---
+function ccDebug(msg, data = null, level = "INFO") {
+    const emojis = { 
+        "INFO": "ℹ️", "WARN": "⚠️", "ERROR": "❌", "DEBUG": "🐛", 
+        "SUCCESS": "✅", "ACTION": "🖱️", "NETWORK": "🌐"
+    };
+    const emoji = emojis[level] || "ℹ️";
+    const formattedMsg = `${emoji} [${level}] ${msg}`;
+    
+    // In Browser-Konsole ausgeben
+    if (level === "ERROR") console.error(formattedMsg, data || "");
+    else if (level === "WARN") console.warn(formattedMsg, data || "");
+    else console.log(formattedMsg, data || "");
+
+    // An das Backend senden
+    fetch(apiUrl("/api/v1/admin/debug-log"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ msg: formattedMsg, data: data })
+    }).catch(() => { /* Ignorieren, falls Netzwerk weg ist */ });
+}
+
+// Globale Fehler abfangen
+window.addEventListener("error", (e) => {
+    ccDebug("Unbehandelter JS-Fehler", { 
+        message: e.message, source: e.filename, lineno: e.lineno, colno: e.colno 
+    }, "ERROR");
+});
+window.addEventListener("unhandledrejection", (e) => {
+    ccDebug("Unbehandelte Promise Rejection", { reason: e.reason }, "ERROR");
+});
+
+// Loggen, wenn eine Seite geladen wird
+document.addEventListener("DOMContentLoaded", () => {
+    ccDebug(`Seite geladen: ${window.location.pathname}`, null, "INFO");
+});

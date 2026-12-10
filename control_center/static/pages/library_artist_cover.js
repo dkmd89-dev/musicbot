@@ -6,24 +6,7 @@
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[c]);
 
-  // --- DEBUG LOGGER (sendet an Python-Backend) ---
-  async function debugLog(msg, data = null) {
-    console.log("[JS-DEBUG]", msg, data || "");
-    try {
-      await fetch(apiUrl("/api/v1/admin/maintenance/cover-edit/debug-log"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ msg: msg, data: data })
-      });
-    } catch(e) { /* Fehler beim Loggen ignorieren */ }
-  }
-
-  window.onerror = function(message, source, lineno, colno, error) {
-    debugLog("Unhandled JS Error", { message, source, lineno, colno });
-  };
-
-  debugLog("library_artist_cover.js geladen und initialisiert.");
+  
 
   function artistName() {
     const parts = window.location.pathname.split("/").filter(Boolean);
@@ -31,7 +14,7 @@
   }
 
   function fillTargets() {
-    debugLog("fillTargets() gestartet");
+    ccDebug("fillTargets() gestartet", null, "DEBUG");
     const scopeEl = $("cover-edit-scope");
     const target = $("cover-edit-target");
     if (!scopeEl || !target) {
@@ -44,7 +27,7 @@
     
     if (scope === "track") {
       const trackNodes = document.querySelectorAll("#title-edit-list [data-title-path]");
-      debugLog("Tracks im DOM gefunden:", trackNodes.length);
+      ccDebug("Tracks im DOM gefunden", { count: trackNodes.length }, "DEBUG");
       options = [...trackNodes].map((el) => ({
         value: el.dataset.titlePath,
         label: el.textContent.trim(),
@@ -52,19 +35,19 @@
     } else {
       const sel = $("album-edit-album-select");
       if (sel) {
-        debugLog("Album-Optionen im DOM gefunden:", sel.options.length);
+        ccDebug("Album-Optionen im DOM gefunden", { count: sel.options.length }, "DEBUG");
         options = [...sel.options]
           .filter((o) => o.value)
           .map((o) => ({ value: o.value, label: o.textContent.trim() }));
       } else {
-        debugLog("FEHLER: album-edit-album-select nicht gefunden");
+        ccDebug("album-edit-album-select nicht gefunden", null, "ERROR");
       }
     }
 
     target.innerHTML = '<option value="">Ziel wählen …</option>' + options.map((o) =>
       `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("");
     
-    debugLog("Dropdown befüllt mit Anzahl Optionen:", options.length);
+    ccDebug("Dropdown befüllt", { count: options.length }, "DEBUG");
   }
 
   function invalidatePreview() {
@@ -147,18 +130,18 @@
 
   // Setup UI (Button einfügen) & Events
   function setupUI() {
-    debugLog("setupUI() gestartet. Suche Elemente...");
+    ccDebug("setupUI() gestartet", null, "DEBUG");
     const fileInputEl = $("cover-edit-file");
     if (!fileInputEl) {
-      debugLog("FEHLER: cover-edit-file nicht gefunden. Modal nicht offen?");
+      ccDebug("cover-edit-file nicht gefunden. Modal nicht offen?", null, "ERROR");
       return;
     }
     if ($("btn-auto-cover")) {
-      debugLog("Button existiert bereits, breche ab.");
+      ccDebug("Button existiert bereits, breche ab", null, "DEBUG");
       return;
     }
 
-    debugLog("Füge Button ein...");
+    ccDebug("Füge Button ein", null, "DEBUG");
     const autoBtn = document.createElement("button");
     autoBtn.id = "btn-auto-cover";
     autoBtn.type = "button";
@@ -172,7 +155,7 @@
         ccToast("error", "Bitte zuerst ein Ziel (Track oder Album) auswählen.");
         return;
       }
-      debugLog("Auto-Cover Suche gestartet für:", target);
+      ccDebug("Auto-Cover Suche gestartet", { target: target }, "ACTION");
 
       autoBtn.disabled = true;
       autoBtn.innerHTML = "Suche läuft …";
@@ -180,11 +163,11 @@
         const res = await ccApi("POST", "/api/v1/admin/maintenance/cover-edit/fetch-auto", {
           artist: artistName(), target: target, scope: scopeEl.value
         });
-        debugLog("API Antwort erhalten:", res);
+        ccDebug("API Antwort erhalten", res, "SUCCESS");
         ccToast("ok", "Cover erfolgreich eingebettet", "Quelle: " + (res.source || "Unbekannt"));
         invalidatePreview();
       } catch (e) {
-        debugLog("API Fehler:", e.message);
+        ccDebug("API Fehler", { error: e.message }, "ERROR");
         ccToast("error", "Fehler bei Cover-Suche", e.message);
       } finally {
         autoBtn.disabled = false;
@@ -195,9 +178,9 @@
     const wrapper = fileInputEl.closest(".mb-3") || fileInputEl.parentElement.parentElement;
     if (wrapper && wrapper.parentElement) {
       wrapper.parentElement.insertBefore(autoBtn, wrapper);
-      debugLog("Button erfolgreich ins DOM eingefügt.");
+      ccDebug("Button erfolgreich ins DOM eingefügt", null, "SUCCESS");
     } else {
-      debugLog("FEHLER: Wrapper für Button nicht gefunden.");
+      ccDebug("Wrapper für Button nicht gefunden", null, "ERROR");
     }
 
     const scopeEl = $("cover-edit-scope");
@@ -214,14 +197,14 @@
 
   // 1. Event abfangen, wenn Artist-Daten geladen sind
   document.addEventListener("artist-overview-loaded", () => {
-    debugLog("Event 'artist-overview-loaded' empfangen.");
+    ccDebug("Event artist-overview-loaded empfangen", null, "DEBUG");
     setTimeout(setupUI, 200); // Kurz warten, bis das Modal gerendert wurde
   });
 
   // 2. Event abfangen, wenn direkt auf den Cover-Tab geklickt wird
   document.addEventListener("click", (e) => {
     if (e.target.closest('[data-md-tab="cover"]') || e.target.closest('[data-av-md-tab="cover"]')) {
-      debugLog("Klick auf Cover-Tab erkannt.");
+      ccDebug("Klick auf Cover-Tab erkannt", null, "DEBUG");
       setTimeout(setupUI, 100);
     }
   });
