@@ -32,6 +32,7 @@ from services.logger_admin import LoggerApplyRateLimiter
 from .routers import (
     admin,
     admin_duplicates,
+    admin_cover,
     admin_maintenance,
     admin_operations,
     admin_runtime,
@@ -123,6 +124,7 @@ def create_app() -> FastAPI:
     app.include_router(navidrome.router)
     app.include_router(admin.router)
     app.include_router(admin_maintenance.router)
+    app.include_router(admin_cover.router)
     app.include_router(admin_duplicates.router)
     app.include_router(admin_operations.router)
     app.include_router(admin_runtime.router)

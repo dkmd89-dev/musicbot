@@ -105,6 +105,7 @@
       <li class="nav-item"><a href="#" class="nav-link" data-md-tab="album" role="tab">Album</a></li>
       <li class="nav-item"><a href="#" class="nav-link" data-md-tab="genre" role="tab">Genre</a></li>
       <li class="nav-item"><a href="#" class="nav-link" data-md-tab="dupes" role="tab">Duplikate</a></li>
+      <li class="nav-item"><a href="#" class="nav-link" data-md-tab="cover" role="tab">Cover</a></li>
     </ul>
   </div>
   <div class="offcanvas-body p-0">
@@ -355,10 +356,41 @@
         <div id="duplicate-check-content"></div>
       </div>
     </section>
+    
+    <!-- Reiter: Cover -->
+    <section class="md-pane" data-md-pane="cover" role="tabpanel" hidden>
+      <div class="p-3">
+        <h3 class="mb-2">Cover einbetten</h3>
+        <p class="text-secondary small">JPG oder PNG auswählen und in einen Track oder alle Tracks eines Albums einbetten. Die Audio-Daten werden nicht neu kodiert.</p>
+        <label class="form-label" for="cover-edit-file">Cover-Datei</label>
+        <input id="cover-edit-file" type="file" class="form-control mb-3" accept="image/jpeg,image/png">
+        <img id="cover-edit-preview-image" alt="Cover-Vorschau" class="img-thumbnail mb-3" style="max-width:180px;max-height:180px;object-fit:contain" hidden>
+        <div class="row g-2">
+          <div class="col-4">
+            <label class="form-label" for="cover-edit-scope">Umfang</label>
+            <select id="cover-edit-scope" class="form-select">
+              <option value="track">Ein Track</option>
+              <option value="album">Ganzes Album</option>
+            </select>
+          </div>
+          <div class="col-8">
+            <label class="form-label" for="cover-edit-target">Ziel</label>
+            <select id="cover-edit-target" class="form-select"><option value="">Ziel wählen …</option></select>
+          </div>
+        </div>
+        <button id="cover-edit-preview-btn" type="button" class="btn w-100 mt-3" disabled> <svg class="icon me-1"><use href="#i-search"/></svg>Ziele prüfen</button>
+        <div id="cover-edit-preview-content" class="mt-3" aria-live="polite"></div>
+        <div class="alert alert-info mt-3 small">Vor dem Schreiben wird ein Backup außerhalb der Library angelegt. Jeder Track wird auf unveränderte Audio-Essenz geprüft.</div>
+        <button id="cover-edit-apply-btn" type="button" class="btn btn-primary w-100" disabled><svg class="icon me-1"><use href="#i-check"/></svg>Cover einbetten</button>
+        <div id="cover-edit-result-content" class="mt-3" aria-live="polite"></div>
+      </div>
+    </section>
+
 
   </div>
 {% endblock %}
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/library_artist.js"></script>
 <script src="{{ base_path }}/static/pages/library_artist_overview.js"></script>
+<script src="{{ base_path }}/static/pages/library_artist_cover.js"></script>
 {% endblock %}
