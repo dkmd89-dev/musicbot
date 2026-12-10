@@ -471,7 +471,13 @@ function renderArtistOverview(el, body) {
   if (typeof document.dispatchEvent === "function") {
     document.dispatchEvent(new CustomEvent("artist-overview-loaded", { detail: body }));
   }
-  _avShowTab(_avActiveTab);
+  const urlParams = new URLSearchParams(window.location.search);
+  const tabParam = urlParams.get('tab');
+  if (tabParam && _AV_TABS.includes(tabParam)) {
+    _avShowTab(tabParam);
+  } else {
+    _avShowTab(_avActiveTab);
+  }
   _avLoadNavidrome(body);
 }
 

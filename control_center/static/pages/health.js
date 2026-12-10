@@ -192,6 +192,7 @@ const _FINDING_TIER_COLOR = {
   CRITICAL: "red", ERROR: "orange", WARNING: "yellow", SUSPECTED: "purple", INFO: "secondary",
 };
 const _FINDING_PREVIEW_ROWS = 5;
+const _LYRICS_ISSUE_CODES = new Set(["LYRICS_MISSING", "LYRICS_EMPTY", "LYRICS_INVALID"]);
 // UI-Zustand ueber Re-Renders hinweg (Filter/Suche/Reload nach Aktion).
 const _findingsOpenCodes = new Set();
 const _findingsExpandedCodes = new Set();
@@ -361,6 +362,7 @@ function _findingRowHtml(f) {
             <button type="button" class="dropdown-item accept-btn" data-finding-id="${id}">Akzeptieren …</button>
           </div>
         </div>
+        ${_LYRICS_ISSUE_CODES.has(f.code) && f.artist ? `<button type="button" class="btn btn-sm btn-outline-primary fix-lyrics-btn" data-artist="${_escapeHtml(f.artist)}">Lyrics reparieren</button>` : ""}
       </div>${open ? _findingDetailHtml(f) : ""}
     </div>`;
 }
@@ -542,6 +544,8 @@ document.getElementById("findings-content").addEventListener("click", (event) =>
   if (acceptBtn) { acceptFinding(acceptBtn.dataset.findingId, acceptBtn); return; }
   const resolveBtn = event.target.closest(".resolve-btn");
   if (resolveBtn) { resolveFinding(resolveBtn.dataset.findingId, resolveBtn); return; }
+  const fixLyricsBtn = event.target.closest(".fix-lyrics-btn");
+  if (fixLyricsBtn) { window.location.href = apiUrl(`/library/${encodeURIComponent(fixLyricsBtn.dataset.artist)}?tab=lyrics`); return; }
 });
 // Auf-/Zuklappen merken (toggle bubbelt nicht -> Capture). Waehrend einer
 // Suche sind alle Gruppen automatisch offen: das ist kein Nutzer-Wunsch.
