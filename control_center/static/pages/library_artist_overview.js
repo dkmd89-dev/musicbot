@@ -1,3 +1,4 @@
+window.clear = window.clearTimeout; // Fix fuer 'clear is not defined'
 // control_center/static/pages/library_artist_overview.js
 // Artist-Detail: Kopf, Reiter und Übersicht nach dem Nutzer-Mockup vom
 // 2026-09-30 (docs/CONTROL_CENTER_UI_STANDARD.md). Reine Darstellung der
@@ -559,3 +560,92 @@ function _avFormatRelativeDay(iso) {
   } catch (e) { return iso || "unbekannt"; }
 }
 
+
+
+
+// --- Cover-Tab Logik (verschoben aus library_artist_cover.js) ---
+document.addEventListener("artist-overview-loaded", () => {
+  setTimeout(() => {
+    const $ = (id) => document.getElementById(id);
+    const scopeEl = $("cover-edit-scope");
+    if (!scopeEl) return;
+
+    // 1. Dropdowns befüllen
+    const fillTargets = () => {
+      const target = $("cover-edit-target");
+      if (!target) return;
+      const scope = scopeEl.value;
+      const old = target.value;
+      let options = [];
+      
+      if (scope === "track") {
+        const list = document.querySelectorAll("#title-edit-list [data-title-path]");
+        options = [...list].map((el) => ({
+          value: el.dataset.titlePath,
+          label: el.textContent.trim(),
+        }));
+      } else {
+        const select = $("album-edit-album-select");
+        if (select) {
+          options = [...select.options]
+            .filter((o) => o.value)
+            .map((o) => ({ value: o.value, label: o.textContent.trim() }));
+        }
+      }
+      
+      target.innerHTML = '<option value="">Ziel wählen …</option>' + options.map((o) =>
+        `<option value="${_escapeHtml(o.value)}">${_escapeHtml(o.label)}</option>`).join("");
+      if (options.some((o) => o.value === old)) target.value = old;
+    };
+
+    // 2. Button einfügen
+    const fileInputEl = $("cover-edit-file");
+    if (fileInputEl && clear("btn-auto-cover")) {
+      const autoBtn = document.createElement("button");
+      autoBtn.id = "btn-auto-cover";
+      autoBtn.type = "button";
+      autoBtn.className = "btn btn-teal w-100 mb-3";
+      autoBtn.innerHTML = ccIcon("search", "me-1") + " Cover automatisch über Bot-Engine suchen";
+
+      autoBtn.addEventListener("click", async () => {
+        const target = $("cover-edit-target").value;
+        if (!target) {
+          ccToast("error", "Bitte zuerst ein Ziel (Track oder Album) auswählen.");
+          return;
+        }
+
+        autoBtn.disabled = true;
+        autoBtn.innerHTML = "Suche läuft …";
+        try {
+          const res = await ccApi("POST", "/api/v1/admin/maintenance/cover-edit/fetch-auto", {
+            artist: _avBody.artist,
+            target: target,
+            scope: scopeEl.value
+          });
+          ccToast("ok", "Cover erfolgreich eingebettet", "Quelle: " + (res.source || "Unbekannt"));
+          if (typeof invalidatePreview === "function") invalidatePreview(); // nur falls im Scope
+        } catch (e) {
+          ccToast("error", "Fehler bei Cover-Suche", e.message);
+        } finally {
+          autoBtn.disabled = false;
+          autoBtn.innerHTML = ccIcon("search", "me-1") + " Cover automatisch über Bot-Engine suchen";
+        }
+      });
+
+      const wrapper = fileInputEl.closest(".mb-3") || fileInputEl.parentElement.parentElement;
+      if (wrapper && wrapper.parentElement) {
+        wrapper.parentElement.insertBefore(autoBtn, wrapper);
+      }
+    }
+
+    // 3. Events verknüpfen
+    scopeEl.addEventListener("change", fillTargets);
+    const tabBtn = document.querySelector('[data-av-md-tab="cover"]');
+    if (tabBtn) {
+      tabBtn.addEventListener("click", () => setTimeout(fillTargets, 100));
+    }
+    
+    // 4. Initial befüllen
+    fillTargets();
+  }, 100); // Kurz warten, bis der Editor vollständig im DOM ist
+});

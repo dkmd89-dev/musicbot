@@ -5,7 +5,7 @@
 {# Artist-Detail nach Nutzer-Mockup 2026-09-30 (docs/CONTROL_CENTER_UI_STANDARD.md):
    Kopf mit Health-Ring, Reiter, Übersicht. Kopf und Reiter sind statisch und
    bleiben bis zum erfolgreichen Laden verborgen; die Bereiche darunter rendert
-   static/pages/library_artist_overview.js in #artist-content. Element-IDs sind
+   static/pages/library_artist_overview.js?v=2 in #artist-content. Element-IDs sind
    Vertrag mit den Seiten-Skripten und den Tests. #}
 <div class="row row-cards mb-3" id="artist-hero" hidden>
   <div class="col-lg-6 col-xl-7">
@@ -392,7 +392,7 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/library_artist.js"></script>
-<script src="{{ base_path }}/static/pages/library_artist_overview.js"></script>
+<script src="{{ base_path }}/static/pages/library_artist_overview.js?v=2"></script>
 <script src="{{ base_path }}/static/pages/library_artist_lyrics.js"></script>
-<script src="{{ base_path }}/static/pages/library_artist_cover.js"></script>
+<script src="{{ base_path }}/static/pages/library_artist_cover.js?v=2"></script>
 {% endblock %}
