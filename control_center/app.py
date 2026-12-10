@@ -36,6 +36,7 @@ from .routers import (
     admin_maintenance,
     admin_operations,
     admin_runtime,
+    library_artist_lyrics,
     auth,
     downloads,
     findings,
@@ -125,6 +126,7 @@ def create_app() -> FastAPI:
     app.include_router(admin.router)
     app.include_router(admin_maintenance.router)
     app.include_router(admin_cover.router)
+    app.include_router(library_artist_lyrics.router)
     app.include_router(admin_duplicates.router)
     app.include_router(admin_operations.router)
     app.include_router(admin_runtime.router)

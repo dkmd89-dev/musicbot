@@ -11,7 +11,7 @@
 
 const _AV_TRACK_PAGE_SIZE = { overview: 5, tracks: 25 };
 const _AV_OVERVIEW_ALBUMS = 5;
-const _AV_TABS = ["overview", "albums", "tracks", "genre", "dupes"];
+const _AV_TABS = ["overview", "albums", "tracks", "lyrics", "genre", "dupes"];
 
 let _avBody = null;
 let _avActiveTab = "overview";
@@ -468,6 +468,9 @@ function renderArtistOverview(el, body) {
     <section data-av-pane="dupes" hidden>${_avDupesPaneHtml()}</section>`;
   _avRenderTable("overview");
   _avRenderTable("tracks");
+  if (typeof document.dispatchEvent === "function") {
+    document.dispatchEvent(new CustomEvent("artist-overview-loaded", { detail: body }));
+  }
   _avShowTab(_avActiveTab);
   _avLoadNavidrome(body);
 }

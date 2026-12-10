@@ -18,7 +18,7 @@
           <li class="breadcrumb-item active text-truncate" aria-current="page" id="breadcrumb-artist">…</li>
         </ol>
         <a href="{{ base_path }}/library" class="btn btn-sm">
-          <svg class="icon me-1"><use href="#i-arrow-left"/></svg>Zurück
+          <svg class="icon me-1"><use href="#i-arrow-left"/></svg>Zurück zu Artists
         </a>
       </div>
       <div class="d-flex align-items-center gap-3">
@@ -44,6 +44,7 @@
   <li class="nav-item"><a href="#" class="nav-link active" data-av-tab="overview" role="tab" aria-selected="true"><svg class="icon me-1"><use href="#i-home"/></svg>Übersicht</a></li>
   <li class="nav-item"><a href="#" class="nav-link" data-av-tab="albums" role="tab" aria-selected="false"><svg class="icon me-1"><use href="#i-disc"/></svg>Alben</a></li>
   <li class="nav-item"><a href="#" class="nav-link" data-av-tab="tracks" role="tab" aria-selected="false"><svg class="icon me-1"><use href="#i-music"/></svg>Tracks</a></li>
+  <li class="nav-item"><a href="#" class="nav-link" data-av-tab="lyrics" role="tab" aria-selected="false"><svg class="icon me-1"><use href="#i-music"/></svg>Lyrics</a></li>
   <li class="nav-item"><a href="#" class="nav-link" data-av-tab="genre" role="tab" aria-selected="false"><svg class="icon me-1"><use href="#i-tag"/></svg>Genre</a></li>
   <li class="nav-item"><a href="#" class="nav-link" data-av-tab="dupes" role="tab" aria-selected="false"><svg class="icon me-1"><use href="#i-copy"/></svg>Duplikate</a></li>
 </ul>
@@ -392,5 +393,6 @@
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/library_artist.js"></script>
 <script src="{{ base_path }}/static/pages/library_artist_overview.js"></script>
+<script src="{{ base_path }}/static/pages/library_artist_lyrics.js"></script>
 <script src="{{ base_path }}/static/pages/library_artist_cover.js"></script>
 {% endblock %}
