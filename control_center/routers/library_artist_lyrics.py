@@ -6,9 +6,16 @@ Die Suche und das Schreiben werden ausschliesslich an den bestehenden
 Library-Repair-Executor delegiert. GeniusClient, LyricsProcessor,
 LyricsCache, Sicherheitspruefungen, Backups, Audio-Verifikation und Journal
 bleiben damit dieselbe Implementierung wie im CLI-Flow.
+
+Lade-Optimierung (Option 3): Statt fuer jede Lyrics-Anfrage einen
+vollstaendigen Library-Scan auszufuehren (Minuten hinter Reverse-Proxys
+= Timeout), wird der zuletzt erzeugte Health-Report aus
+<config.DATA_DIR>/library_health_report.json geladen. Existiert kein
+Report, wird einmalig ein Scan ausgefuehrt (Fallback).
 """
 from __future__ import annotations
 
+import json
 import tempfile
 import threading
 from pathlib import Path
@@ -39,6 +46,29 @@ router = APIRouter(
 )
 _logger = get_module_logger("control_center.library_artist_lyrics")
 _run_lock = threading.Lock()
+
+
+def _load_cached_report() -> dict | None:
+    """Laedt den zuletzt erzeugten Health-Report aus dem Cache.
+
+    Pfad identisch zu scripts/library_health_check.py:
+        <config.DATA_DIR>/library_health_report.json
+
+    Gibt None zurueck, wenn die Datei fehlt oder unlesbar ist — der
+    Aufrufer faellt dann auf einen vollstaendigen Scan zurueck.
+    """
+    config = Config()
+    report_path = Path(config.DATA_DIR) / "library_health_report.json"
+    if not report_path.is_file():
+        return None
+    try:
+        return json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        _logger.warning(
+            "Health-Report nicht lesbar (%s), Fallback auf vollstaendigen Scan.",
+            exc,
+        )
+        return None
 
 
 def _artist_candidates(report: dict, artist: str):
@@ -80,7 +110,14 @@ def _run_artist_lyrics(artist: str, *, execute: bool, user_id: int | None = None
         )
 
     try:
-        report = run_library_scan(logger=_logger)
+        # Option 3: gecachten Health-Report laden statt jedes Mal Full-Scan.
+        report = _load_cached_report()
+        if report is None:
+            _logger.info(
+                "Kein Health-Report-Cache, fuehre vollstaendigen Library-Scan aus (Fallback)."
+            )
+            report = run_library_scan(logger=_logger)
+
         library_root, candidates = _artist_candidates(report, artist)
         if not candidates:
             return {
