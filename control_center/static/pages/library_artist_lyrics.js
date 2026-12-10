@@ -24,6 +24,13 @@
       showOnly("login-view");
       throw new Error("Sitzung abgelaufen. Bitte erneut anmelden.");
     }
+    if (response.status === 409) {
+      const error = new Error(
+        "Eine andere Lyrics-Suche oder Reparatur läuft bereits. Bitte warten und danach erneut versuchen."
+      );
+      error.status = 409;
+      throw error;
+    }
     if (!response.ok) {
       throw new Error(body.error?.message || body.detail || `HTTP ${response.status}`);
     }
@@ -98,13 +105,16 @@
     const status = section.querySelector("#artist-lyrics-status");
     const results = section.querySelector("#artist-lyrics-results");
     let previewReady = false;
+    let requestInFlight = false;
 
     const setBusy = (busy) => {
-      searchButton.disabled = busy;
-      saveButton.disabled = busy || !previewReady;
+      searchButton.disabled = busy || requestInFlight;
+      saveButton.disabled = busy || requestInFlight || !previewReady;
     };
 
     searchButton.addEventListener("click", async () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
       previewReady = false;
       setBusy(true);
       status.innerHTML = '<div class="text-secondary">Library wird geprüft und Genius-Suche läuft …</div>';
@@ -118,14 +128,16 @@
         </div>`;
         results.innerHTML = outcomeRows(result, "preview");
       } catch (error) {
-        status.innerHTML = `<div class="alert alert-danger mb-0">${esc(error.message)}</div>`;
+        const alertType = error.status === 409 ? "warning" : "danger";
+        status.innerHTML = `<div class="alert alert-${alertType} mb-0">${esc(error.message)}</div>`;
       } finally {
+        requestInFlight = false;
         setBusy(false);
       }
     });
 
     saveButton.addEventListener("click", async () => {
-      if (!previewReady) return;
+      if (!previewReady || requestInFlight) return;
       const confirmed = window.confirm(
         `Gefundene Lyrics für ${artistName()} jetzt in die betroffenen Mediendateien einbetten?\n\n` +
         "Die Suche wird wiederholt. Vor jedem Schreibvorgang wird die Datei erneut geprüft; " +
@@ -133,6 +145,7 @@
       );
       if (!confirmed) return;
 
+      requestInFlight = true;
       previewReady = false;
       setBusy(true);
       status.innerHTML = '<div class="text-secondary">Lyrics werden erneut gesucht und sicher eingebettet …</div>';
@@ -144,8 +157,10 @@
         </div>`;
         results.innerHTML = outcomeRows(result, "execute");
       } catch (error) {
-        status.innerHTML = `<div class="alert alert-danger mb-0">${esc(error.message)}</div>`;
+        const alertType = error.status === 409 ? "warning" : "danger";
+        status.innerHTML = `<div class="alert alert-${alertType} mb-0">${esc(error.message)}</div>`;
       } finally {
+        requestInFlight = false;
         setBusy(false);
       }
     });

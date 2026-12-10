@@ -1054,7 +1054,13 @@ async def test_artist_detail_has_track_detail_context(client):
     html = (await client.get("/library/Bausa")).text
 
     # CC-UI L3a (bewusst angepasst): Tabler-Offcanvas statt eigenem Overlay
-    assert '<div class="offcanvas offcanvas-end" tabindex="-1" id="track-drawer"' in html
+    # Track-Drawer-Marker: Sammelcommit 9e646f7 hat die zusätzliche
+    # CSS-Klasse `cc-md-editor-offcanvas` hinzugefügt (Styling für den
+    # Metadata-Editor im selben Offcanvas). Test prüft jetzt auf den
+    # stabilen Anker `id="track-drawer"` + Offcanvas-Klasse, statt auf
+    # die vollständige Klassenkombination in exakter Reihenfolge.
+    assert 'id="track-drawer"' in html
+    assert 'class="offcanvas offcanvas-end' in html
     assert 'id="track-drawer-overlay"' not in html
     assert 'id="track-drawer-title"' in html
     assert 'id="track-drawer-info"' in html

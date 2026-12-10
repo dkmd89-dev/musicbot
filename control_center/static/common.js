@@ -206,11 +206,14 @@ function _retryButtonHtml(retryFn) {
   window._ccRetryHandlers[key] = retryFn;
   return `<div class="retry-row"><button class="small" type="button" onclick="window._ccRetryHandlers['${key}']()">Erneut versuchen</button></div>`;
 }
-async function _loadInto(elementId, url, renderFn, retryFn) {
+async function _loadInto(elementId, url, renderFn, retryFn, requestOptions = {}) {
   const el = document.getElementById(elementId);
   if (!el) return;
   try {
-    const res = await fetch(apiUrl(url), { credentials: "same-origin" });
+    const res = await fetch(apiUrl(url), {
+      credentials: "same-origin",
+      ...requestOptions,
+    });
     if (res.status === 401) { showOnly("login-view"); return; }
     if (res.status === 403) {
       el.innerHTML = '<span class="denied">Keine Berechtigung (Rolle reicht nicht).</span>';
