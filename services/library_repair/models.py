@@ -23,18 +23,19 @@ PLAN_SCHEMA_VERSION = "1.0"
 class RepairLevel(str, Enum):
     """Sicherheitsstufe einer Reparatur (Prompt Abschnitt 6-11)."""
 
-    SAFE_AUTOMATIC = "SAFE_AUTOMATIC"          # L1: deterministisch aus vorhandenen Daten
+    SAFE_AUTOMATIC = "SAFE_AUTOMATIC"  # L1: deterministisch aus vorhandenen Daten
     # Die frühere Stufe L2 "METADATA_REPROCESSING" (volle Pipeline erneut auf
     # Bestandsdateien) wurde in CC-LIB-FINAL entfernt: manuelle Metadaten-
     # Änderungen (Artist/Titel/Album/Genre) dürfen nie durch eine spätere
     # automatische Neuableitung überschrieben werden. Entsprechende Findings
     # sind MANUAL_REVIEW und werden über die kontextbezogene Edit-UI behoben.
-    EXTERNAL_METADATA = "EXTERNAL_METADATA"    # L3: MusicBrainz-IDs/ISRC nachtragen
-    COVER = "COVER"                            # CoverProcessor
-    LOUDNESS = "LOUDNESS"                      # normalize_test_library_loudness.py
-    DUPLICATE = "DUPLICATE"                    # resolve_duplicates.py
-    MANUAL_REVIEW = "MANUAL_REVIEW"            # kein sicherer automatischer Pfad
-    NOT_REPAIRABLE = "NOT_REPAIRABLE"          # reine Beobachtung / nichts zu tun
+    EXTERNAL_METADATA = "EXTERNAL_METADATA"  # L3: MusicBrainz-IDs/ISRC nachtragen
+    COVER = "COVER"  # CoverProcessor
+    LOUDNESS = "LOUDNESS"  # normalize_test_library_loudness.py
+    LYRICS = "LYRICS"  # Genius-Lyrics verlustfrei einbetten
+    DUPLICATE = "DUPLICATE"  # resolve_duplicates.py
+    MANUAL_REVIEW = "MANUAL_REVIEW"  # kein sicherer automatischer Pfad
+    NOT_REPAIRABLE = "NOT_REPAIRABLE"  # reine Beobachtung / nichts zu tun
 
 
 class RepairAction(str, Enum):
@@ -48,6 +49,7 @@ class RepairAction(str, Enum):
     EXTERNAL_ID_LOOKUP = "EXTERNAL_ID_LOOKUP"
     COVER_FETCH = "COVER_FETCH"
     LOUDNESS_NORMALIZE = "LOUDNESS_NORMALIZE"
+    LYRICS_FETCH = "LYRICS_FETCH"
     DUPLICATE_RESOLVE = "DUPLICATE_RESOLVE"
     MANUAL_REVIEW = "MANUAL_REVIEW"
     NONE = "NONE"
@@ -60,11 +62,11 @@ class RepairSpec:
     issue_code: str
     action: RepairAction
     level: RepairLevel
-    reuses_component: str            # welche bestehende Komponente ausfuehrt
-    requires_approval: bool          # muss der Nutzer zustimmen?
-    requires_external: bool          # braucht es einen externen Dienst?
-    is_destructive: bool             # kann Daten/Struktur verlieren?
-    expected_change: str             # was wuerde sich aendern
+    reuses_component: str  # welche bestehende Komponente ausfuehrt
+    requires_approval: bool  # muss der Nutzer zustimmen?
+    requires_external: bool  # braucht es einen externen Dienst?
+    is_destructive: bool  # kann Daten/Struktur verlieren?
+    expected_change: str  # was wuerde sich aendern
 
 
 @dataclass
@@ -89,8 +91,13 @@ class RepairCandidate:
     issue_message: str = ""
 
     def sort_key(self) -> tuple:
-        return (self.level.value, self.issue_code, self.path or "",
-                self.artist or "", self.album or "")
+        return (
+            self.level.value,
+            self.issue_code,
+            self.path or "",
+            self.artist or "",
+            self.album or "",
+        )
 
     def to_dict(self) -> dict:
         return {
@@ -150,6 +157,7 @@ class RepairPlan:
             "actionable_total": len(self.actionable()),
             "manual_review_total": len(self.manual_review()),
             "unmapped_issue_codes": sorted(self.unmapped_issue_codes),
-            "candidates": [c.to_dict() for c in
-                           sorted(self.candidates, key=lambda c: c.sort_key())],
+            "candidates": [
+                c.to_dict() for c in sorted(self.candidates, key=lambda c: c.sort_key())
+            ],
         }

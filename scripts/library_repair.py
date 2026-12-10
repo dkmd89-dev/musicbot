@@ -156,7 +156,9 @@ def _collect_maintenance_targets(args, library_root: Path) -> list:
             for f in files
         ]
     if args.all:
-        return sorted(str(f.relative_to(library_root)) for f in library_root.rglob("*.m4a"))
+        return sorted(
+            str(f.relative_to(library_root)) for f in library_root.rglob("*.m4a")
+        )
     if args.artist:
         return artist_targets(args.artist, library_root=library_root)
     raise SystemExit("❌ --artist, --path oder --all angeben")
@@ -171,7 +173,10 @@ def _update_manual_genre_mapping(
     Telegram-Handler dieselbe Schreiblogik nutzen kann, statt sie hier
     zu duplizieren). Verhalten/Ausgabe unveraendert gegenueber der
     vorherigen, hier direkt implementierten Fassung."""
-    from services.library_repair.genre import GenreDomainError, save_manual_genre_mapping
+    from services.library_repair.genre import (
+        GenreDomainError,
+        save_manual_genre_mapping,
+    )
 
     try:
         result = save_manual_genre_mapping(artist, genre, mapping_dir, dry_run=dry_run)
@@ -180,7 +185,9 @@ def _update_manual_genre_mapping(
         return
 
     if result.unchanged:
-        print(f"ℹ️  {result.artist_key} bereits in artist_genre.yaml mit identischem Eintrag")
+        print(
+            f"ℹ️  {result.artist_key} bereits in artist_genre.yaml mit identischem Eintrag"
+        )
         return
     if result.dry_run:
         print(
@@ -243,14 +250,22 @@ def _run_maintenance_action(args) -> int:
             )
             return 2
         outcomes = apply_artist_casing(
-            targets, library_root, journal, casing_map=casing_map, dry_run=dry_run,
+            targets,
+            library_root,
+            journal,
+            casing_map=casing_map,
+            dry_run=dry_run,
         )
     elif args.maintenance_action == "legacy-genre-cleanup":
-        outcomes = apply_legacy_genre_cleanup(targets, library_root, journal, dry_run=dry_run)
+        outcomes = apply_legacy_genre_cleanup(
+            targets, library_root, journal, dry_run=dry_run
+        )
     elif args.maintenance_action == "set-genre":
         try:
             target_genre = resolve_target_genre(
-                args.artist or "", genre=args.genre, from_mapping=args.from_mapping,
+                args.artist or "",
+                genre=args.genre,
+                from_mapping=args.from_mapping,
                 mapping_dir=mapping_dir,
             )
         except MaintenanceServiceError as e:
@@ -258,11 +273,18 @@ def _run_maintenance_action(args) -> int:
             return 2
         print(f"   Genre:   {target_genre!r}")
         outcomes = apply_set_genre(
-            targets, library_root, journal, target_genre=target_genre,
-            only_if_missing=args.only_if_missing, dry_run=dry_run,
+            targets,
+            library_root,
+            journal,
+            target_genre=target_genre,
+            only_if_missing=args.only_if_missing,
+            dry_run=dry_run,
         )
     else:  # pragma: no cover - von argparse choices bereits ausgeschlossen
-        print(f"❌ Unbekannte --maintenance-action: {args.maintenance_action}", file=sys.stderr)
+        print(
+            f"❌ Unbekannte --maintenance-action: {args.maintenance_action}",
+            file=sys.stderr,
+        )
         return 2
 
     print("─" * 70)
@@ -290,12 +312,18 @@ def _run_maintenance_action(args) -> int:
 
     if args.update_manual_mapping:
         if args.maintenance_action != "set-genre":
-            print("⚠️  --update-manual-mapping nur mit --maintenance-action set-genre wirksam.")
+            print(
+                "⚠️  --update-manual-mapping nur mit --maintenance-action set-genre wirksam."
+            )
         elif not (args.artist and args.genre):
-            print("⚠️  --update-manual-mapping erfordert --artist UND --genre (kein --from-mapping).")
+            print(
+                "⚠️  --update-manual-mapping erfordert --artist UND --genre (kein --from-mapping)."
+            )
         else:
             print()
-            _update_manual_genre_mapping(args.artist, target_genre, mapping_dir, dry_run=dry_run)
+            _update_manual_genre_mapping(
+                args.artist, target_genre, mapping_dir, dry_run=dry_run
+            )
 
     return 1 if any(o.status == "FAILED" for o in outcomes) else 0
 
@@ -320,6 +348,24 @@ def _load_or_scan_report(args, config, logger) -> dict:
         logger=logger,
         verbose=args.verbose,
     )
+
+
+def _print_candidates(plan) -> None:
+    """Listet die konkreten Reparatur-Kandidaten direkt im Terminal auf —
+    Pfad, Issue-Code, Level, Severity und geplante Aktion. Damit ist kein
+    --json-Umweg nötig, um zu sehen, WELCHE Dateien betroffen sind."""
+    if not plan.candidates:
+        return
+    print("\n" + "─" * 70)
+    print(f"Kandidaten ({len(plan.candidates)}):")
+    print("─" * 70)
+    for i, c in enumerate(plan.candidates, 1):
+        path = getattr(c, "file", None) or getattr(c, "path", "?")
+        level = getattr(c, "level", "?")
+        severity = getattr(c, "severity", "?")
+        action = getattr(c, "action", "?")
+        print(f"  {i:>2}. [{c.issue_code}] {path}")
+        print(f"       level={level}  severity={severity}  →  {action}")
 
 
 def main(argv=None) -> int:
@@ -408,29 +454,38 @@ def main(argv=None) -> int:
         "Erfordert --artist, --path oder --all.",
     )
     parser.add_argument(
-        "--path", default=None,
+        "--path",
+        default=None,
         help="Maintenance-Action: einzelne Datei oder Verzeichnis (CLI-only).",
     )
     parser.add_argument(
-        "--all", action="store_true",
+        "--all",
+        action="store_true",
         help="Maintenance-Action: ganze Library (CLI-only, Vorsicht!).",
     )
     parser.add_argument(
-        "--genre", default=None,
+        "--genre",
+        default=None,
         help='Maintenance-Action set-genre: manueller Genre-Wert, z. B. "Hip Hop; Rap".',
     )
     parser.add_argument(
-        "--from-mapping", dest="from_mapping", action="store_true",
+        "--from-mapping",
+        dest="from_mapping",
+        action="store_true",
         help="Maintenance-Action set-genre: Genre aus mapping/artist_genre.yaml "
         "lesen (erfordert --artist).",
     )
     parser.add_argument(
-        "--only-if-missing", dest="only_if_missing", action="store_true",
+        "--only-if-missing",
+        dest="only_if_missing",
+        action="store_true",
         help="Maintenance-Action set-genre: nur schreiben, wenn noch kein "
         "Genre-Tag existiert (CLI-only).",
     )
     parser.add_argument(
-        "--update-manual-mapping", dest="update_manual_mapping", action="store_true",
+        "--update-manual-mapping",
+        dest="update_manual_mapping",
+        action="store_true",
         help="Maintenance-Action set-genre: Artist zusaetzlich in "
         "mapping/artist_genre.yaml eintragen (nur mit --artist und --genre, "
         "CLI-only, kein Telegram-Trigger, ARCH-031 A.4).",
@@ -468,6 +523,7 @@ def main(argv=None) -> int:
         )
 
     print(render_plan_text(plan))
+    _print_candidates(plan)
 
     if args.json_path:
         out = Path(args.json_path)
@@ -488,12 +544,18 @@ def main(argv=None) -> int:
         L1_RENAME_CODES,
         L1_TAG_CODES,
         LOUDNESS_ISSUE_CODES,
+        # Lyrics werden ueber den separaten, verlustfreien Genius-Executor
+        # verarbeitet; bestehende Tags ausser ©lyr bleiben unberuehrt.
         apply_album_cover_unify,
         apply_cover_repairs,
         apply_external_metadata,
         apply_level1,
         apply_level1_rename,
         apply_replaygain,
+    )
+    from services.library_repair.lyrics_repairs import (
+        LYRICS_ISSUE_CODES,
+        apply_lyrics_repairs,
     )
     from services.library_repair.journal import RepairJournal
 
@@ -535,6 +597,13 @@ def main(argv=None) -> int:
         else []
     )
 
+    lyrics_requested = _lvl == "LYRICS" or args.issue_code in LYRICS_ISSUE_CODES
+    lyrics_cands = (
+        [c for c in plan.candidates if c.issue_code in LYRICS_ISSUE_CODES]
+        if lyrics_requested
+        else []
+    )
+
     if not (
         l1_tags
         or l1_rename
@@ -542,6 +611,7 @@ def main(argv=None) -> int:
         or album_cover_cands
         or mb_cands
         or loudness_cands
+        or lyrics_cands
     ):
         print("\nKeine ausfuehrbaren Reparaturen im (gefilterten) Plan.")
         return 0
@@ -551,7 +621,8 @@ def main(argv=None) -> int:
         f"\n{'=' * 70}\nREPAIR {mode} — {len(l1_tags)} Tag-Fixes + "
         f"{len(l1_rename)} Renames + {len(cover_cands)} Cover + "
         f"{len(album_cover_cands)} Album-Cover + {len(mb_cands)} MB-IDs + "
-        f"{len(loudness_cands)} Loudness\n{'=' * 70}"
+        f"{len(loudness_cands)} Loudness + {len(lyrics_cands)} Lyrics\n"
+        f"{'=' * 70}"
     )
     if loudness_cands and not execute_dry:
         print(
@@ -576,6 +647,15 @@ def main(argv=None) -> int:
             _build_cover_fetcher(config, logger),
             dry_run=execute_dry,
             backup_dir=backup_dir,
+        )
+    if lyrics_cands:
+        outcomes += apply_lyrics_repairs(
+            lyrics_cands,
+            library_root,
+            journal,
+            dry_run=execute_dry,
+            backup_dir=backup_dir,
+            logger=logger,
         )
     if album_cover_cands:
         outcomes += apply_album_cover_unify(
@@ -643,9 +723,7 @@ def main(argv=None) -> int:
     if wrote_to_disk > 0 and not args.no_navidrome_scan:
         _trigger_navidrome_scan(logger)
 
-    touched = {
-        o.issue_code for o in outcomes if o.status in ("SUCCESS", "UNRESOLVED")
-    }
+    touched = {o.issue_code for o in outcomes if o.status in ("SUCCESS", "UNRESOLVED")}
     _wrote = ("SUCCESS", "UNRESOLVED")
     if mb_cands and any(
         o.status in _wrote for o in outcomes if o.issue_code in EXTERNAL_MB_CODES
@@ -655,6 +733,10 @@ def main(argv=None) -> int:
         o.status in _wrote for o in outcomes if o.action == "LOUDNESS_NORMALIZE"
     ):
         touched |= set(LOUDNESS_ISSUE_CODES)
+    if lyrics_cands and any(
+        o.status in _wrote for o in outcomes if o.action == "LYRICS_FETCH"
+    ):
+        touched |= set(LYRICS_ISSUE_CODES)
     return _verification_scan(
         report,
         library_root,
@@ -687,7 +769,9 @@ def _trigger_navidrome_scan(logger) -> None:
                 f"fehlgeschlagen (Return Code {result.returncode}) - "
                 f"Repair-Ergebnis davon unberuehrt."
             )
-    except Exception as e:  # noqa: BLE001 - Scan-Fehler duerfen den Repair-Exit-Code nicht aendern
+    except (
+        Exception
+    ) as e:  # noqa: BLE001 - Scan-Fehler duerfen den Repair-Exit-Code nicht aendern
         logger.warning(f"Automatischer Navidrome-Scan nach Repair fehlgeschlagen: {e}")
         print(
             f"\n⚠️  Automatischer Navidrome-Scan fehlgeschlagen ({e}) - "

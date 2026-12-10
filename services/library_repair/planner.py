@@ -38,12 +38,26 @@ _A = RepairAction
 _L = RepairLevel
 
 
-def _spec(code, action, level, component, *, approval=True, external=False,
-          destructive=False, change="") -> RepairSpec:
+def _spec(
+    code,
+    action,
+    level,
+    component,
+    *,
+    approval=True,
+    external=False,
+    destructive=False,
+    change="",
+) -> RepairSpec:
     return RepairSpec(
-        issue_code=code, action=action, level=level, reuses_component=component,
-        requires_approval=approval, requires_external=external,
-        is_destructive=destructive, expected_change=change,
+        issue_code=code,
+        action=action,
+        level=level,
+        reuses_component=component,
+        requires_approval=approval,
+        requires_external=external,
+        is_destructive=destructive,
+        expected_change=change,
     )
 
 
@@ -72,20 +86,51 @@ def _spec(code, action, level, component, *, approval=True, external=False,
 
 _SPECS: tuple[RepairSpec, ...] = (
     # ── Metadata ────────────────────────────────────────────────────────
-    _spec("META_NOT_ANALYZABLE", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW,
-          "-", approval=True, change="Tag-Container defekt — manuell pruefen / neu laden"),
-    _spec("META_ARTIST_MISSING", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="Artist-Tag fehlt — im Control Center ueber 'Artist bearbeiten' setzen"),
-    _spec("META_TITLE_MISSING", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="Titel-Tag fehlt — im Control Center ueber 'Titel bearbeiten' setzen"),
-    _spec("META_TITLE_NOT_CLEAN", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="Titel enthaelt Anfuehrungszeichen/prod.-Credit/Marketing-Suffix — "
-                 "im Control Center ueber 'Titel bearbeiten' bereinigen"),
-    _spec("META_ALBUM_MISSING", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="Album-Tag fehlt — im Control Center ueber 'Album bearbeiten' setzen"),
-    _spec("META_ALBUM_ARTIST_MISSING", _A.MULTI_ARTIST_SPLIT, _L.SAFE_AUTOMATIC,
-          "TagWriter", approval=False,
-          change="Album-Artist = Haupt-Artist des Tracks (deterministisch)"),
+    _spec(
+        "META_NOT_ANALYZABLE",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        approval=True,
+        change="Tag-Container defekt — manuell pruefen / neu laden",
+    ),
+    _spec(
+        "META_ARTIST_MISSING",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="Artist-Tag fehlt — im Control Center ueber 'Artist bearbeiten' setzen",
+    ),
+    _spec(
+        "META_TITLE_MISSING",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="Titel-Tag fehlt — im Control Center ueber 'Titel bearbeiten' setzen",
+    ),
+    _spec(
+        "META_TITLE_NOT_CLEAN",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="Titel enthaelt Anfuehrungszeichen/prod.-Credit/Marketing-Suffix — "
+        "im Control Center ueber 'Titel bearbeiten' bereinigen",
+    ),
+    _spec(
+        "META_ALBUM_MISSING",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="Album-Tag fehlt — im Control Center ueber 'Album bearbeiten' setzen",
+    ),
+    _spec(
+        "META_ALBUM_ARTIST_MISSING",
+        _A.MULTI_ARTIST_SPLIT,
+        _L.SAFE_AUTOMATIC,
+        "TagWriter",
+        approval=False,
+        change="Album-Artist = Haupt-Artist des Tracks (deterministisch)",
+    ),
     # Production-Audit 2026-09-08: hier stand vorher EXTERNAL_METADATA /
     # "MusicBrainzClient" — es existiert aber in keinem Modul ein
     # Jahr-Fetch (die Pipeline uebernahm "year" nachweislich nur als
@@ -94,38 +139,95 @@ _SPECS: tuple[RepairSpec, ...] = (
     # kuendigte damit eine Reparatur an, die kein Executor je ausfuehren
     # konnte (0 reale Kandidaten seit Einfuehrung). MANUAL_REVIEW ist
     # ausserdem konsistent zum direkten Nachbarn META_YEAR_INVALID.
-    _spec("META_YEAR_MISSING", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="Jahr fehlt — keine Fetch-Implementierung vorhanden, manuell nachtragen"),
-    _spec("META_YEAR_INVALID", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="Jahr-Tag ist unplausibel — manuell korrigieren"),
+    _spec(
+        "META_YEAR_MISSING",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="Jahr fehlt — keine Fetch-Implementierung vorhanden, manuell nachtragen",
+    ),
+    _spec(
+        "META_YEAR_INVALID",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="Jahr-Tag ist unplausibel — manuell korrigieren",
+    ),
     # Production-Audit 2026-09-08: von EXTERNAL_METADATA verschoben (kein
     # Executor dafuer, external_metadata.py deckt nur MusicBrainz-ID-/ISRC-
     # Codes ab). CC-LIB-FINAL: jetzt MANUAL_REVIEW (siehe Registry-Kommentar).
-    _spec("META_GENRE_MISSING", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="Genre fehlt — im Control Center ueber Genre-Mapping / "
-                 "'Genre setzen' des Artists nachtragen"),
-    _spec("META_TRACK_NUMBER_MISSING", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="Tracknummer nicht sicher ableitbar — manuell / aus Album-Kontext"),
-    _spec("META_MB_RECORDING_MISSING", _A.EXTERNAL_ID_LOOKUP, _L.EXTERNAL_METADATA,
-          "MusicBrainzClient", external=True,
-          change="MB Recording ID per eindeutigem Match nachtragen"),
-    _spec("META_MB_RELEASE_MISSING", _A.EXTERNAL_ID_LOOKUP, _L.EXTERNAL_METADATA,
-          "MusicBrainzClient", external=True,
-          change="MB Release ID per eindeutigem Match nachtragen"),
-    _spec("META_ISRC_MISSING", _A.EXTERNAL_ID_LOOKUP, _L.EXTERNAL_METADATA,
-          "MusicBrainzClient", external=True,
-          change="ISRC per eindeutigem Match nachtragen"),
-
+    _spec(
+        "META_GENRE_MISSING",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="Genre fehlt — im Control Center ueber Genre-Mapping / "
+        "'Genre setzen' des Artists nachtragen",
+    ),
+    _spec(
+        "META_TRACK_NUMBER_MISSING",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="Tracknummer nicht sicher ableitbar — manuell / aus Album-Kontext",
+    ),
+    _spec(
+        "META_MB_RECORDING_MISSING",
+        _A.EXTERNAL_ID_LOOKUP,
+        _L.EXTERNAL_METADATA,
+        "MusicBrainzClient",
+        external=True,
+        change="MB Recording ID per eindeutigem Match nachtragen",
+    ),
+    _spec(
+        "META_MB_RELEASE_MISSING",
+        _A.EXTERNAL_ID_LOOKUP,
+        _L.EXTERNAL_METADATA,
+        "MusicBrainzClient",
+        external=True,
+        change="MB Release ID per eindeutigem Match nachtragen",
+    ),
+    _spec(
+        "META_ISRC_MISSING",
+        _A.EXTERNAL_ID_LOOKUP,
+        _L.EXTERNAL_METADATA,
+        "MusicBrainzClient",
+        external=True,
+        change="ISRC per eindeutigem Match nachtragen",
+    ),
     # ── Artwork ─────────────────────────────────────────────────────────
-    _spec("ARTWORK_MISSING", _A.COVER_FETCH, _L.COVER, "CoverProcessor", external=True,
-          change="Cover suchen; nur einbetten, wenn eindeutig passend"),
-    _spec("ARTWORK_INVALID", _A.COVER_FETCH, _L.COVER, "CoverProcessor", external=True,
-          change="Cover neu suchen und ersetzen (nur bei besserem Treffer)"),
-    _spec("ARTWORK_LOW_RESOLUTION", _A.COVER_FETCH, _L.COVER, "CoverProcessor", external=True,
-          change="hoeher aufloesendes Cover suchen; nur ersetzen wenn deutlich besser"),
-    _spec("ARTWORK_NON_SQUARE", _A.COVER_FETCH, _L.COVER, "CoverProcessor", external=True,
-          change="quadratisches Cover suchen; nur ersetzen wenn eindeutig passend"),
-
+    _spec(
+        "ARTWORK_MISSING",
+        _A.COVER_FETCH,
+        _L.COVER,
+        "CoverProcessor",
+        external=True,
+        change="Cover suchen; nur einbetten, wenn eindeutig passend",
+    ),
+    _spec(
+        "ARTWORK_INVALID",
+        _A.COVER_FETCH,
+        _L.COVER,
+        "CoverProcessor",
+        external=True,
+        change="Cover neu suchen und ersetzen (nur bei besserem Treffer)",
+    ),
+    _spec(
+        "ARTWORK_LOW_RESOLUTION",
+        _A.COVER_FETCH,
+        _L.COVER,
+        "CoverProcessor",
+        external=True,
+        change="hoeher aufloesendes Cover suchen; nur ersetzen wenn deutlich besser",
+    ),
+    _spec(
+        "ARTWORK_NON_SQUARE",
+        _A.COVER_FETCH,
+        _L.COVER,
+        "CoverProcessor",
+        external=True,
+        change="quadratisches Cover suchen; nur ersetzen wenn eindeutig passend",
+    ),
     # ── Lyrics ──────────────────────────────────────────────────────────
     # CC-LIB-FINAL: kein automatischer Lyrics-Fetch mehr (fruehere L2-
     # Neuverarbeitung entfernt); Lyrics werden beim Download gesetzt.
@@ -135,25 +237,93 @@ _SPECS: tuple[RepairSpec, ...] = (
     # Kein Lyrics-UI/-Fachlogik-Aufbau im Rahmen dieser Entscheidung — nur
     # falls ein eigener Lyrics-Editor kuenftig beschlossen wird, aendert
     # sich das wieder.
-    _spec("LYRICS_MISSING", _A.NONE, _L.NOT_REPAIRABLE, "-", approval=False,
-          change="Lyrics fehlen — kein automatischer Nachtrag, kein Lyrics-Editor im Control Center"),
-    _spec("LYRICS_EMPTY", _A.NONE, _L.NOT_REPAIRABLE, "-", approval=False,
-          change="Lyrics-Tag leer — kein automatischer Nachtrag, kein Lyrics-Editor im Control Center"),
-    _spec("LYRICS_INVALID", _A.NONE, _L.NOT_REPAIRABLE, "-", approval=False,
-          change="Lyrics-Tag ungueltig — kein automatischer Nachtrag, kein Lyrics-Editor im Control Center"),
-
+    _spec(
+        "LYRICS_MISSING",
+        _A.NONE,
+        _L.NOT_REPAIRABLE,
+        "-",
+        approval=False,
+        change="Lyrics fehlen — kein automatischer Nachtrag, kein Lyrics-Editor im Control Center",
+    ),
+    _spec(
+        "LYRICS_EMPTY",
+        _A.NONE,
+        _L.NOT_REPAIRABLE,
+        "-",
+        approval=False,
+        change="Lyrics-Tag leer — kein automatischer Nachtrag, kein Lyrics-Editor im Control Center",
+    ),
+    _spec(
+        "LYRICS_INVALID",
+        _A.NONE,
+        _L.NOT_REPAIRABLE,
+        "-",
+        approval=False,
+        change="Lyrics-Tag ungueltig — kein automatischer Nachtrag, kein Lyrics-Editor im Control Center",
+    ),
+    # Lyrics werden gezielt ueber Genius gesucht und nur in das ©lyr-Atom
+    # geschrieben. Der Executor schuetzt vorhandene Lyrics und prueft
+    # Backup, Rollback sowie unveraenderte Audio-Essenz.
+    _spec(
+        "LYRICS_MISSING",
+        _A.LYRICS_FETCH,
+        _L.LYRICS,
+        "GeniusClient + LyricsProcessor",
+        external=True,
+        change="fehlende Lyrics bei Genius suchen und verlustfrei einbetten",
+    ),
+    _spec(
+        "LYRICS_EMPTY",
+        _A.LYRICS_FETCH,
+        _L.LYRICS,
+        "GeniusClient + LyricsProcessor",
+        external=True,
+        change="leeren Lyrics-Tag bei Genius suchen und verlustfrei befuellen",
+    ),
+    _spec(
+        "LYRICS_INVALID",
+        _A.LYRICS_FETCH,
+        _L.LYRICS,
+        "GeniusClient + LyricsProcessor",
+        external=True,
+        change="ungueltige Lyrics bei Genius suchen und verlustfrei ersetzen",
+    ),
     # ── Audio ───────────────────────────────────────────────────────────
-    _spec("AUDIO_NOT_ANALYZABLE", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="Datei nicht analysierbar — manuell pruefen / neu laden"),
-    _spec("AUDIO_NO_STREAM", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="kein Audio-Stream — Track neu herunterladen"),
-    _spec("AUDIO_CORRUPT", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="beschaedigte Datei — Track neu herunterladen"),
-    _spec("AUDIO_LOW_BITRATE", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="niedrige Bitrate — ggf. in besserer Qualitaet neu laden"),
-    _spec("AUDIO_VERY_SHORT", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="sehr kurz — Skit/Intro oder abgeschnitten? manuell pruefen"),
-
+    _spec(
+        "AUDIO_NOT_ANALYZABLE",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="Datei nicht analysierbar — manuell pruefen / neu laden",
+    ),
+    _spec(
+        "AUDIO_NO_STREAM",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="kein Audio-Stream — Track neu herunterladen",
+    ),
+    _spec(
+        "AUDIO_CORRUPT",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="beschaedigte Datei — Track neu herunterladen",
+    ),
+    _spec(
+        "AUDIO_LOW_BITRATE",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="niedrige Bitrate — ggf. in besserer Qualitaet neu laden",
+    ),
+    _spec(
+        "AUDIO_VERY_SHORT",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="sehr kurz — Skit/Intro oder abgeschnitten? manuell pruefen",
+    ),
     # ── Loudness ────────────────────────────────────────────────────────
     # LOUDNESS_OFF_TARGET (nur bei --measure-loudness): gemessene LUFS-
     # Abweichung > 2 dB von -16, auch nach einem evtl. vorhandenen RG-Tag.
@@ -162,81 +332,183 @@ _SPECS: tuple[RepairSpec, ...] = (
     # Datei damit auf -16. Kein Re-Encode (Nutzer-Entscheidung 2026-09-04:
     # die Download-Pipeline normalisiert frische Downloads bereits per
     # loudnorm; fuer den Altbestand reicht der Tag).
-    _spec("LOUDNESS_OFF_TARGET", _A.LOUDNESS_NORMALIZE, _L.LOUDNESS,
-          "replaygain_repairs (verlustfreier RG-Tag)", external=True,
-          change="replaygain_track_gain-/_peak-Tag schreiben (Ziel -16 LUFS, "
-                 "Audio byte-identisch), Backup + Rollback"),
+    _spec(
+        "LOUDNESS_OFF_TARGET",
+        _A.LOUDNESS_NORMALIZE,
+        _L.LOUDNESS,
+        "replaygain_repairs (verlustfreier RG-Tag)",
+        external=True,
+        change="replaygain_track_gain-/_peak-Tag schreiben (Ziel -16 LUFS, "
+        "Audio byte-identisch), Backup + Rollback",
+    ),
     # Die replaygain_track_*-Freeform-Tags sind Altlast — die AKTUELLE
     # Pipeline schreibt sie nirgends (tag_writer.py). Ein fehlender/kaputter
     # Legacy-Tag ist KEIN Grund fuer ein Audio-Re-Encode.
-    _spec("LOUDNESS_TAG_MISSING", _A.MANUAL_REVIEW, _L.NOT_REPAIRABLE,
-          "-", change="Legacy-ReplayGain-Tag; aktuelle Pipeline schreibt ihn "
-                      "bewusst nicht — nichts zu tun"),
-    _spec("LOUDNESS_TAG_INVALID", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW,
-          "-", change="kaputter Legacy-ReplayGain-Tag — manuell entfernen/pruefen"),
-    _spec("LOUDNESS_TAG_PARTIAL", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW,
-          "-", change="unvollstaendige Legacy-ReplayGain-Tag-Familie — manuell pruefen"),
-
+    _spec(
+        "LOUDNESS_TAG_MISSING",
+        _A.MANUAL_REVIEW,
+        _L.NOT_REPAIRABLE,
+        "-",
+        change="Legacy-ReplayGain-Tag; aktuelle Pipeline schreibt ihn "
+        "bewusst nicht — nichts zu tun",
+    ),
+    _spec(
+        "LOUDNESS_TAG_INVALID",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="kaputter Legacy-ReplayGain-Tag — manuell entfernen/pruefen",
+    ),
+    _spec(
+        "LOUDNESS_TAG_PARTIAL",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="unvollstaendige Legacy-ReplayGain-Tag-Familie — manuell pruefen",
+    ),
     # ── Struktur / Dateiname ───────────────────────────────────────────
-    _spec("STRUCTURE_INVALID_PATH", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="ausserhalb der Library-Struktur — manuell einordnen (kein Auto-Move)"),
-    _spec("STRUCTURE_FILE_OUTSIDE_HIERARCHY", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="Datei im falschen Ordner — manuell einordnen (kein Auto-Move)"),
+    _spec(
+        "STRUCTURE_INVALID_PATH",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="ausserhalb der Library-Struktur — manuell einordnen (kein Auto-Move)",
+    ),
+    _spec(
+        "STRUCTURE_FILE_OUTSIDE_HIERARCHY",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="Datei im falschen Ordner — manuell einordnen (kein Auto-Move)",
+    ),
     # Production-Audit 2026-09-08: expected_change praezisiert — real >85%
     # Skip-Rate, weil rename_repairs.py bewusst NUR rein additive
     # Abweichungen (Klammerzusatz/prod.-Credit) sicher umbenennt. Der Plan
     # ist weiterhin korrekt SAFE_AUTOMATIC (kein Risiko fuer Audio/Library
     # bei Ausfuehrung), aber "actionable" bedeutete bisher irrefuehrend
     # "wird ausgefuehrt" statt "wird sicher geprueft, ggf. SKIPPED".
-    _spec("FILENAME_TITLE_MISMATCH", _A.FILENAME_RENAME_IN_PLACE, _L.SAFE_AUTOMATIC,
-          "rename_repairs.repair_filename_title_mismatch()", approval=False,
-          change="Dateiname aus Titel-Tag neu bilden (nur im selben Verzeichnis) — "
-                 "wird NUR bei rein additiven Abweichungen (Klammerzusatz/prod.-Credit) "
-                 "tatsaechlich umbenannt; bei abweichendem Titeltext bleibt es "
-                 "sicherheitshalber bei SKIPPED (kein sicherer neuer Name)"),
-    _spec("FILENAME_SUSPICIOUS", _A.FILENAME_RENAME_IN_PLACE, _L.SAFE_AUTOMATIC,
-          "utils/helpers.py::sanitize_filename", approval=False,
-          change="doppelte Leerzeichen / illegale Zeichen im Dateinamen bereinigen"),
-    _spec("FILENAME_EXTENSION_UNEXPECTED", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="abweichendes Format — Konvertierung ist keine sichere Auto-Reparatur"),
-
+    _spec(
+        "FILENAME_TITLE_MISMATCH",
+        _A.FILENAME_RENAME_IN_PLACE,
+        _L.SAFE_AUTOMATIC,
+        "rename_repairs.repair_filename_title_mismatch()",
+        approval=False,
+        change="Dateiname aus Titel-Tag neu bilden (nur im selben Verzeichnis) — "
+        "wird NUR bei rein additiven Abweichungen (Klammerzusatz/prod.-Credit) "
+        "tatsaechlich umbenannt; bei abweichendem Titeltext bleibt es "
+        "sicherheitshalber bei SKIPPED (kein sicherer neuer Name)",
+    ),
+    _spec(
+        "FILENAME_SUSPICIOUS",
+        _A.FILENAME_RENAME_IN_PLACE,
+        _L.SAFE_AUTOMATIC,
+        "utils/helpers.py::sanitize_filename",
+        approval=False,
+        change="doppelte Leerzeichen / illegale Zeichen im Dateinamen bereinigen",
+    ),
+    _spec(
+        "FILENAME_EXTENSION_UNEXPECTED",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="abweichendes Format — Konvertierung ist keine sichere Auto-Reparatur",
+    ),
     # ── Multi-Artist ───────────────────────────────────────────────────
-    _spec("MULTI_ARTIST_SUSPICIOUS", _A.MULTI_ARTIST_SPLIT, _L.SAFE_AUTOMATIC,
-          "split_main_and_featuring + TagWriter", approval=False,
-          change="zusammengeklebten Artist-String in separate ©ART-/ARTISTS-Werte splitten"),
-    _spec("MULTI_ARTIST_INCONSISTENT", _A.MULTI_ARTIST_SPLIT, _L.SAFE_AUTOMATIC,
-          "split_main_and_featuring + TagWriter", approval=False,
-          change="©ART an die bereits korrekt gesplittete ARTISTS-Freeform-Liste angleichen"),
-    _spec("MULTI_ARTIST_DUPLICATE", _A.MULTI_ARTIST_SPLIT, _L.SAFE_AUTOMATIC,
-          "TagWriter", approval=False,
-          change="doppelten Artist-Namen aus dem Multi-Artist-Feld entfernen"),
-
+    _spec(
+        "MULTI_ARTIST_SUSPICIOUS",
+        _A.MULTI_ARTIST_SPLIT,
+        _L.SAFE_AUTOMATIC,
+        "split_main_and_featuring + TagWriter",
+        approval=False,
+        change="zusammengeklebten Artist-String in separate ©ART-/ARTISTS-Werte splitten",
+    ),
+    _spec(
+        "MULTI_ARTIST_INCONSISTENT",
+        _A.MULTI_ARTIST_SPLIT,
+        _L.SAFE_AUTOMATIC,
+        "split_main_and_featuring + TagWriter",
+        approval=False,
+        change="©ART an die bereits korrekt gesplittete ARTISTS-Freeform-Liste angleichen",
+    ),
+    _spec(
+        "MULTI_ARTIST_DUPLICATE",
+        _A.MULTI_ARTIST_SPLIT,
+        _L.SAFE_AUTOMATIC,
+        "TagWriter",
+        approval=False,
+        change="doppelten Artist-Namen aus dem Multi-Artist-Feld entfernen",
+    ),
     # ── Genre ──────────────────────────────────────────────────────────
     # Dieselbe Einstufung wie META_GENRE_MISSING oben (CC-LIB-FINAL).
-    _spec("GENRE_EMPTY", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="Genre-Tag leer — im Control Center ueber Genre-Mapping / "
-                 "'Genre setzen' des Artists nachtragen"),
-    _spec("GENRE_INVALID", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="Genre ausserhalb der Konvention — im Control Center ueber "
-                 "Genre-Mapping / 'Genre setzen' des Artists korrigieren"),
-    _spec("GENRE_DELIMITER_INCONSISTENT", _A.GENRE_DELIMITER_NORMALIZE, _L.SAFE_AUTOMATIC,
-          "TagWriter", approval=False,
-          change="Genre-Separator ' / ' -> '; ' (deterministisch, kein Wertverlust)"),
-
+    _spec(
+        "GENRE_EMPTY",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="Genre-Tag leer — im Control Center ueber Genre-Mapping / "
+        "'Genre setzen' des Artists nachtragen",
+    ),
+    _spec(
+        "GENRE_INVALID",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="Genre ausserhalb der Konvention — im Control Center ueber "
+        "Genre-Mapping / 'Genre setzen' des Artists korrigieren",
+    ),
+    _spec(
+        "GENRE_DELIMITER_INCONSISTENT",
+        _A.GENRE_DELIMITER_NORMALIZE,
+        _L.SAFE_AUTOMATIC,
+        "TagWriter",
+        approval=False,
+        change="Genre-Separator ' / ' -> '; ' (deterministisch, kein Wertverlust)",
+    ),
     # ── Album ──────────────────────────────────────────────────────────
-    _spec("ALBUM_TRACK_GAP", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="fehlende Tracks — Nutzer entscheidet, ob nachladen"),
-    _spec("ALBUM_DUPLICATE_TRACK_NUMBER", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="doppelte Tracknummer — korrekte Zuordnung ist nicht eindeutig"),
-    _spec("ALBUM_NAME_INCONSISTENT", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="uneinheitlicher Album-Name — korrekter Name ist nicht eindeutig"),
-    _spec("ALBUM_ARTIST_INCONSISTENT", _A.MULTI_ARTIST_SPLIT, _L.SAFE_AUTOMATIC,
-          "TagWriter", approval=False,
-          change="Album-Artist aller Tracks auf den Verzeichnis-Artist vereinheitlichen"),
-    _spec("ALBUM_YEAR_INCONSISTENT", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="uneinheitliches Jahr — korrektes Jahr ist nicht eindeutig"),
-    _spec("ALBUM_GENRE_INCONSISTENT", _A.NONE, _L.NOT_REPAIRABLE, "-", approval=False,
-          change="unterschiedliche Genres koennen legitim sein — reine Beobachtung"),
+    _spec(
+        "ALBUM_TRACK_GAP",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="fehlende Tracks — Nutzer entscheidet, ob nachladen",
+    ),
+    _spec(
+        "ALBUM_DUPLICATE_TRACK_NUMBER",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="doppelte Tracknummer — korrekte Zuordnung ist nicht eindeutig",
+    ),
+    _spec(
+        "ALBUM_NAME_INCONSISTENT",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="uneinheitlicher Album-Name — korrekter Name ist nicht eindeutig",
+    ),
+    _spec(
+        "ALBUM_ARTIST_INCONSISTENT",
+        _A.MULTI_ARTIST_SPLIT,
+        _L.SAFE_AUTOMATIC,
+        "TagWriter",
+        approval=False,
+        change="Album-Artist aller Tracks auf den Verzeichnis-Artist vereinheitlichen",
+    ),
+    _spec(
+        "ALBUM_YEAR_INCONSISTENT",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="uneinheitliches Jahr — korrektes Jahr ist nicht eindeutig",
+    ),
+    _spec(
+        "ALBUM_GENRE_INCONSISTENT",
+        _A.NONE,
+        _L.NOT_REPAIRABLE,
+        "-",
+        approval=False,
+        change="unterschiedliche Genres koennen legitim sein — reine Beobachtung",
+    ),
     # Production-Audit 2026-09-08: hier stand vorher EXTERNAL_METADATA. Anders
     # als bei den MB_*_MISSING-Codes stehen hier bereits MEHRERE, jeweils
     # NICHT-leere Release-IDs im Album (kein Fall von "Feld ist leer,
@@ -250,26 +522,60 @@ _SPECS: tuple[RepairSpec, ...] = (
     # eingestuften Nachbarn ALBUM_YEAR_INCONSISTENT/ALBUM_NAME_INCONSISTENT
     # (identisches Muster: "welcher von mehreren bereits vorhandenen Werten
     # ist korrekt?" ist nicht sicher automatisierbar).
-    _spec("ALBUM_RELEASE_ID_INCONSISTENT", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="mehrere Release-IDs im Album — welche kanonisch ist, manuell entscheiden"),
-    _spec("ALBUM_COVER_INCONSISTENT", _A.COVER_FETCH, _L.COVER, "CoverProcessor",
-          external=True, change="ein einheitliches Album-Cover fuer alle Tracks setzen"),
-
+    _spec(
+        "ALBUM_RELEASE_ID_INCONSISTENT",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="mehrere Release-IDs im Album — welche kanonisch ist, manuell entscheiden",
+    ),
+    _spec(
+        "ALBUM_COVER_INCONSISTENT",
+        _A.COVER_FETCH,
+        _L.COVER,
+        "CoverProcessor",
+        external=True,
+        change="ein einheitliches Album-Cover fuer alle Tracks setzen",
+    ),
     # ── Artist ─────────────────────────────────────────────────────────
-    _spec("ARTIST_DIR_TAG_MISMATCH", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="Verzeichnis vs. Tag — Verzeichnis-Umbenennung ist keine sichere Auto-Reparatur"),
-    _spec("ARTIST_NAME_VARIANTS", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="mehrere Artist-Ordner desselben Artists — Zusammenfuehren ist eine Struktur-aenderung"),
-
+    _spec(
+        "ARTIST_DIR_TAG_MISMATCH",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="Verzeichnis vs. Tag — Verzeichnis-Umbenennung ist keine sichere Auto-Reparatur",
+    ),
+    _spec(
+        "ARTIST_NAME_VARIANTS",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="mehrere Artist-Ordner desselben Artists — Zusammenfuehren ist eine Struktur-aenderung",
+    ),
     # ── Duplicate ──────────────────────────────────────────────────────
-    _spec("DUPLICATE_EXACT", _A.DUPLICATE_RESOLVE, _L.DUPLICATE,
-          "resolve_duplicates.py", destructive=True,
-          change="byte-identische Kopie loeschen — NUR mit --allow-delete + Freigabe"),
-    _spec("DUPLICATE_RECORDING", _A.DUPLICATE_RESOLVE, _L.DUPLICATE,
-          "resolve_duplicates.py", destructive=True,
-          change="Recording-Duplikat via Safety-Gate aufloesen — NUR mit --allow-delete + Freigabe"),
-    _spec("DUPLICATE_SUSPECTED", _A.MANUAL_REVIEW, _L.MANUAL_REVIEW, "-",
-          change="Verdachtsfall (Remix/Live moeglich) — immer manuelle Pruefung"),
+    _spec(
+        "DUPLICATE_EXACT",
+        _A.DUPLICATE_RESOLVE,
+        _L.DUPLICATE,
+        "resolve_duplicates.py",
+        destructive=True,
+        change="byte-identische Kopie loeschen — NUR mit --allow-delete + Freigabe",
+    ),
+    _spec(
+        "DUPLICATE_RECORDING",
+        _A.DUPLICATE_RESOLVE,
+        _L.DUPLICATE,
+        "resolve_duplicates.py",
+        destructive=True,
+        change="Recording-Duplikat via Safety-Gate aufloesen — NUR mit --allow-delete + Freigabe",
+    ),
+    _spec(
+        "DUPLICATE_SUSPECTED",
+        _A.MANUAL_REVIEW,
+        _L.MANUAL_REVIEW,
+        "-",
+        change="Verdachtsfall (Remix/Live moeglich) — immer manuelle Pruefung",
+    ),
 )
 
 REGISTRY: dict[str, RepairSpec] = {s.issue_code: s for s in _SPECS}
@@ -299,6 +605,7 @@ _LEVEL_DISPOSITION: dict[RepairLevel, str] = {
     RepairLevel.EXTERNAL_METADATA: DISPOSITION_AUTO_REPAIR,
     RepairLevel.COVER: DISPOSITION_AUTO_REPAIR,
     RepairLevel.LOUDNESS: DISPOSITION_AUTO_REPAIR,
+    RepairLevel.LYRICS: DISPOSITION_AUTO_REPAIR,
     RepairLevel.DUPLICATE: DISPOSITION_AUTO_REPAIR,
     RepairLevel.MANUAL_REVIEW: DISPOSITION_MANUAL_REVIEW,
     RepairLevel.NOT_REPAIRABLE: DISPOSITION_UNREPAIRABLE,
@@ -336,24 +643,26 @@ def plan_repairs(report: dict) -> RepairPlan:
                 seen_unmapped.add(code)
                 plan.unmapped_issue_codes.append(code)
             continue
-        plan.candidates.append(RepairCandidate(
-            issue_code=code,
-            action=spec.action,
-            level=spec.level,
-            severity=issue.get("severity", ""),
-            scope=issue.get("scope", ""),
-            path=issue.get("path"),
-            artist=issue.get("artist"),
-            album=issue.get("album"),
-            title=issue.get("title"),
-            related_files=list(issue.get("related_files") or []),
-            reuses_component=spec.reuses_component,
-            requires_approval=spec.requires_approval,
-            requires_external=spec.requires_external,
-            is_destructive=spec.is_destructive,
-            expected_change=spec.expected_change,
-            issue_message=issue.get("message", ""),
-        ))
+        plan.candidates.append(
+            RepairCandidate(
+                issue_code=code,
+                action=spec.action,
+                level=spec.level,
+                severity=issue.get("severity", ""),
+                scope=issue.get("scope", ""),
+                path=issue.get("path"),
+                artist=issue.get("artist"),
+                album=issue.get("album"),
+                title=issue.get("title"),
+                related_files=list(issue.get("related_files") or []),
+                reuses_component=spec.reuses_component,
+                requires_approval=spec.requires_approval,
+                requires_external=spec.requires_external,
+                is_destructive=spec.is_destructive,
+                expected_change=spec.expected_change,
+                issue_message=issue.get("message", ""),
+            )
+        )
 
     plan.candidates.sort(key=lambda c: c.sort_key())
     return plan
@@ -369,9 +678,13 @@ def filter_plan(
 ) -> RepairPlan:
     """Gezielte Teilmenge (Prompt Abschnitt 19). Reine Filterung, keine
     Neubewertung."""
+
     def _keep(c: RepairCandidate) -> bool:
-        if artist and (c.artist or "").lower() != artist.lower() \
-                and not (c.path or "").lower().startswith(f"{artist.lower()}/"):
+        if (
+            artist
+            and (c.artist or "").lower() != artist.lower()
+            and not (c.path or "").lower().startswith(f"{artist.lower()}/")
+        ):
             return False
         if issue_code and c.issue_code != issue_code:
             return False
@@ -381,8 +694,11 @@ def filter_plan(
             return False
         return True
 
-    out = RepairPlan(library_root=plan.library_root, health_score=plan.health_score,
-                     unmapped_issue_codes=list(plan.unmapped_issue_codes))
+    out = RepairPlan(
+        library_root=plan.library_root,
+        health_score=plan.health_score,
+        unmapped_issue_codes=list(plan.unmapped_issue_codes),
+    )
     out.candidates = [c for c in plan.candidates if _keep(c)]
     return out
 
@@ -433,9 +749,7 @@ def _candidate_artist(candidate: RepairCandidate) -> Optional[str]:
     return None
 
 
-_ARTIST_GROUPING_LEVELS: tuple[RepairLevel, ...] = (
-    RepairLevel.EXTERNAL_METADATA,
-)
+_ARTIST_GROUPING_LEVELS: tuple[RepairLevel, ...] = (RepairLevel.EXTERNAL_METADATA,)
 
 
 def group_candidates_by_artist(
