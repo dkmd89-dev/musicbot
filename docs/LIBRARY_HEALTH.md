@@ -230,6 +230,12 @@ Datei direkt.
 | Technischer Nachweis | `test_run_scan_does_not_mutate_library` / `test_cli_subprocess_does_not_mutate_library`: SHA256 + `mtime_ns` + Größe + relative Pfade **vorher == nachher**, inkl. einer bewusst defekten Datei. |
 | Findings-Registry/-Review | `services/library_health/findings.py` schreibt ausschließlich die Registry-Datei außerhalb der Library (kein Rename/Move/Delete/Tag-/Cover-Schreiben/Re-Encode) — `test_real_review_action_does_not_touch_library_files` weist das auch für einen echten Review-Vorgang technisch nach. |
 
+Level `LYRICS` (docs/LIBRARY_REPAIR.md §6e) berührt den Scanner nicht:
+die Genius-Suche und das `©lyr`-Schreiben laufen ausschließlich im
+Repair-Layer (`services/library_repair/`), der Scanner liest weiterhin
+nur. `tests/test_library_health_readonly_safety.py` bleibt unverändert
+grün.
+
 ---
 
 ## 3. Architektur
@@ -322,6 +328,11 @@ Fehlende **optionale** Felder sind `INFO`, kein Qualitätsmangel:
   +7,9 dB; einige mit True Peak > 0 dBFS = clippend), praktisch der gesamte
   makko-Katalog + Levin Liam + 2Pac.
 - `META_MB_*_MISSING`, `META_ISRC_MISSING`, `LYRICS_MISSING` → **INFO**.
+  `LYRICS_MISSING`/`_EMPTY`/`_INVALID` sind seit Level `LYRICS`
+  (docs/LIBRARY_REPAIR.md §6e) reparierbar (Genius-Suche, `©lyr`-Tag) —
+  die Severity bleibt INFO, weil fehlende Lyrics kein Playback-Defekt
+  sind; die Reparatur ist explizit auslösbar, nicht Teil von
+  SAFE_AUTOMATIC.
 - `META_TRACK_NUMBER_MISSING` → **INFO** bei einer Single, **WARNING** nur im
   Album-Kontext.
 - Album-Artist ≠ Artist wird bei Compilation/Playlist **nicht** gemeldet.
@@ -386,6 +397,10 @@ Health-Score **nicht** (PR 3).
 `FILENAME_EXTENSION_UNEXPECTED`, `MULTI_ARTIST_SUSPICIOUS`,
 `MULTI_ARTIST_INCONSISTENT`, `MULTI_ARTIST_DUPLICATE`, `GENRE_EMPTY`,
 `GENRE_INVALID`, `GENRE_DELIMITER_INCONSISTENT`.
+
+*(`LYRICS_*` sind seit Level `LYRICS` in docs/LIBRARY_REPAIR.md §6e
+reparierbar — Scanner und Severity unverändert, nur das Planner-Mapping
+hat sich geändert.)*
 
 **Album-Ebene:** `ALBUM_TRACK_GAP`, `ALBUM_DUPLICATE_TRACK_NUMBER`,
 `ALBUM_NAME_INCONSISTENT`, `ALBUM_ARTIST_INCONSISTENT`,
