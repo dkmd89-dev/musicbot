@@ -177,7 +177,7 @@ function _avInfoCardHtml(body) {
       <div class="card-header"><h3 class="card-title">${ccIcon("microphone", "me-2 text-teal")}Artist-Informationen</h3></div>
       <div class="card-body">
         <div class="d-flex gap-3 flex-column flex-sm-row">
-          <div class="cc-artist-cover-lg nav-cover flex-shrink-0 align-self-start" id="artist-info-cover">${_avCoverBox("data-av-artist-cover", "1", "microphone")}</div>
+          <div class="cc-artist-cover-lg nav-cover flex-shrink-0 align-self-start ${_trackDrawerIsAdmin ? 'cc-clickable-cover' : ''}" id="artist-info-cover" ${_trackDrawerIsAdmin ? 'data-av-open-editor="cover" title="Cover bearbeiten"' : ''}>${_avCoverBox("data-av-artist-cover", "1", "microphone")}</div>
           <div class="flex-fill min-w-0">
             ${_avInfoRow("Name", _escapeHtml(body.artist))}
             ${_avInfoRow("Ordner", folder ? _escapeHtml(folder) : "–")}
@@ -197,6 +197,7 @@ function _avQuickActionsHtml() {
   const admin = _trackDrawerIsAdmin;
   const adminBtns = admin ? `
       <button type="button" id="artist-edit-open-btn" class="btn btn-primary" data-av-open-editor="artist">${ccIcon("edit", "me-2")}Metadaten bearbeiten</button>
+      <button type="button" class="btn" data-av-open-editor="cover">${ccIcon("photo", "me-2")}Cover bearbeiten</button>
       <button type="button" class="btn" data-av-open-editor="genre">${ccIcon("tag", "me-2")}Genre bearbeiten</button>
       <button type="button" class="btn" data-av-open-editor="dupes">${ccIcon("copy", "me-2")}Duplikate prüfen</button>` : `
       <div class="text-secondary small">Bearbeiten benötigt Admin-Berechtigung.</div>`;
