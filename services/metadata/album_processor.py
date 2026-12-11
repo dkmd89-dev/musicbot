@@ -151,7 +151,24 @@ class AlbumProcessor:
             year = mb_data.get("year") or mb_data.get("release_year")
 
             if album and len(album.strip()) > 1:
-                return {"album": album.strip(), "year": year}
+                # MB-IDs durchreichen: fetch_metadata() liefert sie bereits
+                # (musicbrainz_client.py, Return-Dict), aber Schritt 11a in
+                # enhanced_metadata_processor.py::process_single_track()
+                # erwartet sie über _pick() im Rückgabedict von
+                # fetch_album_from_musicbrainz(). Ohne diese Keys schrieb
+                # _pick() überall None → _filled=0, mb_ids=0/4 im
+                # MetadataResult, obwohl MusicBrainz die IDs geliefert
+                # hatte (Pashanim-Ms.Jackson-Fall: MB-Call erfolgreich,
+                # Datei trotzdem ohne MB-IDs getaggt).
+                return {
+                    "album": album.strip(),
+                    "year": year,
+                    "recording_id": mb_data.get("recording_id"),
+                    "artist_id": mb_data.get("artist_id"),
+                    "release_id": mb_data.get("release_id"),
+                    "release_group_id": mb_data.get("release_group_id"),
+                    "isrc": mb_data.get("isrc"),
+                }
             return None
 
         except Exception as e:
