@@ -74,6 +74,141 @@ def _write_json(path, data):
 # ═════════════════════════════════════════════════════════════════════════════
 
 
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Patch A — case_preserve-Stufe in resolve() (zwischen artist_override
+# und known_artist). Manuell gepflegte Schreibweise gewinnt gegen die
+# gelernte known_artists-Liste; known=True ist fest (autoritativ).
+# ═════════════════════════════════════════════════════════════════════════════
+
+
+class TestCasePreserveTier:
+    """Regressionsschutz für die case_preserve-Identitäts-Stufe.
+
+    Aufbau: case_preserve.yaml wird VOR normalizer_factory() geschrieben,
+    weil ArtistNormalizer sie im __init__ lädt; known_artists.yaml ebenfalls,
+    weil ArtistIdentityResolver sie im __init__ lädt.
+    """
+
+    @staticmethod
+    def _write_yaml(path, data):
+        import yaml
+        path.write_text(
+            yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
+            encoding="utf-8",
+        )
+
+    def test_case_preserve_in_artist_identity_sources(self):
+        """case_preserve ist als source-Whitelist-Eintrag registriert."""
+        assert "case_preserve" in ARTIST_IDENTITY_SOURCES
+
+    def test_case_preserve_source_constructs(self):
+        """ArtistIdentity(source='case_preserve', known=True) ist zulässig."""
+        ident = ArtistIdentity(
+            canonical="BLOK3", source="case_preserve", known=True
+        )
+        assert ident.canonical == "BLOK3"
+        assert ident.source == "case_preserve"
+        assert ident.known is True
+
+    def test_case_preserve_wins_over_known_artists(
+        self, normalizer_factory, resolver_mapping_dir
+    ):
+        """case_preserve 'blok3: BLOK3' gewinnt gegen known_artists 'Blok3'.
+
+        Prüft alle drei Eingabeformen (roh/Title-Case/lower), weil
+        resolve() beide forms (raw + _string_normalize) gegen jede Stufe
+        prüft.
+        """
+        self._write_yaml(
+            resolver_mapping_dir / "case_preserve.yaml",
+            {"case_preserve": {"blok3": "BLOK3"}},
+        )
+        self._write_yaml(
+            resolver_mapping_dir / "known_artists.yaml",
+            {"known_artists": ["Blok3"]},
+        )
+        normalizer = normalizer_factory()
+        resolver = ArtistIdentityResolver(normalizer, resolver_mapping_dir)
+
+        for raw in ("BLOK3", "Blok3", "blok3"):
+            ident = resolver.resolve(raw)
+            assert ident.canonical == "BLOK3", f"raw={raw!r}"
+            assert ident.source == "case_preserve", f"raw={raw!r}"
+            assert ident.known is True, f"raw={raw!r}"
+
+    def test_case_preserve_alone_is_known_true(
+        self, normalizer_factory, resolver_mapping_dir
+    ):
+        """case_preserve ohne known_artists-Eintrag → known=True.
+
+        Die manuelle Schreibweise ist eine bewusste Nutzerentscheidung und
+        autoritativ, auch wenn der Act nicht in known_artists.yaml steht.
+        AutoLearn wird für diesen Act nicht getriggert.
+        """
+        self._write_yaml(
+            resolver_mapping_dir / "case_preserve.yaml",
+            {"case_preserve": {"makko": "makko"}},
+        )
+        normalizer = normalizer_factory()
+        resolver = ArtistIdentityResolver(normalizer, resolver_mapping_dir)
+
+        ident = resolver.resolve("makko")
+        assert ident.canonical == "makko"
+        assert ident.source == "case_preserve"
+        assert ident.known is True
+
+    def test_artist_override_wins_over_case_preserve(
+        self, normalizer_factory, resolver_mapping_dir
+    ):
+        """artist_overrides bleibt höher priorisiert als case_preserve."""
+        self._write_yaml(
+            resolver_mapping_dir / "case_preserve.yaml",
+            {"case_preserve": {"blok3": "BLOK3"}},
+        )
+        normalizer = normalizer_factory(
+            overrides={"blok3": "BLOK3-Override"},
+        )
+        resolver = ArtistIdentityResolver(normalizer, resolver_mapping_dir)
+
+        ident = resolver.resolve("BLOK3")
+        assert ident.canonical == "BLOK3-Override"
+        assert ident.source == "artist_override"
+        assert ident.known is True
+
+    def test_known_artists_without_case_preserve_unchanged(
+        self, normalizer_factory, resolver_mapping_dir
+    ):
+        """Regressionsschutz: known_artist-Pfad ohne case_preserve unverändert."""
+        self._write_yaml(
+            resolver_mapping_dir / "known_artists.yaml",
+            {"known_artists": ["Bonobo"]},
+        )
+        normalizer = normalizer_factory()
+        resolver = ArtistIdentityResolver(normalizer, resolver_mapping_dir)
+
+        ident = resolver.resolve("Bonobo")
+        assert ident.canonical == "Bonobo"
+        assert ident.source == "known_artist"
+        assert ident.known is True
+
+    def test_auto_learned_alias_unchanged(
+        self, normalizer_factory, resolver_mapping_dir
+    ):
+        """Regressionsschutz: auto_learned_alias-Pfad unverändert."""
+        _write_json(
+            resolver_mapping_dir / "auto_learned_artist_aliases.json",
+            {"auto_learned": {"jujuvierundvierzig": "Juju"}},
+        )
+        normalizer = normalizer_factory()
+        resolver = ArtistIdentityResolver(normalizer, resolver_mapping_dir)
+
+        ident = resolver.resolve("jujuvierundvierzig")
+        assert ident.canonical == "Juju"
+        assert ident.source == "auto_learned_alias"
+        assert ident.known is True
+
+
 class TestArtistIdentity:
     def test_valid_construction(self):
         ident = ArtistIdentity(canonical="Ben Zucker", source="known_artist", known=True)

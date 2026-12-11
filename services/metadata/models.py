@@ -158,6 +158,7 @@ class MetadataResult:
 # (siehe ArtistIdentityResolver).
 ARTIST_IDENTITY_SOURCES: Tuple[str, ...] = (
     "artist_override",     # mapping/artist_overrides.json (manuell, autoritativ)
+    "case_preserve",       # mapping/case_preserve.yaml (manuelle Schreibweise)
     "known_artist",        # mapping/known_artists.yaml (bestätigte Identität)
     "auto_learned_alias",  # mapping/auto_learned_artist_aliases.json (Alias→Canonical)
     "library_identity",    # vorhandener Library-Artist-Ordner
@@ -178,12 +179,17 @@ class ArtistIdentity:
         Quellen.
     known:
         True  → die Identität wurde aus einer autoritativen Quelle bestätigt
-                (artist_override / known_artist / auto_learned_alias /
-                library_identity / musicbrainz_mbid). AutoLearn für den
-                Artist wird dann NICHT ausgelöst.
+                (artist_override / case_preserve / known_artist /
+                auto_learned_alias / library_identity / musicbrainz_mbid).
+                AutoLearn für den Artist wird dann NICHT ausgelöst.
         False → der Resolver übernimmt lediglich den (normalisierten)
                 Parser-Kandidaten (source == "parser"). AutoLearn darf
                 versuchen, eine neue Beziehung zu lernen.
+
+    case_preserve zählt als autoritativ (known=True), weil die Schreibweise
+    eine manuelle Nutzerentscheidung ist – auch wenn der Act (noch) nicht in
+    known_artists.yaml steht. Verhindert, dass AutoLearn die vom Nutzer
+    festgelegte Schreibweise später überschreibt.
 
     Bewusst frozen: eine einmal getroffene Identitätsentscheidung wird
     weitergereicht, nicht nachträglich mutiert.

@@ -81,6 +81,7 @@ class ArtistIdentityResolver:
         self._override_exact: Dict[str, str] = {}
         self._override_norm: Dict[str, str] = {}
         self._override_values_norm: Dict[str, str] = {}
+        self._case_preserve_norm: Dict[str, str] = {}
         self._known_norm: Dict[str, str] = {}
         self._alias_exact: Dict[str, str] = {}
         self._alias_norm: Dict[str, str] = {}
@@ -124,6 +125,7 @@ class ArtistIdentityResolver:
         self._override_exact, self._override_norm, self._override_values_norm = (
             self._load_overrides()
         )
+        self._case_preserve_norm = self._load_case_preserve()
         self._known_norm = self._load_known_artists()
         self._alias_exact, self._alias_norm = self._load_aliases()
         self._library_norm = self._load_library()
@@ -131,6 +133,7 @@ class ArtistIdentityResolver:
         self.logger.debug(
             "🆔 ArtistIdentityResolver geladen: "
             f"{len(self._override_exact)} Overrides, "
+            f"{len(self._case_preserve_norm)} case_preserve, "
             f"{len(self._known_norm)} known_artists, "
             f"{len(self._alias_exact)} Aliase, "
             f"{len(self._library_norm)} Library-Artists"
@@ -165,6 +168,34 @@ class ArtistIdentityResolver:
         except Exception as e:
             self.logger.warning(f"⚠️ artist_overrides.json nicht lesbar: {e}")
         return exact, norm, values_norm
+
+    def _load_case_preserve(self) -> Dict[str, str]:
+        """Lädt die manuell gepflegte Schreibweise-Tabelle aus dem
+        ArtistNormalizer (Single Source of Truth: mapping/case_preserve.yaml).
+
+        Patch A (Artist-Identity, case_preserve-Stufe): case_preserve wird als
+        eigene Identitäts-Stufe in resolve() VOR known_artists geprüft. Damit
+        gewinnt die manuell gepflegte Schreibweise gegen die gelernte
+        'bekannt'-Liste (known_artists.yaml), die konzeptionell für das
+        AutoLearn-Gate gedacht ist und nicht als Schreibweise-Autorität.
+
+        Bewusst kein eigener Loader/keine eigene YAML-Datei hier: der
+        ArtistNormalizer lädt case_preserve.yaml bereits beim Start und
+        aktualisiert die In-Memory-Tabelle bei Auto-Save
+        (ArtistNormalizer._save_case_preserve_entry). Ein zweiter Loader
+        könnte bei künftigen Schema-Änderungen divergieren.
+        """
+        preserve = getattr(self._normalizer, "case_preserve", None)
+        if not isinstance(preserve, dict) or not preserve:
+            return {}
+        result: Dict[str, str] = {}
+        for k, v in preserve.items():
+            if not k:
+                continue
+            value = str(v).strip() if v is not None else ""
+            if value:
+                result[self._key(k)] = value
+        return result
 
     def _load_known_artists(self) -> Dict[str, str]:
         result: Dict[str, str] = {}
@@ -255,6 +286,17 @@ class ArtistIdentityResolver:
             if hit is not None:
                 return ArtistIdentity(hit, "artist_override", True)
 
+        # Patch A: case_preserve vor known_artists. Manuell gepflegte
+        # Schreibweise (mapping/case_preserve.yaml) gewinnt gegen die
+        # gelernte 'bekannt'-Liste. case_preserve ist per Definition
+        # autoritativ (known=True) – die Schreibweise ist eine bewusste
+        # Nutzerentscheidung, unabhängig davon ob der Act zusätzlich in
+        # known_artists.yaml steht.
+        for form in forms:
+            hit = self._resolve_case_preserve(form)
+            if hit is not None:
+                return ArtistIdentity(hit, "case_preserve", True)
+
         for form in forms:
             hit = self._resolve_known(form)
             if hit is not None:
@@ -303,6 +345,9 @@ class ArtistIdentityResolver:
         if k in self._override_values_norm:
             return self._override_values_norm[k]
         return None
+
+    def _resolve_case_preserve(self, form: str) -> Optional[str]:
+        return self._case_preserve_norm.get(self._key(form))
 
     def _resolve_known(self, form: str) -> Optional[str]:
         return self._known_norm.get(self._key(form))
