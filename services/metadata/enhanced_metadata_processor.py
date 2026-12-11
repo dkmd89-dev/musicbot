@@ -823,7 +823,13 @@ class EnhancedMetadataProcessor(SingletonMixin):
             is_duplicate = title_key in self.processed_titles
             if is_duplicate:
                 self.processing_stats.duplicate_tracks += 1
-                self.logger.warning(f"🔄 Duplikat: {final_artist} - {clean_title}")
+                self.logger.warning(
+                    f"🔄 8️⃣ Duplikat erkannt: {final_artist} - {clean_title}"
+                )
+            else:
+                self.logger.info(
+                    f"🔄 8️⃣ Kein Duplikat: {final_artist} - {clean_title}"
+                )
             self.processed_titles.add(title_key)
 
             # ── 9. Genre ─────────────────────────────────────────────────────────────
@@ -1021,6 +1027,9 @@ class EnhancedMetadataProcessor(SingletonMixin):
                 track_metadata=track_metadata,
                 playlist_metadata=playlist_metadata,
             )
+            self.logger.info(
+                f"🔢 1️⃣3️⃣ Track-Nummer: {track_number if track_number else '—'}"
+            )
 
             # ── 14. Dateipfad-Prüfung ────────────────────────────────────────
             source_filepath_str = track_metadata.get("filepath")
@@ -1033,6 +1042,13 @@ class EnhancedMetadataProcessor(SingletonMixin):
                 raise FileNotFoundError(
                     f"❌ Quelldatei nicht gefunden: {original_path}"
                 )
+            try:
+                self.logger.debug(
+                    f"📁 1️⃣4️⃣ Quelldatei geprüft: {original_path.name} "
+                    f"({original_path.stat().st_size // 1024} KB)"
+                )
+            except OSError:
+                pass
 
             is_single_download = playlist_metadata is None
 
@@ -1087,6 +1103,13 @@ class EnhancedMetadataProcessor(SingletonMixin):
                 )
                 album_info["album_artist"] = final_artist
                 self.logger.info(f"🎯 [SINGLE-MODE] Album: {album_info['album']!r}")
+
+            self.logger.info(
+                f"⭐ 1️⃣5️⃣ Spezialkanal: "
+                f"{'JA' if is_special_channel else 'nein'} "
+                f"(Kategorie: {category or '—'}, "
+                f"Artist fürs Tagging: '{artist_for_metadata}')"
+            )
 
             # --- 15b. Loudness → verlustfreier ReplayGain-Tag ───────────────
             # PERF (Download-Pipeline-Optimierung 2026-09-09): früher lief hier
@@ -1303,6 +1326,12 @@ class EnhancedMetadataProcessor(SingletonMixin):
                     f"🔖 MetadataResult enthält {_mb_count}/4 MusicBrainz-IDs "
                     f"(recording={( result.mb_recording_id or '')[:8] or '–'})"
                 )
+            self.logger.info(
+                f"📦 1️⃣8️⃣ MetadataResult: success={result.success}, "
+                f"artist='{result.artist}', title='{result.title}', "
+                f"mb_ids={_mb_count}/4, "
+                f"genres={'ja' if result.genres else 'nein'}"
+            )
 
             # ── 18b. Dateikonflikt: unterlegener Lauf endet hier ─────────────
             # move_to_library() hat den Zielnamen bereits an einen anderen
@@ -1320,6 +1349,10 @@ class EnhancedMetadataProcessor(SingletonMixin):
 
             # ── 19. Cache speichern ──────────────────────────────────────────
             self.cache_handler.store(result, dominant_artist, cover_source=cover_source)
+            self.logger.info(
+                f"💾 1️⃣9️⃣ Metadaten-Cache gespeichert für "
+                f"'{artist_for_metadata}' - '{clean_title}'"
+            )
 
             # ── 19b. Auto-Learning ───────────────────────────────────────────
             if genres_result and genres_result.primary:
