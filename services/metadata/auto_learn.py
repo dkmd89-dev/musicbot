@@ -470,6 +470,10 @@ class AutoLearnManager:
             )
             return False
         if decision["decision"] == "SKIPPED_NO_GENRE":
+            self.logger.debug(
+                f"🧠 [AUTO-LEARN] [LEARN-GENRE] SKIPPED_NO_GENRE: "
+                f"kein primary genre für '{canonical_name}'"
+            )
             return False
 
         self.logger.info(
@@ -719,6 +723,10 @@ class AutoLearnManager:
             return False
 
         if not raw_name or not canonical_name:
+            self.logger.debug(
+                f"🧠 [AUTO-LEARN] [LEARN-ARTIST] SKIPPED_EMPTY: "
+                f"raw_name={raw_name!r} canonical_name={canonical_name!r}"
+            )
             return False
 
         raw_key = raw_name.strip()
@@ -730,8 +738,25 @@ class AutoLearnManager:
             return False
 
         # 2. Identitäts-Mapping (kein Alias) → known_artists.yaml
-        if raw_key.casefold() == canonical_value.casefold():
+        # Nur noch bei EXAKT gleichem String. Vorher casefold()-Vergleich,
+        # der reine Casing-Unterschiede (Fallback-Normalisierung) als
+        # "bekannter Act" persistierte: GHOSTEMANE → Ghostemane landete
+        # als 'Ghostemane' in known_artists.yaml und überschrieb damit
+        # die tatsächliche Schreibweise dauerhaft (BLOK3/Ghostemane-Fall).
+        if raw_key == canonical_value:
             return await self._save_known_artist(canonical_value)
+
+        # 2b. Reines Casing (Fallback-Normalisierung) → NICHT persistieren.
+        # Die Schreibweise gehört in case_preserve.yaml (dort pflegbar),
+        # nicht in known_artists.yaml — sonst zementiert Auto-Learn den
+        # Normalisierungs-Artefakt-Wert beim nächsten Lauf.
+        if raw_key.casefold() == canonical_value.casefold():
+            self.logger.debug(
+                f"🧠 [AUTO-LEARN] Reines Casing, nicht persistiert: "
+                f"'{raw_key}' → '{canonical_value}' "
+                f"(Schreibweise ggf. via case_preserve.yaml pflegen)"
+            )
+            return False
 
         # 3. Echter Alias → auto_learned_artist_aliases.json
         return await self._save_alias(raw_key, canonical_value)
@@ -748,6 +773,11 @@ class AutoLearnManager:
             if written:
                 self.logger.info(
                     f"🧠 [AUTO-LEARN] ✅ Bekannter Künstler gespeichert: '{artist_name}'"
+                )
+            else:
+                self.logger.debug(
+                    f"🧠 [AUTO-LEARN] [SAVE-KNOWN] '{artist_name}' "
+                    f"bereits in known_artists.yaml"
                 )
             return written
 
@@ -949,6 +979,10 @@ class AutoLearnManager:
             primary_artist, raw_feat, track_context
         )
         if decision["decision"] not in ("WOULD_LEARN", "WOULD_UPDATE"):
+            self.logger.debug(
+                f"🧠 [AUTO-LEARN] [FEAT] {decision['decision']} für '{raw_feat}': "
+                f"{decision.get('reason') or '—'}"
+            )
             return decision
 
         was_new = decision["decision"] == "WOULD_LEARN"
