@@ -648,6 +648,9 @@ class EnhancedMetadataProcessor(SingletonMixin):
                         _first_artist = _ov
                         break
 
+            _raw_artist_for_determination = (
+                _first_artist or youtube_parsed.get("artist")
+            )
             final_artist, _candidate_source, feat_artists_from_determination = (
                 self.artist_processor.determine_best_artist(
                     raw_artist=_effective_raw_artist,
@@ -656,6 +659,12 @@ class EnhancedMetadataProcessor(SingletonMixin):
                     channel_name=channel_name,
                 )
             )
+            if _raw_artist_for_determination != final_artist:
+                self.logger.info(
+                    f"🎤 [6a] Artist-Bereinigung: "
+                    f"'{_raw_artist_for_determination}' → '{final_artist}' "
+                    f"(Rohquelle: {_candidate_source})"
+                )
 
             # ── 6b. Artist-Identity-Auflösung (ARCH Artist-Identity, Phase B) ─
             # determine_best_artist() hat den Kandidaten gewaehlt, bereinigt
@@ -681,6 +690,7 @@ class EnhancedMetadataProcessor(SingletonMixin):
                 artist_source = _candidate_source
                 artist_known = False
             else:
+                _pre_resolve_artist = final_artist
                 _identity = self.artist_identity_resolver.resolve(
                     final_artist,
                     ctx={
@@ -693,6 +703,12 @@ class EnhancedMetadataProcessor(SingletonMixin):
                 final_artist = _identity.canonical or final_artist
                 artist_source = _identity.source
                 artist_known = _identity.known
+                if _pre_resolve_artist != final_artist:
+                    self.logger.info(
+                        f"🎤 [6b] Artist-Identity: "
+                        f"'{_pre_resolve_artist}' → '{final_artist}' "
+                        f"(Quelle: {artist_source}, bekannt: {artist_known})"
+                    )
 
             self.logger.info(
                 f"🎤✅ Finaler Künstler: '{final_artist}' "
