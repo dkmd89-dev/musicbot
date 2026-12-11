@@ -13,11 +13,11 @@ Zwei bekannte Bugs wurden hier gefunden (siehe docs/archive/MusicBot_ENGINEERING
   das ist eine Produktentscheidung, kein mechanischer Fix. TestRegexRulesSchemaMismatch
   friert das aktuelle (fehlerhafte) Verhalten ein.
   ENTSCHIEDEN (siehe Baseline): keyword_rules ist 1:1 redundant mit dem
-  bereits aktiven genre_aliases.yaml (normalize_genre_name(), Schritt 5),
-  artist_rules redundant mit dem bereits aktiven artist_genre.yaml
-  (Schritt 1-2) - nur "Mark Forster"/"Cro"/"Florian Künstler" fehlten dort
-  tatsaechlich und wurden nach artist_genre.yaml migriert (siehe
-  TestGenreRulesArtistMigration). title_rules bewusst NICHT aktiviert
+  bereits aktiven genre_aliases.yaml (normalize_genre_name(), Schritt 5).
+  Artist-Zuordnungen werden ausschliesslich aus dem kuratierten
+  artist_genre.yaml geladen. Die frueheren Eintraege fuer Mark Forster und
+  Florian Künstler wurden inzwischen bewusst entfernt; Cro ist weiterhin
+  enthalten (siehe TestCuratedArtistMappings). title_rules bewusst NICHT aktiviert
   (Einzelwort-Titel-Matching wie "liebe"/"herz" -> "Pop" waere zu
   fehleranfaellig, siehe Baseline).
 - GENRE-003: GenreMapper.get_main_genre() lowercased den Suchschluessel,
@@ -85,21 +85,16 @@ class TestRegexRulesSchemaMismatch:
         assert result.source == "normalized"
 
 
-class TestGenreRulesArtistMigration:
+class TestCuratedArtistMappings:
     """
-    GENRE-002-Entscheidung: die einzigen nicht-redundanten Eintraege aus dem
-    toten mapping/genre_rules.yaml (artist_rules) wurden nach
-    mapping/artist_genre.yaml migriert, statt eine zweite, parallele
-    Artist-Regel-Engine zu bauen. "Helene Fischer" war dort schon vorhanden
-    und blieb unveraendert.
+    Artist-Zuordnungen stammen ausschliesslich aus dem aktuell kuratierten
+    mapping/artist_genre.yaml. Entfernte Eintraege werden nicht durch alte
+    Migrationserwartungen wieder eingefuehrt.
     """
 
-    def test_mark_forster_resolves_via_exact_artist_match(self, genre_mapper):
+    def test_mark_forster_is_not_in_current_curated_mapping(self, genre_mapper):
         result = genre_mapper.determine_genre(artist_name="Mark Forster")
-        assert result is not None
-        assert result.source == "artist_exact"
-        assert result.primary == "Pop"
-        assert "Deutschpop" in result.secondary
+        assert result is None
 
     def test_cro_resolves_via_exact_artist_match(self, genre_mapper):
         result = genre_mapper.determine_genre(artist_name="Cro")
@@ -108,12 +103,9 @@ class TestGenreRulesArtistMigration:
         assert result.primary == "Hip Hop"
         assert "Deutschrap" in result.secondary
 
-    def test_florian_kuenstler_resolves_via_exact_artist_match(self, genre_mapper):
+    def test_florian_kuenstler_is_not_in_current_curated_mapping(self, genre_mapper):
         result = genre_mapper.determine_genre(artist_name="Florian Künstler")
-        assert result is not None
-        assert result.source == "artist_exact"
-        assert result.primary == "Pop"
-        assert "Deutschpop" in result.secondary
+        assert result is None
 
 
 class TestHierarchyCaseFix:

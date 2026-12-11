@@ -370,7 +370,9 @@ class TestBuildMetadataFieldExtraction:
                 "isrc-list": ["USABC1234567"],
             }
         }
-        with patch("musicbrainzngs.get_recording_by_id", return_value=recording_detail):
+        with patch("musicbrainzngs.get_recording_by_id", return_value=recording_detail), \
+             patch("musicbrainzngs.get_release_group_by_id", return_value={"release-group": {}}), \
+             patch("musicbrainzngs.get_artist_by_id", return_value={"artist": {}}):
             result = asyncio.run(client._build_metadata(match, "Original Artist"))
 
         assert result["isrc"] == "USABC1234567"
@@ -415,7 +417,9 @@ class TestBuildMetadataFieldExtraction:
                 }
             ],
         }
-        with patch("musicbrainzngs.get_recording_by_id", return_value={}):
+        with patch("musicbrainzngs.get_recording_by_id", return_value={}), \
+             patch("musicbrainzngs.get_release_group_by_id", return_value={"release-group": {}}), \
+             patch("musicbrainzngs.get_artist_by_id", return_value={"artist": {}}):
             result = asyncio.run(client._build_metadata(match, "Some Artist"))
 
         assert result["track_number"] == 8
@@ -434,7 +438,9 @@ class TestBuildMetadataFieldExtraction:
             "_source_release": {"id": "rel-1", "title": "Album"},
             "_source_track_number": "4",
         }
-        with patch("musicbrainzngs.get_recording_by_id", return_value={}):
+        with patch("musicbrainzngs.get_recording_by_id", return_value={}), \
+             patch("musicbrainzngs.get_release_group_by_id", return_value={"release-group": {}}), \
+             patch("musicbrainzngs.get_artist_by_id", return_value={"artist": {}}):
             result = asyncio.run(client._build_metadata(match, "Some Artist"))
 
         assert result["track_number"] == 4
@@ -442,7 +448,9 @@ class TestBuildMetadataFieldExtraction:
     def test_track_number_is_none_when_no_position_data_available(self):
         client = _make_client()
         match = {"id": "rec-1", "title": "Some Track", "release-list": []}
-        with patch("musicbrainzngs.get_recording_by_id", return_value={}):
+        with patch("musicbrainzngs.get_recording_by_id", return_value={}), \
+             patch("musicbrainzngs.get_release_group_by_id", return_value={"release-group": {}}), \
+             patch("musicbrainzngs.get_artist_by_id", return_value={"artist": {}}):
             result = asyncio.run(client._build_metadata(match, "Some Artist"))
         assert result["track_number"] is None
 
@@ -482,7 +490,9 @@ class TestBuildMetadataFieldExtraction:
                 "release-list": [{"id": "rel-1", "title": "Release Title"}],
             }
         }
-        with patch("musicbrainzngs.get_recording_by_id", return_value=detail_response):
+        with patch("musicbrainzngs.get_recording_by_id", return_value=detail_response), \
+             patch("musicbrainzngs.get_release_group_by_id", return_value={"release-group": {}}), \
+             patch("musicbrainzngs.get_artist_by_id", return_value={"artist": {}}):
             result = asyncio.run(client._build_metadata(match, "Some Artist"))
 
         assert result["album"] == "Release Group Title"
@@ -509,7 +519,9 @@ class TestBuildMetadataFieldExtraction:
                 }
             ],
         }
-        with patch("musicbrainzngs.get_recording_by_id", return_value={}):
+        with patch("musicbrainzngs.get_recording_by_id", return_value={}), \
+             patch("musicbrainzngs.get_release_group_by_id", return_value={"release-group": {}}), \
+             patch("musicbrainzngs.get_artist_by_id", return_value={"artist": {}}):
             result = asyncio.run(client._build_metadata(match, "Some Artist"))
 
         assert result["tags"] == ["jazz", "smooth"]
@@ -526,11 +538,61 @@ class TestBuildMetadataFieldExtraction:
         client = _make_client()
 
         match = {"id": "rec-1", "title": "Some Track", "release-list": []}
-        with patch("musicbrainzngs.get_recording_by_id", return_value={}):
+        with patch("musicbrainzngs.get_recording_by_id", return_value={}), \
+             patch("musicbrainzngs.get_release_group_by_id", return_value={"release-group": {}}), \
+             patch("musicbrainzngs.get_artist_by_id", return_value={"artist": {}}):
             result = asyncio.run(client._build_metadata(match, "Some Artist"))
 
         assert result["genre"] == "unknown"
         assert result["tags"] == []
+
+
+
+    def test_build_metadata_extracts_genres_and_community_tags(self):
+        """Prüft die neuen Rückgabewerte für Artist- und Release-Group-Genres."""
+        client = _make_client()
+        match = {
+            "id": "rec-123",
+            "title": "Some Track",
+            "artist-credit": [{"artist": {"id": "artist-999", "name": "Exact Artist"}}],
+            "release-list": [
+                {
+                    "id": "rel-456",
+                    "title": "Some Album",
+                    "release-group": {"id": "rg-789", "title": "Some Release Group"},
+                }
+            ],
+        }
+        recording_detail = {
+            "recording": {
+                "id": "rec-123",
+                "title": "Some Track",
+                "artist-credit": [{"artist": {"id": "artist-999", "name": "Exact Artist"}}],
+            }
+        }
+        
+        mock_artist_data = {
+            "artist": {
+                "genre-list": [{"name": "hip hop"}],
+                "tag-list": [{"name": "german rap"}]
+            }
+        }
+        mock_rg_data = {
+            "release-group": {
+                "genre-list": [{"name": "pop rap"}],
+                "tag-list": [{"name": "cloud rap"}]
+            }
+        }
+
+        with patch("musicbrainzngs.get_recording_by_id", return_value=recording_detail), \
+             patch("musicbrainzngs.get_release_group_by_id", return_value=mock_rg_data), \
+             patch("musicbrainzngs.get_artist_by_id", return_value=mock_artist_data):
+            result = asyncio.run(client._build_metadata(match, "Exact Artist"))
+
+        assert result["artist_genres"] == [{"name": "hip hop"}]
+        assert result["artist_community_tags"] == [{"name": "german rap"}]
+        assert result["release_group_genres"] == [{"name": "pop rap"}]
+        assert result["release_group_community_tags"] == [{"name": "cloud rap"}]
 
 
 class TestSelectPrimaryReleaseFindingE:
@@ -592,7 +654,9 @@ class TestSelectPrimaryReleaseFindingE:
     def test_year_and_album_come_from_original_single_not_compilation(self):
         client = _make_client()
         match = self._smack_that_match()
-        with patch("musicbrainzngs.get_recording_by_id", return_value={}):
+        with patch("musicbrainzngs.get_recording_by_id", return_value={}), \
+             patch("musicbrainzngs.get_release_group_by_id", return_value={"release-group": {}}), \
+             patch("musicbrainzngs.get_artist_by_id", return_value={"artist": {}}):
             result = asyncio.run(client._build_metadata(match, "Akon"))
 
         assert result["year"] == "2006"
@@ -643,7 +707,9 @@ class TestSelectPrimaryReleaseFindingE:
                 },
             ],
         }
-        with patch("musicbrainzngs.get_recording_by_id", return_value={}):
+        with patch("musicbrainzngs.get_recording_by_id", return_value={}), \
+             patch("musicbrainzngs.get_release_group_by_id", return_value={"release-group": {}}), \
+             patch("musicbrainzngs.get_artist_by_id", return_value={"artist": {}}):
             result = asyncio.run(client._build_metadata(match, "Avicii"))
 
         assert result["year"] is None
@@ -673,7 +739,9 @@ class TestSelectPrimaryReleaseFindingE:
                 }
             ],
         }
-        with patch("musicbrainzngs.get_recording_by_id", return_value={}):
+        with patch("musicbrainzngs.get_recording_by_id", return_value={}), \
+             patch("musicbrainzngs.get_release_group_by_id", return_value={"release-group": {}}), \
+             patch("musicbrainzngs.get_artist_by_id", return_value={"artist": {}}):
             result = asyncio.run(client._build_metadata(match, "Artist"))
 
         assert result["year"] == "2009"
@@ -701,7 +769,9 @@ class TestSelectPrimaryReleaseFindingE:
                 }
             ],
         }
-        with patch("musicbrainzngs.get_recording_by_id", return_value={}):
+        with patch("musicbrainzngs.get_recording_by_id", return_value={}), \
+             patch("musicbrainzngs.get_release_group_by_id", return_value={"release-group": {}}), \
+             patch("musicbrainzngs.get_artist_by_id", return_value={"artist": {}}):
             result = asyncio.run(client._build_metadata(match, "Artist"))
 
         assert result["year"] == "2001"
