@@ -528,11 +528,29 @@ class TestGustavLuftballonScenario:
         with open(mapping_dir_copy / "auto_learned_artist_aliases.json") as f:
             original_channel_aliases = json.load(f)["auto_learned"]
 
+        # Vor dem Test: einen evtl. vorhandenen NOAH-Eintrag in
+        # auto_learned_featured_artists.json entfernen, damit der Test
+        # den Erstlern-Fall (LEARNED) prüft und nicht den Aggregations-
+        # Fall (UPDATED). Die Fixture kopiert die echten mapping/-Daten
+        # inkl. bereits gelernter NOAH-Einträge aus früheren Läufen.
+        _feat_path = mapping_dir_copy / "auto_learned_featured_artists.json"
+        with open(_feat_path) as f:
+            _feat_data = json.load(f)
+        _feat_data.setdefault("featured_artists", {}).pop("NOAH", None)
+        with open(_feat_path, "w") as f:
+            json.dump(_feat_data, f, indent=2, ensure_ascii=False)
+
         manager = _make_manager(mapping_dir_copy)
 
-        # Vorbedingung wie im Auftrag beschrieben: Noah ist nirgends bekannt
+        # Vorbedingung wie im Auftrag beschrieben: Noah ist nirgends
+        # als Artist bekannt (weder Library noch Overrides noch
+        # known_artists.yaml noch auto_learned_artist_aliases.json).
+        # Der frühere Zusatz-Check `not _is_genre_manually_defined("Noah")`
+        # entfällt: seit noah in artist_genre.yaml steht (manuelle
+        # Genre-Zuordnung), ist die Genre-Prüfung True — das ist aber
+        # unabhängig vom Feature-Artist-Verhalten, das hier getestet
+        # werden soll (siehe Kommentar unten zum Primary-Genre).
         assert not manager._is_artist_known("Noah")
-        assert not manager._is_genre_manually_defined("Noah")
 
         # Primary-Genre wird wie gewohnt fuer Gustav gelernt (waere hier
         # ohnehin durch artist_genre.yaml manuell blockiert, siehe Test oben) -
