@@ -29,6 +29,7 @@ Siehe docs/archive/arch/MusicBot_ARCH-012_Genre_Logic_Characterization.md, Absch
 
 import asyncio
 import musicbrainzngs
+from musicbrainzngs import musicbrainz as _musicbrainz_api
 from cachetools import TTLCache
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -471,6 +472,86 @@ class MusicBrainzClient:
             return best_match
         return None
 
+    async def _fetch_genre_entity_data(
+        self, entity_type: str, entity_id: str
+    ) -> dict:
+        """
+        Holt Genres und Community-Tags getrennt direkt über den
+        MusicBrainz-Transport.
+
+        _mb_request umgeht hier ausschließlich die Include-Validierung
+        von musicbrainzngs. User-Agent, XML-Parser und der interne,
+        thread-sichere Rate-Limiter bleiben erhalten.
+        """
+        if entity_type not in ("artist", "release-group") or not entity_id:
+            return {}
+
+        cache_key = f"genre_entity:{entity_type}:{entity_id}"
+
+        if cache_key in _musicbrainz_result_cache:
+            return _musicbrainz_result_cache[cache_key]
+
+        try:
+            response = await asyncio.to_thread(
+                _musicbrainz_api._mb_request,
+                f"{entity_type}/{entity_id}",
+                args={"inc": "genres tags"},
+            )
+
+            entity = response.get(entity_type, {})
+
+            result = {
+                "genres": list(entity.get("genre-list", []) or []),
+                "tags": list(entity.get("tag-list", []) or []),
+            }
+
+            _musicbrainz_result_cache[cache_key] = result
+
+            self.logger.debug(
+                f"MusicBrainz {entity_type} Genre-Daten geladen "
+                f"({entity_id[:8]}): "
+                f"{len(result['genres'])} Genres, "
+                f"{len(result['tags'])} Tags"
+            )
+
+            return result
+
+        except Exception as exc:
+            self.logger.warning(
+                f"MusicBrainz {entity_type} Genre-Abfrage fehlgeschlagen "
+                f"({entity_id[:8]}): {exc}"
+            )
+            return {}
+
+    @staticmethod
+    def _extract_exact_credit_artist_id(
+        artist_credits: list, requested_artist: str
+    ) -> Optional[str]:
+        """
+        Liefert eine Artist-MBID nur bei eindeutigem exaktem Namensmatch.
+
+        Wichtig: Bei Credits wie 'makko, Miksu / Macloud' wird nicht
+        automatisch die MBID eines beliebigen Credit-Mitglieds verwendet.
+        Die bestehende artist_id-Auswahl für andere Metadaten bleibt davon
+        unberührt.
+        """
+        target = " ".join(str(requested_artist or "").split()).casefold()
+        if not target:
+            return None
+
+        matches = []
+        for credit in artist_credits or []:
+            if not isinstance(credit, dict):
+                continue
+            artist = credit.get("artist") or {}
+            name = " ".join(str(artist.get("name") or "").split()).casefold()
+            artist_id = artist.get("id")
+            if name == target and artist_id:
+                matches.append(artist_id)
+
+        unique_matches = list(dict.fromkeys(matches))
+        return unique_matches[0] if len(unique_matches) == 1 else None
+
     async def _build_metadata(self, match: dict, original_artist: str) -> dict:
         context_str = f"MusicBrainzBuild:{original_artist} - {match.get('title')}"
         recording_mbid = match.get("id")
@@ -539,6 +620,28 @@ class MusicBrainzClient:
         release_group_id = release_group.get("id") if release_group else None
         if not release_group_id and release_id:
             release_group_id = await self._fetch_release_group_id(release_id)
+
+        # Genre-Datenquellen getrennt laden. Die bestehende artist_id
+        # bleibt unverändert; für Genres gilt ein strikter Credit-Namensmatch.
+        artist_credits = recording_info.get(
+            "artist-credit", match.get("artist-credit", [])
+        )
+        genre_artist_id = self._extract_exact_credit_artist_id(
+            artist_credits, original_artist
+        )
+
+        artist_genre_data = (
+            await self._fetch_genre_entity_data("artist", genre_artist_id)
+            if genre_artist_id
+            else {}
+        )
+        release_group_genre_data = (
+            await self._fetch_genre_entity_data(
+                "release-group", release_group_id
+            )
+            if release_group_id
+            else {}
+        )
 
         # Finding E, Folge-Fund (Download-Pipeline-Testlauf 2026-09-09,
         # Fritz Kalkbrenner – „Sky and Sand"): existiert die gewählte
@@ -609,6 +712,11 @@ class MusicBrainzClient:
             "year": release_year,
             "album_artist": album_artist,
             "tags": mb_tags,
+            "artist_genre_id": genre_artist_id,
+            "artist_genres": artist_genre_data.get("genres", []),
+            "artist_community_tags": artist_genre_data.get("tags", []),
+            "release_group_genres": release_group_genre_data.get("genres", []),
+            "release_group_community_tags": release_group_genre_data.get("tags", []),
             "genre": genre_value,
             # MBIDs – werden von GenreProcessor in GenreResult.mb_ids geschrieben
             # und von enhanced_metadata_processor in track_metadata übernommen

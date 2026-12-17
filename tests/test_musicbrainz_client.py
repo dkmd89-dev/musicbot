@@ -584,9 +584,18 @@ class TestBuildMetadataFieldExtraction:
             }
         }
 
+        def mock_mb_request(endpoint, **kwargs):
+            if endpoint.startswith("artist/"):
+                return mock_artist_data
+            if endpoint.startswith("release-group/"):
+                return mock_rg_data
+            raise AssertionError(f"Unerwarteter MusicBrainz-Endpunkt: {endpoint}")
+
         with patch("musicbrainzngs.get_recording_by_id", return_value=recording_detail), \
-             patch("musicbrainzngs.get_release_group_by_id", return_value=mock_rg_data), \
-             patch("musicbrainzngs.get_artist_by_id", return_value=mock_artist_data):
+             patch(
+                 "services.clients.musicbrainz_client._musicbrainz_api._mb_request",
+                 side_effect=mock_mb_request,
+             ):
             result = asyncio.run(client._build_metadata(match, "Exact Artist"))
 
         assert result["artist_genres"] == [{"name": "hip hop"}]
@@ -775,3 +784,144 @@ class TestSelectPrimaryReleaseFindingE:
             result = asyncio.run(client._build_metadata(match, "Artist"))
 
         assert result["year"] == "2001"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Patch B.1 — _fetch_genre_entity_data über _mb_request
+#
+# Boundary: musicbrainzngs.musicbrainz._mb_request. Damit umgehen die
+# Tests ausschließlich die Include-Whitelist — Rate-Limiter, User-Agent
+# und XML-Parser bleiben wie im Produktivpfad.
+# ═══════════════════════════════════════════════════════════════════════
+
+@pytest.fixture(autouse=True)
+def _clear_musicbrainz_result_cache():
+    from services.clients import musicbrainz_client as _mbc
+    _mbc._musicbrainz_result_cache.clear()
+    yield
+    _mbc._musicbrainz_result_cache.clear()
+
+
+def _make_mb_client():
+    from services.clients import musicbrainz_client as _mbc
+    return _mbc.MusicBrainzClient()
+
+
+@pytest.mark.asyncio
+async def test_artist_genres_and_tags_separate(monkeypatch):
+    from services.clients import musicbrainz_client as _mbc
+
+    def fake_mb_request(url, args=None):
+        return {
+            "artist": {
+                "genre-list": [{"name": "rock"}, {"name": "britpop"}],
+                "tag-list": [{"name": "90s"}],
+            }
+        }
+
+    monkeypatch.setattr(_mbc._musicbrainz_api, "_mb_request", fake_mb_request)
+    result = await _make_mb_client()._fetch_genre_entity_data(
+        "artist", "artist-uuid-1"
+    )
+    assert result["genres"] == [{"name": "rock"}, {"name": "britpop"}]
+    assert result["tags"] == [{"name": "90s"}]
+
+
+@pytest.mark.asyncio
+async def test_release_group_genres_and_tags_separate(monkeypatch):
+    from services.clients import musicbrainz_client as _mbc
+
+    def fake_mb_request(url, args=None):
+        return {
+            "release-group": {
+                "genre-list": [{"name": "indie"}],
+                "tag-list": [{"name": "britpop"}],
+            }
+        }
+
+    monkeypatch.setattr(_mbc._musicbrainz_api, "_mb_request", fake_mb_request)
+    result = await _make_mb_client()._fetch_genre_entity_data(
+        "release-group", "rg-uuid-1"
+    )
+    assert result["genres"] == [{"name": "indie"}]
+    assert result["tags"] == [{"name": "britpop"}]
+
+
+@pytest.mark.asyncio
+async def test_empty_genres_with_tags(monkeypatch):
+    from services.clients import musicbrainz_client as _mbc
+
+    def fake_mb_request(url, args=None):
+        return {
+            "artist": {
+                "genre-list": [],
+                "tag-list": [{"name": "rock"}],
+            }
+        }
+
+    monkeypatch.setattr(_mbc._musicbrainz_api, "_mb_request", fake_mb_request)
+    result = await _make_mb_client()._fetch_genre_entity_data(
+        "artist", "artist-empty-genre"
+    )
+    assert result["genres"] == []
+    assert result["tags"] == [{"name": "rock"}]
+
+
+@pytest.mark.asyncio
+async def test_mb_request_error_returns_empty_and_not_cached(monkeypatch):
+    from services.clients import musicbrainz_client as _mbc
+
+    def fake_mb_request(url, args=None):
+        raise RuntimeError("connection refused")
+
+    monkeypatch.setattr(_mbc._musicbrainz_api, "_mb_request", fake_mb_request)
+    result = await _make_mb_client()._fetch_genre_entity_data(
+        "artist", "artist-err"
+    )
+    assert result == {}
+    assert "genre_entity:artist:artist-err" not in _mbc._musicbrainz_result_cache
+
+
+@pytest.mark.asyncio
+async def test_cache_hit_avoids_second_request(monkeypatch):
+    from services.clients import musicbrainz_client as _mbc
+
+    call_count = {"n": 0}
+
+    def fake_mb_request(url, args=None):
+        call_count["n"] += 1
+        return {"artist": {"genre-list": [{"name": "rock"}], "tag-list": []}}
+
+    monkeypatch.setattr(_mbc._musicbrainz_api, "_mb_request", fake_mb_request)
+    client = _make_mb_client()
+
+    r1 = await client._fetch_genre_entity_data("artist", "artist-cache")
+    r2 = await client._fetch_genre_entity_data("artist", "artist-cache")
+
+    assert r1 == r2
+    assert call_count["n"] == 1, (
+        "Cache-Treffer darf keinen zweiten _mb_request ausloesen"
+    )
+
+
+@pytest.mark.asyncio
+async def test_inc_string_is_exactly_genres_tags(monkeypatch):
+    """
+    Regression-Guard: entfernt jemand 'genres' aus dem inc-String (z.B.
+    beim Aufraeumen), ist der Genre-Pfad still kaputt - dieser Test faengt
+    das, ohne auf Produktions-Logs zu warten.
+    """
+    from services.clients import musicbrainz_client as _mbc
+
+    captured = {}
+
+    def fake_mb_request(url, args=None):
+        captured["url"] = url
+        captured["args"] = args
+        return {"artist": {"genre-list": [], "tag-list": []}}
+
+    monkeypatch.setattr(_mbc._musicbrainz_api, "_mb_request", fake_mb_request)
+    await _make_mb_client()._fetch_genre_entity_data("artist", "artist-inc-check")
+
+    assert captured["args"] == {"inc": "genres tags"}
+    assert captured["url"] == "artist/artist-inc-check"
