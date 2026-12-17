@@ -94,55 +94,46 @@ class GenreProcessor:
             self.logger.info("🏷️ determine_genre_with_fallbacks aufgerufen:")
             self.logger.info(f"   artist_name: {artist_name}")
             self.logger.info(f"   clean_title: {clean_title}")
+            self.logger.info(f"   feat_artists: {feat_artists}")
+            self.logger.info(f"   channel_name: {channel_name}")
 
             search_title = clean_title or track_metadata.get("title", "")
             if search_title:
                 search_title = self._prepare_search_title(search_title)
                 self.logger.info(f"🏷️ Such-Titel für APIs: '{search_title}'")
 
-            # ── 1. Manuelles Genre (artist_genre.yaml, exakter Match) ─────────
+            # ── 1. Manuelles Artist-Mapping ────────────────────────────────
+            artist_key = (artist_name or "").strip().lower()
             manual_result: Optional[GenreResult] = None
-            raw_manual = self.genre_mapper.get_artist_entry(artist_name.lower())
-            if raw_manual and raw_manual.primary:
-                self.logger.info(
-                    f"🏷️ Manuelles Genre für '{artist_name}': '{raw_manual.primary}'"
-                )
-                manual_result = self._mapping_to_result(
-                    raw_manual,
-                    source=self._manual_or_learned_source(artist_name.lower()),
-                    auto_learn_disabled=True,
-                )
+            learned_result: Optional[GenreResult] = None
 
-            # ── 2. Lokales Genre (channel/fuzzy/raw/Hierarchie) ───────────────
-            local_result: Optional[GenreResult] = None
-            if manual_result is None:
-                raw_local = self.genre_mapper.determine_genre(
-                    raw_genre=track_metadata.get("genre"),
-                    artist_name=artist_name,
-                    channel_name=effective_channel,
-                    is_special_channel=is_special_channel,
-                )
-                if raw_local and raw_local.primary:
+            raw_artist_mapping = self.genre_mapper.get_artist_entry(artist_key)
+
+            if raw_artist_mapping and raw_artist_mapping.primary:
+                mapping_source = self._manual_or_learned_source(artist_key)
+
+                if mapping_source == "artist_exact_learned":
                     self.logger.info(
-                        f"🏷️ Lokales Genre: '{raw_local.primary}' "
-                        f"(Quelle: {raw_local.source})"
+                        f"🏷️ Bestätigtes Auto-Learn für '{artist_name}': "
+                        f"'{raw_artist_mapping.primary}'"
                     )
-                    # raw_local ist bereits GenreResult (aus determine_genre)
-                    local_result = GenreResult(
-                        primary=raw_local.primary,
-                        secondary=list(raw_local.secondary or []),
-                        source=raw_local.source,
-                        confidence=raw_local.confidence,
-                        matched_key=raw_local.matched_key,
-                        matched_score=raw_local.matched_score,
-                        raw_tags=list(getattr(raw_local, "raw_tags", []) or []),
+                    learned_result = self._mapping_to_result(
+                        raw_artist_mapping,
+                        source=mapping_source,
+                        auto_learn_disabled=True,
+                    )
+                else:
+                    self.logger.info(
+                        f"🏷️ Manuelles Genre für '{artist_name}': "
+                        f"'{raw_artist_mapping.primary}'"
+                    )
+                    manual_result = self._mapping_to_result(
+                        raw_artist_mapping,
+                        source=mapping_source,
                         auto_learn_disabled=True,
                     )
 
-            # Bekanntes Genre (manuell > lokal)
-            known_result: Optional[GenreResult] = manual_result or local_result
-
-            # ── 3. MusicBrainz – IMMER für IDs ───────────────────────────────
+            # ── 2. MusicBrainz – weiterhin für Genre und IDs ────────────────
             _mb_result: Optional[GenreResult] = None
             if search_title and mb_client is not None:
                 _mb_result = await self._fetch_genre_from_musicbrainz(
@@ -158,24 +149,84 @@ class GenreProcessor:
                     f"recording={(_mb_ids.get('recording_id') or '')[:8] or '–'}"
                 )
 
-            # 3a. Bekanntes Genre + MB-IDs → fertig
-            if known_result is not None:
+            # ── 2a. Manuell gewinnt immer ────────────────────────────────────
+            if manual_result is not None:
                 if _mb_ids:
-                    known_result.mb_ids = _mb_ids
+                    manual_result.mb_ids = _mb_ids
                     self.logger.info(
-                        f"🏷️ [MB-IDs] An bekanntes Genre '{known_result.primary}' angehängt"
+                        "🏷️ [MB-IDs] An manuelles Genre angehängt"
                     )
-                return known_result
+                return manual_result
 
-            # 3b. Kein bekanntes Genre → MB-Genre auswerten
+            # ── 2b. Bestätigtes Auto-Learn gewinnt vor MusicBrainz ───────────
+            if learned_result is not None:
+                if _mb_ids:
+                    learned_result.mb_ids = _mb_ids
+                    self.logger.info(
+                        "🏷️ [MB-IDs] An bestätigtes Auto-Learn angehängt"
+                    )
+                return learned_result
+
+            # ── 3. MusicBrainz-Genre vor generischen lokalen Fallbacks ───────
             if _mb_result is not None and _mb_result.primary:
-                self.logger.info(f"🏷️✅ Genre via MusicBrainz: '{_mb_result.primary}'")
+                self.logger.info(
+                    f"🏷️✅ Genre via MusicBrainz: '{_mb_result.primary}'"
+                )
                 return _mb_result
 
-            # MB hat nur IDs geliefert (kein Genre) → als Sentinel merken
-            _mb_sentinel: Optional[GenreResult] = _mb_result  # primary == "" oder None
+            # MB hat möglicherweise nur IDs geliefert.
+            _mb_sentinel: Optional[GenreResult] = _mb_result
 
-            # ── 4. Last.fm ────────────────────────────────────────────────────
+            # ── 3.5. Lokaler Channel-Exact-Match (Pipeline-Fix 2026-12-11) ──
+            if effective_channel:
+                ch_key = effective_channel.strip().lower()
+                if ch_key in self.genre_mapper.channel_map:
+                    ch_mapping = self.genre_mapper.channel_map[ch_key]
+                    ch_result = GenreResult(
+                        primary=ch_mapping.primary,
+                        secondary=ch_mapping.secondary,
+                        source="channel_exact",
+                        confidence=1.0,
+                        matched_key=effective_channel,
+                    )
+                    if _mb_ids:
+                        ch_result.mb_ids = _mb_ids
+                    self.logger.info(
+                        f"⭐ Channel-Exact (Pipeline): {effective_channel} → {ch_mapping.primary}"
+                    )
+                    return ch_result
+
+            # ── 4. Generische lokale Fallbacks ───────────────────────────────
+            raw_local = self.genre_mapper.determine_genre(
+                raw_genre=track_metadata.get("genre"),
+                artist_name=artist_name,
+                channel_name=effective_channel,
+                is_special_channel=is_special_channel,
+            )
+
+            if raw_local and raw_local.primary:
+                self.logger.info(
+                    f"🏷️ Lokales Fallback-Genre: '{raw_local.primary}' "
+                    f"(Quelle: {raw_local.source})"
+                )
+                local_result = GenreResult(
+                    primary=raw_local.primary,
+                    secondary=list(raw_local.secondary or []),
+                    source=raw_local.source,
+                    confidence=raw_local.confidence,
+                    matched_key=raw_local.matched_key,
+                    matched_score=raw_local.matched_score,
+                    raw_tags=list(getattr(raw_local, "raw_tags", []) or []),
+                    auto_learn_disabled=True,
+                )
+                if _mb_ids:
+                    local_result.mb_ids = _mb_ids
+                    self.logger.info(
+                        "🏷️ [MB-IDs] An lokales Fallback-Genre angehängt"
+                    )
+                return local_result
+
+            # ── 5. Last.fm – wird in Patch D entfernt ────────────────────────
             if search_title:
                 self.logger.info(
                     f"🏷️ Kein Genre für '{artist_name}' – versuche Last.fm"
@@ -186,20 +237,36 @@ class GenreProcessor:
                 if lfm_result:
                     if _mb_sentinel is not None and _mb_sentinel.mb_ids:
                         lfm_result.mb_ids = _mb_sentinel.mb_ids
-                        self.logger.info("🏷️ [MB-IDs] In Last.fm-Ergebnis übernommen")
-                    self.logger.info(f"🏷️✅ Genre via Last.fm: '{lfm_result.primary}'")
-                    return lfm_result
-                else:
-                    # Last.fm hat nichts geliefert – wenigstens MB-IDs zurückgeben
-                    if _mb_sentinel is not None and _mb_sentinel.mb_ids:
                         self.logger.info(
-                            "🏷️ [MB-IDs] Kein Genre von Last.fm – gebe MB-Sentinel zurück"
+                            "🏷️ [MB-IDs] In Last.fm-Ergebnis übernommen"
                         )
-                        return _mb_sentinel
+                    self.logger.info(
+                        f"🏷️✅ Genre via Last.fm: '{lfm_result.primary}'"
+                    )
+                    return lfm_result
+                elif _mb_sentinel is not None and _mb_sentinel.mb_ids:
+                    # Feature-Fallback VOR MB-Sentinel: MusicBrainz lieferte
+                    # nur IDs (kein Genre), Last.fm ist gescheitert. Wenn
+                    # Feature-Artists bekannt sind, deren Primary-Genre
+                    # nutzen (mb_ids bleiben erhalten).
+                    if feat_artists:
+                        inferred = self._infer_genre_from_feat_artists(
+                            feat_artists, mb_ids=_mb_sentinel.mb_ids
+                        )
+                        if inferred is not None:
+                            return inferred
+                    self.logger.info(
+                        "🏷️ [MB-IDs] Kein Genre von Last.fm – "
+                        "gebe MB-Sentinel zurück"
+                    )
+                    return _mb_sentinel
 
             # ── 5. Feature-Artist Inference ───────────────────────────────────
             if feat_artists:
-                inferred = self._infer_genre_from_feat_artists(feat_artists)
+                inferred = self._infer_genre_from_feat_artists(
+                    feat_artists,
+                    mb_ids=(_mb_ids if _mb_ids else None),
+                )
                 if inferred:
                     return inferred
 
@@ -671,26 +738,53 @@ class GenreProcessor:
 
         return re.sub(r"\s+", " ", search_title).strip()
 
+    @staticmethod
+    def _filter_musicbrainz_community_tags(tags):
+        """
+        Entfernt bekannte Nicht-Genre-Community-Tags.
+
+        Exakter Vergleich statt Teilstring-Suche, damit echte Genres wie
+        "Deutschrap" und "Deutscher Trap" erhalten bleiben.
+        """
+        ignored_tags = {
+            "german",
+            "deutsch",
+            "laut.de",
+            "offizielle charts",
+            "plattentests.de",
+            "5+ wochen",
+            "2020s",
+        }
+
+        return [
+            tag
+            for tag in tags
+            if isinstance(tag, str)
+            and tag.strip()
+            and tag.strip().casefold() not in ignored_tags
+        ]
+
     async def _fetch_genre_from_musicbrainz(
         self, artist_name: str, search_title: str, mb_client
     ):
         """
-        Holt Genre von MusicBrainz.
-        Gibt immer GenreResult zurück (nie GenreMapping).
+        Holt Genre-Daten aus vier getrennten MusicBrainz-Quellen.
 
-        ARCH-012 Phase 3B: MusicBrainzClient liefert seit dieser Phase nur
-        noch die rohen release-group-Tags ("tags"), kein vorberechnetes
-        Einzelgenre mehr - die Priorisierung erfolgt hier ueber
-        prioritize_genres() (analog zu _fetch_genre_from_lastfm()), statt
-        wie zuvor ueber einen zweiten determine_genre()-Aufruf auf dem
-        bereits client-seitig verdichteten (und bei Multi-Tag-Ergebnissen
-        fehlerhaften) Genre-String. Siehe
-        docs/archive/arch/MusicBot_ARCH-012_Genre_Logic_Characterization.md, Phase 3A/3B.
+        Priorität:
+          1. Artist-Genres
+          2. Artist-Community-Tags
+          3. Release-Group-Genres
+          4. Release-Group-Community-Tags
+
+        Jede Quelle wird separat ausgewertet. Die erste Quelle mit einem
+        verwertbaren Genre gewinnt. MusicBrainz-IDs bleiben auch dann
+        erhalten, wenn keine Quelle ein Genre liefert.
         """
         from utils.genre_map import GenreResult
 
         if mb_client is None:
             return None
+
         try:
             self.logger.debug(
                 f"🎵 MusicBrainz Suche für: {artist_name} - {search_title}"
@@ -700,59 +794,114 @@ class GenreProcessor:
             if not mb_data:
                 return None
 
-            _mb_ids = {
+            mb_ids = {
                 "recording_id": (
                     mb_data.get("recording_id")
                     or mb_data.get("musicbrainz_recording_id")
                 ),
                 "release_id": (
-                    mb_data.get("release_id") or mb_data.get("musicbrainz_release_id")
+                    mb_data.get("release_id")
+                    or mb_data.get("musicbrainz_release_id")
                 ),
                 "release_group_id": (
                     mb_data.get("release_group_id")
                     or mb_data.get("musicbrainz_release_group_id")
                 ),
                 "artist_id": (
-                    mb_data.get("artist_id") or mb_data.get("musicbrainz_artist_id")
+                    mb_data.get("artist_id")
+                    or mb_data.get("musicbrainz_artist_id")
                 ),
                 "isrc": mb_data.get("isrc"),
             }
-            _has_ids = any(_mb_ids.values())
+            has_ids = any(mb_ids.values())
 
-            tags = mb_data.get("tags", []) or []
+            sources = (
+                ("artist_genres", "Artist-Genres"),
+                ("artist_community_tags", "Artist-Community-Tags"),
+                ("release_group_genres", "Release-Group-Genres"),
+                (
+                    "release_group_community_tags",
+                    "Release-Group-Community-Tags",
+                ),
+            )
 
-            if tags:
-                self.logger.info(
-                    f"🎵 MusicBrainz lieferte {len(tags)} Tags: {tags[:5]}..."
+            # Ältere Clients/Test-Fixtures lieferten nur "tags".
+            # Nur wenn keines der vier neuen Felder vorhanden ist,
+            # werden diese als letzte Quelle weiterverwendet.
+            if not any(key in mb_data for key, _ in sources):
+                sources = sources[:-1] + (
+                    ("tags", "Legacy-Release-Group-Tags"),
                 )
+
+            for field, source_label in sources:
+                raw_entries = mb_data.get(field) or []
+                if not isinstance(raw_entries, (list, tuple)):
+                    self.logger.debug(
+                        f"🎵 MusicBrainz {source_label}: ungültiges Datenformat"
+                    )
+                    continue
+
+                tags = []
+                for entry in raw_entries:
+                    if isinstance(entry, dict):
+                        name = entry.get("name")
+                    elif isinstance(entry, str):
+                        name = entry
+                    else:
+                        name = None
+
+                    if isinstance(name, str) and name.strip():
+                        tags.append(name.strip())
+
+                if field in {
+                    "artist_community_tags",
+                    "release_group_community_tags",
+                    "tags",
+                }:
+                    tags = self._filter_musicbrainz_community_tags(tags)
+
+                if not tags:
+                    continue
+
+                self.logger.info(
+                    f"🎵 MusicBrainz {source_label}: "
+                    f"{len(tags)} Einträge: {tags[:5]}..."
+                )
+
                 primary_genre, secondary_genres = self.prioritize_genres(
                     tags, artist_name=artist_name
                 )
+
                 if primary_genre and primary_genre != "Unknown":
-                    mb_genre_result = GenreResult(
+                    result = GenreResult(
                         primary=primary_genre,
                         secondary=secondary_genres[:5],
                         source="musicbrainz_prioritized",
                         confidence=0.85,
                         raw_tags=tags,
                     )
-                    if _has_ids:
-                        mb_genre_result.mb_ids = _mb_ids
-                    return mb_genre_result
+                    if has_ids:
+                        result.mb_ids = mb_ids
+                    return result
 
-            # Nur IDs, kein (verwertbares) Genre
-            if _has_ids:
-                sentinel = GenreResult(
+                self.logger.debug(
+                    f"🎵 MusicBrainz {source_label}: "
+                    "keine verwertbaren Genres; nächste Quelle wird geprüft"
+                )
+
+            # Keine Quelle lieferte ein verwertbares Genre.
+            if has_ids:
+                return GenreResult(
                     primary="",
                     secondary=[],
                     source="musicbrainz_ids_only",
                     confidence=0.0,
-                    mb_ids=_mb_ids,
+                    mb_ids=mb_ids,
                 )
-                return sentinel
 
         except Exception as e:
             self.logger.debug(f"🏷️ MusicBrainz Fehler: {e}")
+
         return None
 
     async def _fetch_genre_from_lastfm(
@@ -807,24 +956,48 @@ class GenreProcessor:
             self.logger.debug(f"🏷️ Last.fm Fehler: {e}", exc_info=True)
             return None
 
-    def _infer_genre_from_feat_artists(self, feat_artists: List[str]):
-        """Inferiert Genre aus Feature-Artists."""
+    def _infer_genre_from_feat_artists(
+        self,
+        feat_artists: List[str],
+        mb_ids: Optional[Dict[str, Any]] = None,
+    ):
+        """Inferiert Genre aus Feature-Artists.
+
+        Wenn der Primary-Artist keinen Genre hat (z.B. MusicBrainz liefert
+        nur IDs, Last.fm scheitert), wird hier das Primary-Genre der
+        Feature-Artists genutzt (haeufigstes gewinnt).
+
+        mb_ids: optionale MB-IDs des urspruenglichen Tracks, die an das
+        Ergebnis angehaengt werden (bleiben so erhalten).
+        """
         from collections import Counter
         from utils.genre_map import GenreResult
 
-        feat_genres = []
+        feat_genres: List[str] = []
+        feat_entries: List[str] = []
         for feat in feat_artists:
-            feat_entry = self.genre_mapper.get_artist_entry(feat.strip().lower())
+            key = (feat or "").strip().lower()
+            if not key:
+                continue
+            feat_entry = self.genre_mapper.get_artist_entry(key)
             if feat_entry and feat_entry.primary:
                 feat_genres.append(feat_entry.primary)
+                feat_entries.append(f"{feat}→{feat_entry.primary}")
+            else:
+                self.logger.debug(
+                    f"🏷️ [FEAT] Kein Genre-Eintrag für Feature '{feat}'"
+                )
 
         if not feat_genres:
+            self.logger.debug(
+                f"🏷️ [FEAT] Keine verwertbaren Feature-Genres aus: {feat_artists}"
+            )
             return None
 
         most_common, count = Counter(feat_genres).most_common(1)[0]
         self.logger.info(
-            f"🏷️ Genre aus Feature-Artists inferiert: '{most_common}' "
-            f"(via {feat_artists}, Votes: {count}/{len(feat_genres)})"
+            f"🏷️✅ Genre-Fallback via Feature-Artist: '{most_common}' "
+            f"({count}/{len(feat_genres)} Votes) — Details: {feat_entries}"
         )
 
         return GenreResult(
@@ -832,6 +1005,7 @@ class GenreProcessor:
             secondary=[],
             source="feature_inference",
             confidence=0.7,
+            mb_ids=mb_ids,
         )
 
     # ─────────────────────────────────────────────────────────────────────────

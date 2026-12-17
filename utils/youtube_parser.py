@@ -338,12 +338,43 @@ def _extract_features(song_title: str, logger) -> Tuple[str, List[str]]:
             # inkl. eines nachfolgenden Video-/Marketing-Marker-Blocks
             # ("feat. Yasha (Offizielles Musikvideo)"). Alles ab der ersten
             # oeffnenden Klammer gehoert nicht zum Artist-Namen.
-            feat_raw = re.sub(r"\s*[\(\[].*$", "", feat_raw).strip()
-            # Bereinige feat_raw von verbleibenden Klammern und anderen Tags
+            # Entferne ALLE (...) und [...] Gruppen (Marketing-Suffixe
+            # wie "(Official Video)", "(4K)", "(Prod. by X)") - aber
+            # NICHT Text, der NACH einer Klammer folgt (z.B. "| BHZ" bei
+            # "LONGUS MONGUS (Prod. by Themba & SIRA) | BHZ").
+            #
+            # Ersetzt die vorige Regel (die nur die ERSTE Klammer fand und
+            # bei "(Official Video) (4K)" den Rest "4K" an den Feature-
+            # Namen anhaengte -> "Someone 4K" statt "Someone" - gebrochen:
+            # tests/test_youtube_parser_feat_video_marker.py::
+            # test_multiple_trailing_marker_groups_are_removed).
+            feat_raw = re.sub(r"\s*\([^)]*\)", "", feat_raw).strip()
+            feat_raw = re.sub(r"\s*\[[^\]]*\]", "", feat_raw).strip()
+            # Verbleibende einzelne Klammer-Zeichen (unbalanciert/verschachtelt)
             feat_raw = re.sub(r"[\(\)\[\]]", "", feat_raw).strip()
 
             # Extrahiere Feature-Artists
             feat_artists = _split_multi_artists(feat_raw)
+            # Pipe-Separatoren in Feature-Namen abspalten (z.B.
+            # "LONGUS MONGUS | BHZ" -> ["LONGUS MONGUS", "BHZ"]).
+            # Pipe am Ende ist meist Crew-/Label-Marker (BHZ) und sollte
+            # als eigener Artist zaehlen, nicht im Feature-Namen kleben.
+            _pipe_marketing = re.compile(
+                r"\b(?:offici?al|video|audio|lyrics?|visualizer|"
+                r"4k|uhd|hd|vevo|music|clip|live|session|remix|edit|version|"
+                r"full|album|single|stream|download|premiere)\b",
+                re.I,
+            )
+            _pipe_split: List[str] = []
+            for _fa in feat_artists:
+                if "|" in _fa:
+                    for _p in re.split(r"\s*\|\s*", _fa):
+                        _p = _p.strip()
+                        if _p and not _pipe_marketing.search(_p):
+                            _pipe_split.append(_p)
+                else:
+                    _pipe_split.append(_fa)
+            feat_artists = _pipe_split
             features_found.extend(feat_artists)
 
             # Entferne das Feature-Pattern aus dem Titel
@@ -353,6 +384,36 @@ def _extract_features(song_title: str, logger) -> Tuple[str, List[str]]:
 
             logger.debug(f"  Feature extrahiert: {features_found} aus '{feat_raw}'")
             break  # Nur das erste Feature-Pattern verarbeiten
+
+    # Pipe-at-end: "Title | Artist" (YouTube-Collab/Feature) oder
+    # "Title | Official Video" (Marketing-Marker).
+    # Live-Fund: "ION MILES - POWERADE (Prod. by SIRA) | BHZ"
+    # Nach _clean_bracket_content bleibt "POWERADE | BHZ" uebrig;
+    # BHZ soll Feature-Artist werden (statt im Titel zu kleben).
+    if not features_found:
+        pipe_match = re.search(r"\s*\|\s*([^|]+?)\s*$", cleaned_title)
+        if pipe_match:
+            candidate = pipe_match.group(1).strip()
+            is_marketing = bool(
+                re.search(
+                    r"\b(?:offici?al|video|audio|lyrics?|visualizer|"
+                    r"4k|uhd|hd|vevo|music|clip|live|session|remix|edit|version|"
+                    r"full|album|single|stream|download|premiere)\b",
+                    candidate,
+                    re.I,
+                )
+            )
+            if is_marketing:
+                cleaned_title = cleaned_title[: pipe_match.start()].strip()
+                logger.debug(f"  Pipe-Marketing-Marker entfernt: '{candidate}'")
+            else:
+                feat_artists = _split_multi_artists(candidate)
+                if feat_artists:
+                    features_found.extend(feat_artists)
+                    cleaned_title = cleaned_title[: pipe_match.start()].strip()
+                    logger.debug(
+                        f"  Pipe-Feature extrahiert: {features_found} aus '{candidate}'"
+                    )
 
     # Entferne leere Klammern
     cleaned_title = re.sub(r"\(\s*\)", "", cleaned_title)
@@ -388,8 +449,15 @@ def _parse_artist_and_title(
     # 🔥 "Artist1 feat. Artist2 - Title" Format
     # META-01: gleiche Alternation wie in _extract_features() oben - siehe
     # dortiger Kommentar.
+    # Fix (Live-Fund): group(1) darf KEINE Separatoren (-, |, :) enthalten,
+    # sonst wird "Artist - Title FEAT. Artist2" falsch interpretiert
+    # ("ION MILES - PASS NICHT REIN FEAT. LONGUS MONGUS (Prod...) | BHZ"
+    # wurde zu Artist="ION MILES - PASS NICHT REIN", Titel="BHZ").
+    # [^\-–—|:]+? stoppt group(1) vor dem ersten Separator - der
+    # eigentliche Artist-Title-Trenner bleibt so erhalten, FEAT. wird
+    # spaeter von _extract_features() aus dem Titel geholt.
     feat_in_artist_pattern = re.compile(
-        r"^(.+?)\s+(?:feat(?:\.\s*|\s+)|ft(?:\.\s*|\s+)|featuring\s+|with\s+)(.+?)\s*[-–—|:]\s*(.+)$",
+        r"^([^\-–—|:]+?)\s+(?:feat(?:\.\s*|\s+)|ft(?:\.\s*|\s+)|featuring\s+|with\s+)(.+?)\s*[-–—|:]\s*(.+)$",
         re.IGNORECASE,
     )
     match = feat_in_artist_pattern.match(title)
