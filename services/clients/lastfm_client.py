@@ -83,8 +83,22 @@ class LastFMClient:
             try:
                 tags = artist_obj.get_top_tags(limit=10)
                 artist_tags = [tag.item.get_name().lower() for tag in tags]
-                if artist_tags:
-                    self.logger.info(f"[{context_str}] 🎤 Artist-Tags: {artist_tags[:5]}")
+                self.logger.info(
+                    f"[{context_str}] 🎤 Artist-Tags ({len(artist_tags)}): "
+                    f"{artist_tags[:10]}"
+                )
+            except pylast.WSError as e:
+                # Last.fm-API-Policy: artist.getTopTags erfordert seit
+                # einer API-Änderung eine Pro-Subscription des API-Key-
+                # Eigentümers ("Pro Required"). Der Fehler darf NICHT
+                # als leere Tag-Liste verschwinden — sonst fallen
+                # sämtliche Genre-Lookups stillschweigend aus (siehe
+                # Pashanim-Fall 2026-12-11: Library-Tracks ohne Genre,
+                # Genre-Revalidierung "NO_CANDIDATE", ohne dass der
+                # Grund im Log stand).
+                self.logger.warning(
+                    f"[{context_str}] ⚠️ Last.fm Artist-Tags nicht verfügbar: {e}"
+                )
             except Exception as e:
                 self.logger.debug(f"[{context_str}] Artist-Tags Fehler: {e}")
 
@@ -96,8 +110,14 @@ class LastFMClient:
                 if track:
                     track_tags_raw = track.get_top_tags(limit=10) or []
                     track_tags = [tag.item.get_name().lower() for tag in track_tags_raw]
-                    if track_tags:
-                        self.logger.info(f"[{context_str}] 🏷️ Track-Tags: {track_tags[:5]}")
+                    self.logger.info(
+                        f"[{context_str}] 🏷️ Track-Tags ({len(track_tags)}): "
+                        f"{track_tags[:10]}"
+                    )
+            except pylast.WSError as e:
+                self.logger.warning(
+                    f"[{context_str}] ⚠️ Last.fm Track-Tags nicht verfügbar: {e}"
+                )
             except Exception as e:
                 self.logger.debug(f"[{context_str}] Track-Tags Fehler: {e}")
 
