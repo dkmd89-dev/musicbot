@@ -1,0 +1,62 @@
+{% extends "_base.html" %}
+{% block title %}Mapping Checks – MusicBot Control Center{% endblock %}
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col-12 col-md">
+      <div class="page-pretitle">Wartung</div>
+      <h2 class="page-title">
+        <svg class="icon me-2 text-teal"><use href="#i-check"/></svg>Mapping Checks
+      </h2>
+      <div class="text-secondary mt-1">
+        Syntax- und Konsistenzprüfung der Mapping-Dateien. Bestätigungen werden in der Konsistenz-Whitelist gespeichert; die Mapping-Dateien selbst bleiben unverändert.
+      </div>
+    </div>
+    <div class="col-12 col-md-auto ms-md-auto">
+      <div class="btn-list">
+        <a href="{{ base_path }}/mappings" class="btn">
+          <svg class="icon me-1"><use href="#i-tag"/></svg>Mappings
+        </a>
+        <button id="mapping-checks-refresh" type="button" class="btn btn-primary">
+          <svg class="icon me-1"><use href="#i-refresh"/></svg>Prüfung starten
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="mapping-checks-root">
+  <div class="card">
+    <div class="card-header">
+      <ul class="nav nav-tabs card-header-tabs" role="tablist" aria-label="Prüfbereiche">
+        <li class="nav-item">
+          <button type="button" class="nav-link active" data-check-tab="yaml"
+                  role="tab" aria-selected="true">YAML-Prüfung</button>
+        </li>
+        <li class="nav-item">
+          <button type="button" class="nav-link" data-check-tab="json"
+                  role="tab" aria-selected="false">JSON-Prüfung</button>
+        </li>
+        <li class="nav-item">
+          <button type="button" class="nav-link" data-check-tab="consistency"
+                  role="tab" aria-selected="false">Konsistenzprüfung</button>
+        </li>
+        <li class="nav-item">
+          <button type="button" class="nav-link" data-check-tab="learn-genre"
+                  role="tab" aria-selected="false">Learn Genre</button>
+        </li>
+      </ul>
+    </div>
+    <div id="mapping-checks-content" class="card-body">
+      <div class="placeholder-glow" aria-busy="true">
+        <div class="placeholder col-8 mb-2"></div>
+        <div class="placeholder col-10 mb-2"></div>
+        <div class="placeholder col-6"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ base_path }}/static/pages/mapping_checks.js"></script>
+{% endblock %}

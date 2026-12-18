@@ -118,6 +118,12 @@ def mappings_page(request: Request) -> HTMLResponse:
     return _render(request, "mappings.html", "mappings")
 
 
+@router.get("/mapping-checks", response_class=HTMLResponse)
+def mapping_checks_page(request: Request) -> HTMLResponse:
+    """Read-only Oberfläche für YAML-, JSON- und Mapping-Konsistenzprüfungen."""
+    return _render(request, "mapping_checks.html", "mapping_checks")
+
+
 @router.get("/navidrome", response_class=HTMLResponse)
 def navidrome_page(request: Request) -> HTMLResponse:
     return _render(request, "navidrome.html", "navidrome")

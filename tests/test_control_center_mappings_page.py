@@ -56,7 +56,7 @@ global.document = {
   documentElement: { getAttribute: () => "dark", setAttribute: () => {} },
   body: { appendChild: () => {}, classList: { toggle() {}, remove() {}, contains: () => false } },
 };
-global.window = {};
+global.window = { addEventListener: () => {}, location: { pathname: "/" } };
 global.console = { ...console, error: () => {} };
 const calls = [];
 global.fetch = async (url, opts) => {

@@ -172,7 +172,7 @@ global.document = {
   addEventListener: () => {},
   body: { classList: { toggle() {}, remove() {} } },
 };
-global.window = {};
+global.window = { addEventListener: () => {}, location: { pathname: "/" } };
 global.fetch = async (url, opts) => {
   calls.push({ url, method: (opts && opts.method) || "GET" });
   return { status: 200, ok: true, json: async () => ({ user_id: 1, access_level: "OWNER" }) };
