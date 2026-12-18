@@ -1,0 +1,90 @@
+# MusicBot – Auto Learn im Control Center
+
+**Betroffene Komponenten:** `control_center/routers/auto_learn.py`, `services/auto_learn_admin.py`,
+`services/learn_genre_actions.py`, `services/metadata/auto_learn.py`, `static/pages/auto_learn_*.js`
+
+Auto Learn ist der **Verwaltungs- und Korrekturbereich** für die drei automatisch erlernten Mapping-Dateien.
+Mapping Checks bleibt der **Prüfbereich** (Syntax, Konsistenz) und wird nicht mit Auto Learn zusammengelegt.
+
+## 1. Navigation
+
+```text
+Maintenance
+├── Health
+├── Mappings            (Admin-Editoren für Genre-YAML-Dateien, unverändert)
+├── Mapping Checks
+├── Auto Learn
+│   ├── Learn Genre      /auto-learn/learn-genre
+│   ├── Featured Artists /auto-learn/featured-artists
+│   └── Artist Aliases   /auto-learn/artist-aliases
+└── Artist-Genres
+```
+
+`/auto-learn` leitet auf Learn Genre weiter. Eine Template-Datei (`auto_learn.html`) rendert alle
+Unterseiten; jede lädt ihr eigenes Modul. Die Unterpunkte sind aus jeder Seite erreichbar.
+
+## 2. Dateien und Zuständigkeiten
+
+| Unterseite | Datei | Service | API |
+|---|---|---|---|
+| Learn Genre | `auto_learned_genre.json` | `learn_genre_actions.py` | `/api/v1/admin/mapping-checks/learn-genre…` (unverändert) |
+| Featured Artists | `auto_learned_featured_artists.json` | `auto_learn_admin.py` | `/api/v1/admin/auto-learn/featured-artists` |
+| Artist Aliases | `auto_learned_artist_aliases.json` | `auto_learn_admin.py` | `/api/v1/admin/auto-learn/artist-aliases` |
+
+Die drei Dateien bleiben getrennt und werden nie zusammengeführt. Es wird nichts nach `artist_genre.yaml`
+übernommen.
+
+### Schemas (aus den echten Dateien)
+
+- **Learn Genre:** `{"ARTIST_GENRE_MAP": {Artist: {confidence, primary, secondary, genre_counts, observations, observation_log, …}}}`
+- **Featured Artists:** `{"featured_artists": {Name: {canonical, role, status, observations, primary_artists[], sources[], last_observed_track}}}`;
+  Status `OBSERVED` / `LEARNED` / `CONFIRMED`, abgeleitet aus der Beobachtungszahl (1 / 2–3 / ≥4).
+- **Artist Aliases:** `{"auto_learned": {RawName: Canonical}}` (flach, ohne Status).
+
+## 3. Featured Artists
+
+Wie bei Learn Genre werden `OBSERVED` und `LEARNED` bearbeitet; `CONFIRMED` wird angezeigt, aber nicht verändert.
+
+| Aktion | Wirkung |
+|---|---|
+| Speichern | Name (`canonical`, inkl. Umbenennen mit Kollisionsprüfung) und `primary_artists` (max. 10) ändern. Beobachtungen, Status und Quellen bleiben. |
+| OBSERVED → LEARNED | setzt `status` und `manual_confidence_floor` = `LEARNED` (plus `manual_confidence` mit `updated_at`/`updated_by`). Es werden keine Beobachtungen erfunden. Die Pipeline stuft den Status danach nicht unter den Floor zurück. |
+| Verwerfen | entfernt den Eintrag; bei erneutem Auftreten beginnt die Pipeline wieder bei OBSERVED. |
+
+Featured Artists werden nur beobachtet. Außer den Mapping Checks liest sie kein Laufzeitpfad. Die
+Konsistenzprüfung `featured_artists_status` meldet manuell hochgestufte Einträge (Floor gleich Status) nicht.
+
+## 4. Artist Aliases
+
+Anlegen, Ziel ändern, Löschen. Das Backend lehnt ab:
+
+- Alias gleich Ziel (`self_alias`; der Resolver ignoriert solche Einträge ohnehin),
+- Alias-Ketten (Ziel ist selbst ein Alias, oder der Alias ist Ziel eines anderen),
+- doppelte Aliase (case-insensitiv),
+- Namen, für die eine manuelle Zuordnung existiert (`artist_overrides.json`, `known_artists.yaml`) — sie hat Vorrang und wird nie überschrieben.
+
+Bestehende Auffälligkeiten werden als Warnung angezeigt. Die manuellen Dateien werden nur gelesen.
+
+**Wichtig:** Aliase wirken zur Laufzeit auf die Artist-Erkennung (Resolver, Tier 3). Sie werden beim
+Bot-Start geladen, Änderungen gelten also erst **nach einem Bot-Neustart**. Die Oberfläche weist darauf hin.
+
+## 5. Schutzmechanismen
+
+- **Rechte:** ADMIN auf jedem Endpunkt, schreibende Aufrufe zusätzlich Same-Origin.
+- **Etag:** SHA-256 der Rohbytes, `409 AUTO_LEARN_CONFLICT` bei Änderung seit dem Laden; ungültiges Format → `422`.
+- **Lock:** `utils.file_lock.cross_process_lock` plus Thread-Lock. Die Pipeline-Writer für Aliase und Featured Artists
+  halten denselben Lock (`AutoLearnManager._write_alias_sync`, `_write_featured_observation_sync`), damit Bot und
+  Control Center keine Beobachtung gegenseitig überschreiben.
+- **Backup:** vor jedem Schreiben nach `<DATA_DIR>/mapping_backups/auto-learned-featured-artists/` bzw.
+  `…/auto-learned-artist-aliases/` (`mapping_backups.snapshot`, letzte 20). Schlägt das Backup fehl, wird nichts geschrieben
+  (`500 AUTO_LEARN_WRITE_FAILED`). Learn Genre behält sein bisheriges Backup unter `mapping/backups/`.
+- **Atomar:** `utils.atomic_file.atomic_write_text` (tmp, fsync, replace).
+- **Namen als Query-Parameter** (`?name=`), da Artist-Namen `/` enthalten können.
+- **Unveränderte Dateien:** `artist_genre.yaml`, `artist_overrides.json`, `known_artists.yaml`, `special_channel.yaml`
+  werden nie geschrieben (Tests prüfen den Hash).
+
+## 6. Tests
+
+`test_auto_learn_admin_service.py`, `test_control_center_auto_learn_api.py`, `test_control_center_auto_learn_ui.py`,
+`test_auto_learn_manual_floor_and_locks.py`; angepasst: die Learn-Genre-Frontend-Verträge in `test_control_center_ui.py`
+und die `ALL_PAGES`-Listen der UI-Tests.

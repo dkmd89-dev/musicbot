@@ -19,7 +19,7 @@ Beide Bereiche verfolgen unterschiedliche Aufgaben und greifen auf unterschiedli
 | Bereich | Datenquelle | Hauptaufgabe |
 |---|---|---|
 | Mapping Checks | YAML- und JSON-Mapping-Dateien | Syntax-, Daten- und Konsistenzprüfungen |
-| Learn Genre | `auto_learned_genre.json` | Automatisch erkannte Genre-Zuordnungen prüfen und bearbeiten |
+| Learn Genre (jetzt unter Auto Learn) | `auto_learned_genre.json` | Automatisch erkannte Genre-Zuordnungen prüfen und bearbeiten |
 | Artist-Genres | `artist_genre.yaml` | Manuelle Artist-Genre-Zuordnungen verwalten |
 
 Die Trennung ist bewusst gewählt:
@@ -43,12 +43,16 @@ Die zentrale Prüfungsseite ist unter folgender Control-Center-Route erreichbar:
 
 Sie besitzt einen eigenen Eintrag in der linken Seitenleiste und eine eigenständige Seitenstruktur.
 
-Die Oberfläche besteht aus vier Prüfbereichen:
+Die Oberfläche besteht aus drei Prüfbereichen:
 
 1. YAML-Prüfung
 2. JSON-Prüfung
 3. Konsistenzprüfung
-4. Learn Genre
+
+Learn Genre ist seit der Auto-Learn-Erweiterung nicht mehr Teil dieser Seite, sondern
+liegt unter **Maintenance › Auto Learn › Learn Genre** (`/auto-learn/learn-genre`).
+Die Learn-Genre-Endpunkte unter `/api/v1/admin/mapping-checks/learn-genre` und der
+Service bleiben unverändert. Siehe `docs/CONTROL_CENTER_AUTO_LEARN.md`.
 
 Die Ergebnisse werden innerhalb derselben Seite dargestellt. Über die Schaltfläche „Prüfung starten“ können die Prüfergebnisse erneut geladen werden.
 
