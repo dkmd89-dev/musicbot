@@ -146,6 +146,45 @@
 
       <div class="nav-item">
         <a
+          href="{{ base_path }}/auto-learn"
+          class="nav-link{{ ' active' if page_id.startswith('auto_learn') else '' }}"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-dna"/></svg>
+          </span>
+          <span class="nav-link-title">Auto Learn</span>
+        </a>
+      </div>
+
+      <div class="nav-item">
+        <a
+          href="{{ base_path }}/auto-learn/learn-genre"
+          class="nav-link ps-5{{ ' active' if page_id == 'auto_learn_genre' else '' }}"
+        >
+          <span class="nav-link-title">Learn Genre</span>
+        </a>
+      </div>
+
+      <div class="nav-item">
+        <a
+          href="{{ base_path }}/auto-learn/featured-artists"
+          class="nav-link ps-5{{ ' active' if page_id == 'auto_learn_featured' else '' }}"
+        >
+          <span class="nav-link-title">Featured Artists</span>
+        </a>
+      </div>
+
+      <div class="nav-item">
+        <a
+          href="{{ base_path }}/auto-learn/artist-aliases"
+          class="nav-link ps-5{{ ' active' if page_id == 'auto_learn_aliases' else '' }}"
+        >
+          <span class="nav-link-title">Artist Aliases</span>
+        </a>
+      </div>
+
+      <div class="nav-item">
+        <a
           href="{{ base_path }}/artist-genres"
           class="nav-link{{ ' active' if page_id == 'artist_genres' else '' }}"
         >

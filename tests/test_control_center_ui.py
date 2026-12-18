@@ -34,7 +34,7 @@ import pytest_asyncio
 
 from config import Config
 
-ALL_PAGES = ["/", "/downloads", "/library", "/statistics", "/health", "/mappings", "/artist-genres", "/navidrome", "/logs", "/admin"]
+ALL_PAGES = ["/", "/downloads", "/library", "/statistics", "/health", "/mappings", "/auto-learn/learn-genre", "/auto-learn/featured-artists", "/auto-learn/artist-aliases", "/artist-genres", "/navidrome", "/logs", "/admin"]
 
 
 @pytest_asyncio.fixture
@@ -1682,37 +1682,39 @@ async def test_logger_js_level_radio_and_file_switch_are_the_only_patched_fields
 
 
 @pytest.mark.asyncio
-async def test_mapping_checks_page_renders_learn_genre_tab_and_script(client):
-    response = await client.get("/mapping-checks")
+async def test_learn_genre_lives_on_auto_learn_page_not_in_mapping_checks(client):
+    # Mapping Checks bleibt reiner Prüfbereich: der Learn-Genre-Tab ist umgezogen.
+    checks = (await client.get("/mapping-checks")).text
+    assert 'data-check-tab="yaml"' in checks
+    assert 'data-check-tab="json"' in checks
+    assert 'data-check-tab="consistency"' in checks
+    assert 'data-check-tab="learn-genre"' not in checks
 
+    response = await client.get("/auto-learn/learn-genre")
     assert response.status_code == 200
     html = response.text
+    assert 'id="auto-learn-root"' in html
+    assert 'id="auto-learn-content"' in html
+    assert 'id="auto-learn-refresh"' in html
+    assert re.search(r'<script src="[^"]*/static/pages/auto_learn_genre\.js"></script>', html)
 
-    assert 'id="mapping-checks-root"' in html
-    assert 'id="mapping-checks-content"' in html
-    assert 'id="mapping-checks-refresh"' in html
-    assert 'data-check-tab="yaml"' in html
-    assert 'data-check-tab="json"' in html
-    assert 'data-check-tab="consistency"' in html
-    assert 'data-check-tab="learn-genre"' in html
-    assert "Learn Genre" in html
-    assert re.search(
-        r'<script src="[^"]*/static/pages/mapping_checks\.js"></script>',
-        html,
-    )
-
-    script = await client.get("/static/pages/mapping_checks.js")
+    script = await client.get("/static/pages/auto_learn_genre.js")
     assert script.status_code == 200
     assert "function renderLearnGenre(data)" in script.text
 
+    old_script = (await client.get("/static/pages/mapping_checks.js")).text
+    assert "renderLearnGenre" not in old_script
+    assert "learn-genre" not in old_script
+
 
 @pytest.mark.asyncio
-async def test_mapping_checks_learn_genre_renders_observed_and_learned_as_editable(client):
-    script = await client.get("/static/pages/mapping_checks.js")
+async def test_auto_learn_genre_renders_observed_and_learned_as_editable(client):
+    script = await client.get("/static/pages/auto_learn_genre.js")
     assert script.status_code == 200
     js = script.text
 
-    assert '"learn-genre": { label: "Learn Genre"' in js
+    # Bestehende Endpunkte werden unverändert weiterverwendet.
+    assert 'const ENDPOINT = "/api/v1/admin/mapping-checks/learn-genre";' in js
     assert 'data-learn-primary="${esc(item.artist)}"' in js
     assert 'data-learn-new-secondary="${esc(item.artist)}"' in js
     assert 'data-learn-action="add-genre"' in js
@@ -1736,8 +1738,8 @@ async def test_mapping_checks_learn_genre_renders_observed_and_learned_as_editab
 
 
 @pytest.mark.asyncio
-async def test_mapping_checks_learn_genre_protects_drafts_and_etag(client):
-    script = await client.get("/static/pages/mapping_checks.js")
+async def test_auto_learn_genre_protects_drafts_and_etag(client):
+    script = await client.get("/static/pages/auto_learn_genre.js")
     assert script.status_code == 200
     js = script.text
 
@@ -1748,7 +1750,7 @@ async def test_mapping_checks_learn_genre_protects_drafts_and_etag(client):
 
     # Ungespeicherte Änderungen blockieren das Hochstufen.
     promote_start = js.index("async function handleLearnPromote")
-    promote_end = js.find("\n  async function ", promote_start + 1)
+    promote_end = js.find("\n  function ", promote_start + 1)
     promote_handler = js[promote_start:promote_end]
     assert "isLearnDraftDirty(item)" in promote_handler
     assert "Ungespeicherte Änderungen" in promote_handler
@@ -1764,25 +1766,19 @@ async def test_mapping_checks_learn_genre_protects_drafts_and_etag(client):
 
 
 @pytest.mark.asyncio
-async def test_mapping_checks_learn_genre_clears_drafts_only_after_successful_load(client):
-    script = await client.get("/static/pages/mapping_checks.js")
+async def test_auto_learn_genre_clears_drafts_only_after_successful_load(client):
+    script = await client.get("/static/pages/auto_learn_genre.js")
     assert script.status_code == 200
     js = script.text
 
     start = js.index("async function loadActive()")
-    end = js.index("async function handleFindingAction", start)
+    end = js.index("function handleLearnInput", start)
     load_handler = js[start:end]
 
-    fetch_position = load_handler.index(
-        'await ccApi("GET", TABS[state.active].endpoint)'
-    )
-    data_position = load_handler.index("state.data = loadedData;")
-    clear_position = load_handler.index(
-        "state.learnDrafts = Object.create(null);"
-    )
+    fetch_position = load_handler.index('state.data = await ccApi("GET", ENDPOINT);')
+    clear_position = load_handler.index("state.learnDrafts = Object.create(null);")
 
-    assert fetch_position < data_position < clear_position
-    assert 'if (state.active === "learn-genre")' in load_handler
+    assert fetch_position < clear_position
 
     # Der Fehlerpfad darf nicht durch einen vorgezogenen Draft-Reset
     # alte Eingaben mit einem neuen bzw. fehlenden ETag kombinieren.

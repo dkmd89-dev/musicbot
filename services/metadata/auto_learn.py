@@ -129,6 +129,19 @@ def _confidence_tier(observations: int) -> str:
     return "CONFIRMED"
 
 
+_CONFIDENCE_RANK = {"OBSERVED": 0, "LEARNED": 1, "CONFIRMED": 2}
+
+
+def _apply_manual_floor(status: str, entry: Dict[str, Any]) -> str:
+    """Hebt `status` auf den manuell gesetzten `manual_confidence_floor` des
+    Eintrags an (Control Center: OBSERVED -> LEARNED), stuft aber nie herab.
+    Dasselbe Prinzip wie bei den Genre-Eintraegen (siehe oben)."""
+    floor = str(entry.get("manual_confidence_floor", "")).upper()
+    if floor in _CONFIDENCE_RANK and _CONFIDENCE_RANK.get(status, -1) < _CONFIDENCE_RANK[floor]:
+        return floor
+    return status
+
+
 def _aggregate_genre_observations(
     observation_log: List[Dict[str, Any]],
 ) -> Tuple[str, List[str]]:
@@ -905,7 +918,9 @@ class AutoLearnManager:
         self, alias_file: Path, raw_name: str, canonical_name: str
     ) -> bool:
         """Sync-Kern von _save_alias() - siehe Klassen-Docstring INV-01/INV-02."""
-        with self._write_lock:
+        # Zusaetzlich prozessuebergreifend gelockt: das Control Center bearbeitet
+        # diese Datei (services/auto_learn_admin.py) unter demselben Lock.
+        with self._write_lock, cross_process_lock(alias_file):
             import json
 
             data = {"auto_learned": {}}
@@ -1033,7 +1048,9 @@ class AutoLearnManager:
         decision["reason"] = None
         observations = (existing_entry.get("observations", 0) if existing_entry else 0) + 1
         decision["predicted_observations"] = observations
-        decision["predicted_confidence"] = _confidence_tier(observations)
+        decision["predicted_confidence"] = _apply_manual_floor(
+            _confidence_tier(observations), existing_entry or {}
+        )
         decision["decision"] = "WOULD_UPDATE" if existing_entry else "WOULD_LEARN"
         return decision
 
@@ -1115,8 +1132,11 @@ class AutoLearnManager:
         dem "auto_learned"-Channel-Alias-Schluessel in derselben YAML-Datei -
         seit der Namespace-Trennung braucht diese Datei keinen
         "auto_learned"-Schluessel mehr; seitdem zusaetzlich JSON statt YAML).
+
+        Prozessuebergreifend gelockt (wie die Genre-Datei): das Control Center
+        bearbeitet diese Datei unter demselben Lock (services/auto_learn_admin.py).
         """
-        with self._write_lock:
+        with self._write_lock, cross_process_lock(alias_file):
             import json
 
             data: dict = {}
@@ -1149,7 +1169,9 @@ class AutoLearnManager:
                 }
 
             entry["observations"] = int(entry.get("observations", 0)) + 1
-            entry["status"] = _confidence_tier(entry["observations"])
+            entry["status"] = _apply_manual_floor(
+                _confidence_tier(entry["observations"]), entry
+            )
 
             primary_artists_seen = list(entry.get("primary_artists", []))
             if primary_artist and primary_artist not in primary_artists_seen:

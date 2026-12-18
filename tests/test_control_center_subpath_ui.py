@@ -31,7 +31,7 @@ COMMON_JS = CC_DIR / "static" / "common.js"
 HEALTH_JS = CC_DIR / "static" / "pages" / "health.js"
 ARTIST_GENRES_JS = CC_DIR / "static" / "pages" / "artist_genres.js"
 
-ALL_PAGES = ["/", "/downloads", "/library", "/statistics", "/health", "/mappings", "/artist-genres", "/navidrome", "/logs", "/admin"]
+ALL_PAGES = ["/", "/downloads", "/library", "/statistics", "/health", "/mappings", "/auto-learn/learn-genre", "/auto-learn/featured-artists", "/auto-learn/artist-aliases", "/artist-genres", "/navidrome", "/logs", "/admin"]
 PREFIX = "/controlcenter"
 PREFIX_HEADER = {"X-Forwarded-Prefix": PREFIX}
 
