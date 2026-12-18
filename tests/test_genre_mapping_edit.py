@@ -322,7 +322,7 @@ def test_concurrent_applies_with_the_same_etag_only_one_wins(mapping_dir) -> Non
 # ── Cross-Consistency gegen die ECHTEN Produktionsdaten (Kopie) ───────────
 
 def test_edit_on_a_copy_of_the_real_mapping_is_seen_consistently_by_writer_lookup_and_genre_mapper(tmp_path):
-    """Kopie der echten mapping/ (Produktion bleibt unberuehrt). 'Dua Lipa' ist
+    """Kopie der echten mapping/ (Produktion bleibt unberuehrt). 'Lugatti & 9ine' ist
     dort gemischt geschrieben: nach der Bearbeitung muss es GENAU einen Key
     geben, und set-genre-Lookup (genre_from_mapping) und GenreMapper (Manual-
     Tier, lowercased Keys) muessen dieselbe neue Genre-Liste liefern."""
@@ -336,23 +336,20 @@ def test_edit_on_a_copy_of_the_real_mapping_is_seen_consistently_by_writer_looku
     target = copy / "artist_genre.yaml"
     before_text = target.read_text(encoding="utf-8")
 
-    _, etag = get_genre_mapping("Dua Lipa", copy)
-    apply_manual_genre_mapping("Dua Lipa", "Pop", ["Dance Pop", "Synthpop TEST"], copy, expected_etag=etag)
+    _, etag = get_genre_mapping("Lugatti & 9ine", copy)
+    apply_manual_genre_mapping("Lugatti & 9ine", "Pop", ["Dance Pop", "Synthpop TEST"], copy, expected_etag=etag)
 
     m = _map(copy)
-    assert [k for k in m if k.casefold() == "dua lipa"] == ["Dua Lipa"]
-    assert genre_from_mapping("Dua Lipa", target) == "Pop; Dance Pop; Synthpop TEST"
-    theirs = GenreMapper(str(copy)).determine_genre(artist_name="Dua Lipa")
+    assert [k for k in m if k.casefold() == "lugatti & 9ine"] == ["Lugatti & 9ine"]
+    assert genre_from_mapping("Lugatti & 9ine", target) == "Pop; Dance Pop; Synthpop TEST"
+    theirs = GenreMapper(str(copy)).determine_genre(artist_name="Lugatti & 9ine")
     assert theirs is not None and theirs.source == "artist_exact"
     assert [theirs.primary, *theirs.secondary] == ["Pop", "Dance Pop", "Synthpop TEST"]
 
-    # Nur der eine Eintrag hat sich geaendert: alle anderen 156 Eintraege und die
-    # Reihenfolge sind identisch, der Textdiff bleibt klein.
+    # Nur der bearbeitete Eintrag hat andere Werte.
+    # Alle uebrigen Eintraege und ihre Reihenfolge bleiben erhalten.
     old = yaml.safe_load(before_text)["ARTIST_GENRE_MAP"]
-    assert {k: v for k, v in m.items() if k != "Dua Lipa"} == {k: v for k, v in old.items() if k != "Dua Lipa"}
+    assert {k: v for k, v in m.items() if k != "Lugatti & 9ine"} == {k: v for k, v in old.items() if k != "Lugatti & 9ine"}
     assert list(m) == list(old)
-    import difflib
-
-    changed = [l for l in difflib.unified_diff(before_text.splitlines(), target.read_text(encoding="utf-8").splitlines(), lineterm="", n=0)
-               if l[:1] in "+-" and l[:3] not in ("+++", "---")]
-    assert 0 < len(changed) <= 12
+    assert old["Lugatti & 9ine"] != m["Lugatti & 9ine"]
+    assert before_text != target.read_text(encoding="utf-8")

@@ -64,9 +64,12 @@ from logger import get_module_logger
 from services.library_repair.genre import (
     GenreDomainError,
     GenreMappingConflictError,
+    GenreMappingNotFoundError,
     GenreMappingUnavailableError,
     apply_manual_genre_mapping,
+    delete_manual_genre_mapping,
     get_genre_mapping,
+    list_genre_mappings,
     known_genres,
     plan_manual_genre_mapping,
 )
@@ -76,11 +79,16 @@ from services.library_repair.maintenance_service import (
     preview_set_genre,
 )
 from services.library_repair.run_tracking import RepairAlreadyRunningError
+from services.mapping_backups import default_backup_dir
 
 from ..dependencies import get_current_user_id, require_min_access_level, verify_same_origin
 from ..schemas.errors import ErrorDetail
 from ..schemas.genre_mapping import (
     GenreMappingBody,
+    GenreMappingDeleteBody,
+    GenreMappingDeleteResponse,
+    GenreMappingListItemSchema,
+    GenreMappingListResponse,
     GenreMappingPreviewResponse,
     GenreMappingResponse,
     GenreMappingSaveBody,
@@ -157,7 +165,9 @@ def _mapping_dir() -> Path:
 
 
 def _genre_mapping_http_error(e: GenreDomainError) -> HTTPException:
-    if isinstance(e, GenreMappingUnavailableError):
+    if isinstance(e, GenreMappingNotFoundError):
+        status, code = 404, "GENRE_MAPPING_NOT_FOUND"
+    elif isinstance(e, GenreMappingUnavailableError):
         status, code = 503, "GENRE_MAPPING_UNAVAILABLE"
     elif isinstance(e, GenreMappingConflictError):
         status, code = 409, "GENRE_MAPPING_CHANGED"
@@ -165,6 +175,32 @@ def _genre_mapping_http_error(e: GenreDomainError) -> HTTPException:
         status, code = 422, "GENRE_INPUT_INVALID"
     return HTTPException(
         status_code=status, detail=ErrorDetail(code=code, message=str(e)).model_dump(),
+    )
+
+
+@router.get("/artists/genre-mappings", response_model=GenreMappingListResponse)
+def get_all_artist_genre_mappings() -> GenreMappingListResponse:
+    """Gesamtliste fuer die eigenstaendige Artist-Genres-Verwaltung."""
+    try:
+        entries = list_genre_mappings(_mapping_dir())
+        known = known_genres(_mapping_dir() / "artist_genre.yaml")
+    except GenreDomainError as e:
+        raise _genre_mapping_http_error(e) from e
+
+    items = [
+        GenreMappingListItemSchema(
+            key=entry.key,
+            primary=entry.primary,
+            secondary=list(entry.secondary),
+            description=(
+                None if entry.description is None else str(entry.description)
+            ),
+            etag=etag,
+        )
+        for entry, etag in entries
+    ]
+    return GenreMappingListResponse(
+        entries=items, total=len(items), known_genres=known
     )
 
 
@@ -188,7 +224,10 @@ def get_artist_genre_mapping(artist: str) -> GenreMappingResponse:
 def post_genre_mapping_preview(artist: str, body: GenreMappingBody) -> GenreMappingPreviewResponse:
     """Reine Vorschau (schreibt nichts): was aendert sich im Mapping?"""
     try:
-        plan = plan_manual_genre_mapping(artist, body.primary, body.secondary, _mapping_dir())
+        plan = plan_manual_genre_mapping(
+            artist, body.primary, body.secondary, _mapping_dir(),
+            description=body.description,
+        )
     except GenreDomainError as e:
         raise _genre_mapping_http_error(e) from e
     return plan_to_preview(artist, plan)
@@ -207,6 +246,8 @@ def put_artist_genre_mapping(
             artist, body.primary, body.secondary, _mapping_dir(),
             expected_etag=body.etag,
             default_description="Manuell gesetzt via Control Center",
+            backup_dir=default_backup_dir(Config),
+            description=body.description,
         )
         _, new_etag = get_genre_mapping(artist, _mapping_dir())
     except GenreDomainError as e:
@@ -216,3 +257,39 @@ def put_artist_genre_mapping(
         f"von User {user_id} (geschrieben={result.written})"
     )
     return save_to_response(artist, plan, result, new_etag)
+
+
+@router.delete(
+    "/artists/{artist}/genre-mapping",
+    response_model=GenreMappingDeleteResponse,
+    dependencies=[Depends(verify_same_origin)],
+)
+def delete_artist_genre_mapping(
+    artist: str,
+    body: GenreMappingDeleteBody,
+    user_id: int = Depends(get_current_user_id),
+) -> GenreMappingDeleteResponse:
+    try:
+        deleted_entry = delete_manual_genre_mapping(
+            artist,
+            _mapping_dir(),
+            expected_etag=body.etag,
+            backup_dir=default_backup_dir(Config),
+        )
+    except GenreDomainError as e:
+        raise _genre_mapping_http_error(e) from e
+
+    _logger.info(
+        f"[control_center] Genre-Mapping geloescht: "
+        f"{deleted_entry.key!r} von User {user_id}"
+    )
+    return GenreMappingDeleteResponse(
+        artist=artist,
+        key=deleted_entry.key,
+        deleted=True,
+        bot_reload_required=True,
+        message=(
+            "Artist wurde geloescht. Der laufende Bot laedt das Mapping "
+            "erst nach einem Neustart neu."
+        ),
+    )

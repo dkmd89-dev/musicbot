@@ -29,8 +29,9 @@ CC_DIR = Path(__file__).resolve().parent.parent / "control_center"
 TEMPLATES = sorted((CC_DIR / "templates").glob("*.html"))
 COMMON_JS = CC_DIR / "static" / "common.js"
 HEALTH_JS = CC_DIR / "static" / "pages" / "health.js"
+ARTIST_GENRES_JS = CC_DIR / "static" / "pages" / "artist_genres.js"
 
-ALL_PAGES = ["/", "/downloads", "/library", "/statistics", "/health", "/mappings", "/navidrome", "/logs", "/admin"]
+ALL_PAGES = ["/", "/downloads", "/library", "/statistics", "/health", "/mappings", "/artist-genres", "/navidrome", "/logs", "/admin"]
 PREFIX = "/controlcenter"
 PREFIX_HEADER = {"X-Forwarded-Prefix": PREFIX}
 
@@ -63,7 +64,7 @@ def test_template_has_no_unprefixed_root_absolute_attribute(path):
     )
 
 
-@pytest.mark.parametrize("path", TEMPLATES + [COMMON_JS, HEALTH_JS], ids=lambda p: p.name)
+@pytest.mark.parametrize("path", TEMPLATES + [COMMON_JS, HEALTH_JS, ARTIST_GENRES_JS], ids=lambda p: p.name)
 def test_every_fetch_goes_through_api_url(path):
     text = path.read_text(encoding="utf-8")
     # Kommentarzeilen ausschliessen: ein Kommentar wie

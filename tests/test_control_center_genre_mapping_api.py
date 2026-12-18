@@ -44,6 +44,7 @@ def mapping_dir(tmp_path, monkeypatch) -> Path:
     d.mkdir()
     (d / "artist_genre.yaml").write_text(_YAML, encoding="utf-8")
     monkeypatch.setattr(Config, "GENRE_MAPPING_DIR", d)
+    monkeypatch.setattr(Config, "DATA_DIR", d.parent / "data", raising=False)
     return d
 
 
@@ -178,6 +179,38 @@ async def test_put_creates_a_new_artist_with_control_center_description(client, 
     assert e["primary"] == "Heavy Metal" and e["description"] == "Manuell gesetzt via Control Center"
 
 
+
+@pytest.mark.asyncio
+async def test_put_updates_artist_description(client, mapping_dir):
+    r = await client.put(
+        f"{BASE}/apache 207/genre-mapping",
+        headers=_SAME_ORIGIN,
+        json={
+            "primary": "Hip Hop",
+            "secondary": ["Deutschrap", "Trap"],
+            "description": "Neue Beschreibung für den Artist",
+            "etag": await _etag(client, "apache 207"),
+        },
+    )
+    assert r.status_code == 200
+    assert _map(mapping_dir)["apache 207"]["description"] == "Neue Beschreibung für den Artist"
+
+
+@pytest.mark.asyncio
+async def test_put_can_clear_artist_description(client, mapping_dir):
+    r = await client.put(
+        f"{BASE}/apache 207/genre-mapping",
+        headers=_SAME_ORIGIN,
+        json={
+            "primary": "Hip Hop",
+            "secondary": ["Deutschrap", "Trap"],
+            "description": "",
+            "etag": await _etag(client, "apache 207"),
+        },
+    )
+    assert r.status_code == 200
+    assert _map(mapping_dir)["apache 207"]["description"] == ""
+
 @pytest.mark.asyncio
 async def test_put_stale_etag_is_409_and_writes_nothing(client, mapping_dir):
     etag = await _etag(client, "apache 207")
@@ -237,3 +270,211 @@ async def test_existing_genre_preview_and_set_genre_routes_are_unshadowed(client
     """Neue Routen duerfen die bestehenden /genre-preview- und /set-genre-Routen nicht stoeren."""
     r = await client.get(f"{BASE}/Unbekannt/genre-preview")
     assert r.status_code == 404 and "ARTIST_NOT_IN_MAPPING" in r.text
+
+
+# ── Gesamtliste ────────────────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_list_returns_all_entries_in_file_order_with_etags(client, mapping_dir):
+    r = await client.get(f"{BASE}/genre-mappings")
+    assert r.status_code == 200
+    body = r.json()
+
+    assert body["total"] == 2
+    assert [entry["key"] for entry in body["entries"]] == ["Dua Lipa", "apache 207"]
+    assert body["entries"][0]["description"] == "Britische Popsaengerin"
+    assert body["entries"][1]["secondary"] == ["Deutschrap", "Trap"]
+    assert all(entry["etag"] for entry in body["entries"])
+    assert "Disco" in body["known_genres"]
+
+
+# ── DELETE ─────────────────────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_delete_removes_only_selected_artist_and_backs_up_previous_file(
+    client, mapping_dir,
+):
+    before = (mapping_dir / "artist_genre.yaml").read_bytes()
+    etag = await _etag(client, "apache 207")
+
+    r = await client.request(
+        "DELETE",
+        f"{BASE}/apache 207/genre-mapping",
+        headers=_SAME_ORIGIN,
+        json={"etag": etag},
+    )
+
+    assert r.status_code == 200
+    body = r.json()
+    assert body["deleted"] is True
+    assert body["key"] == "apache 207"
+    assert body["bot_reload_required"] is True
+
+    after = _map(mapping_dir)
+    assert list(after) == ["Dua Lipa"]
+    assert after["Dua Lipa"]["description"] == "Britische Popsaengerin"
+
+    backups = list(
+        (Config.DATA_DIR / "mapping_backups" / "artist-genre").glob("*.yaml")
+    )
+    assert len(backups) == 1
+    assert backups[0].read_bytes() == before
+
+
+@pytest.mark.asyncio
+async def test_delete_stale_etag_returns_409_without_another_backup(
+    client, mapping_dir,
+):
+    stale_etag = await _etag(client, "apache 207")
+
+    changed = await client.put(
+        f"{BASE}/apache 207/genre-mapping",
+        headers=_SAME_ORIGIN,
+        json={
+            "primary": "Pop",
+            "secondary": ["Deutschrap"],
+            "etag": stale_etag,
+        },
+    )
+    assert changed.status_code == 200
+
+    before_delete = (mapping_dir / "artist_genre.yaml").read_bytes()
+    backups_before = list(
+        (Config.DATA_DIR / "mapping_backups" / "artist-genre").glob("*.yaml")
+    )
+
+    r = await client.request(
+        "DELETE",
+        f"{BASE}/apache 207/genre-mapping",
+        headers=_SAME_ORIGIN,
+        json={"etag": stale_etag},
+    )
+
+    assert r.status_code == 409
+    assert "GENRE_MAPPING_CHANGED" in r.text
+    assert (mapping_dir / "artist_genre.yaml").read_bytes() == before_delete
+
+    backups_after = list(
+        (Config.DATA_DIR / "mapping_backups" / "artist-genre").glob("*.yaml")
+    )
+    assert len(backups_after) == len(backups_before)
+
+
+@pytest.mark.asyncio
+async def test_delete_unknown_artist_returns_404(client, mapping_dir):
+    r = await client.request(
+        "DELETE",
+        f"{BASE}/Metallica/genre-mapping",
+        headers=_SAME_ORIGIN,
+        json={"etag": await _etag(client, "Metallica")},
+    )
+    assert r.status_code == 404
+    assert "GENRE_MAPPING_NOT_FOUND" in r.text
+
+
+@pytest.mark.asyncio
+async def test_delete_requires_same_origin(client, mapping_dir):
+    r = await client.request(
+        "DELETE",
+        f"{BASE}/apache 207/genre-mapping",
+        json={"etag": await _etag(client, "apache 207")},
+    )
+    assert r.status_code == 403
+
+
+# ── Backup-Schutz ──────────────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_put_creates_backup_before_actual_change(client, mapping_dir):
+    before = (mapping_dir / "artist_genre.yaml").read_bytes()
+
+    r = await client.put(
+        f"{BASE}/apache 207/genre-mapping",
+        headers=_SAME_ORIGIN,
+        json={
+            "primary": "Pop",
+            "secondary": ["Deutschrap"],
+            "etag": await _etag(client, "apache 207"),
+        },
+    )
+
+    assert r.status_code == 200 and r.json()["written"] is True
+    backups = list(
+        (Config.DATA_DIR / "mapping_backups" / "artist-genre").glob("*.yaml")
+    )
+    assert len(backups) == 1
+    assert backups[0].read_bytes() == before
+
+
+@pytest.mark.asyncio
+async def test_unchanged_put_does_not_create_backup(client, mapping_dir):
+    r = await client.put(
+        f"{BASE}/apache 207/genre-mapping",
+        headers=_SAME_ORIGIN,
+        json={
+            "primary": "Hip Hop",
+            "secondary": ["Deutschrap", "Trap"],
+            "etag": await _etag(client, "apache 207"),
+        },
+    )
+
+    assert r.status_code == 200 and r.json()["written"] is False
+    backup_dir = Config.DATA_DIR / "mapping_backups" / "artist-genre"
+    assert not backup_dir.exists()
+
+
+@pytest.mark.asyncio
+async def test_backup_failure_prevents_put_and_delete(
+    client, mapping_dir, monkeypatch,
+):
+    import services.library_repair.genre as genre_service
+
+    def fail_backup(*args, **kwargs):
+        raise OSError("simulierter Backup-Fehler")
+
+    monkeypatch.setattr(genre_service, "snapshot_mapping_file", fail_backup)
+    path = mapping_dir / "artist_genre.yaml"
+    before = path.read_bytes()
+
+    put = await client.put(
+        f"{BASE}/apache 207/genre-mapping",
+        headers=_SAME_ORIGIN,
+        json={
+            "primary": "Pop",
+            "secondary": ["Deutschrap"],
+            "etag": await _etag(client, "apache 207"),
+        },
+    )
+    assert put.status_code == 503
+    assert path.read_bytes() == before
+
+    delete = await client.request(
+        "DELETE",
+        f"{BASE}/apache 207/genre-mapping",
+        headers=_SAME_ORIGIN,
+        json={"etag": await _etag(client, "apache 207")},
+    )
+    assert delete.status_code == 503
+    assert path.read_bytes() == before
+
+
+@pytest.mark.asyncio
+async def test_new_endpoints_require_authentication(mapping_dir, monkeypatch):
+    monkeypatch.setattr(
+        Config, "CONTROL_CENTER_DEV_AUTH_BYPASS", property(lambda self: False)
+    )
+    from control_center.app import create_app
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app()),
+        base_url="http://testserver",
+    ) as c:
+        assert (await c.get(f"{BASE}/genre-mappings")).status_code == 401
+        assert (
+            await c.request(
+                "DELETE",
+                f"{BASE}/apache 207/genre-mapping",
+                headers=_SAME_ORIGIN,
+                json={"etag": "x"},
+            )
+        ).status_code == 401

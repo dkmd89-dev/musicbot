@@ -124,6 +124,12 @@ def mapping_checks_page(request: Request) -> HTMLResponse:
     return _render(request, "mapping_checks.html", "mapping_checks")
 
 
+@router.get("/artist-genres", response_class=HTMLResponse)
+def artist_genres_page(request: Request) -> HTMLResponse:
+    """Eigenständige Verwaltung der manuellen Artist-Genre-Zuordnungen."""
+    return _render(request, "artist_genres.html", "artist_genres")
+
+
 @router.get("/navidrome", response_class=HTMLResponse)
 def navidrome_page(request: Request) -> HTMLResponse:
     return _render(request, "navidrome.html", "navidrome")

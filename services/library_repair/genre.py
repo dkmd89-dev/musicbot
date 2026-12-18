@@ -49,6 +49,8 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from utils.file_lock import cross_process_lock
+from utils.atomic_file import atomic_write_text
+from services.mapping_backups import snapshot as snapshot_mapping_file
 
 CANONICAL_GENRE_ATOM = "\xa9gen"
 LEGACY_GENRE_ATOM = "----:com.apple.iTunes:GENRE"
@@ -168,6 +170,7 @@ def save_manual_genre_mapping(
 def _save_manual_genre_mapping_unlocked(
     artist: str, genre: str, mapping_dir: Path, *, dry_run: bool = True,
     default_description: Optional[str] = None,
+    description: Optional[str] = None,
 ) -> ManualMappingSaveResult:
     """Traegt `genre` (bereits normalisiert, z. B. ueber
     normalize_genre_input()) als manuelles Mapping in artist_genre.yaml
@@ -211,10 +214,13 @@ def _save_manual_genre_mapping_unlocked(
     new_entry = {
         "primary": primary,
         "secondary": secondary,
-        "description": (existing or {}).get(
-            "description",
-            default_description
-            or "Manuell gesetzt via library_repair.py --maintenance-action set-genre",
+        "description": (
+            description if description is not None
+            else (existing or {}).get(
+                "description",
+                default_description
+                or "Manuell gesetzt via library_repair.py --maintenance-action set-genre",
+            )
         ),
     }
 
@@ -269,6 +275,10 @@ class GenreMappingConflictError(GenreDomainError):
     """Der Eintrag wurde seit der Vorschau geaendert (veralteter Etag)."""
 
 
+class GenreMappingNotFoundError(GenreDomainError):
+    """Der zu bearbeitende Artist existiert nicht im Mapping."""
+
+
 @dataclass(frozen=True)
 class GenreMappingEntry:
     key: str  # tatsaechlicher Key in der Datei
@@ -286,6 +296,7 @@ class GenreMappingPlan:
     existing: Optional[GenreMappingEntry]
     primary: str             # normalisiert
     secondary: List[str]     # normalisiert
+    description: Optional[str]
     primary_changed: bool
     added: List[str]         # Genres (primary+secondary), die neu sind
     removed: List[str]       # Genres, die wegfallen
@@ -409,7 +420,12 @@ def genre_mapping_etag(entry: Optional[GenreMappingEntry], artist_key: str) -> s
     payload = (
         {"missing": artist_key.casefold()}
         if entry is None
-        else {"key": entry.key, "primary": entry.primary, "secondary": entry.secondary}
+        else {
+            "key": entry.key,
+            "primary": entry.primary,
+            "secondary": entry.secondary,
+            "description": entry.description,
+        }
     )
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
 
@@ -424,8 +440,33 @@ def get_genre_mapping(artist: str, mapping_dir: Path) -> Tuple[Optional[GenreMap
     return entry, genre_mapping_etag(entry, key if key is not None else artist.lower())
 
 
+def list_genre_mappings(
+    mapping_dir: Path,
+) -> List[Tuple[GenreMappingEntry, str]]:
+    """Alle gueltigen Artist-Eintraege mit individuellem ETag.
+
+    Fehlerhafte Eintraege werden nicht stillschweigend ausgelassen:
+    Eine unvollstaendige Liste darf nicht als vollstaendig erscheinen.
+    """
+    mapping = _load_mapping(_mapping_file(mapping_dir))
+    result = []
+    for key, raw in mapping.items():
+        if not isinstance(key, str) or not key.strip():
+            raise GenreMappingUnavailableError(
+                "artist_genre.yaml enthaelt einen ungueltigen Artist-Key."
+            )
+        entry = _entry_from_raw(key, raw)
+        if entry is None or not entry.primary:
+            raise GenreMappingUnavailableError(
+                f"Ungueltiger Genre-Eintrag fuer Artist {key!r}."
+            )
+        result.append((entry, genre_mapping_etag(entry, key)))
+    return result
+
+
 def plan_manual_genre_mapping(
     artist: str, primary: object, secondary: object, mapping_dir: Path,
+    *, description: Optional[str] = None,
 ) -> GenreMappingPlan:
     """Reine Vorschau (kein Schreibzugriff): was wuerde sich im Mapping fuer
     diesen Artist aendern? Wirft GenreDomainError (Eingabe) bzw.
@@ -446,9 +487,18 @@ def plan_manual_genre_mapping(
     added = [g for g in new_all if g.casefold() not in old_fold]
     removed = [g for g in old_all if g and g.casefold() not in new_fold]
 
+    effective_description = (
+        description if description is not None
+        else (existing.description if existing is not None else None)
+    )
+
     if existing is None:
         change = "create"
-    elif existing.primary == new_primary and existing.secondary == new_secondary:
+    elif (
+        existing.primary == new_primary
+        and existing.secondary == new_secondary
+        and (description is None or existing.description == description)
+    ):
         change = "unchanged"
     else:
         change = "update"
@@ -465,6 +515,7 @@ def plan_manual_genre_mapping(
         existing=existing,
         primary=new_primary,
         secondary=new_secondary,
+        description=effective_description,
         primary_changed=existing is None or existing.primary != new_primary,
         added=added,
         removed=removed,
@@ -476,6 +527,8 @@ def plan_manual_genre_mapping(
 def apply_manual_genre_mapping(
     artist: str, primary: object, secondary: object, mapping_dir: Path, *,
     expected_etag: str, default_description: Optional[str] = None,
+    backup_dir: Optional[Path] = None,
+    description: Optional[str] = None,
 ) -> Tuple[GenreMappingPlan, ManualMappingSaveResult]:
     """Schreibt Primary/Secondary eines Artists in artist_genre.yaml, aber nur,
     wenn der Eintrag seit der Vorschau unveraendert ist (`expected_etag`,
@@ -485,16 +538,115 @@ def apply_manual_genre_mapping(
     # Datei-Lock umschliesst Etag-Pruefung UND Write; deshalb hier der
     # ungesperrte Kern (der Lock ist nicht reentrant).
     with _MAPPING_WRITE_LOCK, cross_process_lock(_mapping_file(mapping_dir)):
-        plan = plan_manual_genre_mapping(artist, primary, secondary, mapping_dir)
+        plan = plan_manual_genre_mapping(
+            artist, primary, secondary, mapping_dir, description=description
+        )
+        if plan.existing is None and description is None:
+            plan = plan_manual_genre_mapping(
+                artist, primary, secondary, mapping_dir,
+                description=(
+                    default_description
+                    or "Manuell gesetzt via library_repair.py --maintenance-action set-genre"
+                ),
+            )
         if plan.etag != expected_etag:
             raise GenreMappingConflictError(
                 "Der Mapping-Eintrag wurde seit der Vorschau geaendert — bitte neu laden."
             )
+        if plan.change != "unchanged" and backup_dir is not None:
+            try:
+                snapshot_mapping_file(
+                    Path(backup_dir), "artist-genre", _mapping_file(mapping_dir)
+                )
+            except OSError as e:
+                raise GenreMappingUnavailableError(
+                    f"Backup vor dem Schreiben fehlgeschlagen: {e}"
+                ) from e
         result = _save_manual_genre_mapping_unlocked(
             artist.strip(), "; ".join([plan.primary] + plan.secondary), mapping_dir,
             dry_run=False, default_description=default_description,
+            description=plan.description,
         )
     return plan, result
+
+
+def delete_manual_genre_mapping(
+    artist: str, mapping_dir: Path, *, expected_etag: str, backup_dir: Path,
+) -> GenreMappingEntry:
+    """Loescht einen Artist nur bei passendem ETag.
+
+    ETag-Pruefung, Backup und atomare Aenderung laufen unter demselben
+    Prozess- und Datei-Lock. Bei Backup-Fehler wird nichts geloescht.
+    """
+    import yaml
+
+    artist = _validate_artist_name(artist)
+    path = _mapping_file(mapping_dir)
+
+    with _MAPPING_WRITE_LOCK, cross_process_lock(path):
+        if not path.is_file():
+            raise GenreMappingUnavailableError(
+                f"{path} fehlt — Genre-Mapping nicht verfuegbar."
+            )
+        try:
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError) as e:
+            raise GenreMappingUnavailableError(
+                f"{path} nicht lesbar: {e}"
+            ) from e
+
+        if not isinstance(document, dict):
+            raise GenreMappingUnavailableError(
+                "artist_genre.yaml besitzt keine gueltige YAML-Root-Struktur."
+            )
+        mapping = document.get("ARTIST_GENRE_MAP")
+        if not isinstance(mapping, dict):
+            raise GenreMappingUnavailableError(
+                "ARTIST_GENRE_MAP fehlt oder ist ungueltig."
+            )
+
+        key = _find_mapping_key(mapping, artist)
+        if key is None:
+            raise GenreMappingNotFoundError(
+                f"Artist {artist!r} wurde im Mapping nicht gefunden."
+            )
+
+        entry = _entry_from_raw(key, mapping[key])
+        if entry is None or not entry.primary:
+            raise GenreMappingUnavailableError(
+                f"Der Genre-Eintrag fuer {key!r} ist ungueltig."
+            )
+
+        current_etag = genre_mapping_etag(entry, key)
+        if current_etag != expected_etag:
+            raise GenreMappingConflictError(
+                "Der Mapping-Eintrag wurde zwischenzeitlich geaendert — bitte neu laden."
+            )
+
+        try:
+            snapshot_mapping_file(
+                Path(backup_dir), "artist-genre", path
+            )
+        except OSError as e:
+            raise GenreMappingUnavailableError(
+                f"Backup vor dem Loeschen fehlgeschlagen: {e}"
+            ) from e
+
+        del mapping[key]
+        document["ARTIST_GENRE_MAP"] = mapping
+        try:
+            atomic_write_text(
+                path,
+                yaml.safe_dump(
+                    document, allow_unicode=True, sort_keys=False
+                ),
+            )
+        except OSError as e:
+            raise GenreMappingUnavailableError(
+                f"Artist konnte nicht sicher gespeichert werden: {e}"
+            ) from e
+
+    return entry
 
 
 def known_artist_keys(mapping_path: Path) -> List[str]:

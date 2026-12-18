@@ -25,6 +25,7 @@ from services.library_repair.genre import (
 class GenreMappingBody(BaseModel):
     primary: str
     secondary: list[str] = Field(default_factory=list)
+    description: str | None = Field(default=None, max_length=1000)
 
 
 class GenreMappingSaveBody(GenreMappingBody):
@@ -49,6 +50,32 @@ class GenreMappingResponse(BaseModel):
     known_genres: list[str]
 
 
+class GenreMappingListItemSchema(BaseModel):
+    key: str
+    primary: str
+    secondary: list[str]
+    description: str | None = None
+    etag: str
+
+
+class GenreMappingListResponse(BaseModel):
+    entries: list[GenreMappingListItemSchema]
+    total: int
+    known_genres: list[str]
+
+
+class GenreMappingDeleteBody(BaseModel):
+    etag: str
+
+
+class GenreMappingDeleteResponse(BaseModel):
+    artist: str
+    key: str
+    deleted: bool
+    bot_reload_required: bool = True
+    message: str
+
+
 class GenreMappingPreviewResponse(BaseModel):
     artist: str
     artist_key: str
@@ -56,6 +83,7 @@ class GenreMappingPreviewResponse(BaseModel):
     existing: GenreMappingEntrySchema | None = None
     primary: str
     secondary: list[str]
+    description: str | None = None
     primary_changed: bool
     added: list[str]
     removed: list[str]
@@ -84,7 +112,8 @@ def plan_to_preview(artist: str, plan: GenreMappingPlan) -> GenreMappingPreviewR
     return GenreMappingPreviewResponse(
         artist=artist, artist_key=plan.artist_key, change=plan.change,
         existing=entry_to_schema(plan.existing), primary=plan.primary,
-        secondary=list(plan.secondary), primary_changed=plan.primary_changed,
+        secondary=list(plan.secondary), description=plan.description,
+        primary_changed=plan.primary_changed,
         added=list(plan.added), removed=list(plan.removed),
         warnings=list(plan.warnings), etag=plan.etag,
     )
