@@ -1,0 +1,59 @@
+{% extends "_base.html" %}
+{% block title %}Auto Learn – MusicBot Control Center{% endblock %}
+{% block content %}
+{% set tabs = [
+  ('auto_learn_genre', 'learn-genre', 'Learn Genre'),
+  ('auto_learn_featured', 'featured-artists', 'Featured Artists'),
+  ('auto_learn_aliases', 'artist-aliases', 'Artist Aliases'),
+] %}
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col-12 col-md">
+      <div class="page-pretitle">Wartung</div>
+      <h2 class="page-title">
+        <svg class="icon me-2 text-teal"><use href="#i-dna"/></svg>Auto Learn
+      </h2>
+      <div class="text-secondary mt-1">
+        Verwaltung der automatisch erlernten Mapping-Daten. Jede Unterseite bearbeitet genau eine eigene Datei; die Lernpipeline des Bots läuft unverändert weiter.
+      </div>
+    </div>
+    <div class="col-12 col-md-auto ms-md-auto">
+      <button id="auto-learn-refresh" type="button" class="btn btn-primary">
+        <svg class="icon me-1"><use href="#i-refresh"/></svg>Neu laden
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="auto-learn-root">
+  <div class="card">
+    <div class="card-header">
+      <ul class="nav nav-tabs card-header-tabs" aria-label="Auto-Learn-Bereiche">
+        {% for pid, path, label in tabs %}
+        <li class="nav-item">
+          <a href="{{ base_path }}/auto-learn/{{ path }}"
+             class="nav-link{{ ' active' if page_id == pid else '' }}"
+             {% if page_id == pid %}aria-current="page"{% endif %}>{{ label }}</a>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div id="auto-learn-content" class="card-body">
+      <div class="placeholder-glow" aria-busy="true">
+        <div class="placeholder col-8 mb-2"></div>
+        <div class="placeholder col-10 mb-2"></div>
+        <div class="placeholder col-6"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if page_id == 'auto_learn_featured' %}
+<script src="{{ base_path }}/static/pages/auto_learn_featured.js"></script>
+{% elif page_id == 'auto_learn_aliases' %}
+<script src="{{ base_path }}/static/pages/auto_learn_aliases.js"></script>
+{% else %}
+<script src="{{ base_path }}/static/pages/auto_learn_genre.js"></script>
+{% endif %}
+{% endblock %}

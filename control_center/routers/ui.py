@@ -124,6 +124,29 @@ def mapping_checks_page(request: Request) -> HTMLResponse:
     return _render(request, "mapping_checks.html", "mapping_checks")
 
 
+@router.get("/auto-learn")
+def auto_learn_index(request: Request) -> RedirectResponse:
+    """Einstieg in Auto Learn: Learn Genre ist die Startseite (subpath-fähig)."""
+    return RedirectResponse(
+        url=request.scope.get("root_path", "") + "/auto-learn/learn-genre", status_code=307
+    )
+
+
+@router.get("/auto-learn/learn-genre", response_class=HTMLResponse)
+def auto_learn_genre_page(request: Request) -> HTMLResponse:
+    return _render(request, "auto_learn.html", "auto_learn_genre")
+
+
+@router.get("/auto-learn/featured-artists", response_class=HTMLResponse)
+def auto_learn_featured_page(request: Request) -> HTMLResponse:
+    return _render(request, "auto_learn.html", "auto_learn_featured")
+
+
+@router.get("/auto-learn/artist-aliases", response_class=HTMLResponse)
+def auto_learn_aliases_page(request: Request) -> HTMLResponse:
+    return _render(request, "auto_learn.html", "auto_learn_aliases")
+
+
 @router.get("/artist-genres", response_class=HTMLResponse)
 def artist_genres_page(request: Request) -> HTMLResponse:
     """Eigenständige Verwaltung der manuellen Artist-Genre-Zuordnungen."""
