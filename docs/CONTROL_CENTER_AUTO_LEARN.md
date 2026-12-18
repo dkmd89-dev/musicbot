@@ -13,6 +13,9 @@ Maintenance
 ├── Health
 ├── Mappings            (Admin-Editoren für Genre-YAML-Dateien, unverändert)
 ├── Mapping Checks
+│   ├── artist_overrides   /mapping-checks/artist-overrides
+│   ├── known_artists      /mapping-checks/known-artists
+│   └── case_preserve      /mapping-checks/case-preserve
 ├── Auto Learn
 │   ├── Learn Genre      /auto-learn/learn-genre
 │   ├── Featured Artists /auto-learn/featured-artists
@@ -81,7 +84,7 @@ Bot-Start geladen, Änderungen gelten also erst **nach einem Bot-Neustart**. Die
 - **Atomar:** `utils.atomic_file.atomic_write_text` (tmp, fsync, replace).
 - **Namen als Query-Parameter** (`?name=`), da Artist-Namen `/` enthalten können.
 - **Unveränderte Dateien:** `artist_genre.yaml`, `artist_overrides.json`, `known_artists.yaml`, `special_channel.yaml`
-  werden nie geschrieben (Tests prüfen den Hash).
+  werden von der Auto-Learn-Verwaltung nie geschrieben (Tests prüfen den Hash). Die manuelle Pflege von `artist_overrides.json`, `known_artists.yaml` und `case_preserve.yaml` liegt unter Mapping Checks (`docs/CONTROL_CENTER_MAPPING_MANAGEMENT.md`, Abschnitt 12).
 
 ## 6. Tests
 

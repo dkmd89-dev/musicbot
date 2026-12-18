@@ -135,12 +135,39 @@
       <div class="nav-item">
         <a
           href="{{ base_path }}/mapping-checks"
-          class="nav-link{{ ' active' if page_id == 'mapping_checks' else '' }}"
+          class="nav-link{{ ' active' if page_id == 'mapping_checks' or page_id.startswith('mapping_checks_') else '' }}"
         >
           <span class="nav-link-icon">
             <svg class="icon"><use href="#i-check"/></svg>
           </span>
           <span class="nav-link-title">Mapping Checks</span>
+        </a>
+      </div>
+
+      <div class="nav-item">
+        <a
+          href="{{ base_path }}/mapping-checks/artist-overrides"
+          class="nav-link ps-5{{ ' active' if page_id == 'mapping_checks_overrides' else '' }}"
+        >
+          <span class="nav-link-title">artist_overrides</span>
+        </a>
+      </div>
+
+      <div class="nav-item">
+        <a
+          href="{{ base_path }}/mapping-checks/known-artists"
+          class="nav-link ps-5{{ ' active' if page_id == 'mapping_checks_known' else '' }}"
+        >
+          <span class="nav-link-title">known_artists</span>
+        </a>
+      </div>
+
+      <div class="nav-item">
+        <a
+          href="{{ base_path }}/mapping-checks/case-preserve"
+          class="nav-link ps-5{{ ' active' if page_id == 'mapping_checks_case' else '' }}"
+        >
+          <span class="nav-link-title">case_preserve</span>
         </a>
       </div>
 

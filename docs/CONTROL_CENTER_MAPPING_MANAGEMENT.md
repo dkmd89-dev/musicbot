@@ -49,6 +49,8 @@ Die Oberfläche besteht aus drei Prüfbereichen:
 2. JSON-Prüfung
 3. Konsistenzprüfung
 
+Unter dieser Seite liegen drei Verwaltungs-Unterseiten für manuelle Artist-Mappings (`artist_overrides`, `known_artists`, `case_preserve`, siehe Abschnitt 12). Sie ersetzen keine der drei Prüfungen.
+
 Learn Genre ist seit der Auto-Learn-Erweiterung nicht mehr Teil dieser Seite, sondern
 liegt unter **Maintenance › Auto Learn › Learn Genre** (`/auto-learn/learn-genre`).
 Die Learn-Genre-Endpunkte unter `/api/v1/admin/mapping-checks/learn-genre` und der
@@ -605,6 +607,54 @@ Die folgenden Regeln gelten für weitere Arbeiten an diesen Bereichen:
 10. Die Oberfläche darf keinen erfolgreichen Schreib- oder Reload-Zustand vortäuschen.
 11. Änderungen an Mapping-Dateien dürfen nicht als automatische Aktualisierung bereits vorhandener Musikdateien dargestellt werden.
 12. Neue Control-Center-Seiten müssen den verbindlichen UI-Standard unter `docs/CONTROL_CENTER_UI_STANDARD.md` einhalten.
+
+---
+
+# 12. Mapping Checks › Verwaltung manueller Artist-Mappings
+
+Stand 2026-12-18. Navigation: **Maintenance › Mapping Checks › artist_overrides | known_artists | case_preserve**.
+Die Prüfseite `/mapping-checks` bleibt unverändert; die Unterseiten haben eigene Routen und eine gemeinsame Tab-Leiste.
+
+## 12.1 Dateien und Schemas
+
+| Unterseite | Route | Datei | Schema | Leser im Bot |
+|---|---|---|---|---|
+| artist_overrides | `/mapping-checks/artist-overrides` | `mapping/artist_overrides.json` | `{rohname: kanonischer Name}`, flach | `ArtistNormalizer`, `ArtistIdentityResolver`, `filenamefixer`, Duplicate-Detector, Library-Repair |
+| known_artists | `/mapping-checks/known-artists` | `mapping/known_artists.yaml` | `known_artists: [Name, …]` | `ArtistIdentityResolver`, `AutoLearnManager` |
+| case_preserve | `/mapping-checks/case-preserve` | `mapping/case_preserve.yaml` | `case_preserve: {kleinschreibung: Schreibweise}` | `ArtistNormalizer` (→ Resolver) |
+
+Es gibt keine weiteren Felder oder Override-Typen. Vergleiche laufen normalisiert (klein, NFKD, ohne Akzente) wie in `ArtistNormalizer._normalize_key`.
+Der Bot lädt die Dateien beim Start; Änderungen wirken erst nach einem Bot-Neustart (die UI weist darauf hin).
+
+## 12.2 Funktionen
+
+Je Unterseite: Übersicht (nach Name sortiert), Suche, Anlegen, Bearbeiten (Zielwert und/oder Name), Löschen mit Bestätigung, die den exakten Eintrag nennt, Warn-Badges und „Neu prüfen“ (ruft die bestehende `GET /api/v1/admin/mapping-checks/all` auf und zeigt Syntax und Konsistenzbefunde zur Datei).
+
+- **Duplikate:** normalisierter Vergleich (`2PAC` ≙ `2pac`, `Beyonce` ≙ `Beyoncé`); Anlegen und Umbenennen werden abgelehnt.
+- **Löschen/Ändern** identifiziert den Eintrag über den exakten gespeicherten Namen (kein Teiltreffer).
+- **Schreibweisen:** Namen und Zielwerte werden nur getrimmt, nie umgeschrieben. Ein `case_preserve`-Schlüssel mit Großbuchstaben wird mit Hinweis abgelehnt, nicht stillschweigend klein geschrieben (der Bot sucht per `name.lower()`).
+- **Warnungen (nicht blockierend):** `identity` (Ziel = Name bis auf Schreibweise), `case_preserve_differs` / `overrides_differs` (spiegeln den Konsistenzcheck `case_preserve_vs_overrides`), `solo_group` (spiegelt `case_preserve_solo_group_mapping`), `also_override_key` (known_artists-Name ist auch Override-Schlüssel).
+
+## 12.3 API
+
+`/api/v1/admin/artist-mapping/{area}` mit `area ∈ {overrides, known-artists, case-preserve}` (alles andere → 404; keine Pfade vom Client):
+`GET` (Liste + ETag), `POST` (Anlegen), `PUT ?name=` (Ändern), `DELETE ?name=&expected_etag=`. Namen laufen als Query-Parameter (Namen können `/` enthalten). ADMIN-Pflicht, Schreibzugriffe mit Same-Origin-Prüfung. Fehler: 400 ungültig/Duplikat, 404, 409 ETag-Konflikt, 500 Backup-/Schreibfehler (Datei bleibt unverändert, keine Interna in der Antwort).
+
+## 12.4 Schutzkonzept
+
+- Service: `services/artist_mapping_admin.py` (feste Allowlist der drei Dateien). Etag = SHA-256 der Rohbytes, Thread-Lock + `cross_process_lock`, Backup vor jedem Schreiben (`data/mapping_backups/{artist-overrides,known-artists,case-preserve}/`; Backup-Fehler ⇒ nichts geschrieben), atomarer Write mit fsync.
+- **Format:** exakt das der vorhandenen Dateien (Roundtrip byte-identisch, JSON ohne abschließendes Newline, YAML `sort_keys=True` wie die Bot-Writer). Die drei Dateien enthalten keine Kommentare; die Bot-Writer entfernen sie ohnehin.
+- **Bot-Writer:** `ArtistNormalizer._save_case_preserve_entry` (jetzt atomar + Lock) und `AutoLearnManager._write_known_artist_sync` (Lock) nutzen denselben Datei-Lock wie das Control Center. `artist_overrides.json` hat keinen Bot-Writer.
+- Geschützt, nie geschrieben: `artist_genre.yaml`, `auto_learned_genre.json`, `auto_learned_featured_artists.json`, `auto_learned_artist_aliases.json`, `special_channel.yaml` (Test: Byte-Vergleich).
+- Keine Zusammenführung der Dateien, keine Änderung an Artist-Erkennung oder Lernpipeline (außer den beiden Lock-Ergänzungen oben).
+
+## 12.5 Tests
+
+`tests/test_artist_mapping_admin_service.py` (Roundtrip/Characterization, Validierung, Duplikate, ETag, Parallelität, Fremdprozess-Lock, Backup-/Schreibfehler, Schutz fremder Dateien), `tests/test_control_center_artist_mapping_api.py` (Rollen, Origin, 400/404/409/500, Backup-Ort), `tests/test_control_center_artist_mapping_ui.py` (Navigation, Skripte, Sidebar), `tests/test_artist_mapping_bot_writers_lock.py` (Bot-Writer-Lock, gleichzeitige Writer beider Seiten).
+
+## 12.6 Offene Punkte
+
+Siehe `docs/FINDINGS_INDEX.md`: Wirkung erst nach Neustart (P3), kein Restore-UI (P3), Auto-Learn kann manuell gelöschte `known_artists`-Einträge neu lernen (AR-4-Nachtrag).
 
 ---
 

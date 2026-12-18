@@ -49,11 +49,12 @@ _TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 _templates = Jinja2Templates(directory=str(_TEMPLATES_DIR))
 
 
-def _render(request: Request, template_name: str, page_id: str) -> HTMLResponse:
+def _render(request: Request, template_name: str, page_id: str, **extra) -> HTMLResponse:
     config = Config()
     return _templates.TemplateResponse(
         template_name,
         {
+            **extra,
             "request": request,
             "bot_username": config.BOT_USERNAME or None,
             "page_id": page_id,
@@ -122,6 +123,34 @@ def mappings_page(request: Request) -> HTMLResponse:
 def mapping_checks_page(request: Request) -> HTMLResponse:
     """Read-only Oberfläche für YAML-, JSON- und Mapping-Konsistenzprüfungen."""
     return _render(request, "mapping_checks.html", "mapping_checks")
+
+
+def _mapping_check_admin(request: Request, page_id: str, label: str, filename: str, script: str) -> HTMLResponse:
+    return _render(
+        request, "mapping_check_admin.html", page_id,
+        page_label=label, page_file=filename, page_script=script,
+    )
+
+
+@router.get("/mapping-checks/artist-overrides", response_class=HTMLResponse)
+def mapping_checks_overrides_page(request: Request) -> HTMLResponse:
+    """Manuelle Verwaltung von artist_overrides.json (unter Mapping Checks)."""
+    return _mapping_check_admin(
+        request, "mapping_checks_overrides", "artist_overrides", "mapping/artist_overrides.json", "artist_overrides.js")
+
+
+@router.get("/mapping-checks/known-artists", response_class=HTMLResponse)
+def mapping_checks_known_page(request: Request) -> HTMLResponse:
+    """Manuelle Verwaltung von known_artists.yaml (unter Mapping Checks)."""
+    return _mapping_check_admin(
+        request, "mapping_checks_known", "known_artists", "mapping/known_artists.yaml", "known_artists.js")
+
+
+@router.get("/mapping-checks/case-preserve", response_class=HTMLResponse)
+def mapping_checks_case_page(request: Request) -> HTMLResponse:
+    """Manuelle Verwaltung von case_preserve.yaml (unter Mapping Checks)."""
+    return _mapping_check_admin(
+        request, "mapping_checks_case", "case_preserve", "mapping/case_preserve.yaml", "case_preserve.js")
 
 
 @router.get("/auto-learn")
