@@ -32,6 +32,7 @@ from .models import (
 from .cache import MetadataCacheHandler
 from .artist_processor import ArtistProcessor
 from .artist_identity_resolver import ArtistIdentityResolver
+from .discogs_artist_id_resolver import DiscogsArtistIdResolver
 from .title_cleaner import TitleCleaner
 from .genre_processor import GenreProcessor
 from .album_processor import AlbumProcessor
@@ -145,6 +146,19 @@ class EnhancedMetadataProcessor(SingletonMixin):
             artist_normalizer=self.artist_normalizer,
             mapping_dir=getattr(self.config, "GENRE_MAPPING_DIR", None),
             logger=self.logger_factory("ArtistIdentityResolver"),
+        )
+
+        # Discogs-Identität ist eine eigenständige ID-Dimension.
+        # Sie wird niemals mit MusicBrainz artist_id vermischt.
+        self.discogs_artist_id_resolver = DiscogsArtistIdResolver(
+            mapping_dir=getattr(self.config, "GENRE_MAPPING_DIR", "mapping"),
+            consumer_key=getattr(
+                self.config, "DISCOGS_CONSUMER_KEY", None
+            ),
+            consumer_secret=getattr(
+                self.config, "DISCOGS_CONSUMER_SECRET", None
+            ),
+            logger=self.logger_factory("DiscogsArtistIdResolver"),
         )
 
         self.genre_mapper = GenreMapper(
@@ -408,6 +422,101 @@ class EnhancedMetadataProcessor(SingletonMixin):
                 self.processing_stats.cache_hits += 1
                 self.logger.info(f"💾✅ Cache-Treffer für: {cache_result.title}")
                 report_step("Aus Cache übernommen")
+                # Auch Cache-Treffer zählen als Download-Auflösung.
+                try:
+                    cached_artist = str(cache_result.artist or "").strip()
+                    cached_title = str(cache_result.title or "").strip()
+                    if cached_artist and cached_title:
+                        await asyncio.to_thread(
+                            self.discogs_artist_id_resolver.resolve,
+                            cached_artist,
+                            cached_title,
+                            "main",
+                        )
+                except Exception as discogs_exc:
+                    self.logger.warning(
+                        "Discogs-ID-Auflösung beim Cache-Treffer fehlgeschlagen: %s",
+                        discogs_exc,
+                    )
+
+                # Discogs-Featured-Cache: explizite Features auch bei Cache-Treffern
+                # Der Cache enthält keine eigene Featured-Artist-Liste.
+                # Deshalb werden ausschließlich explizite Features aus dem
+                # aktuellen YouTube-Titel verwendet. Keine Kollaborations-
+                # oder Namensheuristiken an dieser Stelle.
+                try:
+                    raw_cache_title = track_metadata.get("title")
+                    cached_track_title = str(
+                        cache_result.title or ""
+                    ).strip()
+                    cached_main_artist = str(
+                        cache_result.artist or ""
+                    ).strip()
+
+                    if (
+                        isinstance(raw_cache_title, str)
+                        and raw_cache_title.strip()
+                        and cached_track_title
+                    ):
+                        parsed_cache_title = parse_youtube_title(
+                            raw_cache_title.strip()
+                        )
+
+                        feature_names = (
+                            parsed_cache_title.get("featuring", [])
+                            if isinstance(parsed_cache_title, dict)
+                            else []
+                        )
+
+                        if not isinstance(feature_names, (list, tuple)):
+                            feature_names = []
+
+                        def _discogs_artist_key(value):
+                            return " ".join(str(value).casefold().split())
+
+                        seen_feature_keys = set()
+                        main_artist_key = _discogs_artist_key(
+                            cached_main_artist
+                        )
+                        if main_artist_key:
+                            seen_feature_keys.add(main_artist_key)
+
+                        for feature_name in feature_names:
+                            if not isinstance(feature_name, str):
+                                continue
+
+                            feature_name = feature_name.strip()
+                            feature_key = _discogs_artist_key(feature_name)
+
+                            if not feature_name or not feature_key:
+                                continue
+                            if feature_key in seen_feature_keys:
+                                continue
+
+                            seen_feature_keys.add(feature_key)
+
+                            try:
+                                await asyncio.to_thread(
+                                    self.discogs_artist_id_resolver.resolve,
+                                    feature_name,
+                                    cached_track_title,
+                                    "featured",
+                                )
+                            except Exception as feature_exc:
+                                self.logger.warning(
+                                    "Discogs-ID-Auflösung für Featured Artist "
+                                    "'%s' beim Cache-Treffer fehlgeschlagen: %s",
+                                    feature_name,
+                                    feature_exc,
+                                )
+
+                except Exception as feature_parse_exc:
+                    self.logger.warning(
+                        "Discogs-Featured-Artist-Ermittlung beim Cache-Treffer "
+                        "fehlgeschlagen: %s",
+                        feature_parse_exc,
+                    )
+
                 # P2-Fund (docs/FINDINGS_INDEX.md, "Metadata-Cache-Hit +
                 # Duplicate-Cache leer"): bei einem Cache-Hit wird
                 # move_to_library() (Schritt 16) gar nicht erst erreicht -
@@ -796,6 +905,30 @@ class EnhancedMetadataProcessor(SingletonMixin):
                     clean_title = self.title_cleaner.light_title_cleanup(
                         raw_title, final_artist
                     )
+
+            # Discogs-IDs unabhängig vom Genre-Mapping aufbauen.
+            # Hauptkünstler und Featured Artists werden getrennt geprüft.
+            try:
+                discogs_targets = [(final_artist, "main")]
+                discogs_targets.extend((name, "featured") for name in feat_artists)
+                for discogs_name, discogs_role in discogs_targets:
+                    if not isinstance(discogs_name, str) or not discogs_name.strip():
+                        continue
+                    try:
+                        await asyncio.to_thread(
+                            self.discogs_artist_id_resolver.resolve,
+                            discogs_name.strip(),
+                            clean_title,
+                            discogs_role,
+                        )
+                    except Exception as discogs_exc:
+                        self.logger.warning(
+                            "Discogs-ID-Auflösung für '%s' fehlgeschlagen: %s",
+                            discogs_name,
+                            discogs_exc,
+                        )
+            except Exception as discogs_exc:
+                self.logger.warning("Discogs-ID-Auflösung fehlgeschlagen: %s", discogs_exc)
 
             # Live-Fund 2026-09-02 (Nutzer-Report): search_title_for_genre
             # wurde bisher NEU aus den ROHEN Quellen
