@@ -28,6 +28,8 @@ import string
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 from utils.singleton import SingletonMixin
+from utils.atomic_file import atomic_write_text
+from utils.file_lock import cross_process_lock
 
 from logger import get_module_logger
 
@@ -313,23 +315,25 @@ class ArtistNormalizer(SingletonMixin):
             case_file = mapping_dir / "case_preserve.yaml"
             case_file.parent.mkdir(parents=True, exist_ok=True)
 
-            # Bestehende Daten laden
-            data = {"case_preserve": {}}
-            if case_file.exists():
-                with open(case_file, "r", encoding="utf-8") as f:
-                    data = yaml.safe_load(f) or {"case_preserve": {}}
+            # Read-Modify-Write unter dem Datei-Lock, den auch das Control
+            # Center (services/artist_mapping_admin.py) nimmt; atomarer Write,
+            # damit kein Leser eine halb geschriebene Datei sieht.
+            with cross_process_lock(case_file):
+                data = {"case_preserve": {}}
+                if case_file.exists():
+                    with open(case_file, "r", encoding="utf-8") as f:
+                        data = yaml.safe_load(f) or {"case_preserve": {}}
 
-            # Neuen Eintrag hinzufügen
-            data["case_preserve"][raw_name.lower()] = preserved
+                data["case_preserve"][raw_name.lower()] = preserved
 
-            # Speichern
-            with open(case_file, "w", encoding="utf-8") as f:
-                yaml.dump(
-                    data,
-                    f,
-                    allow_unicode=True,
-                    default_flow_style=False,
-                    sort_keys=True,
+                atomic_write_text(
+                    case_file,
+                    yaml.dump(
+                        data,
+                        allow_unicode=True,
+                        default_flow_style=False,
+                        sort_keys=True,
+                    ),
                 )
 
             # In-Memory Cache aktualisieren

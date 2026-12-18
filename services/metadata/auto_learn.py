@@ -867,7 +867,9 @@ class AutoLearnManager:
 
     def _write_known_artist_sync(self, known_file: Path, artist_name: str) -> bool:
         """Sync-Kern von _save_known_artist() - siehe Klassen-Docstring INV-01/INV-02."""
-        with self._write_lock:
+        # cross_process_lock: dieselbe Datei verwaltet auch das Control Center
+        # (services/artist_mapping_admin.py).
+        with self._write_lock, cross_process_lock(known_file):
             data = {"known_artists": []}
             if known_file.exists():
                 with open(known_file, "r", encoding="utf-8") as f:

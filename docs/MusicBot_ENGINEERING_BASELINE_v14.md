@@ -39,6 +39,7 @@
 | **Control Center: Mapping** | `23a1ffd`, `d092f7d`, `9d98bcb` | Mapping-Prüfungen und Learn-Genre integriert (OBSERVED/LEARNED vollständig bearbeitbar), Artist-Genres-Verwaltung. Doku: `docs/CONTROL_CENTER_MAPPING_MANAGEMENT.md` |
 | **Control Center: Frontend** | `d245a3f` | globales Frontend-Debug-Logging (`ccDebug`) |
 | **Control Center: Auto Learn** | #413 (2026-12-18) | Neue Maintenance-Gruppe Auto Learn mit Learn Genre (verschoben aus Mapping Checks, API unverändert), Featured Artists und Artist Aliases (`services/auto_learn_admin.py`, `routers/auto_learn.py`; Etag, Lock, Backup nach `data/mapping_backups`). Pipeline: `cross_process_lock` für Alias-/Featured-Writer, `manual_confidence_floor` für Featured. Doku: `docs/CONTROL_CENTER_AUTO_LEARN.md` |
+| **Control Center: Mapping Checks › Verwaltung** | #414 (2026-12-18) | Neue Unterseiten `artist_overrides`, `known_artists`, `case_preserve` unter Mapping Checks (`services/artist_mapping_admin.py`, `routers/artist_mapping.py`, `mapping_check_admin.html`, `artist_mapping_common.js`; Etag, Lock, Backup nach `data/mapping_backups`, Roundtrip byte-identisch). Bot-Writer von `known_artists`/`case_preserve` jetzt unter `cross_process_lock`. Doku: `docs/CONTROL_CENTER_MAPPING_MANAGEMENT.md` Abschnitt 12 |
 | **Repository: `mapping/` nicht mehr versioniert** | `9e646f7` (2026-12-06), `.gitignore` | Die 15 Dateien unter `mapping/` sind aus dem Git-Tracking entfernt. **Entscheidung des Nutzers 2026-12-18: bleibt in `.gitignore`.** Konsequenzen siehe Abschnitt 3 |
 
 ---
