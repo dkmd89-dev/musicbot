@@ -95,7 +95,7 @@ def check_all(
 
 
 def get_learn_genre(mapping_dir: Path) -> dict[str, Any]:
-    """Liefert ausschließlich OBSERVED-Einträge aus auto_learned_genre.json."""
+    """Liefert OBSERVED- und LEARNED-Einträge aus auto_learned_genre.json."""
     import json
 
     source_path = Path(mapping_dir) / "auto_learned_genre.json"
@@ -131,14 +131,22 @@ def get_learn_genre(mapping_dir: Path) -> dict[str, Any]:
         }
 
     results: list[dict[str, Any]] = []
+    observed_count = 0
 
     for artist, entry in artist_map.items():
         if not isinstance(artist, str) or not isinstance(entry, dict):
             continue
 
         confidence = entry.get("confidence")
-        if not isinstance(confidence, str) or confidence.upper() != "OBSERVED":
+        if not isinstance(confidence, str):
             continue
+
+        confidence = confidence.upper()
+        if confidence not in {"OBSERVED", "LEARNED"}:
+            continue
+
+        if confidence == "OBSERVED":
+            observed_count += 1
 
         primary = entry.get("primary")
         secondary = entry.get("secondary")
@@ -197,6 +205,7 @@ def get_learn_genre(mapping_dir: Path) -> dict[str, Any]:
 
         results.append({
             "artist": artist,
+            "confidence": confidence,
             "primary": primary,
             "secondary": safe_secondary,
             "genre_counts": safe_genre_counts,
@@ -211,7 +220,7 @@ def get_learn_genre(mapping_dir: Path) -> dict[str, Any]:
     return {
         "kind": "learn_genre",
         "total": len(artist_map),
-        "observed": len(results),
+        "observed": observed_count,
         "results": results,
         "error": None,
     }

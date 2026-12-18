@@ -309,3 +309,83 @@ class TestEndToEndViaLearnGenre:
         entry = _read_genre_entry(mapping_dir, "Toobrokeforfiji")
         assert entry["primary"] == preview["predicted_primary"]
         assert entry["locked_primary"] == preview["predicted_locked_primary"]
+
+
+def test_manual_learn_genre_controls_survive_preview_and_new_observation(tmp_path):
+    mapping_dir = tmp_path / "mapping"
+    mapping_dir.mkdir()
+
+    path = mapping_dir / "auto_learned_genre.json"
+    original_log = [
+        {"primary": "Hip Hop", "secondary": []},
+    ]
+    manual_override = {
+        "primary": "Deutschrap",
+        "secondary": ["Trap"],
+        "updated_at": "2026-12-18T00:00:00",
+        "updated_by": "test",
+    }
+    manual_confidence = {
+        "updated_at": "2026-12-18T00:00:00",
+        "updated_by": "test",
+    }
+
+    path.write_text(
+        json.dumps(
+            {
+                "ARTIST_GENRE_MAP": {
+                    "Manual Test Artist": {
+                        "primary": "Hip Hop",
+                        "secondary": [],
+                        "description": "Auto-learned via Last.fm (rule)",
+                        "observations": 1,
+                        "confidence": "OBSERVED",
+                        "observation_log": original_log,
+                        "locked_primary": None,
+                        "genre_counts": {"Hip Hop": 1},
+                        "manual_genre_override": manual_override,
+                        "manual_confidence_floor": "LEARNED",
+                        "manual_confidence": manual_confidence,
+                    }
+                }
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    manager = _make_manager(mapping_dir)
+
+    preview = manager._compute_genre_decision(
+        "Manual Test Artist",
+        _genre_info("Pop", ["Dance"]),
+    )
+
+    assert preview["predicted_primary"] == "Deutschrap"
+    assert preview["predicted_secondary"] == ["Trap"]
+    assert preview["predicted_confidence"] == "LEARNED"
+
+    manager._write_genre_observation_sync(
+        path,
+        "Manual Test Artist",
+        "Pop",
+        ["Dance"],
+    )
+
+    saved = _read_genre_entry(mapping_dir, "Manual Test Artist")
+    assert saved is not None
+    assert saved["primary"] == "Deutschrap"
+    assert saved["secondary"] == ["Trap"]
+    assert saved["confidence"] == "LEARNED"
+    assert saved["manual_genre_override"] == manual_override
+    assert saved["manual_confidence_floor"] == "LEARNED"
+    assert saved["manual_confidence"] == manual_confidence
+
+    # Die tatsächliche neue Beobachtung wird weiterhin korrekt protokolliert.
+    assert saved["observations"] == 2
+    assert len(saved["observation_log"]) == 2
+    assert saved["observation_log"][-1] == {
+        "primary": "Pop",
+        "secondary": ["Dance"],
+    }

@@ -22,12 +22,21 @@ from services.mapping_check_actions import (
     add_confirmation,
     remove_confirmation,
 )
+from services.learn_genre_actions import (
+    LearnGenreActionError,
+    LearnGenreConflictError,
+    get_learn_genre_etag,
+    promote_observed_to_learned,
+    update_learned_genres,
+)
 
 from ..dependencies import (
     get_current_user_id,
     require_min_access_level,
     verify_same_origin,
 )
+
+from utils.file_lock import cross_process_lock
 
 
 _logger = logging.getLogger("control_center.mapping_checks")
@@ -42,6 +51,16 @@ router = APIRouter(
 class FindingActionBody(BaseModel):
     check: str = Field(min_length=1, max_length=128)
     key: str = Field(min_length=1, max_length=500)
+
+
+class LearnGenreUpdateBody(BaseModel):
+    primary: str = Field(min_length=1, max_length=200)
+    secondary: list[str] = Field(default_factory=list, max_length=100)
+    expected_etag: str = Field(min_length=64, max_length=64)
+
+
+class LearnGenrePromoteBody(BaseModel):
+    expected_etag: str = Field(min_length=64, max_length=64)
 
 
 def _mapping_dir() -> Path:
@@ -85,8 +104,113 @@ def get_all_mapping_checks():
 
 @router.get("/learn-genre")
 def get_learn_genre_entries():
-    """Liefert OBSERVED-Einträge ausschließlich lesend."""
-    return get_learn_genre(_mapping_dir())
+    mapping_dir = _mapping_dir()
+    source_path = mapping_dir / "auto_learned_genre.json"
+
+    with cross_process_lock(source_path):
+        result = get_learn_genre(mapping_dir)
+        if result.get("error"):
+            return result
+
+        try:
+            result["etag"] = get_learn_genre_etag(mapping_dir)
+        except LearnGenreActionError as exc:
+            _logger.error(
+                "Learn-Genre-ETag konnte nicht gelesen werden: %s", exc
+            )
+            raise HTTPException(
+                status_code=500,
+                detail="Learn-Genre-Daten konnten nicht vollständig gelesen werden.",
+            ) from exc
+
+    return result
+
+
+@router.put(
+    "/learn-genre/{artist}",
+    dependencies=[Depends(verify_same_origin)],
+)
+def put_learn_genre(
+    artist: str,
+    body: LearnGenreUpdateBody,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Ändert Genres eines OBSERVED- oder LEARNED-Eintrags mit ETag-Konfliktschutz."""
+    try:
+        result = update_learned_genres(
+            _mapping_dir(),
+            artist,
+            body.primary,
+            body.secondary,
+            body.expected_etag,
+            updated_by=str(user_id),
+        )
+    except LearnGenreConflictError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "LEARN_GENRE_CONFLICT",
+                "message": str(exc),
+            },
+        ) from exc
+    except LearnGenreActionError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "LEARN_GENRE_UPDATE_INVALID",
+                "message": str(exc),
+            },
+        ) from exc
+
+    _logger.info(
+        "[control_center] Learn-Genre geändert: artist=%r user_id=%s",
+        artist,
+        user_id,
+    )
+    return result
+
+
+@router.post(
+    "/learn-genre/{artist}/promote",
+    dependencies=[Depends(verify_same_origin)],
+)
+def post_promote_learn_genre(
+    artist: str,
+    body: LearnGenrePromoteBody,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Setzt einen OBSERVED-Eintrag ausdrücklich auf LEARNED."""
+    try:
+        result = promote_observed_to_learned(
+            _mapping_dir(),
+            artist,
+            body.expected_etag,
+            updated_by=str(user_id),
+        )
+    except LearnGenreConflictError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "LEARN_GENRE_CONFLICT",
+                "message": str(exc),
+            },
+        ) from exc
+    except LearnGenreActionError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "LEARN_GENRE_PROMOTION_INVALID",
+                "message": str(exc),
+            },
+        ) from exc
+
+    _logger.info(
+        "[control_center] Learn-Genre auf LEARNED gesetzt: "
+        "artist=%r user_id=%s",
+        artist,
+        user_id,
+    )
+    return result
 
 
 @router.post(

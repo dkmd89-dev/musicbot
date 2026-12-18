@@ -23,6 +23,20 @@ ENDPOINTS = [
     ("GET", f"{_BASE}/consistency", None),
     ("GET", f"{_BASE}/all", None),
     ("GET", f"{_BASE}/learn-genre", None),
+    (
+        "PUT",
+        f"{_BASE}/learn-genre/Artist%20Observed",
+        {
+            "primary": "Rap",
+            "secondary": ["Hip Hop"],
+            "expected_etag": "0" * 64,
+        },
+    ),
+    (
+        "POST",
+        f"{_BASE}/learn-genre/Artist%20Observed/promote",
+        {"expected_etag": "0" * 64},
+    ),
     ("POST", f"{_BASE}/consistency/confirm", _BODY),
     ("POST", f"{_BASE}/consistency/unconfirm", _BODY),
 ]
@@ -150,10 +164,26 @@ async def test_write_actions_reject_missing_origin(
     )
     client = await client_factory(AccessLevel.ADMIN)
 
-    response = await client.post(
-        f"{_BASE}/consistency/{action}",
-        json=_BODY,
-    )
+    if action.startswith("learn-genre/"):
+        if action.endswith("/promote"):
+            response = await client.post(
+                f"{_BASE}/{action}",
+                json={"expected_etag": "0" * 64},
+            )
+        else:
+            response = await client.put(
+                f"{_BASE}/{action}",
+                json={
+                    "primary": "Rap",
+                    "secondary": [],
+                    "expected_etag": "0" * 64,
+                },
+            )
+    else:
+        response = await client.post(
+            f"{_BASE}/consistency/{action}",
+            json=_BODY,
+        )
 
     assert response.status_code == 403, response.text
 
@@ -175,7 +205,7 @@ async def test_get_checks_do_not_modify_mapping_or_whitelist(
     before = {
         str(path.relative_to(tmp_path)): path.read_bytes()
         for path in tmp_path.rglob("*")
-        if path.is_file()
+        if path.is_file() and not path.name.endswith(".lock")
     }
 
     for endpoint in ("yaml", "json", "consistency", "all", "learn-genre"):
@@ -185,7 +215,7 @@ async def test_get_checks_do_not_modify_mapping_or_whitelist(
     after = {
         str(path.relative_to(tmp_path)): path.read_bytes()
         for path in tmp_path.rglob("*")
-        if path.is_file()
+        if path.is_file() and not path.name.endswith(".lock")
     }
 
     assert after == before
@@ -395,12 +425,17 @@ async def test_learn_genre_returns_only_observed_entries_and_is_read_only(
     assert response.status_code == 200, response.text
     data = response.json()
 
+    assert len(data["etag"]) == 64
     assert data["kind"] == "learn_genre"
     assert data["observed"] == 1
-    assert len(data["results"]) == 1
+    assert len(data["results"]) == 2
 
-    item = data["results"][0]
-    assert item["artist"] == "Artist Observed"
+    results_by_artist = {
+        result["artist"]: result for result in data["results"]
+    }
+
+    item = results_by_artist["Artist Observed"]
+    assert item["confidence"] == "OBSERVED"
     assert item["primary"] == "Hip Hop"
     assert item["secondary"] == ["Rap", "Trap"]
     assert item["sources"] == ["MusicBrainz"]
@@ -408,13 +443,219 @@ async def test_learn_genre_returns_only_observed_entries_and_is_read_only(
     assert len(item["observation_log"]) == 2
     assert item["observation_log"][1]["secondary"] == ["Trap"]
 
-    # LEARNED und CONFIRMED dürfen nicht in dieser Ansicht erscheinen.
-    assert "Artist Learned" not in {
-        result["artist"] for result in data["results"]
-    }
-    assert "Artist Confirmed" not in {
-        result["artist"] for result in data["results"]
-    }
+    learned = results_by_artist["Artist Learned"]
+    assert learned["confidence"] == "LEARNED"
+    assert learned["primary"] == "Pop"
+
+    # CONFIRMED bleibt außerhalb dieser Ansicht.
+    assert "Artist Confirmed" not in results_by_artist
 
     # Der GET-Endpunkt darf die Quelldatei nicht verändern.
     assert mapping_file.read_bytes() == original
+
+
+def _prepare_learn_genre_api_test(tmp_path):
+    import json
+
+    mapping_dir = tmp_path / "mapping"
+    mapping_dir.mkdir(exist_ok=True)
+
+    mapping_file = mapping_dir / "auto_learned_genre.json"
+    payload = {
+        "ARTIST_GENRE_MAP": {
+            "Artist Observed": {
+                "confidence": "OBSERVED",
+                "primary": "Hip Hop",
+                "secondary": ["Rap"],
+                "genre_counts": {"Hip Hop": 2, "Rap": 1},
+                "description": "Auto-learned via MusicBrainz",
+                "observations": 2,
+                "observation_log": [
+                    {
+                        "primary": "Hip Hop",
+                        "secondary": ["Rap"],
+                        "source": "MusicBrainz",
+                    },
+                    {
+                        "primary": "Hip Hop",
+                        "secondary": [],
+                        "source": "MusicBrainz",
+                    },
+                ],
+            }
+        }
+    }
+    mapping_file.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    manual_file = mapping_dir / "artist_genre.yaml"
+    manual_original = (
+        "ARTIST_GENRE_MAP:\n"
+        "  Manual Artist:\n"
+        "    primary: Deutschrap\n"
+        "    secondary: [Hip Hop]\n"
+    )
+    manual_file.write_text(manual_original, encoding="utf-8")
+
+    return mapping_file, manual_file, manual_original
+
+
+@pytest.mark.asyncio
+async def test_api_update_learn_genre_saves_override_and_backup(
+    client_factory, monkeypatch, tmp_path
+):
+    import json
+
+    monkeypatch.setattr(
+        Config,
+        "CONTROL_CENTER_DEV_AUTH_BYPASS",
+        property(lambda self: True),
+    )
+    client = await client_factory(AccessLevel.ADMIN)
+
+    mapping_file, manual_file, manual_original = (
+        _prepare_learn_genre_api_test(tmp_path)
+    )
+
+    get_response = await client.get(f"{_BASE}/learn-genre")
+    assert get_response.status_code == 200, get_response.text
+    etag = get_response.json()["etag"]
+
+    response = await _call(
+        client,
+        "PUT",
+        f"{_BASE}/learn-genre/Artist%20Observed",
+        {
+            "primary": "Deutschrap",
+            "secondary": ["Hip Hop", "Rap"],
+            "expected_etag": etag,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["changed"] is True
+    assert result["artist"] == "Artist Observed"
+    assert result["backup"]
+    assert len(result["etag"]) == 64
+
+    backup = tmp_path / "mapping" / "backups" / result["backup"]
+    assert backup.is_file()
+
+    saved = json.loads(mapping_file.read_text(encoding="utf-8"))
+    entry = saved["ARTIST_GENRE_MAP"]["Artist Observed"]
+
+    assert entry["primary"] == "Deutschrap"
+    assert entry["secondary"] == ["Hip Hop", "Rap"]
+    assert entry["confidence"] == "OBSERVED"
+    assert entry["observations"] == 2
+    assert len(entry["observation_log"]) == 2
+    assert entry["genre_counts"] == {"Hip Hop": 2, "Rap": 1}
+    assert entry["manual_genre_override"]["primary"] == "Deutschrap"
+    assert entry["manual_genre_override"]["updated_by"]
+
+    # Die manuelle Mapping-Datei darf nicht verändert werden.
+    assert manual_file.read_text(encoding="utf-8") == manual_original
+
+
+@pytest.mark.asyncio
+async def test_api_promote_observed_to_learned_without_fake_observations(
+    client_factory, monkeypatch, tmp_path
+):
+    import json
+
+    monkeypatch.setattr(
+        Config,
+        "CONTROL_CENTER_DEV_AUTH_BYPASS",
+        property(lambda self: True),
+    )
+    client = await client_factory(AccessLevel.ADMIN)
+
+    mapping_file, manual_file, manual_original = (
+        _prepare_learn_genre_api_test(tmp_path)
+    )
+
+    get_response = await client.get(f"{_BASE}/learn-genre")
+    assert get_response.status_code == 200, get_response.text
+    etag = get_response.json()["etag"]
+
+    response = await _call(
+        client,
+        "POST",
+        f"{_BASE}/learn-genre/Artist%20Observed/promote",
+        {"expected_etag": etag},
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["changed"] is True
+    assert result["backup"]
+    assert len(result["etag"]) == 64
+
+    backup = tmp_path / "mapping" / "backups" / result["backup"]
+    assert backup.is_file()
+
+    saved = json.loads(mapping_file.read_text(encoding="utf-8"))
+    entry = saved["ARTIST_GENRE_MAP"]["Artist Observed"]
+
+    assert entry["confidence"] == "LEARNED"
+    assert entry["manual_confidence_floor"] == "LEARNED"
+    assert entry["manual_confidence"]["floor"] == "LEARNED"
+    assert entry["observations"] == 2
+    assert len(entry["observation_log"]) == 2
+    assert entry["genre_counts"] == {"Hip Hop": 2, "Rap": 1}
+
+    assert manual_file.read_text(encoding="utf-8") == manual_original
+
+
+@pytest.mark.asyncio
+async def test_api_learn_genre_rejects_stale_etag_without_overwriting(
+    client_factory, monkeypatch, tmp_path
+):
+    import json
+
+    monkeypatch.setattr(
+        Config,
+        "CONTROL_CENTER_DEV_AUTH_BYPASS",
+        property(lambda self: True),
+    )
+    client = await client_factory(AccessLevel.ADMIN)
+
+    mapping_file, manual_file, manual_original = (
+        _prepare_learn_genre_api_test(tmp_path)
+    )
+
+    get_response = await client.get(f"{_BASE}/learn-genre")
+    assert get_response.status_code == 200, get_response.text
+    stale_etag = get_response.json()["etag"]
+
+    # Simuliert eine parallele Änderung durch einen anderen Prozess.
+    payload = json.loads(mapping_file.read_text(encoding="utf-8"))
+    payload["external_change"] = "parallel"
+    mapping_file.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    externally_changed = mapping_file.read_bytes()
+
+    response = await _call(
+        client,
+        "PUT",
+        f"{_BASE}/learn-genre/Artist%20Observed",
+        {
+            "primary": "Deutschrap",
+            "secondary": [],
+            "expected_etag": stale_etag,
+        },
+    )
+
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["code"] == "LEARN_GENRE_CONFLICT"
+    assert mapping_file.read_bytes() == externally_changed
+    assert manual_file.read_text(encoding="utf-8") == manual_original
+
+    # Ein Konflikt darf kein Backup und keine partielle Änderung erzeugen.
+    backup_dir = tmp_path / "mapping" / "backups"
+    assert not backup_dir.exists()

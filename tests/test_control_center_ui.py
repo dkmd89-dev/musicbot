@@ -1673,3 +1673,118 @@ async def test_logger_js_level_radio_and_file_switch_are_the_only_patched_fields
     assert "logger-level-radio" in js
     assert "logger-file-toggle" in js
     assert '"level"' in js and '"file_handler"' in js
+
+
+# LEARN-GENRE-UI-REGRESSION
+# ---------------------------------------------------------------------
+# Statische Frontend-Vertragstests für die Learn-Genre-Bedienlogik.
+# Die API- und Service-Verhaltenstests liegen separat in ihren Testdateien.
+
+
+@pytest.mark.asyncio
+async def test_mapping_checks_page_renders_learn_genre_tab_and_script(client):
+    response = await client.get("/mapping-checks")
+
+    assert response.status_code == 200
+    html = response.text
+
+    assert 'id="mapping-checks-root"' in html
+    assert 'id="mapping-checks-content"' in html
+    assert 'id="mapping-checks-refresh"' in html
+    assert 'data-check-tab="yaml"' in html
+    assert 'data-check-tab="json"' in html
+    assert 'data-check-tab="consistency"' in html
+    assert 'data-check-tab="learn-genre"' in html
+    assert "Learn Genre" in html
+    assert re.search(
+        r'<script src="[^"]*/static/pages/mapping_checks\.js"></script>',
+        html,
+    )
+
+    script = await client.get("/static/pages/mapping_checks.js")
+    assert script.status_code == 200
+    assert "function renderLearnGenre(data)" in script.text
+
+
+@pytest.mark.asyncio
+async def test_mapping_checks_learn_genre_renders_observed_and_learned_as_editable(client):
+    script = await client.get("/static/pages/mapping_checks.js")
+    assert script.status_code == 200
+    js = script.text
+
+    assert '"learn-genre": { label: "Learn Genre"' in js
+    assert 'data-learn-primary="${esc(item.artist)}"' in js
+    assert 'data-learn-new-secondary="${esc(item.artist)}"' in js
+    assert 'data-learn-action="add-genre"' in js
+    assert 'data-learn-action="remove-genre"' in js
+    assert 'data-learn-action="save"' in js
+
+    assert 'const isObserved = String(item.confidence || "").toUpperCase() === "OBSERVED";' in js
+    assert 'bg-yellow-lt' in js and 'OBSERVED</span>' in js
+    assert 'bg-teal-lt' in js and 'LEARNED</span>' in js
+
+    # Der Hochstufungsbutton liegt im bedingten OBSERVED-Zweig
+    # des Row-Templates; der LEARNED-Zweig liefert einen leeren String.
+    promote_condition = js.index("${isObserved ?")
+    promote_button = js.index('data-learn-action="promote"', promote_condition)
+    promote_fallback = js.index(': ""}', promote_button)
+
+    assert promote_condition < promote_button < promote_fallback
+
+    # LEARNED-Einträge besitzen weiterhin denselben Speichern-Button.
+    assert "Genres speichern" in js
+
+
+@pytest.mark.asyncio
+async def test_mapping_checks_learn_genre_protects_drafts_and_etag(client):
+    script = await client.get("/static/pages/mapping_checks.js")
+    assert script.status_code == 200
+    js = script.text
+
+    # Speichern und Hochstufen müssen den vom GET gelieferten ETag mitsenden.
+    assert "expected_etag: etag" in js
+    assert "const etag = state.data?.etag;" in js
+    assert "if (!etag)" in js
+
+    # Ungespeicherte Änderungen blockieren das Hochstufen.
+    promote_start = js.index("async function handleLearnPromote")
+    promote_end = js.find("\n  async function ", promote_start + 1)
+    promote_handler = js[promote_start:promote_end]
+    assert "isLearnDraftDirty(item)" in promote_handler
+    assert "Ungespeicherte Änderungen" in promote_handler
+    assert "Bitte speichere zuerst" in promote_handler
+
+    # LEARNED darf serverseitig nicht erneut hochgestuft werden.
+    assert '!== "OBSERVED"' in promote_handler
+    assert "Nur OBSERVED-Einträge können auf LEARNED gesetzt werden." in promote_handler
+
+    # Bei einem ETag-Konflikt werden aktuelle Daten neu geladen.
+    assert "err.status === 409" in js
+    assert "Änderungskonflikt" in js
+
+
+@pytest.mark.asyncio
+async def test_mapping_checks_learn_genre_clears_drafts_only_after_successful_load(client):
+    script = await client.get("/static/pages/mapping_checks.js")
+    assert script.status_code == 200
+    js = script.text
+
+    start = js.index("async function loadActive()")
+    end = js.index("async function handleFindingAction", start)
+    load_handler = js[start:end]
+
+    fetch_position = load_handler.index(
+        'await ccApi("GET", TABS[state.active].endpoint)'
+    )
+    data_position = load_handler.index("state.data = loadedData;")
+    clear_position = load_handler.index(
+        "state.learnDrafts = Object.create(null);"
+    )
+
+    assert fetch_position < data_position < clear_position
+    assert 'if (state.active === "learn-genre")' in load_handler
+
+    # Der Fehlerpfad darf nicht durch einen vorgezogenen Draft-Reset
+    # alte Eingaben mit einem neuen bzw. fehlenden ETag kombinieren.
+    catch_position = load_handler.index("} catch (err) {")
+    assert clear_position < catch_position

@@ -55,6 +55,42 @@ _GENRE_LOCK_THRESHOLD = 3
 _GENRE_LOCK_OVERTURN_MULTIPLIER = 3
 
 
+def _apply_manual_genre_controls(
+    existing_entry: Optional[Dict[str, Any]],
+    primary: str,
+    secondary: List[str],
+    confidence: str,
+) -> Tuple[str, List[str], str]:
+    """Wendet explizite Learn-Genre-Einstellungen auf das Auto-Learn-Ergebnis an."""
+    entry = existing_entry if isinstance(existing_entry, dict) else {}
+
+    override = entry.get("manual_genre_override")
+    if isinstance(override, dict):
+        override_primary = override.get("primary")
+        override_secondary = override.get("secondary")
+
+        if isinstance(override_primary, str) and override_primary.strip():
+            primary = override_primary.strip()
+
+        if (
+            isinstance(override_secondary, list)
+            and all(isinstance(item, str) and item.strip() for item in override_secondary)
+        ):
+            secondary = [item.strip() for item in override_secondary]
+
+    confidence_floor = str(entry.get("manual_confidence_floor", "")).upper()
+    confidence_rank = {"OBSERVED": 0, "LEARNED": 1, "CONFIRMED": 2}
+
+    if (
+        confidence_floor in confidence_rank
+        and confidence_rank.get(str(confidence).upper(), -1)
+        < confidence_rank[confidence_floor]
+    ):
+        confidence = confidence_floor
+
+    return primary, secondary, confidence
+
+
 def _confidence_tier(observations: int) -> str:
     """
     Deterministische, nachvollziehbare Konfidenz-/Status-Einstufung fuer
@@ -598,12 +634,20 @@ class AutoLearnManager:
         )
 
         result["decision"] = "WOULD_UPDATE" if existing_entry else "WOULD_LEARN"
-        result["predicted_primary"] = derived["primary"]
-        result["predicted_secondary"] = derived["secondary"]
+        effective_primary, effective_secondary, effective_confidence = (
+            _apply_manual_genre_controls(
+                existing_entry,
+                derived["primary"],
+                derived["secondary"],
+                _confidence_tier(len(observation_log)),
+            )
+        )
+        result["predicted_primary"] = effective_primary
+        result["predicted_secondary"] = effective_secondary
         result["predicted_locked_primary"] = derived["locked_primary"]
         result["predicted_genre_counts"] = derived["genre_counts"]
         result["predicted_observations"] = len(observation_log)
-        result["predicted_confidence"] = _confidence_tier(len(observation_log))
+        result["predicted_confidence"] = effective_confidence
         result["observation_log"] = observation_log
         return result
 
@@ -691,16 +735,37 @@ class AutoLearnManager:
                 existing_entry, observation_log, observed_primary
             )
 
-            genre_map[existing_key] = {
-                "primary": derived["primary"],
-                "secondary": derived["secondary"],
+            effective_primary, effective_secondary, effective_confidence = (
+                _apply_manual_genre_controls(
+                    existing_entry,
+                    derived["primary"],
+                    derived["secondary"],
+                    _confidence_tier(len(observation_log)),
+                )
+            )
+
+            updated_entry = {
+                "primary": effective_primary,
+                "secondary": effective_secondary,
                 "description": "Auto-learned via Last.fm (rule)",
                 "observations": len(observation_log),
-                "confidence": _confidence_tier(len(observation_log)),
+                "confidence": effective_confidence,
                 "observation_log": observation_log,
                 "locked_primary": derived["locked_primary"],
                 "genre_counts": derived["genre_counts"],
             }
+
+            # Manuelle CC-Einstellungen bei neuen Beobachtungen erhalten.
+            if isinstance(existing_entry, dict):
+                for field in (
+                    "manual_genre_override",
+                    "manual_confidence_floor",
+                    "manual_confidence",
+                ):
+                    if field in existing_entry:
+                        updated_entry[field] = existing_entry[field]
+
+            genre_map[existing_key] = updated_entry
             data["ARTIST_GENRE_MAP"] = genre_map
 
             self._write_json_atomic(auto_genre_path, data)
