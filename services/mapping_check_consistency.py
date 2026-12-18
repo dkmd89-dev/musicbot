@@ -213,6 +213,10 @@ def _check_featured_artists_status(mapping_dir: Path) -> list[Finding]:
             continue
         status = str(entry.get("status", "")).upper()
         observations = entry.get("observations", 0)
+        # Manuell im Control Center hochgestuft (manual_confidence_floor):
+        # der Status ist dann bewusst hoeher als die Beobachtungszahl.
+        if str(entry.get("manual_confidence_floor", "")).upper() == status:
+            continue
         if status in ("LEARNED", "CONFIRMED") and (
             not isinstance(observations, int) or observations < 2
         ):
