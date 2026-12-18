@@ -525,9 +525,14 @@ class AutoLearnManager:
             )
             return False
 
+        genre_source = (
+            str(getattr(genre_result, "source", "unknown") or "unknown").strip()
+            or "unknown"
+        )
+
         self.logger.info(
             f"🧠 [AUTO-LEARN] Verarbeite Genre-Beobachtung für '{canonical_name}': "
-            f"'{decision['observed_primary']}' (Quelle: {getattr(genre_result, 'source', 'unknown')}, "
+            f"'{decision['observed_primary']}' (Quelle: {genre_source}, "
             f"Beobachtung {decision['predicted_observations']}, "
             f"Konfidenz {decision['predicted_confidence']})"
         )
@@ -542,6 +547,7 @@ class AutoLearnManager:
                 canonical_name.strip(),
                 decision["observed_primary"],
                 decision["observed_secondary"],
+                genre_source,
             )
 
             if not written:
@@ -701,6 +707,7 @@ class AutoLearnManager:
         canonical_key: str,
         observed_primary: str,
         observed_secondary: List[str],
+        source: str = "unknown",
     ) -> bool:
         """
         Liest den bestehenden Eintrag (falls vorhanden), haengt die neue
@@ -739,8 +746,14 @@ class AutoLearnManager:
                 if existing_entry
                 else []
             )
+            source = str(source or "unknown").strip() or "unknown"
+
             observation_log.append(
-                {"primary": observed_primary, "secondary": observed_secondary}
+                {
+                    "primary": observed_primary,
+                    "secondary": observed_secondary,
+                    "source": source,
+                }
             )
             observation_log = observation_log[-_MAX_OBSERVATION_LOG:]
 
@@ -757,10 +770,19 @@ class AutoLearnManager:
                 )
             )
 
+            source_key = source.casefold()
+            if source_key.startswith("musicbrainz"):
+                source_label = "MusicBrainz"
+            elif source_key.startswith("lastfm"):
+                source_label = "Last.fm"
+            else:
+                source_label = source
+
             updated_entry = {
                 "primary": effective_primary,
                 "secondary": effective_secondary,
-                "description": "Auto-learned via Last.fm (rule)",
+                "description": f"Auto-learned via {source_label} (rule)",
+                "source": source,
                 "observations": len(observation_log),
                 "confidence": effective_confidence,
                 "observation_log": observation_log,

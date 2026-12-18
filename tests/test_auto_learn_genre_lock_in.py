@@ -388,4 +388,79 @@ def test_manual_learn_genre_controls_survive_preview_and_new_observation(tmp_pat
     assert saved["observation_log"][-1] == {
         "primary": "Pop",
         "secondary": ["Dance"],
+        "source": "unknown",
     }
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# Quellen-Nachvollziehbarkeit der Genre-Beobachtungen
+# ─────────────────────────────────────────────────────────────────────────
+
+class TestGenreObservationSource:
+    def test_musicbrainz_source_is_persisted(self, tmp_path):
+        mapping_dir = tmp_path / "mapping"
+        mapping_dir.mkdir()
+        manager = _make_manager(mapping_dir)
+
+        written = _run(
+            manager.learn_genre(
+                "Source Test Artist",
+                _genre_info(
+                    "Dance",
+                    ["Hip Hop"],
+                    source="musicbrainz_prioritized",
+                ),
+            )
+        )
+
+        assert written is True
+        entry = _read_genre_entry(mapping_dir, "Source Test Artist")
+
+        assert entry["source"] == "musicbrainz_prioritized"
+        assert entry["description"] == "Auto-learned via MusicBrainz (rule)"
+        assert entry["observation_log"][0]["source"] == "musicbrainz_prioritized"
+
+    def test_each_observation_keeps_its_own_source(self, tmp_path):
+        mapping_dir = tmp_path / "mapping"
+        mapping_dir.mkdir()
+        manager = _make_manager(mapping_dir)
+
+        _run(
+            manager.learn_genre(
+                "Mixed Source Artist",
+                _genre_info("Pop", ["Dance"], source="lastfm"),
+            )
+        )
+        _run(
+            manager.learn_genre(
+                "Mixed Source Artist",
+                _genre_info("Pop", ["Dance"], source="musicbrainz_prioritized"),
+            )
+        )
+
+        entry = _read_genre_entry(mapping_dir, "Mixed Source Artist")
+
+        assert entry["source"] == "musicbrainz_prioritized"
+        assert entry["description"] == "Auto-learned via MusicBrainz (rule)"
+        assert [
+            observation["source"]
+            for observation in entry["observation_log"]
+        ] == ["lastfm", "musicbrainz_prioritized"]
+
+    def test_unknown_source_is_stored_explicitly(self, tmp_path):
+        mapping_dir = tmp_path / "mapping"
+        mapping_dir.mkdir()
+        manager = _make_manager(mapping_dir)
+
+        _run(
+            manager.learn_genre(
+                "Unknown Source Artist",
+                _genre_info("Rock", source="unknown"),
+            )
+        )
+
+        entry = _read_genre_entry(mapping_dir, "Unknown Source Artist")
+
+        assert entry["source"] == "unknown"
+        assert entry["description"] == "Auto-learned via unknown (rule)"
+        assert entry["observation_log"][0]["source"] == "unknown"
