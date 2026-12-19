@@ -130,17 +130,17 @@ def test_former_l2_codes_are_manual_review_and_not_actionable():
         assert c not in plan.actionable(), code
 
 
-def test_lyrics_codes_are_not_repairable_without_editor():
-    """Nutzer-Entscheidung 2026-09-27 (Web-Parity-Audit §7/8): MANUAL_REVIEW
-    darf nur vergeben werden, wenn der Nutzer im Control Center tatsaechlich
-    eine konkrete Aktion zur Behebung hat. Der Metadata-Workspace hat keinen
-    Lyrics-Editor, also sind die drei Lyrics-Codes NOT_REPAIRABLE, nicht
-    MANUAL_REVIEW (anders als die uebrigen sieben ehemaligen L2-Codes)."""
+def test_lyrics_codes_are_repairable_via_the_lyrics_level():
+    """Seit dem Lyrics-Executor (docs/LIBRARY_REPAIR.md §6e) sind die drei
+    Lyrics-Codes ausfuehrbar (Level LYRICS, Aktion LYRICS_FETCH). Sie
+    laufen nie im Default-/SAFE_AUTOMATIC-Lauf, sondern nur auf
+    ausdrueckliche Anforderung (--level LYRICS bzw. --issue LYRICS_*)."""
     for code in ("LYRICS_MISSING", "LYRICS_EMPTY", "LYRICS_INVALID"):
         plan = plan_repairs(_report(_issue(code)))
         c = plan.candidates[0]
-        assert c.level is RepairLevel.NOT_REPAIRABLE, code
-        assert c not in plan.actionable(), code
+        assert c.level is RepairLevel.LYRICS, code
+        assert c.action.value == "LYRICS_FETCH", code
+        assert c in plan.actionable(), code
 
 
 def test_no_registry_entry_references_the_removed_reprocessor():

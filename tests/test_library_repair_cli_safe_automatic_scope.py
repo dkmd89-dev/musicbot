@@ -11,9 +11,9 @@ ausgeführt.
 CC-LIB-FINAL: Die volle Neuverarbeitung (frueher `apply_level2()`, L2
 METADATA_REPROCESSING) wurde entfernt. Auch ein expliziter L2-Aufruf
 (`--level METADATA_REPROCESSING` bzw. `--issue LYRICS_MISSING`) darf
-KEINEN Executor mehr erreichen — die Findings sind MANUAL_REVIEW bzw.
-bei Lyrics NOT_REPAIRABLE (Korrektur 2026-09-27, kein Lyrics-Editor im
-Control Center).
+KEINEN Executor mehr erreichen — die Findings sind MANUAL_REVIEW.
+Die Lyrics-Codes sind seit dem Lyrics-Executor (Level LYRICS) AUTO_REPAIR
+und werden ausschliesslich vom Lyrics-Executor bearbeitet, nie von L1.
 """
 
 import importlib.util
@@ -72,16 +72,29 @@ def report_file(tmp_path):
 
 
 @pytest.fixture
-def spies(monkeypatch):
+def spies(monkeypatch, tmp_path):
     """Ersetzt die echten Executoren durch Aufruf-Spione und neutralisiert
-    Verification-Scan + Navidrome-Trigger (kein echter Datei-/Netzwerk-I/O)."""
-    calls = {"level1": 0, "level1_rename": 0}
+    Verification-Scan + Navidrome-Trigger (kein echter Datei-/Netzwerk-I/O).
+    DATA_DIR ist isoliert, damit kein Journal-Eintrag in die echten Daten
+    geschrieben wird."""
+    from config import Config
+
+    monkeypatch.setattr(Config, "DATA_DIR", tmp_path)
+    calls = {"level1": 0, "level1_rename": 0, "lyrics": 0, "level1_candidates": 0}
 
     import services.library_repair.executor as executor
+    import services.library_repair.lyrics_repairs as lyrics_repairs
 
-    def _spy_l1(*a, **k):
+    def _spy_l1(candidates, *a, **k):
         calls["level1"] += 1
+        calls["level1_candidates"] += len(candidates)
         return []
+
+    def _spy_lyrics(*a, **k):
+        calls["lyrics"] += 1
+        return []
+
+    monkeypatch.setattr(lyrics_repairs, "apply_lyrics_repairs", _spy_lyrics)
 
     def _spy_l1_rename(*a, **k):
         calls["level1_rename"] += 1
@@ -125,16 +138,14 @@ def test_executor_has_no_level2_entrypoint():
 @pytest.mark.parametrize(
     "extra_args",
     [
-        ["--issue", "LYRICS_MISSING"],
         ["--issue", "GENRE_INVALID"],
         ["--level", "METADATA_REPROCESSING"],
     ],
 )
 def test_former_l2_selection_reaches_no_executor(report_file, spies, extra_args):
     """Auch ein ausdruecklicher Aufruf mit dem frueheren L2-Selektor darf
-    nichts mehr ausfuehren: die Codes sind MANUAL_REVIEW bzw. bei Lyrics
-    NOT_REPAIRABLE, der Plan enthaelt fuer diesen Selektor keine
-    ausfuehrbaren Reparaturen."""
+    nichts mehr ausfuehren: die Codes sind MANUAL_REVIEW, der Plan enthaelt
+    fuer diesen Selektor keine ausfuehrbaren Reparaturen."""
     exit_code = lr.main(
         [
             *extra_args,
@@ -148,3 +159,20 @@ def test_former_l2_selection_reaches_no_executor(report_file, spies, extra_args)
     assert exit_code == 0
     assert spies["level1"] == 0
     assert spies["level1_rename"] == 0
+
+
+def test_lyrics_issue_reaches_only_the_lyrics_executor(report_file, spies):
+    """`--issue LYRICS_MISSING` gehoert dem Lyrics-Executor (Level LYRICS):
+    er laeuft genau einmal; L1 bekommt keinen einzigen Kandidaten."""
+    exit_code = lr.main(
+        [
+            "--issue", "LYRICS_MISSING",
+            "--apply",
+            "--report", str(report_file),
+            "--library", "/fake/library",
+        ]
+    )
+    assert exit_code == 0
+    assert spies["lyrics"] == 1
+    assert spies["level1_candidates"] == 0
+    assert spies["level1_rename"] == 1  # wie bisher: leerer Aufruf, keine Kandidaten
