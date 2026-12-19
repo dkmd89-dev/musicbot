@@ -281,6 +281,49 @@ ist extern/Netzwerk und langsam): `apply_cover_repairs()` für
 - `ALBUM_COVER_INCONSISTENT` (Vereinheitlichung eines bereits uneinheitlichen
   Albums) ist **nicht** dabei — folgt separat.
 
+### Nur ARTWORK_*: `--cover-artwork-only` (Control-Center-Cover-Reiter)
+
+`--level COVER --cover-artwork-only [--issue ARTWORK_*] --apply` führt
+**ausschließlich** `apply_cover_repairs()` aus:
+
+- kein `apply_album_cover_unify()` (auch nicht über `--level COVER`),
+- **kein Verification-Scan** am Ende (Exit 0 nach dem Lauf; die
+  Per-Datei-Verifikation des Executors bleibt aktiv),
+- `--cover-artwork-only` ist nur zusammen mit `--level COVER` gültig, ein
+  `--issue` dazu muss einer der vier `ARTWORK_*`-Codes sein (sonst Exit 2).
+
+Bisherige Aufrufe (`--level COVER`, `--issue ARTWORK_* --apply`) verhalten
+sich unverändert (inkl. Album-Unify bzw. Verification-Scan). Das Default-
+`--apply` führt weiterhin keine Cover-Reparatur aus.
+
+| Variante | CLI-Aufruf (Control Center, immer mit `--report <Snapshot>`) |
+|---|---|
+| A — alle vier Typen | `--report <snapshot> --level COVER --cover-artwork-only --apply` |
+| B — ein Typ | `--report <snapshot> --level COVER --cover-artwork-only --issue ARTWORK_<TYP> --apply` |
+
+Die Einzelaktion ergänzt gegenüber einem bloßen `--issue … --apply`
+bewusst `--level COVER --cover-artwork-only`, damit auch dort kein
+Verification-Scan läuft.
+
+**Control Center (Health › Reiter „Cover“):**
+`GET /api/v1/library/repair-plan/cover` (Vorschau, `load_cached_report()`,
+kein Scan; nur offene Findings laut Report **und** aktueller Findings-
+Registry; Artist/Titel kommen aus dem `files`-Abschnitt des Reports, sonst
+aus Pfad/Dateiname, weil `ARTWORK_*`-Issues kein artist/title tragen) und
+`POST /api/v1/jobs/repair-cover` (Job `repair_cover`, ADMIN, Same-Origin,
+Body `{report_scanned_at, issue_code?}`).
+`services/library_repair/repair_service.py::execute_cover_repair()`:
+gemeinsamer Repair-Lock → gespeicherten Report laden → `report_scanned_at`
+gegen die Vorschau prüfen (sonst Abbruch „Vorschau neu laden“) → nur offene
+`ARTWORK_*`-Kandidaten als temporärer Report-Snapshot →
+`doctor_runner.run_cover_repair()` (Subprozess) → Journal-Fenster →
+`append_run_record` → Snapshot löschen, Lock freigeben. Weder vor noch nach
+dem Lauf ein Health-Scan; die Findings-Registry wird nicht auf RESOLVED
+gesetzt — Report und Findings aktualisieren sich erst beim nächsten manuell
+gestarteten Health-Scan. Der Lauf ist ein atomarer Subprozess und nicht
+abbrechbar (kein Abbrechen-Button). Nach echten Änderungen löst die
+bestehende Navidrome-Auto-Scan-Automatik (§8) weiterhin aus.
+
 **Produktionsläufe (2026-09-04):**
 - `--issue ARTWORK_MISSING`: 5/5 `SKIPPED` — `CoverProcessor` fand kein Cover
   (2Pac-Bonus/Visualizer, makko-Remix, alle ohne MB-IDs). Kein Overwrite.
@@ -595,7 +638,7 @@ Prozentanteil an der Library bei datei-bezogenen Codes.
 
 **Bewusst nur `SAFE_AUTOMATIC` über diesen Weg erreichbar** — alle
 externen/destruktiven Level (`COVER`/`EXTERNAL_METADATA`/
-`LOUDNESS`/`DUPLICATE`) bleiben CLI-only, exakt
+`LOUDNESS`/`DUPLICATE`) sind über diesen Weg nicht erreichbar, exakt
 dieselbe Grenze wie beim Default-`--apply` auf der Kommandozeile (§3).
 Profitiert automatisch von der Navidrome-Auto-Scan-Automatik aus §8, da
 beide denselben `scripts/library_repair.py`-Subprozess aufrufen.
@@ -679,7 +722,8 @@ eigener Vorschau und
 eigener Bestätigung (siehe §12) — nie als globaler Batch wie
 SAFE_AUTOMATIC. `COVER`/`LOUDNESS`/`DUPLICATE` werden im Plan/in den
 Reparaturvorschlägen weiterhin nur angezeigt (🟡 REVIEW, zur
-Transparenz) und bleiben CLI-only. Repair MusicBot ist keine Ausweitung
+Transparenz) und sind in Telegram nicht ausführbar (`COVER` für die vier
+`ARTWORK_*`-Codes ist im Control Center verfügbar, siehe §5a). Repair MusicBot ist keine Ausweitung
 der ursprünglichen SAFE_AUTOMATIC-only-Grenze auf beliebige Level,
 sondern eine gezielt erweiterte, aber weiterhin klar begrenzte
 Oberfläche für bereits etablierte Ausführungspfade.
@@ -999,7 +1043,8 @@ Handler, da L3 wie SAFE_AUTOMATIC Findings-getrieben ist, ADR-0001).
 niemals automatisch eine Reparatur. Berechtigung (Admin) wird am
 tatsächlichen Ausführungs-Handler erneut geprüft.
 
-**COVER/LOUDNESS/DUPLICATE bleiben CLI-only** — ARCH-033 deckt
+**COVER/LOUDNESS/DUPLICATE sind nicht Teil dieses Telegram-Flows** (COVER
+läuft separat im Control Center, §5a; LOUDNESS/DUPLICATE bleiben CLI-only) — ARCH-033 deckt
 ausdrücklich nur L2/L3 ab (Scope-Option A), L2 ist seit CC-LIB-FINAL
 entfernt. Ein Erweiterungspunkt für künftige, eigene ARCH-Phasen
 (ARCH-034/035) ist in `handlers/repair_musicbot_handler.py` neben den

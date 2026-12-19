@@ -7,7 +7,7 @@
 // uebernommen) plus drei neue Ergaenzungen: Score-History-Anzeige,
 // Health-Scan als Job, Findings-Filter (Severity/Kategorie) und
 // Repair-History/-Statistik. Layout A (Tabs): Kopf mit Score/Kennzahlen/
-// Navidrome-Chip, darunter die Tabler-Tabs Findings | Repair | Verlauf.
+// Navidrome-Chip, darunter die Tabler-Tabs Findings | Repair | Cover | Verlauf.
 // Es wurden nur Render-Funktionen umgestellt, die Job-/Polling-/API-Logik
 // ist unveraendert. Nutzt die gemeinsamen Helfer aus
 // common.js (apiUrl()/_loadInto()/_escapeHtml()/showOnly()/checkAuth()) —
@@ -890,6 +890,265 @@ document.getElementById("level23-artists-content").addEventListener("click", (ev
   startLevel23Job(btn.dataset.level, btn.dataset.artist, btn.dataset.count);
 });
 document.getElementById("level23-plan-btn").addEventListener("click", loadLevel23Artists);
+
+// ── Cover-Reparatur (gespeicherter Report, kein Health-Scan) ─────────────────
+// Vorschau: GET /api/v1/library/repair-plan/cover liest nur den persistierten
+// Report. Start: POST /api/v1/jobs/repair-cover mit der Report-Kennung der
+// geladenen Vorschau. Der Lauf ist ein atomarer Subprozess und daher nicht
+// abbrechbar — bewusst kein Abbrechen-Button.
+
+const _COVER_CODES = ["ARTWORK_MISSING", "ARTWORK_INVALID", "ARTWORK_LOW_RESOLUTION", "ARTWORK_NON_SQUARE"];
+const _COVER_CODE_LABELS = {
+  ARTWORK_MISSING: "Cover fehlt",
+  ARTWORK_INVALID: "Cover ungültig",
+  ARTWORK_LOW_RESOLUTION: "Cover zu niedrig aufgelöst",
+  ARTWORK_NON_SQUARE: "Cover nicht quadratisch",
+};
+const _COVER_CANDIDATE_ROWS = 200;
+
+let _coverPreview = null;
+let _coverLoaded = false;
+let _coverBusy = false;
+let _coverJobPollTimer = null;
+let _coverJobId = null;
+
+function _stopCoverJobPolling() {
+  if (_coverJobPollTimer) { clearInterval(_coverJobPollTimer); _coverJobPollTimer = null; }
+}
+
+function _coverScanTimeText(iso) {
+  if (!iso) return "unbekannt";
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? String(iso) : d.toLocaleString("de-DE");
+}
+
+// Aktiviert/deaktiviert alle Start-Buttons anhand von Job-Zustand und Vorschau.
+function _applyCoverButtonState() {
+  const p = _coverPreview;
+  const canStart = !!(p && p.report_scanned_at && !_coverBusy);
+  const allBtn = document.getElementById("cover-start-all-btn");
+  allBtn.disabled = !(canStart && p.total > 0);
+  document.getElementById("cover-reload-btn").disabled = _coverBusy;
+  document.querySelectorAll(".cover-start-btn").forEach((btn) => {
+    const n = (p && p.counts_by_issue_code[btn.dataset.code]) || 0;
+    btn.disabled = !(canStart && n > 0);
+  });
+}
+
+function _coverCandidateRowHtml(c) {
+  return `<tr>
+    <td>${c.artist ? _escapeHtml(c.artist) : '<span class="text-secondary">nicht im Report</span>'}</td>
+    <td>${c.title ? _escapeHtml(c.title) : '<span class="text-secondary">nicht im Report</span>'}</td>
+    <td class="d-none d-md-table-cell"><span class="health-path text-secondary small">${_escapeHtml(c.path || "–")}</span></td>
+    <td><span class="small">${_escapeHtml(c.issue_code)}</span></td>
+    <td class="d-none d-md-table-cell">${ccStatusBadge(ccStatusKind(c.severity), c.severity)}</td>
+  </tr>`;
+}
+
+function renderCoverPreview(el, p) {
+  _coverPreview = p;
+  const staleHtml = p.stale
+    ? '<div class="alert alert-warning mb-3" role="alert">'
+      + `${ccIcon("alert", "me-1")}Der gespeicherte Report ist veraltet (Stand ${_escapeHtml(_coverScanTimeText(p.report_scanned_at))}). `
+      + "Er wird nicht automatisch erneuert — die Kandidaten können nicht mehr dem aktuellen Stand der Library entsprechen. "
+      + "Ein neuer Health-Scan lässt sich im Seitenkopf manuell starten.</div>"
+    : "";
+  const noStampHtml = !p.report_scanned_at
+    ? '<div class="alert alert-warning mb-3" role="alert">'
+      + `${ccIcon("alert", "me-1")}Der Report enthält keinen Scan-Zeitpunkt. Die Reparatur ist erst nach einem neuen, manuell gestarteten Health-Scan möglich.</div>`
+    : "";
+  const statusBadge = p.stale
+    ? ccStatusBadge("warn", "Veraltet")
+    : ccStatusBadge("ok", "Aktuell");
+
+  const kpis = _COVER_CODES.map((code) => {
+    const n = p.counts_by_issue_code[code] || 0;
+    return `<div class="col-6 col-lg">
+      <div class="card card-sm"><div class="card-body">
+        <div class="subheader">${_escapeHtml(_COVER_CODE_LABELS[code])}</div>
+        <div class="h2 mb-1">${_escapeHtml(String(n))}</div>
+        <div class="text-secondary small text-truncate mb-2">${_escapeHtml(code)}</div>
+        <button type="button" class="btn btn-sm btn-outline-warning cover-start-btn" data-code="${_escapeHtml(code)}" data-count="${n}"
+                aria-label="${_escapeHtml(_COVER_CODE_LABELS[code])} reparieren" disabled>Reparieren</button>
+      </div></div>
+    </div>`;
+  }).join("");
+
+  let tableHtml;
+  if (!p.candidates.length) {
+    tableHtml = '<div class="empty py-4"><div class="empty-icon">' + ccIcon("check")
+      + '</div><p class="empty-title">Keine offenen Cover-Probleme</p>'
+      + '<p class="empty-subtitle text-secondary">Im gespeicherten Report gibt es keine offenen ARTWORK-Findings.</p></div>';
+  } else {
+    const shown = p.candidates.slice(0, _COVER_CANDIDATE_ROWS);
+    const more = p.candidates.length > shown.length
+      ? `<p class="small text-secondary mt-2 mb-0">Zeige ${shown.length} von ${p.candidates.length} Kandidaten — die Reparatur betrifft alle ${p.candidates.length}.</p>`
+      : "";
+    tableHtml = `<div class="table-responsive"><table class="table card-table table-vcenter">
+      <thead><tr><th>Artist</th><th>Titel</th><th class="d-none d-md-table-cell">Dateipfad</th><th>Issue-Code</th><th class="d-none d-md-table-cell">Severity</th></tr></thead>
+      <tbody>${shown.map(_coverCandidateRowHtml).join("")}</tbody></table></div>${more}`;
+  }
+
+  el.innerHTML = `${staleHtml}${noStampHtml}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      ${statusBadge}
+      <span class="small">Letzter Health-Scan: ${_escapeHtml(_coverScanTimeText(p.report_scanned_at))}</span>
+      <span class="small text-secondary ms-md-auto">Offene Cover-Findings gesamt: <strong>${_escapeHtml(String(p.total))}</strong></span>
+    </div>
+    <div class="row g-2 mb-3">${kpis}</div>
+    ${tableHtml}`;
+  _applyCoverButtonState();
+}
+
+async function loadCoverPreview() {
+  const el = document.getElementById("cover-content");
+  ccState.loading(el);
+  _coverPreview = null;
+  _applyCoverButtonState();
+  try {
+    const body = await ccApi("GET", "/api/v1/library/repair-plan/cover");
+    _coverLoaded = true;
+    renderCoverPreview(el, body);
+  } catch (err) {
+    if (err.status === 401) return;
+    if (err.status === 403) { ccState.denied(el); return; }
+    if (err.status === 404) {
+      _coverLoaded = true;
+      ccState.empty(el, "Noch kein Health-Report vorhanden",
+        "Starte oben im Seitenkopf manuell einen Health Scan. Der Cover-Reiter liest anschließend den gespeicherten Report.");
+      return;
+    }
+    ccState.error(el, err.message, loadCoverPreview);
+  }
+}
+
+function _coverSelectionLabel(code) {
+  return code ? `${_COVER_CODE_LABELS[code] || code} (${code})` : "alle vier Cover-Typen";
+}
+
+function _coverConfirmText(code, count) {
+  const p = _coverPreview;
+  const stale = p && p.stale
+    ? ` ACHTUNG: Der Report ist veraltet (Stand ${_coverScanTimeText(p.report_scanned_at)}) und wird nicht erneuert.`
+    : "";
+  return `Betrifft ${count} offene Kandidat(en) aus der geladenen Vorschau: ${_coverSelectionLabel(code)}. `
+    + "Es werden externe Cover-Suchen ausgeführt. Cover können in Audiodateien eingebettet oder ersetzt werden. "
+    + "Die bestehenden Backup- und Rollback-Sicherungen bleiben aktiv. "
+    + "Es wird kein neuer Health-Scan gestartet; die Findings werden erst durch einen späteren manuellen Scan aktualisiert."
+    + stale;
+}
+
+function _coverResultRow(label, valueHtml) {
+  return `<div class="col-6 col-md-3"><div class="subheader">${_escapeHtml(label)}</div><div>${valueHtml}</div></div>`;
+}
+
+function _renderCoverJobStatus(job) {
+  const el = document.getElementById("cover-job-content");
+
+  if (job.status === "PENDING" || job.status === "RUNNING") {
+    _coverBusy = true;
+    _applyCoverButtonState();
+    el.innerHTML = _jobRunningHtml(job);
+    return;
+  }
+
+  _stopCoverJobPolling();
+  _coverBusy = false;
+  _applyCoverButtonState();
+  const r = job.result || {};
+  const tail = r.stderr_tail && !r.stdout_tail ? r.stderr_tail : (r.stdout_tail || "");
+
+  if (job.status === "SUCCEEDED" || job.status === "FAILED") {
+    const kind = job.status === "FAILED" ? "error" : (r.failed ? "warn" : (r.status === "SUCCESS" ? "ok" : "warn"));
+    const num = (v) => _escapeHtml(String(v ?? 0));
+    const changed = (r.changed_files || []).length;
+    const affected = (r.affected_files || []).length;
+    el.innerHTML = _jobResultHtml(kind, job.status === "FAILED" ? "Fehlgeschlagen" : (r.status || "Fertig"),
+        job.status === "FAILED" ? _escapeHtml(job.error || r.error_message || "Unbekannter Fehler") : _escapeHtml(_repairOutcomeText(r)))
+      + `<div class="row g-2 mt-2">
+          ${_coverResultRow("Repair-ID", _escapeHtml(r.repair_id || "–"))}
+          ${_coverResultRow("Typ", _escapeHtml(r.issue_code || "alle vier"))}
+          ${_coverResultRow("Kandidaten", num(r.candidates_total))}
+          ${_coverResultRow("Exit-Code", _escapeHtml(r.exit_code == null ? "–" : String(r.exit_code)))}
+          ${_coverResultRow("Erfolgreich", num(r.success))}
+          ${_coverResultRow("Fehlgeschlagen", num(r.failed))}
+          ${_coverResultRow("Übersprungen", num(r.skipped))}
+          ${_coverResultRow("Zu überprüfen", num(r.unresolved))}
+          ${_coverResultRow("Betroffene Dateien", num(affected))}
+          ${_coverResultRow("Geänderte Dateien", num(changed))}
+        </div>`
+      + (r.error_message && job.status !== "FAILED" ? `<div class="text-danger small mt-2">${_escapeHtml(r.error_message)}</div>` : "")
+      + (r.note ? `<p class="small text-secondary mt-2 mb-0">${_escapeHtml(r.note)}</p>` : "")
+      + _jobTailHtml(tail);
+    if (job.status === "FAILED") {
+      ccToast("error", "Cover-Reparatur fehlgeschlagen", job.error || r.error_message || "");
+    } else {
+      ccToast(r.failed ? "error" : "ok", `Cover-Reparatur ${_repairOutcomeText(r)}`);
+    }
+    loadRepairHistory();
+    loadRepairStatistics();
+    loadJobs();
+  } else {
+    el.innerHTML = _jobResultHtml("neutral", "Abgebrochen", "");
+  }
+}
+
+async function _pollCoverJob(jobId) {
+  try {
+    const res = await fetch(apiUrl(`/api/v1/jobs/${encodeURIComponent(jobId)}`), { credentials: "same-origin" });
+    if (res.status === 401) { showOnly("login-view"); _stopCoverJobPolling(); return; }
+    if (!res.ok) return;
+    _renderCoverJobStatus(await res.json());
+  } catch (err) {}
+}
+
+async function startCoverJob(code, count) {
+  const p = _coverPreview;
+  if (!p || !p.report_scanned_at || _coverBusy) return;
+  const confirmed = await ccConfirm({
+    title: code ? `${_COVER_CODE_LABELS[code] || code}: Cover-Reparatur starten?` : "Alle Cover-Probleme reparieren?",
+    text: _coverConfirmText(code, count),
+    confirmLabel: "Cover-Reparatur starten",
+    danger: true,
+  });
+  if (!confirmed) return;
+
+  _coverBusy = true;
+  _applyCoverButtonState();
+  document.getElementById("cover-job-content").innerHTML = _jobRunningHtml({ status: "PENDING", progress: 0, message: "Wird gestartet …" });
+
+  const body = { report_scanned_at: p.report_scanned_at };
+  if (code) body.issue_code = code;
+  let job;
+  try {
+    job = await ccApi("POST", "/api/v1/jobs/repair-cover", body);
+  } catch (err) {
+    _coverBusy = false;
+    _applyCoverButtonState();
+    document.getElementById("cover-job-content").innerHTML = "";
+    if (err.status === 401) return;
+    ccToast("error", "Cover-Reparatur nicht gestartet", err.message);
+    return;
+  }
+  _coverJobId = job.job_id;
+  _renderCoverJobStatus(job);
+  _stopCoverJobPolling();
+  _coverJobPollTimer = setInterval(() => _pollCoverJob(_coverJobId), 1000);
+}
+
+document.getElementById("cover-reload-btn").addEventListener("click", loadCoverPreview);
+document.getElementById("cover-start-all-btn").addEventListener("click", () => {
+  if (_coverPreview) startCoverJob(null, _coverPreview.total);
+});
+document.getElementById("cover-content").addEventListener("click", (event) => {
+  const btn = event.target.closest(".cover-start-btn");
+  if (!btn || btn.disabled) return;
+  startCoverJob(btn.dataset.code, btn.dataset.count);
+});
+// Der gespeicherte Report wird erst beim ersten Öffnen des Reiters gelesen.
+document.getElementById("health-tab-cover-link").addEventListener("shown.bs.tab", () => {
+  if (!_coverLoaded) loadCoverPreview();
+});
 
 // ── Repair-History / Repair-Statistik / Jobs ─────────────────────────────
 

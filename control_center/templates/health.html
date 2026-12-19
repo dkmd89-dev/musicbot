@@ -33,7 +33,7 @@
   </div>
 </div>
 
-<!-- Arbeitsbereiche: Findings | Repair | Verlauf -->
+<!-- Arbeitsbereiche: Findings | Repair | Cover | Verlauf -->
 <div class="card">
   <div class="card-header">
     <ul class="nav nav-tabs card-header-tabs" role="tablist">
@@ -46,6 +46,10 @@
       <li class="nav-item" role="presentation">
         <a href="#health-tab-repair" class="nav-link" data-bs-toggle="tab"
            role="tab" aria-selected="false" tabindex="-1">Repair</a>
+      </li>
+      <li class="nav-item" role="presentation">
+        <a href="#health-tab-cover" id="health-tab-cover-link" class="nav-link" data-bs-toggle="tab"
+           role="tab" aria-selected="false" tabindex="-1">Cover</a>
       </li>
       <li class="nav-item" role="presentation">
         <a href="#health-tab-history" class="nav-link" data-bs-toggle="tab"
@@ -167,6 +171,31 @@
             <div id="level23-job-content" class="text-secondary mt-3"></div>
           </div>
         </div>
+      </div>
+
+      <!-- Cover-Reparatur (gespeicherter Report, kein Scan) -->
+      <div class="tab-pane" id="health-tab-cover" role="tabpanel">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+          <div>
+            <h3 class="mb-0"><svg class="icon me-2"><use href="#i-disc"/></svg>Cover-Reparatur</h3>
+            <div class="text-secondary small">
+              Arbeitet ausschließlich auf dem gespeicherten Health-Report.
+              Es wird kein Health-Scan gestartet.
+            </div>
+          </div>
+          <div class="btn-list">
+            <button id="cover-reload-btn" type="button" class="btn btn-outline-primary">
+              <svg class="icon me-1"><use href="#i-refresh"/></svg>Report neu laden
+            </button>
+            <button id="cover-start-all-btn" type="button" class="btn btn-primary" disabled>
+              Alle Cover-Probleme reparieren
+            </button>
+          </div>
+        </div>
+
+        <div id="cover-content" class="text-secondary"></div>
+
+        <div id="cover-job-content" class="text-secondary mt-3" aria-live="polite"></div>
       </div>
 
       <!-- Verlauf: Statistik, History, Jobs -->

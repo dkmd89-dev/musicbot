@@ -26,16 +26,28 @@ gehoeren).
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from services.access_control import AccessLevel
 from logger import get_module_logger
 from services.library_repair.planner import plan_repairs
+from services.library_repair.repair_service import (
+    COVER_ARTWORK_CODES,
+    RepairServiceError,
+    cover_display_metadata,
+    select_cover_candidates,
+    stored_report_scanned_at,
+)
 from services.library_repair.run_tracking import compute_repair_statistics, load_repair_history
 
-from .._library_scan import run_library_scan
+from .._library_scan import load_cached_report, run_library_scan
 from ..dependencies import require_min_access_level
+from ..schemas.errors import ErrorDetail
 from ..schemas.repair import (
+    CoverRepairPreviewResponse,
+    cover_candidates_to_response,
     ArtistRepairPlanResponse,
     RepairHistoryResponse,
     RepairPlanResponse,
@@ -71,6 +83,47 @@ def get_repair_plan_by_artist() -> ArtistRepairPlanResponse:
     report = run_library_scan(logger=_logger)
     plan = plan_repairs(report)
     return plan_to_artist_response(plan)
+
+
+@router.get("/repair-plan/cover", response_model=CoverRepairPreviewResponse)
+def get_cover_repair_plan() -> CoverRepairPreviewResponse:
+    """Cover-Vorschau aus dem GESPEICHERTEN Health-Report — bewusst
+    load_cached_report() statt run_library_scan(): kein Scan beim Öffnen,
+    Laden oder Aktualisieren. Nur offene ARTWORK_*-Findings (Report-Status
+    und aktuelle Findings-Registry)."""
+    report, stale = load_cached_report(logger=_logger)
+    if report is None:
+        request_id = uuid.uuid4().hex
+        _logger.warning(f"[{request_id}] Kein persistenter Library-Report vorhanden")
+        raise HTTPException(
+            status_code=404,
+            detail=ErrorDetail(
+                code="LIBRARY_REPORT_MISSING",
+                message=(
+                    "Noch kein Library-Report vorhanden. Bitte zuerst einen "
+                    "Health-Scan ausführen."
+                ),
+                request_id=request_id,
+            ).model_dump(),
+        )
+    try:
+        candidates = select_cover_candidates(report)
+    except RepairServiceError as e:
+        request_id = uuid.uuid4().hex
+        _logger.error(f"[{request_id}] Cover-Vorschau nicht möglich: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=ErrorDetail(
+                code="COVER_PLAN_FAILED",
+                message="Die Cover-Vorschau konnte nicht erstellt werden.",
+                request_id=request_id,
+            ).model_dump(),
+        ) from e
+    return cover_candidates_to_response(
+        candidates, sorted(COVER_ARTWORK_CODES),
+        report_scanned_at=stored_report_scanned_at(report), stale=stale,
+        display_metadata=cover_display_metadata(report),
+    )
 
 
 @router.get("/repairs/history", response_model=RepairHistoryResponse)

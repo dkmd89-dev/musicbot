@@ -98,9 +98,17 @@ Doctor"-Scan. GET /health und GET /repair-plan bleiben davon unberührt
 Endpunkt wird umgestellt, nur additiv ein neuer Job-Typ ergänzt.
 
 POST /demo, POST /repair-safe-automatic,
-POST /repair-level3, POST /health-scan und POST /{job_id}/cancel sind
+POST /repair-level3, POST /repair-cover, POST /health-scan und POST /{job_id}/cancel sind
 schreibend — alle über verify_same_origin() CSRF-geschützt, identisches
 Muster wie Findings Accept/Unaccept.
+
+"repair_cover" (POST /repair-cover, Health-Reiter "Cover"): Cover-Reparatur
+der vier ARTWORK_*-Codes auf dem GESPEICHERTEN Health-Report — ohne
+Health-Scan vor oder nach dem Lauf. Request: Report-Zeitpunkt der Vorschau
+(scan.completed_at) + optional genau ein ARTWORK_*-Code; ruft ausschließlich
+repair_service.execute_cover_repair() (gemeinsamer Repair-Lock, Subprozess
+mit --report). Atomar, nicht abbrechbar. SAFE_AUTOMATIC und L3 bleiben
+unverändert.
 
 Authentifiziert mit mindestens AccessLevel.ADMIN.
 """
@@ -130,14 +138,20 @@ from services.library_repair.doctor_runner import run_health_scan, run_safe_auto
 from services.library_repair.duplicate_runner import run_duplicate_scan
 from services.library_repair.genre_revalidation_runner import run_genre_revalidation_subprocess
 from services.library_repair.repair_service import (
+    CoverReportChangedError,
+    CoverReportMissingError,
+    InvalidCoverIssueCodeError,
     RepairAlreadyRunningError,
+    execute_cover_repair,
     execute_level3_repair,
+    validate_cover_issue_code,
 )
 
 from ..dependencies import get_current_user_id, require_min_access_level, verify_same_origin
 from ..schemas.errors import ErrorDetail
 from ..schemas.jobs import (
     ArtistLevelRepairRequest,
+    CoverRepairRequest,
     DownloadJobRequest,
     JobListResponse,
     JobSchema,
@@ -411,6 +425,97 @@ async def start_level3_repair_job(
     job = registry.create(kind="repair_level3", initiator=str(user_id))
     asyncio.create_task(
         _run_level_repair_job(registry, job.job_id, level="l3", artist=artist, user_id=str(user_id))
+    )
+    return job_to_schema(job)
+
+
+async def _run_cover_repair_job(
+    registry: JobRegistry, job_id: str, *, report_scanned_at: str,
+    issue_code: str | None, user_id: str,
+) -> None:
+    """repair_cover: Cover-Reparatur auf dem gespeicherten Report, ohne
+    Health-Scan (execute_cover_repair()). Atomarer Subprozess-Aufruf — kein
+    Abbruch-Checkpoint möglich, deshalb bietet die UI keinen Abbrechen-Knopf.
+    UNRESOLVED/SKIPPED gelten als abgeschlossener Job, nur FAILED als
+    fehlgeschlagen."""
+    registry.mark_running(job_id)
+    scope = issue_code or "alle ARTWORK_*-Typen"
+    registry.update_progress(job_id, 10.0, f"Cover-Reparatur läuft ({scope})…")
+    try:
+        result = await execute_cover_repair(
+            report_scanned_at=report_scanned_at, issue_code=issue_code,
+            triggered_by=f"control_center:{user_id}",
+        )
+    except (RepairAlreadyRunningError, CoverReportMissingError,
+            CoverReportChangedError, InvalidCoverIssueCodeError) as e:
+        registry.mark_failed(job_id, str(e))
+        return
+    except Exception as e:  # noqa: BLE001
+        _logger.error(f"Cover-Repair-Job {job_id} fehlgeschlagen: {e!r}")
+        registry.mark_failed(job_id, "Interner Fehler im Repair-Job.")
+        return
+
+    result_dict = {
+        "repair_id": result.repair_id,
+        "status": result.status,
+        "issue_code": result.issue_code,
+        "candidates_total": result.candidates_total,
+        "success": result.success,
+        "failed": result.failed,
+        "skipped": result.skipped,
+        "unresolved": result.unresolved,
+        "affected_files": result.affected_files,
+        "changed_files": result.changed_files,
+        "exit_code": result.exit_code,
+        "error_message": result.error_message,
+        "stdout_tail": result.stdout_tail,
+        "stderr_tail": result.stderr_tail,
+        "note": result.note,
+        "health_scan_triggered": False,
+    }
+    if result.status == "FAILED":
+        registry.mark_failed(
+            job_id, result.error_message or "Reparatur fehlgeschlagen.", result=result_dict,
+        )
+    else:
+        registry.mark_succeeded(job_id, result=result_dict)
+
+
+@router.post(
+    "/repair-cover",
+    response_model=JobSchema,
+    dependencies=[Depends(verify_same_origin)],
+)
+async def start_cover_repair_job(
+    payload: CoverRepairRequest,
+    user_id: int = Depends(get_current_user_id),
+    registry: JobRegistry = Depends(get_job_registry),
+) -> JobSchema:
+    try:
+        issue_code = validate_cover_issue_code(payload.issue_code)
+    except InvalidCoverIssueCodeError as e:
+        raise HTTPException(
+            status_code=422,
+            detail=ErrorDetail(code="INVALID_ISSUE_CODE", message=str(e)).model_dump(),
+        ) from e
+    scanned_at = payload.report_scanned_at.strip()
+    if not scanned_at:
+        raise HTTPException(
+            status_code=422,
+            detail=ErrorDetail(
+                code="REPORT_SCANNED_AT_REQUIRED",
+                message="Report-Zeitpunkt der Vorschau fehlt.",
+            ).model_dump(),
+        )
+    job = registry.create(
+        kind="repair_cover", initiator=str(user_id),
+        context={"issue_code": issue_code, "report_scanned_at": scanned_at},
+    )
+    asyncio.create_task(
+        _run_cover_repair_job(
+            registry, job.job_id, report_scanned_at=scanned_at,
+            issue_code=issue_code, user_id=str(user_id),
+        )
     )
     return job_to_schema(job)
 

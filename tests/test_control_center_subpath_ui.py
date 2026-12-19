@@ -222,3 +222,26 @@ def test_common_js_without_prefix_keeps_root_urls(tmp_path):
         "/api/v1/auth/whoami",
         "/api/v1/auth/telegram-callback",
     ]
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# Health: Cover-Reiter im Subpath-Betrieb
+# ─────────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_prefixed_health_page_contains_cover_tab(client):
+    html = (await client.get("/health", headers=PREFIX_HEADER)).text
+    assert 'id="health-tab-cover"' in html
+    assert f'src="{PREFIX}/static/pages/health.js"' in html
+
+
+def test_health_js_cover_block_uses_api_helpers_not_absolute_urls():
+    js = HEALTH_JS.read_text(encoding="utf-8")
+    block = js[js.index("// ── Cover-Reparatur (gespeicherter Report"):js.index("// ── Repair-History / Repair-Statistik / Jobs")]
+    # Alle Aufrufe laufen ueber ccApi()/apiUrl() (setzen den Subpath-Praefix).
+    assert 'ccApi("GET", "/api/v1/library/repair-plan/cover")' in block
+    assert 'ccApi("POST", "/api/v1/jobs/repair-cover"' in block
+    assert "apiUrl(`/api/v1/jobs/${encodeURIComponent(jobId)}`)" in block
+    assert re.search(r"fetch\(\s*[\"'`]/", block) is None
+    assert re.search(r"location\.(href|assign)", block) is None

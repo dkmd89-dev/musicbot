@@ -208,3 +208,50 @@ def plan_to_artist_response(plan: RepairPlan) -> ArtistRepairPlanResponse:
         health_score=plan.health_score,
         artists=[_artist_summary_to_schema(s) for s in groups.values()],
     )
+
+
+class CoverRepairPreviewResponse(BaseModel):
+    """Vorschau der Cover-Reparatur aus dem GESPEICHERTEN Health-Report
+    (kein Scan). `report_scanned_at` ist die Report-Kennung, die der Client
+    beim Start der Reparatur zurückschickt; `stale` markiert einen Report
+    jenseits der Frischegrenze von load_cached_report()."""
+
+    report_scanned_at: str | None
+    stale: bool
+    total: int
+    counts_by_issue_code: dict[str, int]
+    candidates: list[RepairCandidateSchema]
+
+
+def _fill_display_metadata(
+    schema: RepairCandidateSchema,
+    metadata: dict[str, tuple[str | None, str | None]] | None,
+) -> RepairCandidateSchema:
+    if not metadata or not schema.path:
+        return schema
+    artist, title = metadata.get(schema.path, (None, None))
+    return schema.model_copy(update={
+        "artist": schema.artist or artist,
+        "title": schema.title or title,
+    })
+
+
+def cover_candidates_to_response(
+    candidates: list[RepairCandidate], codes: list[str], *,
+    report_scanned_at: str | None, stale: bool,
+    display_metadata: dict[str, tuple[str | None, str | None]] | None = None,
+) -> CoverRepairPreviewResponse:
+    """Reines Mapping; `codes` sorgt dafür, dass alle vier ARTWORK_*-Codes
+    (auch mit Anzahl 0) im Zähler erscheinen. `display_metadata` ergänzt
+    fehlende Artist-/Titel-Werte je Pfad (Issues tragen sie oft nicht)."""
+    ordered = sorted(candidates, key=lambda c: c.sort_key())
+    counts = {code: 0 for code in sorted(codes)}
+    for c in ordered:
+        counts[c.issue_code] = counts.get(c.issue_code, 0) + 1
+    return CoverRepairPreviewResponse(
+        report_scanned_at=report_scanned_at,
+        stale=stale,
+        total=len(ordered),
+        counts_by_issue_code=counts,
+        candidates=[_fill_display_metadata(_candidate_to_schema(c), display_metadata) for c in ordered],
+    )

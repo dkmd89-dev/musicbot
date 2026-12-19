@@ -1784,3 +1784,86 @@ async def test_auto_learn_genre_clears_drafts_only_after_successful_load(client)
     # alte Eingaben mit einem neuen bzw. fehlenden ETag kombinieren.
     catch_position = load_handler.index("} catch (err) {")
     assert clear_position < catch_position
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# Health: Cover-Reiter (gespeicherter Report, kein Health-Scan)
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def _cover_js_block(js: str) -> str:
+    start = js.index("// ── Cover-Reparatur (gespeicherter Report")
+    end = js.index("// ── Repair-History / Repair-Statistik / Jobs")
+    return js[start:end]
+
+
+@pytest.mark.asyncio
+async def test_health_has_cover_tab_between_repair_and_history(client):
+    html = (await client.get("/health")).text
+    tabs = re.findall(r'<a href="#(health-tab-[a-z]+)"[^>]*class="nav-link', html)
+    assert tabs == ["health-tab-findings", "health-tab-repair", "health-tab-cover", "health-tab-history"]
+    assert 'id="health-tab-cover"' in html
+    assert 'id="cover-reload-btn"' in html and 'id="cover-start-all-btn"' in html
+    assert 'id="cover-content"' in html and 'id="cover-job-content"' in html
+
+
+@pytest.mark.asyncio
+async def test_cover_tab_adds_no_page_or_sidebar_entry(client):
+    html = (await client.get("/health")).text
+    assert 'href="/cover"' not in html
+    assert (await client.get("/cover")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_cover_tab_reload_uses_stored_report_endpoint_only(client):
+    js = _cover_js_block((await client.get("/static/pages/health.js")).text)
+    assert '"/api/v1/library/repair-plan/cover"' in js
+    # Weder die Scan-Endpunkte noch ein Health-Scan-Start im Cover-Block.
+    assert "/api/v1/library/repair-plan\"" not in js
+    assert "by-artist" not in js
+    assert "health-scan" not in js
+    assert "startHealthScanJob" not in js and "loadRepairPlan" not in js
+    # Nach dem Lauf nur History/Statistik/Jobs, kein Neu-Scan.
+    assert "loadRepairHistory();" in js and "loadRepairStatistics();" in js and "loadJobs();" in js
+
+
+@pytest.mark.asyncio
+async def test_cover_tab_start_has_confirm_dialog_with_required_notes(client):
+    js = _cover_js_block((await client.get("/static/pages/health.js")).text)
+    assert "await ccConfirm({" in js
+    assert js.index("await ccConfirm({") < js.index('"/api/v1/jobs/repair-cover"')
+    for note in (
+        "externe Cover-Suchen", "eingebettet oder ersetzt", "Backup- und Rollback",
+        "kein neuer Health-Scan", "späteren manuellen Scan", "veraltet",
+    ):
+        assert note in js, note
+    assert "report_scanned_at" in js and "issue_code" in js
+
+
+@pytest.mark.asyncio
+async def test_cover_tab_has_no_cancel_button_or_cancel_call(client):
+    html = (await client.get("/health")).text
+    cover_html = html[html.index('id="health-tab-cover"'):html.index('id="health-tab-history"')]
+    assert "Abbrechen" not in cover_html and "cancel" not in cover_html.lower()
+    js = _cover_js_block((await client.get("/static/pages/health.js")).text)
+    assert "/cancel" not in js and "cancel" not in js.lower()
+
+
+@pytest.mark.asyncio
+async def test_cover_tab_escapes_dynamic_content_and_avoids_inline_code(client):
+    html = (await client.get("/health")).text
+    cover_html = html[html.index('id="health-tab-cover"'):html.index('id="health-tab-history"')]
+    assert "style=" not in cover_html and "onclick=" not in cover_html
+    js = _cover_js_block((await client.get("/static/pages/health.js")).text)
+    for field in ("c.artist", "c.title", "c.path", "c.issue_code", "r.repair_id", "r.error_message", "r.note"):
+        assert f"_escapeHtml({field}" in js or f"_escapeHtml(String({field}" in js, field
+    # Kein ungeschütztes Einsetzen der Kandidatenfelder in Template-Strings.
+    assert "${c.artist}" not in js and "${c.title}" not in js and "${c.path}" not in js
+    assert "onclick" not in js
+
+
+@pytest.mark.asyncio
+async def test_cover_tab_shows_placeholder_text_instead_of_dash_for_missing_artist_title(client):
+    js = _cover_js_block((await client.get("/static/pages/health.js")).text)
+    assert "nicht im Report" in js
+    assert 'c.artist || "–"' not in js and 'c.title || "–"' not in js
