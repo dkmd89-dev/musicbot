@@ -71,9 +71,10 @@ async def test_editor_tells_the_user_that_new_downloads_need_a_bot_restart(clien
 async def test_page_script_uses_only_the_genre_mapping_endpoints_via_api_url(client):
     html = (await client.get("/static/pages/library_artist.js")).text  # CC-UI L1: Skript ausgelagert
     block = html.split("// -- Genre-Mapping bearbeiten", 1)[1].split("document.getElementById(\"genre-manage-preview-btn\")", 1)[0]
+    block = re.sub(r"fetch\(\s+apiUrl", "fetch(apiUrl", block)  # Formatierung (Zeilenumbruch) egal
     assert "fetch(apiUrl(`/api/v1/library/artists/${encodeURIComponent(artist)}/genre-mapping/preview`)" in block
     assert "fetch(apiUrl(`/api/v1/library/artists/${encodeURIComponent(artist)}/genre-mapping`)" in block
-    assert re.findall(r"fetch\((?!apiUrl)", block) == []
+    assert re.findall(r"fetch\((?!\s*apiUrl)", block) == []
     assert 'method: "PUT"' in block and 'method: "POST"' in block
 
 

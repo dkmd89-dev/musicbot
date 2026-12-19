@@ -50,7 +50,7 @@ async def test_panel_explains_that_it_is_read_only(client):
 async def test_script_uses_api_url_and_polls_every_second(client):
     html = (await client.get("/static/pages/library_artist.js")).text  # CC-UI L1: Skript ausgelagert
     block = html.split("// -- Duplikat-Check", 1)[1].split('document.getElementById("genre-manage-preview-btn")', 1)[0]
-    assert re.findall(r"fetch\((?!apiUrl)", block) == []
+    assert re.findall(r"fetch\((?!\s*apiUrl)", block) == []
     assert "setInterval(() => _pollDuplicateCheckJob(_dupCheckJobId), 1000)" in block
     assert 'body: JSON.stringify({ artist })' in block
 

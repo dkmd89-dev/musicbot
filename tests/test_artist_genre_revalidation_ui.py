@@ -47,7 +47,7 @@ async def test_panel_explains_what_revalidation_does_and_does_not_do(client):
 async def test_script_uses_api_url_confirms_before_apply_and_polls_every_second(client):
     html = (await client.get("/static/pages/library_artist.js")).text  # CC-UI L1: Skript ausgelagert
     block = html.split("// -- Genre revalidieren", 1)[1].split('document.getElementById("genre-manage-preview-btn")', 1)[0]
-    assert re.findall(r"fetch\((?!apiUrl)", block) == []
+    assert re.findall(r"fetch\((?!\s*apiUrl)", block) == []
     start = block.split("async function startGenreRevalidation(mode) {", 1)[1].split("_genreRevalSetBusy(true);", 1)[0]
     assert 'if (mode === "apply")' in start and "_artistConfirm(" in start and "if (!confirmed) return;" in start
     assert "setInterval(() => _pollGenreRevalidationJob(_genreRevalJobId), 1000)" in block
@@ -93,7 +93,7 @@ def _extract(src: str, name: str) -> str:
 
 def _run(tmp_path: Path, scenario: dict) -> dict:
     src = TEMPLATE.read_text(encoding="utf-8")
-    consts = re.search(r"  const _GENRE_REVAL_OUTCOMES = \{.*?\n  \};", src, re.S).group(0)
+    consts = re.search(r"^[ ]*const _GENRE_REVAL_OUTCOMES = \{.*?\n[ ]*\};", src, re.S | re.M).group(0)
     script = tmp_path / "h.js"
     script.write_text(_HARNESS.replace("%CONSTS%", consts).replace("%FUNCS%", "\n".join(_extract(src, n) for n in _FUNCS)),
                       encoding="utf-8")

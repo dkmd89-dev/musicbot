@@ -382,7 +382,7 @@ global.document = {
     toggle: (c, force) => { const on = force === undefined ? !cls.has(c) : !!force; on ? cls.add(c) : cls.delete(c); return on; },
     remove: (c) => cls.delete(c), add: (c) => cls.add(c), contains: (c) => cls.has(c) } },
 };
-global.window = { addEventListener() {} };
+global.window = { addEventListener() {}, location: { pathname: "/" } };
 global.localStorage = { getItem: () => null, setItem: () => {} };
 new Function(fs.readFileSync(process.argv[2], "utf-8"))();
 (docListeners["DOMContentLoaded"] || []).forEach((f) => f());
