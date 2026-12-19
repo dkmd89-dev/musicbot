@@ -21,6 +21,12 @@ nichts und ruft keinen externen Dienst. Der Health-Scan selbst
                           solange --dry-run gesetzt ist)
     --apply --dry-run     Vorschau aller ausfuehrbaren Reparaturen
     --level COVER         zusaetzlich Cover-Executor (extern, langsam)
+    --level COVER --cover-artwork-only
+                          NUR apply_cover_repairs() fuer die vier ARTWORK_*-
+                          Codes: kein ALBUM_COVER_INCONSISTENT-Unify und
+                          KEIN Verification-Health-Scan danach (Control-
+                          Center-Cover-Reiter, docs/LIBRARY_REPAIR.md §5a).
+                          Optional mit --issue ARTWORK_* fuer genau einen Typ.
     --level EXTERNAL_METADATA   zusaetzlich L3 MusicBrainz-IDs (extern)
     --level LOUDNESS      zusaetzlich Loudness-Executor — schreibt einen
                           verlustfreien replaygain_track_gain-Tag (Ziel -16
@@ -406,6 +412,15 @@ def main(argv=None) -> int:
     )
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument(
+        "--cover-artwork-only",
+        dest="cover_artwork_only",
+        action="store_true",
+        help="Nur mit --level COVER: fuehrt ausschliesslich "
+        "apply_cover_repairs() (ARTWORK_*) aus - kein Album-Cover-Unify "
+        "und kein Verification-Health-Scan nach dem Lauf. Mit --issue "
+        "ARTWORK_* nur dieser eine Typ.",
+    )
+    parser.add_argument(
         "--apply",
         action="store_true",
         help="Level-1-Tag-Reparaturen tatsaechlich ausfuehren (mit Per-Datei-"
@@ -493,6 +508,16 @@ def main(argv=None) -> int:
 
     args = parser.parse_args(argv)
 
+    if args.cover_artwork_only:
+        from services.library_repair.cover_repairs import HANDLED_ISSUE_CODES
+
+        if (args.level or "").upper() != "COVER":
+            parser.error("--cover-artwork-only ist nur zusammen mit --level COVER gueltig.")
+        if args.issue_code and args.issue_code not in HANDLED_ISSUE_CODES:
+            parser.error(
+                f"--cover-artwork-only erlaubt nur --issue aus {sorted(HANDLED_ISSUE_CODES)}."
+            )
+
     if args.maintenance_action:
         return _run_maintenance_action(args)
 
@@ -570,7 +595,10 @@ def main(argv=None) -> int:
     # Anforderung (--level COVER oder --issue ARTWORK_*), nie im Default-Lauf.
     _lvl = (args.level or "").upper()
     cover_requested = _lvl == "COVER" or args.issue_code in COVER_ISSUE_CODES
-    album_cover_requested = _lvl == "COVER" or args.issue_code in ALBUM_COVER_CODES
+    # --cover-artwork-only: ausdruecklich KEIN Album-Cover-Unify.
+    album_cover_requested = not args.cover_artwork_only and (
+        _lvl == "COVER" or args.issue_code in ALBUM_COVER_CODES
+    )
     cover_cands = (
         [c for c in plan.candidates if c.issue_code in COVER_ISSUE_CODES]
         if cover_requested
@@ -722,6 +750,17 @@ def main(argv=None) -> int:
     wrote_to_disk = tally.get("SUCCESS", 0) + tally.get("UNRESOLVED", 0)
     if wrote_to_disk > 0 and not args.no_navidrome_scan:
         _trigger_navidrome_scan(logger)
+
+    if args.cover_artwork_only:
+        # Kein Verification-Scan: der Aufrufer (Control Center) verlangt, dass
+        # der Cover-Ablauf keinen vollstaendigen Health-Scan startet. Die
+        # Per-Datei-Verifikation von apply_cover_repairs() (Cover-SHA +
+        # Audio-Essenz, UNRESOLVED) ist bereits oben im Outcome enthalten.
+        print(
+            "\nℹ️  --cover-artwork-only: kein Verification-Health-Scan "
+            "(Findings werden erst beim naechsten manuellen Scan aktualisiert)."
+        )
+        return 0
 
     touched = {o.issue_code for o in outcomes if o.status in ("SUCCESS", "UNRESOLVED")}
     _wrote = ("SUCCESS", "UNRESOLVED")

@@ -38,6 +38,8 @@ CC = Path(__file__).resolve().parent.parent / "control_center"
 COMMON_JS = CC / "static" / "common.js"
 # CC-UI L1: Inline-Skript byte-identisch nach static/pages/ verschoben (U1).
 ARTIST_JS = CC / "static" / "pages" / "library_artist.js"
+# Seitenreihenfolge wie im Template: library_artist.js, dann das Overview-Skript.
+ARTIST_OVERVIEW_JS = CC / "static" / "pages" / "library_artist_overview.js"
 _NODE = shutil.which("node")
 
 needs_node = pytest.mark.skipif(_NODE is None, reason="node nicht verfuegbar")
@@ -83,7 +85,7 @@ global.document = {
   querySelectorAll: () => [],
   addEventListener() {},
 };
-global.window = { alert() {}, confirm: () => true, prompt: () => "", location: { pathname: "/library/Bausa" } };
+global.window = { addEventListener() {}, alert() {}, confirm: () => true, prompt: () => "", location: { pathname: "/library/Bausa" } };
 
 const scenario = JSON.parse(process.argv[3]);
 global.fetch = async (url) => {
@@ -126,7 +128,8 @@ def _run(tmp_path: Path, scenario: dict) -> dict:
     script.write_text(_HARNESS, encoding="utf-8")
     combined = tmp_path / "common_plus_artist.js"
     combined.write_text(
-        COMMON_JS.read_text(encoding="utf-8") + "\n" + ARTIST_JS.read_text(encoding="utf-8"),
+        COMMON_JS.read_text(encoding="utf-8") + "\n" + ARTIST_JS.read_text(encoding="utf-8") + "\n"
+        + ARTIST_OVERVIEW_JS.read_text(encoding="utf-8"),
         encoding="utf-8",
     )
     result = subprocess.run(

@@ -36,14 +36,16 @@ keine zweite Repair-Engine, kein zweiter Safety-/Rollback-Mechanismus:
                                          NIE automatisch FALSE_POSITIVE
                                          (Abschnitt 39).
 
-Bewusst NUR SAFE_AUTOMATIC über diesen Weg ausführbar - identische
+Über Telegram bewusst NUR SAFE_AUTOMATIC ausführbar - identische
 Sicherheitsgrenze wie MusicBot Doctor (siehe
-handlers/library_doctor_handler.py, docs/LIBRARY_REPAIR.md §3): alle
-externen/destruktiven Level (COVER/EXTERNAL_METADATA/
-LOUDNESS/DUPLICATE) bleiben CLI-only. Repair
-MusicBot ist KEINE Ausweitung dieser Grenze, sondern eine reichhaltigere
-Oberfläche (Plan/Preview/History/Statistik) für denselben, bereits
-etablierten Ausführungspfad.
+handlers/library_doctor_handler.py, docs/LIBRARY_REPAIR.md §3). Das Control
+Center führt zusätzlich L3 pro Artist (execute_level3_repair()) und die
+Cover-Reparatur der vier ARTWORK_*-Codes (execute_cover_repair(), arbeitet
+auf dem gespeicherten Report ohne Health-Scan) aus. LOUDNESS/DUPLICATE/
+EXTERNAL_METADATA außerhalb von L3 bleiben CLI-only. Repair MusicBot ist
+KEINE Ausweitung dieser Grenzen, sondern eine reichhaltigere Oberfläche
+(Plan/Preview/History/Statistik) für dieselben, bereits etablierten
+Ausführungspfade.
 
 Lock/Journal-Fenster/Run-Index/History/Statistik sind seit ARCH-032
 Phase 3 (ADR-0004) nach services/library_repair/run_tracking.py
@@ -55,9 +57,14 @@ bestehender Importe (z. B. handlers/repair_musicbot_handler.py).
 
 from __future__ import annotations
 
+import json
+import os
+import re
+import tempfile
 import uuid
 from collections import Counter
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Optional
 
 from config import Config
@@ -69,7 +76,9 @@ from services.library_health.findings import (
     generate_finding_id,
 )
 from services.library_health.findings import DEFAULT_FILENAME as FINDINGS_DEFAULT_FILENAME
+from services.library_repair.cover_repairs import HANDLED_ISSUE_CODES as COVER_ARTWORK_CODES
 from services.library_repair.doctor_runner import (
+    run_cover_repair,
     run_health_scan,
     run_level3_repair,
     run_safe_automatic_repair,
@@ -680,3 +689,258 @@ async def execute_level3_repair(
     return await _execute_level_repair(
         "l3", artist, triggered_by=triggered_by, scan_timeout=scan_timeout,
     )
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# Cover-Reparatur (Control Center, Health-Reiter "Cover")
+#
+# Arbeitet AUSSCHLIESSLICH auf dem bereits gespeicherten Health-Report
+# (Config.DATA_DIR/library_health_report.json) - kein build_repair_plan(),
+# kein run_health_scan() weder vor noch nach dem Lauf, keine Verification-
+# Scans. Die Findings-Registry wird nur gelesen, nie auf RESOLVED gesetzt:
+# ohne frischen Scan gibt es keinen Beleg, dass ein Finding behoben ist.
+# Ausfuehrung im Subprozess (doctor_runner.run_cover_repair()), der den
+# vorhandenen Executor apply_cover_repairs() nutzt (Backup/Rollback/
+# Per-Datei-Verifikation dort).
+# ─────────────────────────────────────────────────────────────────────────
+
+REPORT_FILENAME = "library_health_report.json"
+
+COVER_REPAIR_NOTE = (
+    "Die Cover-Reparatur wurde ausgeführt. Der gespeicherte Health-Report und "
+    "die Findings werden erst beim nächsten manuell gestarteten Health-Scan "
+    "aktualisiert."
+)
+
+
+class CoverReportMissingError(RepairServiceError):
+    """Kein (lesbarer) gespeicherter Health-Report vorhanden."""
+
+
+class CoverReportChangedError(RepairServiceError):
+    """Der gespeicherte Report ist nicht mehr der, den die Vorschau gezeigt hat."""
+
+
+class InvalidCoverIssueCodeError(RepairServiceError):
+    """Issue-Code gehört nicht zu den vier unterstützten ARTWORK_*-Codes."""
+
+
+def validate_cover_issue_code(issue_code: Optional[str]) -> Optional[str]:
+    """None = alle vier ARTWORK_*-Codes; sonst muss der Code unterstützt sein."""
+    if issue_code is not None and issue_code not in COVER_ARTWORK_CODES:
+        raise InvalidCoverIssueCodeError(f"Ungültiger Cover-Issue-Code: {issue_code!r}")
+    return issue_code
+
+
+def report_path() -> Path:
+    return data_dir() / REPORT_FILENAME
+
+
+def load_stored_report() -> dict:
+    """Liest den persistenten Report ohne Scan. Wirft CoverReportMissingError."""
+    path = report_path()
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise CoverReportMissingError(
+            "Kein gespeicherter Health-Report vorhanden oder lesbar. Bitte "
+            "zuerst einen Health-Scan ausführen."
+        ) from e
+
+
+def stored_report_scanned_at(report: dict) -> Optional[str]:
+    return (report.get("scan") or {}).get("completed_at") or None
+
+
+def filter_open_cover_issues(report: dict, issue_code: Optional[str] = None) -> list[dict]:
+    """Offene ARTWORK_*-Issues des Reports. Offen heißt: Report-Status OPEN
+    UND (falls vorhanden) in der aktuellen Findings-Registry noch OPEN - ein
+    nach dem Scan akzeptiertes/aufgelöstes Finding wird so nicht mehr als
+    Kandidat angeboten. Findings, die die Registry nicht kennt, gelten nach
+    Report-Stand. Die Registry wird nur gelesen."""
+    validate_cover_issue_code(issue_code)
+    wanted = {issue_code} if issue_code else set(COVER_ARTWORK_CODES)
+    open_issues = [i for i in _open_issues(report) if i.get("issue_code") in wanted]
+    if not open_issues:
+        return []
+    try:
+        registry = FindingsRegistry(_findings_registry_path())
+    except Exception as e:  # noqa: BLE001
+        raise RepairServiceError(f"Findings-Registry nicht lesbar: {e}") from e
+    result = []
+    for issue in open_issues:
+        finding = registry.get(generate_finding_id(issue))
+        if finding is not None and finding.status != STATUS_OPEN:
+            continue
+        result.append(issue)
+    return result
+
+
+def select_cover_candidates(
+    report: dict, issue_code: Optional[str] = None,
+) -> list[RepairCandidate]:
+    """Plan-Kandidaten für die Cover-Reparatur (Preview und Ausführung nutzen
+    dieselbe Auswahl)."""
+    return _candidates_from_issues(report, filter_open_cover_issues(report, issue_code))
+
+
+_TRACK_PREFIX_RE = re.compile(r"^\s*\d{1,3}(?:[-.]\d{1,3})?\s*[-._]\s*")
+
+
+def _title_from_filename(filename: str) -> Optional[str]:
+    """Titel aus einem Library-Dateinamen („13 - Muss weh tun.m4a“)."""
+    stem = Path(filename).stem
+    title = _TRACK_PREFIX_RE.sub("", stem).strip()
+    return title or None
+
+
+def cover_display_metadata(report: dict) -> dict[str, tuple[Optional[str], Optional[str]]]:
+    """Artist/Titel je Dateipfad für die Cover-Vorschau (nur Anzeige).
+
+    ARTWORK_*-Issues tragen im Report kein artist/title (leer bei
+    ARTWORK_NON_SQUARE). Der Abschnitt `files` des GESPEICHERTEN Reports
+    kennt die Tags je `relative_path`; fehlen sie dort, wird Artist aus dem
+    Artist-Verzeichnis und Titel aus dem Dateinamen abgeleitet. Kein Scan,
+    kein Dateizugriff — reine Auswertung des geladenen Reports.
+    """
+    out: dict[str, tuple[Optional[str], Optional[str]]] = {}
+    for f in report.get("files") or []:
+        rel = f.get("relative_path")
+        if not rel:
+            continue
+        artist = f.get("artist") or f.get("album_artist") or f.get("artist_directory")
+        title = f.get("title") or _title_from_filename(f.get("filename") or rel)
+        out[rel] = (artist, title)
+    return out
+
+
+def _candidates_from_issues(report: dict, issues: list[dict]) -> list[RepairCandidate]:
+    cover_report = dict(report)
+    cover_report["issues"] = issues
+    return list(plan_repairs(cover_report).candidates)
+
+
+@dataclass
+class CoverRepairResult:
+    repair_id: str
+    status: str  # SUCCESS | UNRESOLVED | FAILED | SKIPPED (_overall_status())
+    started_at: str
+    finished_at: str
+    issue_code: Optional[str]
+    candidates_total: int
+    success: int = 0
+    failed: int = 0
+    skipped: int = 0
+    unresolved: int = 0
+    entries: list = field(default_factory=list)
+    affected_files: list = field(default_factory=list)
+    changed_files: list = field(default_factory=list)
+    exit_code: Optional[int] = None
+    error_message: Optional[str] = None
+    stdout_tail: str = ""
+    stderr_tail: str = ""
+    note: str = COVER_REPAIR_NOTE
+
+
+async def execute_cover_repair(
+    *, report_scanned_at: str, issue_code: Optional[str] = None,
+    triggered_by: str, timeout: Optional[float] = None,
+) -> CoverRepairResult:
+    """Führt die Cover-Reparatur auf dem gespeicherten Report aus (alle vier
+    ARTWORK_*-Typen oder genau `issue_code`). Kein Health-Scan, keine
+    Findings-Statusänderung.
+
+    Ablauf: Lock → Report laden → Zeitstempel gegen die Vorschau prüfen →
+    Snapshot (nur die ausgewählten offenen Issues) in temporäre Datei →
+    Subprozess mit --report → Journal-Fenster auswerten → Run-Record.
+    Lock und Snapshot-Datei werden in jedem Fall freigegeben/entfernt."""
+    validate_cover_issue_code(issue_code)
+    acquire_repair_lock()
+    snapshot_path: Optional[Path] = None
+    try:
+        started_at = now_iso()
+        repair_id = str(uuid.uuid4())
+
+        report = load_stored_report()
+        if report_scanned_at != stored_report_scanned_at(report):
+            raise CoverReportChangedError(
+                "Der gespeicherte Report hat sich seit der Vorschau geändert. "
+                "Bitte die Vorschau aktualisieren."
+            )
+
+        issues = filter_open_cover_issues(report, issue_code)
+        candidates = _candidates_from_issues(report, issues)
+        if not candidates:
+            return CoverRepairResult(
+                repair_id=repair_id, status=STATUS_SKIPPED, started_at=started_at,
+                finished_at=now_iso(), issue_code=issue_code, candidates_total=0,
+                note="Keine offenen Cover-Kandidaten im gespeicherten Report.",
+            )
+
+        snapshot = dict(report)
+        snapshot["issues"] = issues
+        fd, tmp_name = tempfile.mkstemp(
+            prefix="cover_repair_report_", suffix=".json", dir=str(data_dir()),
+        )
+        snapshot_path = Path(tmp_name)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(snapshot, f, ensure_ascii=False)
+
+        pre_finding_ids = {
+            generate_finding_id(_candidate_to_issue_dict(c)) for c in candidates
+        }
+        issue_codes = sorted({c.issue_code for c in candidates})
+
+        jpath = journal_path()
+        offset_before = jpath.stat().st_size if jpath.exists() else 0
+
+        run_kwargs = {} if timeout is None else {"timeout": timeout}
+        repair_result = await run_cover_repair(snapshot_path, issue_code, **run_kwargs)
+
+        offset_after = jpath.stat().st_size if jpath.exists() else offset_before
+        entries = read_journal_window(offset_before, offset_after)
+        status_counts = dict(Counter(e.get("status") for e in entries))
+        finished_at = now_iso()
+
+        affected_files = sorted({e.get("file") for e in entries if e.get("file")})
+        changed_files = _changed_files(entries)
+        error_message = _process_error_message(repair_result, entries)
+        overall_status = _overall_status(
+            status_counts, exit_code=repair_result.exit_code,
+            timed_out=repair_result.timed_out, error_message=error_message,
+        )
+
+        append_run_record({
+            "repair_id": repair_id,
+            "started_at": started_at,
+            "finished_at": finished_at,
+            "triggered_by": triggered_by,
+            "level": "COVER",
+            "kind": KIND_REPAIR,
+            "exit_code": repair_result.exit_code,
+            "status": overall_status,
+            "finding_ids": sorted(pre_finding_ids),
+            "resolved_finding_ids": [],
+            "issue_codes": issue_codes,
+            "status_counts": status_counts,
+            "affected_files": affected_files,
+            "changed_files": changed_files,
+        })
+
+        return CoverRepairResult(
+            repair_id=repair_id, status=overall_status, started_at=started_at,
+            finished_at=finished_at, issue_code=issue_code,
+            candidates_total=len(candidates),
+            success=status_counts.get(STATUS_SUCCESS, 0),
+            failed=status_counts.get(STATUS_FAILED, 0),
+            skipped=status_counts.get(STATUS_SKIPPED, 0),
+            unresolved=status_counts.get(STATUS_UNRESOLVED, 0),
+            entries=entries, affected_files=affected_files,
+            changed_files=changed_files, exit_code=repair_result.exit_code,
+            error_message=error_message,
+            stdout_tail=repair_result.stdout_tail, stderr_tail=repair_result.stderr_tail,
+        )
+    finally:
+        if snapshot_path is not None:
+            snapshot_path.unlink(missing_ok=True)
+        release_repair_lock()

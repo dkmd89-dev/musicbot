@@ -112,7 +112,7 @@ global.document = {
   documentElement: { getAttribute: () => "dark", setAttribute() {} },
   body: { appendChild() {}, classList: { toggle() {}, remove() {}, contains: () => false } },
 };
-global.window = {};
+global.window = { addEventListener() {} };
 global.console = { ...console, error() {} };
 const calls = [];
 const responses = sc.responses || {};

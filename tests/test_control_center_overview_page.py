@@ -106,7 +106,7 @@ global.document = {
   documentElement: { getAttribute: () => "dark", setAttribute: () => {} },
   body: { classList: { toggle() {}, remove() {}, contains: () => false } },
 };
-global.window = {};
+global.window = { addEventListener() {} };
 global.localStorage = { getItem: () => null, setItem: () => {} };
 global.console = { ...console, error: () => {} };
 const calls = [];

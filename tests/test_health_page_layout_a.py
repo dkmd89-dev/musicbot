@@ -69,11 +69,11 @@ async def test_health_page_keeps_dom_id(client, dom_id):
 
 
 @pytest.mark.asyncio
-async def test_health_page_has_three_tabler_tabs_with_panes(client):
+async def test_health_page_has_four_tabler_tabs_with_panes(client):
     html = (await client.get("/health")).text
     assert 'class="nav nav-tabs card-header-tabs"' in html
-    assert html.count('data-bs-toggle="tab"') == 3
-    for pane in ("health-tab-findings", "health-tab-repair", "health-tab-history"):
+    assert html.count('data-bs-toggle="tab"') == 4
+    for pane in ("health-tab-findings", "health-tab-repair", "health-tab-cover", "health-tab-history"):
         assert f'href="#{pane}"' in html
         assert f'id="{pane}"' in html
     # Findings ist der Standard-Tab (Deep-Link /health#findings-content).
@@ -152,7 +152,7 @@ global.document = {
   querySelectorAll: () => [],
   addEventListener() {},
 };
-global.window = { alert() {}, confirm: () => true, prompt: () => "" };
+global.window = { addEventListener() {}, alert() {}, confirm: () => true, prompt: () => "" };
 global.__copied = null;
 // Node >= 21 hat ein eigenes (nicht zuweisbares) global.navigator.
 Object.defineProperty(global, "navigator", { configurable: true, value: { clipboard: { writeText: async (t) => {

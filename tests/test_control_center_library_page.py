@@ -157,7 +157,7 @@ global.document = {
   documentElement: { getAttribute: () => "dark", setAttribute() {} },
   body: { appendChild() {}, classList: { toggle() {}, remove() {}, contains: () => false } },
 };
-global.window = { location: { href: "", search: sc.search || "" } };
+global.window = { addEventListener() {}, location: { href: "", search: sc.search || "" } };
 global.console = { ...console, error() {} };
 const calls = [];
 const routes = sc.routes || {};

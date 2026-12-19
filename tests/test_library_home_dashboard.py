@@ -66,7 +66,7 @@ global.document = {
   querySelectorAll: () => [],
   addEventListener() {},
 };
-global.window = { alert() {}, confirm: () => true, prompt: () => "" };
+global.window = { addEventListener() {}, alert() {}, confirm: () => true, prompt: () => "" };
 
 const scenario = JSON.parse(process.argv[3]);
 global.fetch = async (url) => {

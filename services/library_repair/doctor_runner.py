@@ -38,6 +38,10 @@ REPAIR_SCRIPT = SCRIPTS_DIR / "library_repair.py"
 # haengenden Subprozess, keine realistische Normalerwartung.
 DEFAULT_TIMEOUT_SECONDS = 900.0
 
+# Cover-Suchen laufen extern und pro Album/Track; ein ganzer Cover-Lauf ist
+# deutlich laenger als ein Tag-Fix-Lauf. Nur Sicherheitsnetz gegen Haenger.
+COVER_REPAIR_TIMEOUT_SECONDS = 3600.0
+
 
 @dataclass
 class DoctorScanResult:
@@ -184,7 +188,9 @@ async def run_safe_automatic_repair(
     externen/destruktiven Level (COVER/EXTERNAL_METADATA/
     LOUDNESS/DUPLICATE) bleiben ueber diesen Weg
     bewusst unerreichbar - das ist keine Vereinfachung, sondern dieselbe
-    Sicherheitsgrenze, die --apply auch auf der Kommandozeile hat."""
+    Sicherheitsgrenze, die --apply auch auf der Kommandozeile hat. Die
+    Cover-Reparatur (ARTWORK_*) hat einen eigenen, getrennten Einstieg:
+    run_cover_repair()."""
     cmd = [
         sys.executable, str(REPAIR_SCRIPT),
         "--level", "SAFE_AUTOMATIC", "--apply",
@@ -267,4 +273,59 @@ async def run_level3_repair(
     aeusserste Sicherheitsnetz gegen einen haengenden Subprozess."""
     return await _run_level_repair_subprocess(
         level="EXTERNAL_METADATA", artist=artist, timeout=timeout, log_label="L3",
+    )
+
+
+async def run_cover_repair(
+    report_path,
+    issue_code: Optional[str] = None,
+    timeout: float = COVER_REPAIR_TIMEOUT_SECONDS,
+) -> DoctorRepairResult:
+    """Startet scripts/library_repair.py als Subprozess fuer die Cover-
+    Reparatur des Control Centers - IMMER mit `--report <report_path>`, damit
+    `_load_or_scan_report()` den vorhandenen Report laedt statt einen neuen
+    Health-Scan auszufuehren.
+
+        ohne issue_code: --level COVER --cover-artwork-only --apply
+        mit issue_code:  --level COVER --cover-artwork-only --issue <CODE> --apply
+
+    `--cover-artwork-only` schaltet Album-Cover-Unify und den abschliessenden
+    Verification-Scan der CLI ab (docs/LIBRARY_REPAIR.md §5a). Der Subprozess
+    bleibt die Ausfuehrungsgrenze; apply_cover_repairs() laeuft nie im
+    Control-Center-Prozess. Ein ungueltiger issue_code wird abgelehnt, bevor
+    ein Prozess gestartet wird."""
+    from services.library_repair.cover_repairs import HANDLED_ISSUE_CODES
+
+    if issue_code is not None and issue_code not in HANDLED_ISSUE_CODES:
+        raise ValueError(f"Ungueltiger Cover-Issue-Code: {issue_code!r}")
+
+    cmd = [
+        sys.executable, str(REPAIR_SCRIPT),
+        "--report", str(report_path),
+        "--level", "COVER", "--cover-artwork-only",
+    ]
+    if issue_code:
+        cmd += ["--issue", issue_code]
+    cmd.append("--apply")
+
+    label = issue_code or "alle ARTWORK_*"
+    logger.info(f"🔧 Starte Cover-Repair ({label}, Report-Snapshot, kein Health-Scan)")
+    returncode, stdout_text, stderr_text, error_message, timed_out = (
+        await _run_subprocess(cmd, timeout)
+    )
+
+    if error_message:
+        logger.error(f"❌ Cover-Repair-Subprozess-Fehler: {error_message}")
+        return DoctorRepairResult(
+            exit_code=None, timed_out=timed_out, error_message=error_message,
+        )
+
+    if returncode == 0:
+        logger.info("✅ Cover-Repair-Lauf beendet")
+    else:
+        logger.warning(f"⚠️ Cover-Repair-Lauf beendet mit Exit-Code {returncode}")
+
+    return DoctorRepairResult(
+        exit_code=returncode,
+        stdout_tail=stdout_text[-2000:], stderr_tail=stderr_text[-2000:],
     )

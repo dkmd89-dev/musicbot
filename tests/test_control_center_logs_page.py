@@ -136,7 +136,7 @@ global.document = {
   documentElement: { getAttribute: () => "dark", setAttribute() {} },
   body: { appendChild() {}, classList: { toggle() {}, remove() {}, contains: () => false } },
 };
-global.window = { confirm: () => true };
+global.window = { addEventListener() {}, confirm: () => true };
 global.console = { ...console, error() {} };
 const calls = [];
 global.fetch = async (url) => {

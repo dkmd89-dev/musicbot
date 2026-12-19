@@ -113,7 +113,7 @@ global.document = {
 };
 (sc.preset || []).forEach((p) => { document.getElementById(p.id)[p.key] = p.value; });
 const confirms = [];
-global.window = { confirm: (t) => { confirms.push(t); return sc.confirm !== false; } };
+global.window = { addEventListener() {}, confirm: (t) => { confirms.push(t); return sc.confirm !== false; } };
 const toasts = [];
 global.console = { ...console, error: () => {} };
 const realSetTimeout = setTimeout;

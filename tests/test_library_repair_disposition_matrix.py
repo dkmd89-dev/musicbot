@@ -21,7 +21,7 @@ Snapshot-Doku: docs/audits/LIBRARY_CLOSURE_COVERAGE_MATRIX_2026-09-09.md
 """
 
 from services.library_health.issues import ALL_CODES
-from services.library_repair import executor
+from services.library_repair import executor, lyrics_repairs
 from services.library_repair.models import RepairLevel
 from services.library_repair.planner import (
     DISPOSITION_AUTO_REPAIR,
@@ -42,6 +42,7 @@ _EXECUTOR_CODE_SETS: dict[str, frozenset] = {
     "apply_album_cover_unify": executor.ALBUM_COVER_CODES,
     "apply_external_metadata": executor.EXTERNAL_MB_CODES,
     "apply_replaygain": executor.LOUDNESS_ISSUE_CODES,
+    "apply_lyrics_repairs": lyrics_repairs.LYRICS_ISSUE_CODES,
 }
 
 # AUTO_REPAIR, aber ueber den angedockten, bereits gehaerteten
@@ -91,17 +92,17 @@ def test_every_repair_level_is_classified():
 def test_disposition_partition_sizes_snapshot():
     """Change-Detector (analog test_library_repair_planner.py
     ::test_plan_counts_and_determinism): 53 Codes, aufgeteilt in
-    19 AUTO_REPAIR / 29 MANUAL_REVIEW / 5 UNREPAIRABLE. Seit CC-LIB-FINAL
+    22 AUTO_REPAIR / 29 MANUAL_REVIEW / 2 UNREPAIRABLE. Seit CC-LIB-FINAL
     (L2 METADATA_REPROCESSING entfernt) sind sieben der zehn frueheren
-    L2-Codes MANUAL_REVIEW (vorher 29 / 22 / 2); die restlichen drei
-    (LYRICS_MISSING/_EMPTY/_INVALID) sind seit der Korrektur 2026-09-27
-    (kein Lyrics-Editor im Control Center, Web-Parity-Audit §7/8)
-    UNREPAIRABLE statt MANUAL_REVIEW. Aendert sich diese Verteilung, muss
-    die Coverage-Matrix-Doku mit angepasst werden."""
+    L2-Codes MANUAL_REVIEW. Die drei Lyrics-Codes (LYRICS_MISSING/_EMPTY/
+    _INVALID) waren zwischenzeitlich UNREPAIRABLE (19 / 29 / 5); seit dem
+    Lyrics-Executor (Level LYRICS, docs/LIBRARY_REPAIR.md §6e) sind sie
+    AUTO_REPAIR. Aendert sich diese Verteilung, muss die Coverage-Matrix-
+    Doku mit angepasst werden."""
     assert len(ALL_CODES) == 53
-    assert len(_codes_with_disposition(DISPOSITION_AUTO_REPAIR)) == 19
+    assert len(_codes_with_disposition(DISPOSITION_AUTO_REPAIR)) == 22
     assert len(_codes_with_disposition(DISPOSITION_MANUAL_REVIEW)) == 29
-    assert len(_codes_with_disposition(DISPOSITION_UNREPAIRABLE)) == 5
+    assert len(_codes_with_disposition(DISPOSITION_UNREPAIRABLE)) == 2
 
 
 # ── AUTO_REPAIR: genau eine ausfuehrende Komponente ─────────────────────

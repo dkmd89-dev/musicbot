@@ -68,6 +68,14 @@ def jobs_to_response(jobs: list[Job]) -> JobListResponse:
     return JobListResponse(jobs=[job_to_schema(j) for j in jobs])
 
 
+class CoverRepairRequest(BaseModel):
+    """Body für POST /repair-cover: Report-Kennung der geladenen Vorschau
+    (scan.completed_at) und optional genau ein ARTWORK_*-Issue-Code."""
+
+    report_scanned_at: str
+    issue_code: Optional[str] = None
+
+
 class ArtistLevelRepairRequest(BaseModel):
     """Body für POST /repair-level3 (und die Genre-Revalidierung) — Artist als Body-
     statt Pfad-Parameter (identisches Muster wie AcceptFindingRequest in
