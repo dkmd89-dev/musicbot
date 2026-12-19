@@ -1,24 +1,23 @@
 # -*- coding: utf-8 -*-
-"""Library-Home-Dashboard (Phase E, CC-LIB-FINAL) — echtes JS-Verhalten.
+"""Library-Startseite (library.js) — echtes JS-Verhalten.
 
-Deckt die in dieser Phase geänderten/neuen Funktionen ab, mit dem echten
-`library.html`-Inline-Skript + dem echten `common.js` zusammen unter Node
-ausgeführt (`_loadInto()`-Vertrag, identisches Muster wie
-tests/test_health_page_layout_a.py — DOM/fetch minimal gestubbt):
+Das echte `library.js` laeuft zusammen mit dem echten `common.js` unter Node
+(DOM/fetch minimal gestubbt, identisches Muster wie
+tests/test_health_page_layout_a.py). Abgedeckt, im Stand von Library L2
+("Metadaten-Werkstatt"):
 
-  - `_renderLibraryHealthSnapshot()` — Score/Status/Progress-Bar nutzen
-    jetzt denselben `_HEALTH_STATUS_COLOR`-Vertrag wie health.js (seit
-    dieser Phase in common.js, zusammen mit `_sparklineSvg()`), und lösen
-    zusätzlich `loadLibraryHealthSparkline()` aus (eigener, isolierter
-    Request gegen GET .../health/score-history).
-  - `_renderLibraryAttention()` — verschlankt auf eine Warnings-Kennzahl;
-    ein vorhandener Errors-Wert wird NIE verschwiegen (P0, CLAUDE.md
-    Abschnitt 23), nur der haeufige 0-Errors-Fall zeigt keine eigene
-    Zeile mehr. Top-Warnungen von 5 auf 2 verkuerzt.
-  - Artists-Tabelle: progressive Anzeige (`_ARTISTS_PAGE_SIZE`,
-    "Weitere laden") statt einer einzigen langen Liste; Health-Spalte
-    zeigt einen Punkt (`.dot-ok/.dot-warn/.dot-error`, dieselbe Konvention
-    wie die Repair-History) statt Pille+Symbol.
+  - Artists-Tabelle: progressive Anzeige (`_ARTISTS_PAGE_SIZE`, "Weitere
+    laden"), Health-Spalte als Fortschrittsbalken in Statusfarbe, eindeutige
+    hrefs/Tooltips bei aehnlichen Artist-Namen.
+  - KPI-Kacheln (`loadLibraryKpis`): Artists/Tracks/Alben, Health-Score,
+    letzter Scan; Kacheln verborgen ohne gecachten Report.
+  - Health-Trend und Sparkline (`loadLibraryHealthTrend`).
+  - Filter-Chips (`_renderArtistFilterChips`): Anzahl je Thema.
+
+Entfallen mit L2 (bewusst entfernte Funktionen, keine Tests mehr):
+`_renderLibraryHealthSnapshot`, `_renderLibraryAttention`,
+`loadLibraryHealthSparkline`. Die Attention-Karte wurde durch die
+Filter-Chips abgeloest; deren Tests ersetzen sie.
 """
 from __future__ import annotations
 
@@ -72,19 +71,26 @@ const scenario = JSON.parse(process.argv[3]);
 global.fetch = async (url) => {
   if (url.indexOf("/auth/whoami") === -1) fetchCalls.push(url);
   const key = Object.keys(scenario.routes || {}).find((k) => url.indexOf(k) !== -1);
-  if (!key) return { status: 404, ok: false, json: async () => ({}) };
-  return { status: 200, ok: true, json: async () => scenario.routes[key] };
+  // ccApi (common.js) liest die Antwort per res.text() und parst selbst.
+  if (!key) return { status: 404, ok: false, text: async () => "{}", json: async () => ({}) };
+  return {
+    status: 200, ok: true,
+    text: async () => JSON.stringify(scenario.routes[key]),
+    json: async () => scenario.routes[key],
+  };
 };
 
 const src = fs.readFileSync(process.argv[2], "utf-8");
-const api = new Function(src + "\nreturn { renderArtistsOverview, _renderLibraryHealthSnapshot, " +
-  "_renderLibraryAttention, loadLibraryHealthSparkline, loadLibraryKpis };")();
+const api = new Function(src + "\nreturn { renderArtistsOverview, loadLibraryHealthTrend, " +
+  "_renderLibraryHealthTrend, loadLibraryKpis };")();
 
 (async () => {
   for (const op of scenario.ops || []) {
     if (op.op === "call") {
       const args = (op.args || []).map((a) => (typeof a === "string" && a[0] === "@" ? document.getElementById(a.slice(1)) : a));
       await api[op.fn].apply(null, args);
+      await new Promise((r) => setImmediate(r));  // ungewartete Folge-Loads (z. B. Trend aus loadLibraryKpis)
+      await new Promise((r) => setImmediate(r));
     } else if (op.op === "set") {
       document.getElementById(op.id)[op.prop] = op.value;
     } else if (op.op === "fire") {
@@ -165,126 +171,89 @@ def test_artists_overview_under_page_size_shows_no_load_more_button(tmp_path: Pa
 
 
 @needs_node
-def test_artists_overview_health_column_uses_dot_not_pill(tmp_path: Path) -> None:
-    """Phase E Dashboard-Optimierung: Punkt (.dot-ok/.dot-warn/.dot-error,
-    dieselbe Konvention wie die Repair-History) statt Pille+Symbol."""
+def test_artists_overview_health_column_uses_progress_bar_with_status_color(tmp_path: Path) -> None:
+    """Library L2 (Metadaten-Werkstatt): die Health-Spalte zeigt einen
+    Fortschrittsbalken mit Score-Zahl; Farbe ueber _healthColorForScore
+    (>= 70 gruen, >= 50 gelb, sonst rot). Abgeloest: Punkt (.dot-ok/-warn/-error)."""
     out = _run(tmp_path, {"ops": [
         {"op": "call", "fn": "renderArtistsOverview", "args": ["@artists-overview-content",
                                                                 {"artists": [
                                                                     {"artist": "Good", "file_count": 1, "album_count": 0, "health_score": 100},
-                                                                    {"artist": "Mid", "file_count": 1, "album_count": 0, "health_score": 80},
+                                                                    {"artist": "Mid", "file_count": 1, "album_count": 0, "health_score": 60},
                                                                     {"artist": "Bad", "file_count": 1, "album_count": 0, "health_score": 40},
                                                                 ], "stale": False}]},
     ]})
     html = out["els"]["artists-overview-content"]["html"]
-    assert 'class="dot dot-ok"' in html
-    assert 'class="dot dot-warn"' in html
-    assert 'class="dot dot-error"' in html
-    assert "bg-green-lt" not in html  # alte Pillen-Klasse ist weg
+    assert 'class="progress-bar bg-green" style="width: 100%"' in html
+    assert 'class="progress-bar bg-yellow" style="width: 60%"' in html
+    assert 'class="progress-bar bg-red" style="width: 40%"' in html
+    assert "dot-ok" not in html and "bg-green-lt" not in html  # alte Punkt-/Pillen-Klassen sind weg
 
 
 # ─────────────────────────────────────────────────────────────────────────
-# Library-Health-Karte: Status-Farbe, Progress-Bar, Sparkline-Trigger
-# ─────────────────────────────────────────────────────────────────────────
-
-
-@needs_node
-def test_health_snapshot_uses_shared_status_color_and_progress_bar(tmp_path: Path) -> None:
-    out = _run(tmp_path, {
-        "routes": {"score-history": {"entries": []}},
-        "ops": [{"op": "call", "fn": "_renderLibraryHealthSnapshot", "args": [{
-            "health": {"score": 99.9, "status": "EXCELLENT"},
-            "statistics": {"total_files": 501, "total_artists": 42, "total_albums": 59},
-            "scan": {"completed_at": "2026-09-27T05:47:00"},
-        }]}],
-    })
-    html = out["els"]["library-health-content"]["html"]
-    assert "99.9" in html
-    assert 'bg-green-lt">EXCELLENT' in html  # _HEALTH_STATUS_COLOR.EXCELLENT == "green"
-    assert 'class="progress-bar bg-green" style="width: 99.9%"' in html
-    assert "501 Tracks · 42 Artists · 59 Alben" in html
-    # CC-LIB-FINAL Library-Home: der "Stand"-Zeitstempel lebt seit dieser
-    # Phase prominent unter dem Seitentitel (library-last-scan, befuellt
-    # von loadLibraryKpis() - siehe test_last_scan_shown_under_page_title
-    # unten) statt hier klein im Panel - hier deshalb bewusst NICHT mehr
-    # geprueft.
-    assert 'class="btn btn-outline-primary w-100' in html
-    # Sparkline wird als eigener, isolierter Request geladen (nicht Teil
-    # derselben /health/cached-Antwort).
-    assert any("score-history" in u for u in out["fetchCalls"])
-
-
-@needs_node
-def test_health_snapshot_poor_status_uses_orange(tmp_path: Path) -> None:
-    out = _run(tmp_path, {
-        "routes": {"score-history": {"entries": []}},
-        "ops": [{"op": "call", "fn": "_renderLibraryHealthSnapshot", "args": [{
-            "health": {"score": 55, "status": "POOR"}, "statistics": {}, "scan": {},
-        }]}],
-    })
-    html = out["els"]["library-health-content"]["html"]
-    assert 'bg-orange-lt">POOR' in html  # _HEALTH_STATUS_COLOR.POOR == "orange"
-
-
-@needs_node
-def test_health_sparkline_renders_into_own_placeholder(tmp_path: Path) -> None:
-    out = _run(tmp_path, {
-        "routes": {"score-history": {"entries": [
-            {"score": 90.0, "status": "GOOD", "timestamp": "2026-09-20T10:00:00"},
-            {"score": 99.9, "status": "EXCELLENT", "timestamp": "2026-09-27T05:47:00"},
-        ]}},
-        "ops": [{"op": "call", "fn": "loadLibraryHealthSparkline"}],
-    })
-    html = out["els"]["library-health-sparkline"]["html"]
-    assert "<svg" in html
-    assert "<polyline" in html
-    assert "Score-Verlauf" in html
-
-
-@needs_node
-def test_health_sparkline_empty_history_renders_nothing(tmp_path: Path) -> None:
-    out = _run(tmp_path, {
-        "routes": {"score-history": {"entries": []}},
-        "ops": [{"op": "call", "fn": "loadLibraryHealthSparkline"}],
-    })
-    assert out["els"]["library-health-sparkline"]["html"] == ""
-
-
-# ─────────────────────────────────────────────────────────────────────────
-# CC-LIB-FINAL Library-Home: "Zuletzt gescannt" prominent + Health-Trend
-# (Nutzer-Ergaenzung — score-history liefert die Reihe bereits, kein
-# neuer Endpunkt: Differenz erster vs. letzter gewerteter Score im
-# selben score-history-Fenster wie die Sparkline oben).
+# KPI-Kacheln: Letzter Scan, Health-Score, Trend, Sparkline
+# (Library L2: ersetzt Health-Karte/Snapshot und die Attention-Karte)
 # ─────────────────────────────────────────────────────────────────────────
 
 
 @needs_node
-def test_last_scan_shown_under_page_title(tmp_path: Path) -> None:
+def test_kpi_tiles_show_counts_health_score_and_last_scan(tmp_path: Path) -> None:
     out = _run(tmp_path, {
         "routes": {
             "health/cached": {
                 "library": {"files": 501, "artists": 42, "albums": 59},
                 "health": {"score": 99.9, "status": "EXCELLENT"},
-                "statistics": {"total_files": 501, "total_artists": 42, "total_albums": 59},
-                "scan": {"completed_at": "2026-09-27T05:47:00"},
+                "scan": {"completed_at": "2020-09-27T05:47:00"},
             },
             "score-history": {"entries": []},
         },
         "ops": [{"op": "call", "fn": "loadLibraryKpis"}],
     })
-    assert out["els"]["library-last-scan"]["text"] == "Zuletzt gescannt: 27.09.2026 05:47"
+    els = out["els"]
+    # Der Stub gibt textContent unveraendert zurueck (die Seite setzt Zahlen).
+    assert str(els["library-kpi-artists"]["text"]) == "42"
+    assert str(els["library-kpi-tracks"]["text"]) == "501"
+    assert str(els["library-kpi-albums"]["text"]) == "59"
+    assert str(els["library-kpi-health"]["text"]) == "99.9"
+    assert els["library-kpi-tiles"]["hidden"] is False
+    # Aelterer Scan: absolutes Datum + Uhrzeit (Heute/Gestern nur bei frischem Scan)
+    assert els["library-last-scan-inline"]["text"] == "27.09.2020 05:47"
 
 
 @needs_node
-def test_health_trend_shows_positive_delta_since_first_visible_scan(tmp_path: Path) -> None:
+def test_kpi_tiles_without_scan_show_dash_for_last_scan(tmp_path: Path) -> None:
+    out = _run(tmp_path, {
+        "routes": {
+            "health/cached": {
+                "library": {"files": 1, "artists": 1, "albums": 1},
+                "health": {},
+                "scan": {},
+            },
+            "score-history": {"entries": []},
+        },
+        "ops": [{"op": "call", "fn": "loadLibraryKpis"}],
+    })
+    assert out["els"]["library-last-scan-inline"]["text"] == "–"
+    assert out["els"]["library-kpi-health"]["text"] == "–"
+
+
+@needs_node
+def test_kpi_tiles_hidden_when_no_cached_report(tmp_path: Path) -> None:
+    out = _run(tmp_path, {"routes": {}, "ops": [{"op": "call", "fn": "loadLibraryKpis"}]})
+    assert out["els"]["library-kpi-tiles"]["hidden"] is True
+
+
+@needs_node
+def test_health_trend_shows_positive_delta_between_first_and_last_scored_entry(tmp_path: Path) -> None:
     out = _run(tmp_path, {
         "routes": {"score-history": {"entries": [
             {"score": 91.2, "status": "GOOD", "timestamp": "2026-09-20T10:00:00"},
             {"score": 91.5, "status": "GOOD", "timestamp": "2026-09-27T05:47:00"},
         ]}},
-        "ops": [{"op": "call", "fn": "loadLibraryHealthSparkline"}],
+        "ops": [{"op": "call", "fn": "loadLibraryHealthTrend"}],
     })
-    assert out["els"]["library-health-trend"]["text"] == "+0.3 seit letztem Scan"
+    html = out["els"]["library-kpi-health-trend"]["html"]
+    assert "text-success" in html and "+0.3" in html
 
 
 @needs_node
@@ -294,9 +263,10 @@ def test_health_trend_shows_negative_delta(tmp_path: Path) -> None:
             {"score": 95.0, "status": "EXCELLENT", "timestamp": "2026-09-20T10:00:00"},
             {"score": 92.0, "status": "GOOD", "timestamp": "2026-09-27T05:47:00"},
         ]}},
-        "ops": [{"op": "call", "fn": "loadLibraryHealthSparkline"}],
+        "ops": [{"op": "call", "fn": "loadLibraryHealthTrend"}],
     })
-    assert out["els"]["library-health-trend"]["text"] == "-3 seit letztem Scan"
+    html = out["els"]["library-kpi-health-trend"]["html"]
+    assert "text-danger" in html and "-3" in html
 
 
 @needs_node
@@ -306,9 +276,10 @@ def test_health_trend_unchanged_shows_plusminus_zero(tmp_path: Path) -> None:
             {"score": 90.0, "status": "GOOD", "timestamp": "2026-09-20T10:00:00"},
             {"score": 90.0, "status": "GOOD", "timestamp": "2026-09-27T05:47:00"},
         ]}},
-        "ops": [{"op": "call", "fn": "loadLibraryHealthSparkline"}],
+        "ops": [{"op": "call", "fn": "loadLibraryHealthTrend"}],
     })
-    assert out["els"]["library-health-trend"]["text"] == "±0 seit letztem Scan"
+    html = out["els"]["library-kpi-health-trend"]["html"]
+    assert "text-secondary" in html and "±0" in html
 
 
 @needs_node
@@ -317,69 +288,90 @@ def test_health_trend_hidden_with_fewer_than_two_scored_entries(tmp_path: Path) 
         "routes": {"score-history": {"entries": [
             {"score": 90.0, "status": "GOOD", "timestamp": "2026-09-27T05:47:00"},
         ]}},
-        "ops": [{"op": "call", "fn": "loadLibraryHealthSparkline"}],
+        "ops": [{"op": "call", "fn": "loadLibraryHealthTrend"}],
     })
-    assert out["els"]["library-health-trend"]["text"] == ""
+    assert out["els"]["library-kpi-health-trend"]["text"] == ""
+
+
+@needs_node
+def test_health_sparkline_renders_into_own_placeholder(tmp_path: Path) -> None:
+    out = _run(tmp_path, {
+        "routes": {"score-history": {"entries": [
+            {"score": 90.0, "status": "GOOD", "timestamp": "2026-09-20T10:00:00"},
+            {"score": 93.0, "status": "GOOD", "timestamp": "2026-09-27T05:47:00"},
+        ]}},
+        "ops": [{"op": "call", "fn": "loadLibraryHealthTrend"}],
+    })
+    assert "<svg" in out["els"]["library-health-sparkline"]["html"]
+
+
+@needs_node
+def test_health_sparkline_empty_history_renders_nothing(tmp_path: Path) -> None:
+    out = _run(tmp_path, {
+        "routes": {"score-history": {"entries": []}},
+        "ops": [{"op": "call", "fn": "loadLibraryHealthTrend"}],
+    })
+    assert out["els"].get("library-health-sparkline", {"html": ""})["html"] == ""
 
 
 # ─────────────────────────────────────────────────────────────────────────
-# Aufmerksamkeit-Karte: Warnings-Kennzahl, Errors nie verschwiegen
+# Filter-Chips (Library L2): loesen die Attention-Karte ab - Anzahl je Thema
 # ─────────────────────────────────────────────────────────────────────────
 
 
-@needs_node
-def test_attention_shows_top_issues_as_labeled_rows(tmp_path: Path) -> None:
-    """CC-LIB-FINAL Library-Home (Nutzer-Freigabe): Zeilenliste statt
-    Code-Badges - Icon + Anzahl + Klartext-Label aus dem gemeinsamen
-    _ISSUE_LABELS (common.js), sortiert nach Severity-Tier dann Anzahl,
-    Top 3 (nicht mehr nur WARNING-Codes und nicht mehr auf 2 verkuerzt)."""
-    out = _run(tmp_path, {"ops": [{"op": "call", "fn": "_renderLibraryAttention", "args": [{
-        "statistics": {
-            "issues_by_severity": {"ERROR": 0, "WARNING": 21, "INFO": 1223},
-            "issues_by_code": {"AUDIO_LOW_BITRATE": 13, "ALBUM_TRACK_GAP": 7, "GENRE_EMPTY": 1},
-        },
-    }]}]})
-    html = out["els"]["library-attention-content"]["html"]
-    assert "Errors" not in html  # 0 Errors -> keine eigene Zeile
-    assert ">13<" in html and "Bitrate niedrig" in html
-    assert ">7<" in html and "Lücke in der Tracknummerierung" in html
-    assert ">1<" in html and "Genre-Tag leer" in html  # Top 3 statt Top 2
-    assert "Top 3 nach Severity · 1244 offen insgesamt" in html
-    assert 'class="btn btn-outline-primary w-100' in html
+def _chip_run(tmp_path: Path, artists: list) -> str:
+    out = _run(tmp_path, {"ops": [
+        {"op": "call", "fn": "renderArtistsOverview", "args": ["@artists-overview-content",
+                                                                {"artists": artists, "stale": False}]},
+    ]})
+    return out["els"]["artist-filter-chips"]["html"]
 
 
 @needs_node
-def test_attention_never_hides_nonzero_errors(tmp_path: Path) -> None:
-    """P0-Prioritaet (CLAUDE.md Abschnitt 23): ein vorhandener Errors-Wert
-    darf durch die Dashboard-Verschlankung nie verschwinden - auch wenn
-    issues_by_code (Detail-Rangliste) leer ist."""
-    out = _run(tmp_path, {"ops": [{"op": "call", "fn": "_renderLibraryAttention", "args": [{
-        "statistics": {
-            "issues_by_severity": {"ERROR": 3, "WARNING": 5, "INFO": 0},
-            "issues_by_code": {},
-        },
-    }]}]})
-    html = out["els"]["library-attention-content"]["html"]
-    assert "3 Errors" in html
-    assert "Top 0 nach Severity · 8 offen insgesamt" in html
+def test_filter_chips_show_counts_for_all_and_open_topics(tmp_path: Path) -> None:
+    html = _chip_run(tmp_path, [
+        {"artist": "A", "file_count": 1, "album_count": 1, "health_score": 90, "issue_codes": ["LYRICS_MISSING"]},
+        {"artist": "B", "file_count": 1, "album_count": 1, "health_score": 90, "issue_codes": []},
+        {"artist": "C", "file_count": 1, "album_count": 1, "health_score": 90},
+    ])
+    assert 'data-issue="">Alle <span class="badge bg-white-lt ms-1">3</span>' in html
+    assert 'data-issue="__any">Offene Themen <span class="badge bg-white-lt ms-1">1</span>' in html
 
 
 @needs_node
-def test_attention_error_tier_code_ranks_above_higher_count_warning(tmp_path: Path) -> None:
-    """Neu seit CC-LIB-FINAL: ein ERROR-/CRITICAL-Code mit offenen Treffern
-    landet automatisch oben in der Rangliste, auch bei niedrigerer Anzahl
-    als ein WARNING-Code - nicht mehr nur als Summe im Errors-Badge sichtbar."""
-    out = _run(tmp_path, {"ops": [{"op": "call", "fn": "_renderLibraryAttention", "args": [{
-        "statistics": {
-            "issues_by_severity": {"ERROR": 2, "WARNING": 13, "INFO": 0},
-            "issues_by_code": {"AUDIO_LOW_BITRATE": 13, "AUDIO_CORRUPT": 2},
-        },
-    }]}]})
-    html = out["els"]["library-attention-content"]["html"]
-    first_row_pos = html.find("Audio-Datei beschädigt")  # AUDIO_CORRUPT (CRITICAL)
-    second_row_pos = html.find("Bitrate niedrig")  # AUDIO_LOW_BITRATE (WARNING, hoehere Anzahl)
-    assert first_row_pos != -1 and second_row_pos != -1
-    assert first_row_pos < second_row_pos
+def test_filter_chips_category_groups_always_visible_even_with_zero_hits(tmp_path: Path) -> None:
+    """Die vier festen Kategorien (Genre, Cover, Lyrics, MusicBrainz) bleiben
+    sichtbar, auch wenn kein Artist betroffen ist (dann ohne Zaehl-Badge)."""
+    html = _chip_run(tmp_path, [
+        {"artist": "A", "file_count": 1, "album_count": 1, "health_score": 100, "issue_codes": []},
+    ])
+    for group in ("genre", "cover", "lyrics", "musicbrainz"):
+        assert f'data-issue="{group}"' in html
+    assert 'data-issue="genre">Genre</button>' in html
+
+
+@needs_node
+def test_filter_chips_musicbrainz_group_counts_artist_once_for_both_codes(tmp_path: Path) -> None:
+    html = _chip_run(tmp_path, [
+        {"artist": "A", "file_count": 1, "album_count": 1, "health_score": 80,
+         "issue_codes": ["META_MB_RECORDING_MISSING", "META_MB_RELEASE_MISSING"]},
+    ])
+    assert 'data-issue="musicbrainz">MusicBrainz <span class="badge bg-white-lt ms-1">1</span>' in html
+
+
+@needs_node
+def test_filter_chips_ungrouped_codes_sorted_by_count_then_label(tmp_path: Path) -> None:
+    """Nicht gebuendelte Codes folgen nach den Gruppen, haeufigster zuerst,
+    mit Klartext-Label aus _ISSUE_LABELS (common.js)."""
+    html = _chip_run(tmp_path, [
+        {"artist": "A", "file_count": 1, "album_count": 1, "health_score": 70, "issue_codes": ["AUDIO_LOW_BITRATE", "AUDIO_CORRUPT"]},
+        {"artist": "B", "file_count": 1, "album_count": 1, "health_score": 70, "issue_codes": ["AUDIO_LOW_BITRATE"]},
+    ])
+    low = html.find("Bitrate niedrig")
+    corrupt = html.find("Audio-Datei beschädigt")
+    assert low != -1 and corrupt != -1
+    assert low < corrupt  # AUDIO_LOW_BITRATE (2 Artists) vor AUDIO_CORRUPT (1 Artist)
+    assert 'data-issue="AUDIO_LOW_BITRATE">Bitrate niedrig <span class="badge bg-white-lt ms-1">2</span>' in html
 
 
 @needs_node
@@ -406,13 +398,3 @@ def test_similarly_named_artist_rows_get_distinct_hrefs_and_tooltips(tmp_path: P
     assert 'title="Apache "' in html
     assert "/library/Apache" in html
     assert "/library/Apache%20" in html  # encodeURIComponent(a.artist) - Trailing-Space bleibt im href erhalten
-
-
-@needs_node
-def test_attention_empty_state_unchanged(tmp_path: Path) -> None:
-    out = _run(tmp_path, {"ops": [{"op": "call", "fn": "_renderLibraryAttention", "args": [{
-        "statistics": {"issues_by_severity": {}, "issues_by_code": {}},
-    }]}]})
-    html = out["els"]["library-attention-content"]["html"]
-    assert "Keine kritischen Probleme" in html
-    assert 'class="btn btn-outline-primary w-100' in html
