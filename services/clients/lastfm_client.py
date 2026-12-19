@@ -1,6 +1,8 @@
 # services/clients/lastfm_client.py
 
 import asyncio
+import threading
+import time
 import pylast
 from typing import Optional, Dict, List, Any, Tuple
 
@@ -31,6 +33,46 @@ def _safe_lastfm_network_repr(self: "pylast.LastFMNetwork") -> str:
 
 
 pylast.LastFMNetwork.__repr__ = _safe_lastfm_network_repr
+
+
+# Last.fm verlangt für getTopTags/getInfo seit Dezember 2026 eine Pro-Subscription
+# des API-Key-Eigentümers (HTTP 403, Fehlercode 33 "Pro Required"). Dieser Zustand
+# ändert sich nicht von Download zu Download. Statt bei jedem Track dieselben
+# Anfragen zu stellen und dieselbe Warnung zu loggen, merkt sich der Client den
+# Fehler prozessweit und fragt danach für PRO_BLOCK_SECONDS nicht mehr an.
+# Nach Ablauf wird neu geprüft (z. B. falls ein Pro-Abo abgeschlossen wurde).
+PRO_BLOCK_SECONDS = 24 * 3600
+_PRO_ERROR_CODE = "33"
+
+_pro_lock = threading.Lock()
+_pro_blocked_until = 0.0
+
+
+def is_pro_blocked() -> bool:
+    """True, solange Last.fm-Tag-Abfragen wegen "Pro Required" ausgesetzt sind."""
+    with _pro_lock:
+        return time.monotonic() < _pro_blocked_until
+
+
+def reset_pro_block() -> None:
+    """Hebt die Aussetzung auf (Tests, manueller Neustart der Prüfung)."""
+    global _pro_blocked_until
+    with _pro_lock:
+        _pro_blocked_until = 0.0
+
+
+def _is_pro_required(error: Exception) -> bool:
+    status = str(getattr(error, "status", "")).strip()
+    return status == _PRO_ERROR_CODE or "pro required" in str(error).lower()
+
+
+def _block_for_pro() -> bool:
+    """Setzt die Aussetzung; True, wenn sie neu gesetzt wurde (Warnung nur dann)."""
+    global _pro_blocked_until
+    with _pro_lock:
+        newly = time.monotonic() >= _pro_blocked_until
+        _pro_blocked_until = time.monotonic() + PRO_BLOCK_SECONDS
+        return newly
 
 
 class LastFMClient:
@@ -68,7 +110,22 @@ class LastFMClient:
         Holt Last.fm-Daten für einen Track.
         """
         context_str = f"{artist} - {title}"
-        
+
+        track_info = {
+            "title": title,
+            "artist": artist,
+            "album": None,
+            "listeners": None,
+            "playcount": None,
+            "wiki": None,
+        }
+        if is_pro_blocked():
+            self.logger.debug(
+                f"[{context_str}] Last.fm-Tags übersprungen (API verlangt Pro, "
+                f"Prüfung ruht für bis zu {PRO_BLOCK_SECONDS // 3600} h)"
+            )
+            return track_info, []
+
         try:
             # Artist-Objekt holen (wie im Test)
             artist_obj = self.network.get_artist(artist)
@@ -88,6 +145,15 @@ class LastFMClient:
                     f"{artist_tags[:10]}"
                 )
             except pylast.WSError as e:
+                if _is_pro_required(e):
+                    if _block_for_pro():
+                        self.logger.warning(
+                            f"[{context_str}] ⚠️ Last.fm-API verlangt eine Pro-Subscription "
+                            f"(Fehler 33). Last.fm-Tags werden für {PRO_BLOCK_SECONDS // 3600} h "
+                            "nicht mehr abgefragt; Genre-Quellen bleiben MusicBrainz, "
+                            "Discogs und die Mappings."
+                        )
+                    return track_info, []
                 # Last.fm-API-Policy: artist.getTopTags erfordert seit
                 # einer API-Änderung eine Pro-Subscription des API-Key-
                 # Eigentümers ("Pro Required"). Der Fehler darf NICHT
@@ -126,16 +192,6 @@ class LastFMClient:
             for t in artist_tags + track_tags:
                 if t not in all_tags:
                     all_tags.append(t)
-
-            # Simuliere track_info für minimalen Fallback
-            track_info = {
-                "title": title,
-                "artist": artist,
-                "album": None,
-                "listeners": None,
-                "playcount": None,
-                "wiki": None,
-            }
 
             self.logger.info(f"[{context_str}] ✅ {len(all_tags)} Tags: {all_tags[:5]}")
             return track_info, all_tags

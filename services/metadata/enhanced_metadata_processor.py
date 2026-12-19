@@ -33,6 +33,9 @@ from .cache import MetadataCacheHandler
 from .artist_processor import ArtistProcessor
 from .artist_identity_resolver import ArtistIdentityResolver
 from .discogs_artist_id_resolver import DiscogsArtistIdResolver
+from .discogs_genre_candidates import tidy_genre_name
+from .discogs_genre_secondary import DiscogsGenreSecondaryUpdater
+from services.mapping_backups import default_backup_dir
 from .title_cleaner import TitleCleaner
 from .genre_processor import GenreProcessor
 from .album_processor import AlbumProcessor
@@ -205,6 +208,21 @@ class EnhancedMetadataProcessor(SingletonMixin):
             # (Override/Alias/known_artists/Library), nicht mehr nur über die
             # reine String-Normalisierung + _is_artist_known()-Dateiscan.
             artist_identity_resolver=self.artist_identity_resolver,
+        )
+
+        # Discogs-Genre-Evidenz ergänzt nur Secondary-Genres bestehender
+        # Mapping-Einträge (manuell: artist_genre.yaml, sonst Auto-Learn).
+        _data_dir = getattr(self.config, "DATA_DIR", None)
+        self.discogs_genre_updater = DiscogsGenreSecondaryUpdater(
+            mapping_dir=getattr(self.config, "GENRE_MAPPING_DIR", "mapping"),
+            normalize_genre=tidy_genre_name,
+            ignore_secondary=self.genre_processor.IGNORE_SECONDARY,
+            auto_learn_manager=self.auto_learn_manager,
+            genre_mapper=self.genre_mapper,
+            backup_dir=(
+                default_backup_dir(self.config) if _data_dir is not None else None
+            ),
+            logger=self.logger_factory("DiscogsGenreSecondary"),
         )
 
         self.tag_writer = TagWriter(
@@ -381,6 +399,22 @@ class EnhancedMetadataProcessor(SingletonMixin):
     # ─────────────────────────────────────────────────────────────────────────
     # Hauptverarbeitung
     # ─────────────────────────────────────────────────────────────────────────
+    async def _apply_discogs_genres(self, artist_name: str, resolution) -> None:
+        """Überträgt Discogs-Genre-Evidenz des Hauptkünstlers als Secondary.
+
+        Fehler dürfen den Download nie beeinträchtigen. Fehlt der Updater
+        (isolierte Tests), passiert nichts.
+        """
+        updater = getattr(self, "discogs_genre_updater", None)
+        if updater is None:
+            return
+        try:
+            await asyncio.to_thread(updater.apply, artist_name, resolution)
+        except Exception as exc:
+            self.logger.warning(
+                "Discogs-Genre-Update für '%s' fehlgeschlagen: %s", artist_name, exc
+            )
+
     async def process_single_track(
         self,
         track_metadata,
@@ -427,11 +461,14 @@ class EnhancedMetadataProcessor(SingletonMixin):
                     cached_artist = str(cache_result.artist or "").strip()
                     cached_title = str(cache_result.title or "").strip()
                     if cached_artist and cached_title:
-                        await asyncio.to_thread(
+                        cached_resolution = await asyncio.to_thread(
                             self.discogs_artist_id_resolver.resolve,
                             cached_artist,
                             cached_title,
                             "main",
+                        )
+                        await self._apply_discogs_genres(
+                            cached_artist, cached_resolution
                         )
                 except Exception as discogs_exc:
                     self.logger.warning(
@@ -915,12 +952,16 @@ class EnhancedMetadataProcessor(SingletonMixin):
                     if not isinstance(discogs_name, str) or not discogs_name.strip():
                         continue
                     try:
-                        await asyncio.to_thread(
+                        discogs_resolution = await asyncio.to_thread(
                             self.discogs_artist_id_resolver.resolve,
                             discogs_name.strip(),
                             clean_title,
                             discogs_role,
                         )
+                        if discogs_role == "main":
+                            await self._apply_discogs_genres(
+                                discogs_name.strip(), discogs_resolution
+                            )
                     except Exception as discogs_exc:
                         self.logger.warning(
                             "Discogs-ID-Auflösung für '%s' fehlgeschlagen: %s",

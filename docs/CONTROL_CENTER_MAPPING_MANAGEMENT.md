@@ -477,6 +477,8 @@ Artist-Genres bearbeitet ausschließlich die manuelle `artist_genre.yaml`.
 
 Diese Trennung verhindert, dass automatisch erkannte Genre-Informationen unbemerkt die bewusst gepflegten manuellen Zuordnungen ersetzen.
 
+**Einzige Ausnahme:** Die Discogs-Integration darf in `artist_genre.yaml` bei bestehenden Einträgen ausschließlich Secondary-Genres anhängen (Schwelle, Filter und Backup siehe `DISCOGS_INTEGRATION.md`, Abschnitt 9.4). Primary, Beschreibung und andere Einträge bleiben unverändert.
+
 ---
 
 # 7. Verhalten im laufenden Bot

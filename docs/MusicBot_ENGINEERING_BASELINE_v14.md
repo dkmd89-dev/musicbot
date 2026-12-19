@@ -18,7 +18,7 @@
 | Vorgänger | `docs/MusicBot_ENGINEERING_BASELINE_v13.md` (FROZEN 2026-09-30, 7217 passed / 1 skipped / 11 subtests passed / 0 failed) |
 | Stand `main` | `af52feb` (2026-12-18); 50 Commits seit `8d5e75d` |
 | Letzte Full-Suite-Zahl | **ausstehend.** Seit dem v13-Lauf wurde keine Vollsuite gemeldet; die Zahl 7217 gilt nicht für diesen Stand. Der Lauf bleibt dem Nutzer vorbehalten (CLAUDE.md §8.A). Nach Meldung hier eintragen |
-| Geänderte Testdateien seit v13 | 20 Dateien unter `tests/` (u. a. `test_play_history_poller.py`, `test_musicbrainz_client.py`, neu `test_statistics_runtime_diagnosis.py`); gezielte Läufe pro Änderung, keine Full-Suite durch Claude |
+| Geänderte Testdateien seit v13 | 20 Dateien bis 2026-12-18; seit 2026-12-19 zusätzlich neu `test_discogs_resolver_logging.py`, `test_discogs_master_search.py`, `test_discogs_genre_secondary.py`, `test_discogs_ids_admin_service.py`, `test_lastfm_pro_block.py`, `test_musicbrainz_retry_policy.py`; erweitert `test_discogs_artist_id_resolver.py`, `test_control_center_auto_learn_api.py`, `test_control_center_auto_learn_ui.py`. Alt: 20 Dateien unter `tests/` (u. a. `test_play_history_poller.py`, `test_musicbrainz_client.py`, neu `test_statistics_runtime_diagnosis.py`); gezielte Läufe pro Änderung, keine Full-Suite durch Claude |
 | ARCH-Phasen | keine eigene ARCH-Nummer; Feature- und Fix-Arbeit im Rahmen des Control Centers und der Metadata-Pipeline |
 
 ---
@@ -40,6 +40,11 @@
 | **Control Center: Frontend** | `d245a3f` | globales Frontend-Debug-Logging (`ccDebug`) |
 | **Control Center: Auto Learn** | #413 (2026-12-18) | Neue Maintenance-Gruppe Auto Learn mit Learn Genre (verschoben aus Mapping Checks, API unverändert), Featured Artists und Artist Aliases (`services/auto_learn_admin.py`, `routers/auto_learn.py`; Etag, Lock, Backup nach `data/mapping_backups`). Pipeline: `cross_process_lock` für Alias-/Featured-Writer, `manual_confidence_floor` für Featured. Doku: `docs/CONTROL_CENTER_AUTO_LEARN.md` |
 | **Control Center: Mapping Checks › Verwaltung** | #414 (2026-12-18) | Neue Unterseiten `artist_overrides`, `known_artists`, `case_preserve` unter Mapping Checks (`services/artist_mapping_admin.py`, `routers/artist_mapping.py`, `mapping_check_admin.html`, `artist_mapping_common.js`; Etag, Lock, Backup nach `data/mapping_backups`, Roundtrip byte-identisch). Bot-Writer von `known_artists`/`case_preserve` jetzt unter `cross_process_lock`. Doku: `docs/CONTROL_CENTER_MAPPING_MANAGEMENT.md` Abschnitt 12 |
+| **Metadata: Discogs-Integration** | `5363619` + PR 2026-12-19 | Artist-ID-Auflösung über Track-Credits (`DiscogsArtistIdResolver`, `discogs_artist_ids.json`); sichtbare `[DISCOGS]`-Logzeilen über `get_module_logger`; **Master-Suche** als Rückfall bei unvollständiger Release-Suche (`MAX_MASTERS = 15`, Live-Fund Unheilig: 12 Master), Release-Level-Credit nur für `main`, 24-h-Cooldown für `unresolved`; **Genre-Evidenz** (Genres/Styles je Release, Compilations ausgeschlossen). Doku: `docs/DISCOGS_INTEGRATION.md` |
+| **Metadata: Secondary-Genres aus Discogs** | PR 2026-12-19 | Genre/Style mit mindestens 2 Releases wird automatisch als Secondary ergänzt: bevorzugt in `artist_genre.yaml` (gemeinsamer Schreibweg mit Etag/Backup), sonst `auto_learned_genre.json` (`discogs_secondary`-Historie, `AutoLearnManager.add_discogs_secondary_sync`). Ignorier-Liste und Discogs-Sammelbegriffe gelten, nur anhängen, nie anlegen. **Dokumentierte Ausnahme** von der Invariante „Auto-Learn ändert keine manuellen Vorgaben“. Logzeilen `[DISCOGS-GENRE]` |
+| **Control Center: Auto Learn › Discogs Artist** | PR 2026-12-19 | Neue Unterseite `/auto-learn/discogs-artists`: Auflistung mit Filtern, Eintrag verwerfen, Evidenz-Genres von Hand als Secondary in `artist_genre.yaml` übernehmen (`services/discogs_ids_admin.py`, `routers/auto_learn.py`, `auto_learn_discogs.js`). Doku: `docs/CONTROL_CENTER_AUTO_LEARN.md` 4a |
+| **MusicBrainz: Retry-Begrenzung** | PR 2026-12-19 | Live: MusicBrainz drosselt zeitweise mit HTTP 503; `musicbrainzngs` wiederholte bis zu 8-mal (56 s Blockade je Aufruf). Jetzt `MUSICBRAINZ_MAX_RETRIES = 4`, `MUSICBRAINZ_RETRY_DELAY = 2.0` (höchstens 12 s) über `configure_musicbrainz_retries()` (umhüllt die interne `_safe_read`) |
+| **Last.fm: Pro-Sperre** | PR 2026-12-19 | Live geprüft: `getTopTags`/`getInfo` liefern 403 „Pro Required“. Der `LastFMClient` merkt den Fehler 24 h prozessweit und fragt nicht mehr an (eine Warnung statt eine je Download). Browser-Scraping bewusst nicht gebaut (Bot-Prüfung „Client Challenge“, Nutzungsbedingungen). Doku: `docs/GENRE_SYSTEM.md` |
 | **Repository: `mapping/` nicht mehr versioniert** | `9e646f7` (2026-12-06), `.gitignore` | Die 15 Dateien unter `mapping/` sind aus dem Git-Tracking entfernt. **Entscheidung des Nutzers 2026-12-18: bleibt in `.gitignore`.** Konsequenzen siehe Abschnitt 3 |
 
 ---
@@ -52,6 +57,7 @@ Maßgeblich bleibt `docs/FINDINGS_INDEX.md`. Neu seit v13:
 |---|---|---|
 | `mapping/` nicht unter Versionskontrolle (bewusst) | P3 (akzeptiert) | Fachlogik (CLAUDE.md §10) ohne Git-Historie; einziges Sicherungsnetz sind `<DATA_DIR>/mapping_backups/` (Control-Center-Writes, letzte 20) und `mapping/backups/`. 98 Testdateien referenzieren `mapping/`; in einem frischen Checkout fehlen die Dateien, solche Tests sind dort nicht reproduzierbar |
 | Statistik-Poller: Tracker-Wachstum, `getSong` blockiert Event-Loop | P3 DEFER | unverändert offen; `8bd36fc` hat nur den Verlust von Plays behoben, nicht neu auf diese Punkte geprüft |
+| Neue Punkte aus der Discogs-Arbeit (2026-12-19) | siehe Findings-Index | 95 vorbestehende Fehlschläge der thematischen Testauswahl (klassifiziert), MusicBrainz-Drosselung, Last.fm-Pro, synchroner Discogs-Aufruf |
 | Findings-Index bis 2026-12-18 nicht fortgeschrieben | erledigt mit diesem Nachtrag | Neue Zeilen für Mapping-Untracking und `8bd36fc`; die übrigen Features dieses Zeitraums sind nur hier und in den Fachdokus beschrieben |
 
 Unverändert aus v13: AR-4, AR-5, AR-6, `Afro-Hip` (HIER-1), Review-Punkte zu #400, Mapping-Admin-Lücken (kein DELETE, keine Server-Paginierung, `genre_rules` Runtime-tot).
@@ -60,13 +66,13 @@ Unverändert aus v13: AR-4, AR-5, AR-6, `Afro-Hip` (HIER-1), Review-Punkte zu #4
 
 ## 4. Security-Hinweise
 
-Kein neuer dokumentierter Datensicherheits-Vorfall in diesem Zeitraum bekannt. Ein erneuter Log-Secret-Check für die neuen Pfade (Genius-Lyrics, Cover-Suche, Last.fm-Fehlermeldung) ist **nicht** Teil dieses Nachtrags und steht aus.
+**Gefunden und behoben (2026-12-19, P0):** `requests` setzt die vollständige URL samt `key`/`secret` in die Meldung eines `HTTPError`; der Discogs-Resolver hätte beides in Log und Rückgabewert geschrieben. Reproduziert per Test, behoben durch Maskierung (`_redact`), Regression `tests/test_discogs_resolver_logging.py`. Sonst kein neuer dokumentierter Datensicherheits-Vorfall in diesem Zeitraum bekannt. Ein erneuter Log-Secret-Check für die neuen Pfade (Genius-Lyrics, Cover-Suche, Last.fm-Fehlermeldung) ist **nicht** Teil dieses Nachtrags und steht aus.
 
 ---
 
 ## 5. Offen vor einem Freeze
 
 - [ ] Vollsuite `python3 -m pytest tests/ -q` durch den Nutzer; Zahlen in Abschnitt 1 eintragen
-- [ ] Log-Secret-Check für Genius-/Cover-/Last.fm-Pfade
+- [ ] Log-Secret-Check für Genius-/Cover-/Last.fm-Pfade (Discogs-Pfad: erledigt, siehe Abschnitt 4)
 - [ ] Freeze-Gate-Audit (Abschnitt 6 nach v13-Vorbild) und Statuswechsel auf FROZEN
 - [ ] Referenzen in `README.md`, `docs/INDEX.md`, `CLAUDE.md` §30 auf v14 umstellen, v13 nach `docs/archive/`

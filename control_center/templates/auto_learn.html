@@ -5,6 +5,7 @@
   ('auto_learn_genre', 'learn-genre', 'Learn Genre'),
   ('auto_learn_featured', 'featured-artists', 'Featured Artists'),
   ('auto_learn_aliases', 'artist-aliases', 'Artist Aliases'),
+  ('auto_learn_discogs', 'discogs-artists', 'Discogs Artist'),
 ] %}
 <div class="page-header d-print-none mb-3">
   <div class="row g-2 align-items-center">
@@ -51,6 +52,8 @@
 {% block scripts %}
 {% if page_id == 'auto_learn_featured' %}
 <script src="{{ base_path }}/static/pages/auto_learn_featured.js"></script>
+{% elif page_id == 'auto_learn_discogs' %}
+<script src="{{ base_path }}/static/pages/auto_learn_discogs.js"></script>
 {% elif page_id == 'auto_learn_aliases' %}
 <script src="{{ base_path }}/static/pages/auto_learn_aliases.js"></script>
 {% else %}

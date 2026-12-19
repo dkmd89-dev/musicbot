@@ -1,4 +1,4 @@
-"""API für die Auto-Learn-Verwaltung: Featured Artists und Artist Aliases.
+"""API für die Auto-Learn-Verwaltung: Featured Artists, Artist Aliases und Discogs Artist.
 
 Dünne Orchestrierung über services/auto_learn_admin.py. Learn Genre bleibt
 unter /api/v1/admin/mapping-checks/learn-genre (unverändert). Namen laufen als
@@ -28,6 +28,11 @@ from services.auto_learn_admin import (
     update_artist_alias,
     update_featured_artist,
 )
+from services.discogs_ids_admin import (
+    add_manual_secondary_genres,
+    delete_discogs_artist,
+    get_discogs_artist_ids,
+)
 from services.mapping_backups import default_backup_dir
 
 from ..dependencies import (
@@ -46,6 +51,7 @@ router = APIRouter(
 
 _ETAG = Field(min_length=64, max_length=64)
 _NAME = Query(min_length=1, max_length=200)
+_KEY = Query(min_length=3, max_length=220)
 _ETAG_QUERY = Query(min_length=64, max_length=64)
 
 
@@ -63,6 +69,12 @@ class AliasCreateBody(BaseModel):
     raw: str = Field(min_length=1, max_length=200)
     canonical: str = Field(min_length=1, max_length=200)
     expected_etag: str = _ETAG
+
+
+class DiscogsSecondaryBody(BaseModel):
+    key: str = Field(min_length=3, max_length=220)
+    genres: list[str] = Field(min_length=1, max_length=20)
+    expected_etag: str = Field(min_length=16, max_length=16)
 
 
 class AliasUpdateBody(BaseModel):
@@ -170,4 +182,35 @@ def delete_alias(name: str = _NAME, expected_etag: str = _ETAG_QUERY, user_id: i
         _mapping_dir(), name, expected_etag, backup_dir=_backup_dir(),
     )
     _logger.info("[control_center] Alias gelöscht: alias=%r user_id=%s", name, user_id)
+    return result
+
+
+# ── Discogs Artist (discogs_artist_ids.json) ────────────────────────────────
+
+
+@router.get("/discogs-artists")
+def get_discogs_artists():
+    return get_discogs_artist_ids(_mapping_dir())
+
+
+@router.delete("/discogs-artists", dependencies=[Depends(verify_same_origin)])
+def delete_discogs_artists(key: str = _KEY, expected_etag: str = _ETAG_QUERY, user_id: int = Depends(get_current_user_id)):
+    result = _run(
+        delete_discogs_artist, "AUTO_LEARN_DISCOGS_INVALID",
+        _mapping_dir(), key, expected_etag, backup_dir=_backup_dir(),
+    )
+    _logger.info("[control_center] Discogs-Artist verworfen: key=%r user_id=%s", key, user_id)
+    return result
+
+
+@router.post("/discogs-artists/secondary-genres", dependencies=[Depends(verify_same_origin)])
+def post_discogs_secondary(body: DiscogsSecondaryBody, user_id: int = Depends(get_current_user_id)):
+    result = _run(
+        add_manual_secondary_genres, "AUTO_LEARN_DISCOGS_INVALID",
+        _mapping_dir(), body.key, body.genres, body.expected_etag, backup_dir=_backup_dir(),
+    )
+    _logger.info(
+        "[control_center] Discogs-Genres als Secondary übernommen: key=%r genres=%s user_id=%s",
+        body.key, result.get("added"), user_id,
+    )
     return result
