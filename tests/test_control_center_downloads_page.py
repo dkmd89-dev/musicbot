@@ -129,7 +129,7 @@ global.document = {
 };
 let confirmAnswer = sc.confirm !== undefined ? sc.confirm : true;
 const confirms = [];
-global.window = { confirm: (t) => { confirms.push(t); return confirmAnswer; } };
+global.window = { addEventListener() {}, confirm: (t) => { confirms.push(t); return confirmAnswer; } };
 global.console = { ...console, error: () => {} };
 const intervals = [];
 global.setInterval = (fn, ms) => { intervals.push(ms); return intervals.length; };

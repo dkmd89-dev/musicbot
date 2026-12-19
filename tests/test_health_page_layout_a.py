@@ -152,7 +152,7 @@ global.document = {
   querySelectorAll: () => [],
   addEventListener() {},
 };
-global.window = { alert() {}, confirm: () => true, prompt: () => "" };
+global.window = { addEventListener() {}, alert() {}, confirm: () => true, prompt: () => "" };
 global.__copied = null;
 // Node >= 21 hat ein eigenes (nicht zuweisbares) global.navigator.
 Object.defineProperty(global, "navigator", { configurable: true, value: { clipboard: { writeText: async (t) => {

@@ -92,7 +92,7 @@ global.document = {
 };
 const confirms = []; const prompts = [];
 const confirmAnswers = sc.confirm || []; const promptAnswers = sc.prompt || [];
-global.window = {
+global.window = { addEventListener() {},
   confirm: (t) => { confirms.push(t); return confirmAnswers.length ? confirmAnswers.shift() : true; },
   prompt: (t) => { prompts.push(t); return promptAnswers.length ? promptAnswers.shift() : null; },
 };

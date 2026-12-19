@@ -83,7 +83,7 @@ global.document = {
   querySelectorAll: () => [],
   addEventListener() {},
 };
-global.window = { alert() {}, confirm: () => true, prompt: () => "", location: { pathname: "/library/Bausa" } };
+global.window = { addEventListener() {}, alert() {}, confirm: () => true, prompt: () => "", location: { pathname: "/library/Bausa" } };
 
 const scenario = JSON.parse(process.argv[3]);
 global.fetch = async (url) => {

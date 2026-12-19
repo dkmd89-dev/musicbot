@@ -156,7 +156,7 @@ global.document = {
   activeElement: null,
 };
 const fire = (id, type) => (document.getElementById(id).listeners[type] || []).forEach((f) => f({}));
-global.window = {
+global.window = { addEventListener() {},
   location: { pathname: sc.path || "/library/Bausa" },
   tabler: sc.noTabler ? undefined : { Offcanvas: { getOrCreateInstance: (el) => ({
     show() { log.push("offcanvas:show"); },
@@ -633,7 +633,7 @@ global.document = {
   documentElement: { getAttribute: () => "dark", setAttribute() {} },
   body: { appendChild() {}, contains: () => true, classList: { toggle() {}, remove() {}, contains: () => false } },
 };
-global.window = { location: { pathname: "/library/Bausa" }, tabler: sc.tabler ? { Modal: {} } : undefined,
+global.window = { addEventListener() {}, location: { pathname: "/library/Bausa" }, tabler: sc.tabler ? { Modal: {} } : undefined,
   confirm: (t) => { log.push("window.confirm:" + t); return sc.confirmAnswer; } };
 global.console = { ...console, error() {} };
 const calls = [];

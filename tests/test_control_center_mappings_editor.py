@@ -58,7 +58,7 @@ global.document = {
   body: { appendChild: () => {}, classList: { toggle() {}, remove() {}, contains: () => false } },
 };
 const confirms = [];
-global.window = { confirm: (t) => { confirms.push(t); const c = sc.confirms; return Array.isArray(c) ? (c.length > 1 ? c.shift() : c[0]) : c !== false; } };
+global.window = { addEventListener() {}, confirm: (t) => { confirms.push(t); const c = sc.confirms; return Array.isArray(c) ? (c.length > 1 ? c.shift() : c[0]) : c !== false; } };
 global.console = { ...console, error: () => {} };
 const realSetTimeout = setTimeout;
 global.setTimeout = (fn, ms) => realSetTimeout(fn, 1);
