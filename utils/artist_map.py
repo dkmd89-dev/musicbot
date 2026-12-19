@@ -630,8 +630,14 @@ class ArtistNormalizer(SingletonMixin):
         # ARTISTNORM-001: \b um feat/ft, gleicher Grund wie im Featuring-Pattern
         # in _compile_patterns() oben (verhindert Fehltreffer in Woertern wie
         # "trifft"/"Kraftklub").
+        # Fix 2026-12: `with` war in collab_separators (via _is_collaboration)
+        # aber fehlte im Split-Regex -> Endlosrekursion bei
+        # "KITSCHKRIEG with Nemzzz" (Input == Output, normalize() rief sich
+        # selbst mit demselben String).
+        # \bx\b statt x: verhindert, dass "Alex" zu "Ale" zersägt wird,
+        # wenn ein anderer Separator (z.B. " & ") vorhanden ist.
         unified = re.sub(
-            r"\s*(?:\bfeat\b\.?|\bft\b\.?|x|&|vs\.?|/|;)\s*",
+            r"\s*(?:\bwith\b|\bfeat\b\.?|\bft\b\.?|\bx\b|&|vs\.?|/|;)\s*",
             ",",
             artist_string,
             flags=re.IGNORECASE,
@@ -639,6 +645,14 @@ class ArtistNormalizer(SingletonMixin):
 
         # Splitten und normalisieren
         parts = [p.strip() for p in unified.split(",") if p.strip()]
+
+        # Fix 2026-12: Guard gegen Endlosrekursion. Wenn der Split nichts
+        # reduziert hat (künftiger Separator in collab_separators, der hier
+        # noch nicht abgebildet ist), direkt Standard-Normalisierung statt
+        # normalize() erneut auf denselben String.
+        if len(parts) <= 1:
+            return self._standard_normalization(artist_string)
+
         normalized = []
 
         for part in parts:
