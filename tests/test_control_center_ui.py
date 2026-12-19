@@ -1795,15 +1795,18 @@ async def test_auto_learn_genre_clears_drafts_only_after_successful_load(client)
 
 def _cover_js_block(js: str) -> str:
     start = js.index("// ── Cover-Reparatur (gespeicherter Report")
-    end = js.index("// ── Repair-History / Repair-Statistik / Jobs")
+    end = js.index("// ── Musicbrainz-Reparatur (gespeicherter Report")
     return js[start:end]
 
 
 @pytest.mark.asyncio
-async def test_health_has_cover_tab_between_repair_and_history(client):
+async def test_health_has_cover_tab_between_repair_and_musicbrainz(client):
     html = (await client.get("/health")).text
     tabs = re.findall(r'<a href="#(health-tab-[a-z]+)"[^>]*class="nav-link', html)
-    assert tabs == ["health-tab-findings", "health-tab-repair", "health-tab-cover", "health-tab-history"]
+    assert tabs == [
+        "health-tab-findings", "health-tab-repair", "health-tab-cover",
+        "health-tab-musicbrainz", "health-tab-history",
+    ]
     assert 'id="health-tab-cover"' in html
     assert 'id="cover-reload-btn"' in html and 'id="cover-start-all-btn"' in html
     assert 'id="cover-content"' in html and 'id="cover-job-content"' in html
@@ -1845,7 +1848,7 @@ async def test_cover_tab_start_has_confirm_dialog_with_required_notes(client):
 @pytest.mark.asyncio
 async def test_cover_tab_has_no_cancel_button_or_cancel_call(client):
     html = (await client.get("/health")).text
-    cover_html = html[html.index('id="health-tab-cover"'):html.index('id="health-tab-history"')]
+    cover_html = html[html.index('id="health-tab-cover"'):html.index('id="health-tab-musicbrainz"')]
     assert "Abbrechen" not in cover_html and "cancel" not in cover_html.lower()
     js = _cover_js_block((await client.get("/static/pages/health.js")).text)
     assert "/cancel" not in js and "cancel" not in js.lower()
@@ -1854,7 +1857,7 @@ async def test_cover_tab_has_no_cancel_button_or_cancel_call(client):
 @pytest.mark.asyncio
 async def test_cover_tab_escapes_dynamic_content_and_avoids_inline_code(client):
     html = (await client.get("/health")).text
-    cover_html = html[html.index('id="health-tab-cover"'):html.index('id="health-tab-history"')]
+    cover_html = html[html.index('id="health-tab-cover"'):html.index('id="health-tab-musicbrainz"')]
     assert "style=" not in cover_html and "onclick=" not in cover_html
     js = _cover_js_block((await client.get("/static/pages/health.js")).text)
     for field in ("c.artist", "c.title", "c.path", "c.issue_code", "r.repair_id", "r.error_message", "r.note"):
@@ -1869,3 +1872,133 @@ async def test_cover_tab_shows_placeholder_text_instead_of_dash_for_missing_arti
     js = _cover_js_block((await client.get("/static/pages/health.js")).text)
     assert "nicht im Report" in js
     assert 'c.artist || "–"' not in js and 'c.title || "–"' not in js
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# Health: Musicbrainz-Reiter (gespeicherter Report, kein Health-Scan)
+# ─────────────────────────────────────────────────────────────────────────
+
+_MB_CODES = ("META_MB_RECORDING_MISSING", "META_MB_RELEASE_MISSING", "META_ISRC_MISSING")
+
+
+def _mb_js_block(js: str) -> str:
+    start = js.index("// ── Musicbrainz-Reparatur (gespeicherter Report")
+    end = js.index("// ── Repair-History / Repair-Statistik / Jobs")
+    return js[start:end]
+
+
+def _mb_html_block(html: str) -> str:
+    return html[html.index('id="health-tab-musicbrainz"'):html.index('id="health-tab-history"')]
+
+
+@pytest.mark.asyncio
+async def test_health_has_musicbrainz_tab_on_cover_level(client):
+    html = (await client.get("/health")).text
+    assert 'id="health-tab-musicbrainz-link"' in html
+    assert 'id="health-tab-musicbrainz"' in html
+    assert ">Musicbrainz</a>" in html
+    for element_id in (
+        "musicbrainz-reload-btn", "musicbrainz-start-all-btn",
+        "musicbrainz-content", "musicbrainz-job-content",
+    ):
+        assert f'id="{element_id}"' in html, element_id
+    assert "Alle Metadaten-Probleme reparieren" in html
+
+
+@pytest.mark.asyncio
+async def test_musicbrainz_tab_adds_no_page_or_sidebar_entry(client):
+    html = (await client.get("/health")).text
+    assert 'href="/musicbrainz"' not in html
+    assert (await client.get("/musicbrainz")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_cover_tab_stays_intact_next_to_musicbrainz_tab(client):
+    html = (await client.get("/health")).text
+    for element_id in ("cover-reload-btn", "cover-start-all-btn", "cover-content", "cover-job-content"):
+        assert f'id="{element_id}"' in html, element_id
+    js = (await client.get("/static/pages/health.js")).text
+    cover = _cover_js_block(js)
+    assert '"/api/v1/library/repair-plan/cover"' in cover
+    assert '"/api/v1/jobs/repair-cover"' in cover
+    assert "metadata" not in cover and "musicbrainz" not in cover.lower()
+
+
+@pytest.mark.asyncio
+async def test_musicbrainz_tab_reload_uses_stored_report_endpoint_only(client):
+    js = _mb_js_block((await client.get("/static/pages/health.js")).text)
+    assert '"/api/v1/library/repair-plan/metadata"' in js
+    assert "/api/v1/library/repair-plan\"" not in js
+    assert "by-artist" not in js and "health-scan" not in js
+    assert "startHealthScanJob" not in js and "loadRepairPlan" not in js
+    # Report neu laden = nur Vorschau-Endpunkt, kein Job.
+    assert 'getElementById("musicbrainz-reload-btn").addEventListener("click", loadMbPreview)' in js
+    # Nach dem Lauf nur History/Statistik/Jobs, kein Neu-Scan.
+    assert "loadRepairHistory();" in js and "loadRepairStatistics();" in js and "loadJobs();" in js
+
+
+@pytest.mark.asyncio
+async def test_musicbrainz_tab_has_one_overall_and_three_single_actions(client):
+    js = _mb_js_block((await client.get("/static/pages/health.js")).text)
+    for code in _MB_CODES:
+        assert js.count(f'{code}: "') == 1, code
+    assert "_MB_CODES.map(" in js and 'class="btn btn-sm btn-outline-warning musicbrainz-start-btn"' in js
+    assert "startMbJob(null, _mbPreview.total)" in js
+    assert "startMbJob(btn.dataset.code, btn.dataset.count)" in js
+    assert '"/api/v1/jobs/repair-metadata"' in js
+
+
+@pytest.mark.asyncio
+async def test_musicbrainz_tab_never_offers_track_number_repair(client):
+    html = (await client.get("/health")).text
+    js = _mb_js_block((await client.get("/static/pages/health.js")).text)
+    assert "META_TRACK_NUMBER_MISSING" not in js
+    assert "META_TRACK_NUMBER_MISSING" not in _mb_html_block(html)
+    # Unbekannte Codes werden vor dem Dialog verworfen.
+    assert "!_MB_CODES.includes(code)" in js
+
+
+@pytest.mark.asyncio
+async def test_musicbrainz_tab_start_has_confirm_dialog_with_required_notes(client):
+    js = _mb_js_block((await client.get("/static/pages/health.js")).text)
+    assert "await ccConfirm({" in js
+    assert js.index("await ccConfirm({") < js.index('"/api/v1/jobs/repair-metadata"')
+    for note in (
+        "extern ausgeführt", "nur fehlende IDs", "nicht überschrieben", "nicht eindeutig zuordenbare",
+        "Backup- und Rollback", "Audio-Daten bleiben unverändert", "kein neuer Health-Scan",
+        "späteren manuellen Scan", "veraltet",
+    ):
+        assert note.lower() in js.lower(), note
+    assert "report_scanned_at" in js and "issue_code" in js
+
+
+@pytest.mark.asyncio
+async def test_musicbrainz_tab_has_no_cancel_button_or_cancel_call(client):
+    html = (await client.get("/health")).text
+    mb_html = _mb_html_block(html)
+    assert "Abbrechen" not in mb_html and "cancel" not in mb_html.lower()
+    js = _mb_js_block((await client.get("/static/pages/health.js")).text)
+    assert "/cancel" not in js and "cancel" not in js.lower()
+
+
+@pytest.mark.asyncio
+async def test_musicbrainz_tab_escapes_dynamic_content_and_avoids_inline_code(client):
+    html = (await client.get("/health")).text
+    mb_html = _mb_html_block(html)
+    assert "style=" not in mb_html and "onclick=" not in mb_html
+    js = _mb_js_block((await client.get("/static/pages/health.js")).text)
+    for field in ("c.artist", "c.title", "c.path", "c.issue_code", "r.repair_id", "r.error_message", "r.note", "album"):
+        assert f"_escapeHtml({field}" in js or f"_escapeHtml(String({field}" in js, field
+    for raw in ("${c.artist}", "${c.title}", "${c.path}", "${c.album}", "${album}"):
+        assert raw not in js, raw
+    assert "onclick" not in js and "style=" not in js
+
+
+@pytest.mark.asyncio
+async def test_musicbrainz_tab_shows_placeholder_and_empty_state_hint(client):
+    js = _mb_js_block((await client.get("/static/pages/health.js")).text)
+    assert "nicht im Report" in js
+    assert "Health Scan" in js and "err.status === 404" in js
+    assert "Veraltet" in js and "Letzter Health-Scan" in js
+    for col in ("Artist", "Titel", "Album", "Dateipfad", "Issue-Code", "Severity"):
+        assert f"<th" in js and col in js, col

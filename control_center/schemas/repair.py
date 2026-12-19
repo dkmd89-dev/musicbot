@@ -223,6 +223,12 @@ class CoverRepairPreviewResponse(BaseModel):
     candidates: list[RepairCandidateSchema]
 
 
+class MetadataRepairPreviewResponse(CoverRepairPreviewResponse):
+    """Vorschau der MusicBrainz-Metadaten-Reparatur — gleiches Format wie die
+    Cover-Vorschau (gespeicherter Report, kein Scan); `counts_by_issue_code`
+    enthält die drei MusicBrainz-Codes."""
+
+
 def _fill_display_metadata(
     schema: RepairCandidateSchema,
     metadata: dict[str, tuple[str | None, str | None]] | None,

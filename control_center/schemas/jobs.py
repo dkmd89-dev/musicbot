@@ -76,6 +76,14 @@ class CoverRepairRequest(BaseModel):
     issue_code: Optional[str] = None
 
 
+class MetadataRepairRequest(BaseModel):
+    """Body für POST /repair-metadata: Report-Kennung der geladenen Vorschau
+    (scan.completed_at) und optional genau ein MusicBrainz-Issue-Code."""
+
+    report_scanned_at: str
+    issue_code: Optional[str] = None
+
+
 class ArtistLevelRepairRequest(BaseModel):
     """Body für POST /repair-level3 (und die Genre-Revalidierung) — Artist als Body-
     statt Pfad-Parameter (identisches Muster wie AcceptFindingRequest in

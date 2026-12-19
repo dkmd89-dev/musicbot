@@ -141,10 +141,13 @@ from services.library_repair.repair_service import (
     CoverReportChangedError,
     CoverReportMissingError,
     InvalidCoverIssueCodeError,
+    InvalidMetadataIssueCodeError,
     RepairAlreadyRunningError,
     execute_cover_repair,
     execute_level3_repair,
+    execute_metadata_repair,
     validate_cover_issue_code,
+    validate_metadata_issue_code,
 )
 
 from ..dependencies import get_current_user_id, require_min_access_level, verify_same_origin
@@ -155,6 +158,7 @@ from ..schemas.jobs import (
     DownloadJobRequest,
     JobListResponse,
     JobSchema,
+    MetadataRepairRequest,
     job_to_schema,
     jobs_to_response,
 )
@@ -513,6 +517,97 @@ async def start_cover_repair_job(
     )
     asyncio.create_task(
         _run_cover_repair_job(
+            registry, job.job_id, report_scanned_at=scanned_at,
+            issue_code=issue_code, user_id=str(user_id),
+        )
+    )
+    return job_to_schema(job)
+
+
+async def _run_metadata_repair_job(
+    registry: JobRegistry, job_id: str, *, report_scanned_at: str,
+    issue_code: str | None, user_id: str,
+) -> None:
+    """repair_metadata: MusicBrainz-Metadaten-Reparatur auf dem gespeicherten
+    Report, ohne Health-Scan (execute_metadata_repair()). Atomarer
+    Subprozess-Aufruf — kein Abbruch-Checkpoint, deshalb keine Abbrechen-
+    Schaltfläche in der UI. UNRESOLVED/SKIPPED gelten als abgeschlossen,
+    nur FAILED als fehlgeschlagen."""
+    registry.mark_running(job_id)
+    scope = issue_code or "alle drei MusicBrainz-Typen"
+    registry.update_progress(job_id, 10.0, f"Metadaten-Reparatur läuft ({scope})…")
+    try:
+        result = await execute_metadata_repair(
+            report_scanned_at=report_scanned_at, issue_code=issue_code,
+            triggered_by=f"control_center:{user_id}",
+        )
+    except (RepairAlreadyRunningError, CoverReportMissingError,
+            CoverReportChangedError, InvalidMetadataIssueCodeError) as e:
+        registry.mark_failed(job_id, str(e))
+        return
+    except Exception as e:  # noqa: BLE001
+        _logger.error(f"Metadata-Repair-Job {job_id} fehlgeschlagen: {e!r}")
+        registry.mark_failed(job_id, "Interner Fehler im Repair-Job.")
+        return
+
+    result_dict = {
+        "repair_id": result.repair_id,
+        "status": result.status,
+        "issue_code": result.issue_code,
+        "candidates_total": result.candidates_total,
+        "success": result.success,
+        "failed": result.failed,
+        "skipped": result.skipped,
+        "unresolved": result.unresolved,
+        "affected_files": result.affected_files,
+        "changed_files": result.changed_files,
+        "exit_code": result.exit_code,
+        "error_message": result.error_message,
+        "stdout_tail": result.stdout_tail,
+        "stderr_tail": result.stderr_tail,
+        "note": result.note,
+        "health_scan_triggered": False,
+    }
+    if result.status == "FAILED":
+        registry.mark_failed(
+            job_id, result.error_message or "Reparatur fehlgeschlagen.", result=result_dict,
+        )
+    else:
+        registry.mark_succeeded(job_id, result=result_dict)
+
+
+@router.post(
+    "/repair-metadata",
+    response_model=JobSchema,
+    dependencies=[Depends(verify_same_origin)],
+)
+async def start_metadata_repair_job(
+    payload: MetadataRepairRequest,
+    user_id: int = Depends(get_current_user_id),
+    registry: JobRegistry = Depends(get_job_registry),
+) -> JobSchema:
+    try:
+        issue_code = validate_metadata_issue_code(payload.issue_code)
+    except InvalidMetadataIssueCodeError as e:
+        raise HTTPException(
+            status_code=422,
+            detail=ErrorDetail(code="INVALID_ISSUE_CODE", message=str(e)).model_dump(),
+        ) from e
+    scanned_at = payload.report_scanned_at.strip()
+    if not scanned_at:
+        raise HTTPException(
+            status_code=422,
+            detail=ErrorDetail(
+                code="REPORT_SCANNED_AT_REQUIRED",
+                message="Report-Zeitpunkt der Vorschau fehlt.",
+            ).model_dump(),
+        )
+    job = registry.create(
+        kind="repair_metadata", initiator=str(user_id),
+        context={"issue_code": issue_code, "report_scanned_at": scanned_at},
+    )
+    asyncio.create_task(
+        _run_metadata_repair_job(
             registry, job.job_id, report_scanned_at=scanned_at,
             issue_code=issue_code, user_id=str(user_id),
         )

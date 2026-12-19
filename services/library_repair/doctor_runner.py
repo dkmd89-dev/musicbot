@@ -42,6 +42,11 @@ DEFAULT_TIMEOUT_SECONDS = 900.0
 # deutlich laenger als ein Tag-Fix-Lauf. Nur Sicherheitsnetz gegen Haenger.
 COVER_REPAIR_TIMEOUT_SECONDS = 3600.0
 
+# MusicBrainz-Metadaten-Reparatur: eine Suche pro Datei bei ca. 1 Anfrage/s
+# (Rate-Limit im MusicBrainzClient). Rund 1000 Dateien dauern 15-20 Minuten;
+# der Timeout ist nur das aeusserste Sicherheitsnetz gegen einen Haenger.
+METADATA_REPAIR_TIMEOUT_SECONDS = 10800.0
+
 
 @dataclass
 class DoctorScanResult:
@@ -324,6 +329,57 @@ async def run_cover_repair(
         logger.info("✅ Cover-Repair-Lauf beendet")
     else:
         logger.warning(f"⚠️ Cover-Repair-Lauf beendet mit Exit-Code {returncode}")
+
+    return DoctorRepairResult(
+        exit_code=returncode,
+        stdout_tail=stdout_text[-2000:], stderr_tail=stderr_text[-2000:],
+    )
+
+
+async def run_metadata_repair(
+    report_path,
+    issue_code: Optional[str] = None,
+    timeout: float = METADATA_REPAIR_TIMEOUT_SECONDS,
+) -> DoctorRepairResult:
+    """Startet scripts/library_repair.py als Subprozess fuer die MusicBrainz-
+    Metadaten-Reparatur des Control Centers - IMMER mit `--report
+    <report_path>` (kein Health-Scan):
+
+        ohne issue_code: --level METADATA_REPAIR --metadata-repair-only --apply
+        mit issue_code:  --metadata-repair-only --issue <CODE> --apply
+
+    `--metadata-repair-only` beschraenkt die CLI auf META_MB_RECORDING_MISSING,
+    META_MB_RELEASE_MISSING und META_ISRC_MISSING und schaltet den
+    Verification-Health-Scan ab. Ein ungueltiger issue_code (auch
+    META_TRACK_NUMBER_MISSING) wird abgelehnt, bevor ein Prozess startet."""
+    from services.library_repair.external_metadata import HANDLED_ISSUE_CODES
+
+    if issue_code is not None and issue_code not in HANDLED_ISSUE_CODES:
+        raise ValueError(f"Ungueltiger Metadaten-Issue-Code: {issue_code!r}")
+
+    cmd = [sys.executable, str(REPAIR_SCRIPT), "--report", str(report_path)]
+    if issue_code:
+        cmd += ["--metadata-repair-only", "--issue", issue_code]
+    else:
+        cmd += ["--level", "METADATA_REPAIR", "--metadata-repair-only"]
+    cmd.append("--apply")
+
+    label = issue_code or "alle drei MusicBrainz-Typen"
+    logger.info(f"🔧 Starte Metadaten-Repair ({label}, Report-Snapshot, kein Health-Scan)")
+    returncode, stdout_text, stderr_text, error_message, timed_out = (
+        await _run_subprocess(cmd, timeout)
+    )
+
+    if error_message:
+        logger.error(f"❌ Metadaten-Repair-Subprozess-Fehler: {error_message}")
+        return DoctorRepairResult(
+            exit_code=None, timed_out=timed_out, error_message=error_message,
+        )
+
+    if returncode == 0:
+        logger.info("✅ Metadaten-Repair-Lauf beendet")
+    else:
+        logger.warning(f"⚠️ Metadaten-Repair-Lauf beendet mit Exit-Code {returncode}")
 
     return DoctorRepairResult(
         exit_code=returncode,

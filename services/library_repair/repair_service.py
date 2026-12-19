@@ -77,9 +77,11 @@ from services.library_health.findings import (
 )
 from services.library_health.findings import DEFAULT_FILENAME as FINDINGS_DEFAULT_FILENAME
 from services.library_repair.cover_repairs import HANDLED_ISSUE_CODES as COVER_ARTWORK_CODES
+from services.library_repair.external_metadata import HANDLED_ISSUE_CODES as EXTERNAL_MB_ISSUE_CODES
 from services.library_repair.doctor_runner import (
     run_cover_repair,
     run_health_scan,
+    run_metadata_repair,
     run_level3_repair,
     run_safe_automatic_repair,
 )
@@ -763,6 +765,12 @@ def filter_open_cover_issues(report: dict, issue_code: Optional[str] = None) -> 
     open_issues = [i for i in _open_issues(report) if i.get("issue_code") in wanted]
     if not open_issues:
         return []
+    return _drop_non_open_in_registry(open_issues)
+
+
+def _drop_non_open_in_registry(open_issues: list[dict]) -> list[dict]:
+    """Entfernt Issues, deren Finding in der aktuellen Registry nicht mehr
+    OPEN ist (nur lesen). Unbekannte Findings gelten nach Report-Stand."""
     try:
         registry = FindingsRegistry(_findings_registry_path())
     except Exception as e:  # noqa: BLE001
@@ -928,6 +936,186 @@ async def execute_cover_repair(
         })
 
         return CoverRepairResult(
+            repair_id=repair_id, status=overall_status, started_at=started_at,
+            finished_at=finished_at, issue_code=issue_code,
+            candidates_total=len(candidates),
+            success=status_counts.get(STATUS_SUCCESS, 0),
+            failed=status_counts.get(STATUS_FAILED, 0),
+            skipped=status_counts.get(STATUS_SKIPPED, 0),
+            unresolved=status_counts.get(STATUS_UNRESOLVED, 0),
+            entries=entries, affected_files=affected_files,
+            changed_files=changed_files, exit_code=repair_result.exit_code,
+            error_message=error_message,
+            stdout_tail=repair_result.stdout_tail, stderr_tail=repair_result.stderr_tail,
+        )
+    finally:
+        if snapshot_path is not None:
+            snapshot_path.unlink(missing_ok=True)
+        release_repair_lock()
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# Metadaten-Reparatur (Control Center, Health-Reiter "Musicbrainz")
+#
+# Gleiches Muster wie die Cover-Reparatur: nur der gespeicherte Report, kein
+# Health-Scan vor/nach dem Lauf, Findings-Registry nur gelesen. Ausgefuehrt
+# wird im Subprozess (doctor_runner.run_metadata_repair()) der bestehende
+# Executor apply_external_metadata(); die Gruppierung auf Dateiebene (eine
+# MusicBrainz-Suche pro Datei) bleibt dort erhalten.
+# META_TRACK_NUMBER_MISSING ist bewusst NICHT enthalten.
+# ─────────────────────────────────────────────────────────────────────────
+
+METADATA_ISSUE_CODES = frozenset(EXTERNAL_MB_ISSUE_CODES)
+
+METADATA_REPAIR_NOTE = (
+    "Die Metadaten-Reparatur wurde ausgeführt. Der gespeicherte Health-Report "
+    "und die Findings werden erst beim nächsten manuell gestarteten "
+    "Health-Scan aktualisiert."
+)
+
+
+class InvalidMetadataIssueCodeError(RepairServiceError):
+    """Issue-Code gehört nicht zu den drei unterstützten MusicBrainz-Codes."""
+
+
+def validate_metadata_issue_code(issue_code: Optional[str]) -> Optional[str]:
+    """None = alle drei Codes; sonst muss der Code unterstützt sein
+    (META_TRACK_NUMBER_MISSING wird abgelehnt)."""
+    if issue_code is not None and issue_code not in METADATA_ISSUE_CODES:
+        raise InvalidMetadataIssueCodeError(
+            f"Ungültiger Metadaten-Issue-Code: {issue_code!r}"
+        )
+    return issue_code
+
+
+def filter_open_metadata_issues(report: dict, issue_code: Optional[str] = None) -> list[dict]:
+    """Offene MusicBrainz-Issues des Reports (Report-Status OPEN und, falls
+    bekannt, in der aktuellen Registry noch OPEN). Nur lesen."""
+    validate_metadata_issue_code(issue_code)
+    wanted = {issue_code} if issue_code else set(METADATA_ISSUE_CODES)
+    open_issues = [i for i in _open_issues(report) if i.get("issue_code") in wanted]
+    if not open_issues:
+        return []
+    return _drop_non_open_in_registry(open_issues)
+
+
+def select_metadata_candidates(
+    report: dict, issue_code: Optional[str] = None,
+) -> list[RepairCandidate]:
+    """Plan-Kandidaten der Metadaten-Reparatur (Preview und Ausführung
+    nutzen dieselbe Auswahl)."""
+    cands = _candidates_from_issues(report, filter_open_metadata_issues(report, issue_code))
+    return [c for c in cands if c.issue_code in METADATA_ISSUE_CODES]
+
+
+@dataclass
+class MetadataRepairResult:
+    repair_id: str
+    status: str  # SUCCESS | UNRESOLVED | FAILED | SKIPPED (_overall_status())
+    started_at: str
+    finished_at: str
+    issue_code: Optional[str]
+    candidates_total: int
+    success: int = 0
+    failed: int = 0
+    skipped: int = 0
+    unresolved: int = 0
+    entries: list = field(default_factory=list)
+    affected_files: list = field(default_factory=list)
+    changed_files: list = field(default_factory=list)
+    exit_code: Optional[int] = None
+    error_message: Optional[str] = None
+    stdout_tail: str = ""
+    stderr_tail: str = ""
+    note: str = METADATA_REPAIR_NOTE
+
+
+async def execute_metadata_repair(
+    *, report_scanned_at: str, issue_code: Optional[str] = None,
+    triggered_by: str, timeout: Optional[float] = None,
+) -> MetadataRepairResult:
+    """Führt die MusicBrainz-Metadaten-Reparatur auf dem gespeicherten Report
+    aus (alle drei Typen oder genau `issue_code`). Kein Health-Scan, keine
+    Findings-Statusänderung.
+
+    Ablauf wie execute_cover_repair(): Lock → Report laden → Zeitstempel
+    gegen die Vorschau prüfen → Snapshot (nur die ausgewählten offenen
+    Issues) in temporäre Datei → Subprozess mit --report → Journal-Fenster →
+    Run-Record. Lock und Snapshot werden in jedem Fall freigegeben/entfernt."""
+    validate_metadata_issue_code(issue_code)
+    acquire_repair_lock()
+    snapshot_path: Optional[Path] = None
+    try:
+        started_at = now_iso()
+        repair_id = str(uuid.uuid4())
+
+        report = load_stored_report()
+        if report_scanned_at != stored_report_scanned_at(report):
+            raise CoverReportChangedError(
+                "Der gespeicherte Report hat sich seit der Vorschau geändert. "
+                "Bitte die Vorschau aktualisieren."
+            )
+
+        issues = filter_open_metadata_issues(report, issue_code)
+        candidates = _candidates_from_issues(report, issues)
+        if not candidates:
+            return MetadataRepairResult(
+                repair_id=repair_id, status=STATUS_SKIPPED, started_at=started_at,
+                finished_at=now_iso(), issue_code=issue_code, candidates_total=0,
+                note="Keine offenen Metadaten-Kandidaten im gespeicherten Report.",
+            )
+
+        snapshot = dict(report)
+        snapshot["issues"] = issues
+        fd, tmp_name = tempfile.mkstemp(
+            prefix="metadata_repair_report_", suffix=".json", dir=str(data_dir()),
+        )
+        snapshot_path = Path(tmp_name)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(snapshot, f, ensure_ascii=False)
+
+        pre_finding_ids = {
+            generate_finding_id(_candidate_to_issue_dict(c)) for c in candidates
+        }
+        issue_codes = sorted({c.issue_code for c in candidates})
+
+        jpath = journal_path()
+        offset_before = jpath.stat().st_size if jpath.exists() else 0
+
+        run_kwargs = {} if timeout is None else {"timeout": timeout}
+        repair_result = await run_metadata_repair(snapshot_path, issue_code, **run_kwargs)
+
+        offset_after = jpath.stat().st_size if jpath.exists() else offset_before
+        entries = read_journal_window(offset_before, offset_after)
+        status_counts = dict(Counter(e.get("status") for e in entries))
+        finished_at = now_iso()
+
+        affected_files = sorted({e.get("file") for e in entries if e.get("file")})
+        changed_files = _changed_files(entries)
+        error_message = _process_error_message(repair_result, entries)
+        overall_status = _overall_status(
+            status_counts, exit_code=repair_result.exit_code,
+            timed_out=repair_result.timed_out, error_message=error_message,
+        )
+
+        append_run_record({
+            "repair_id": repair_id,
+            "started_at": started_at,
+            "finished_at": finished_at,
+            "triggered_by": triggered_by,
+            "level": "METADATA",
+            "kind": KIND_REPAIR,
+            "exit_code": repair_result.exit_code,
+            "status": overall_status,
+            "finding_ids": sorted(pre_finding_ids),
+            "resolved_finding_ids": [],
+            "issue_codes": issue_codes,
+            "status_counts": status_counts,
+            "affected_files": affected_files,
+            "changed_files": changed_files,
+        })
+
+        return MetadataRepairResult(
             repair_id=repair_id, status=overall_status, started_at=started_at,
             finished_at=finished_at, issue_code=issue_code,
             candidates_total=len(candidates),

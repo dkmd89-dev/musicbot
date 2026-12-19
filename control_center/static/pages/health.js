@@ -7,7 +7,7 @@
 // uebernommen) plus drei neue Ergaenzungen: Score-History-Anzeige,
 // Health-Scan als Job, Findings-Filter (Severity/Kategorie) und
 // Repair-History/-Statistik. Layout A (Tabs): Kopf mit Score/Kennzahlen/
-// Navidrome-Chip, darunter die Tabler-Tabs Findings | Repair | Cover | Verlauf.
+// Navidrome-Chip, darunter die Tabler-Tabs Findings | Repair | Cover | Musicbrainz | Verlauf.
 // Es wurden nur Render-Funktionen umgestellt, die Job-/Polling-/API-Logik
 // ist unveraendert. Nutzt die gemeinsamen Helfer aus
 // common.js (apiUrl()/_loadInto()/_escapeHtml()/showOnly()/checkAuth()) —
@@ -1148,6 +1148,275 @@ document.getElementById("cover-content").addEventListener("click", (event) => {
 // Der gespeicherte Report wird erst beim ersten Öffnen des Reiters gelesen.
 document.getElementById("health-tab-cover-link").addEventListener("shown.bs.tab", () => {
   if (!_coverLoaded) loadCoverPreview();
+});
+
+// ── Musicbrainz-Reparatur (gespeicherter Report, kein Health-Scan) ───────────
+// Vorschau: GET /api/v1/library/repair-plan/metadata liest nur den persistierten
+// Report. Start: POST /api/v1/jobs/repair-metadata mit der Report-Kennung der
+// geladenen Vorschau. Der Lauf ist ein Subprozess ohne zuverlässigen Abbruch —
+// bewusst kein Abbrechen-Button. Die Tracknummern-Prüfung ist kein Teil dieses Reiters.
+
+const _MB_CODES = ["META_MB_RECORDING_MISSING", "META_MB_RELEASE_MISSING", "META_ISRC_MISSING"];
+const _MB_CODE_LABELS = {
+  META_MB_RECORDING_MISSING: "MusicBrainz Recording-ID fehlt",
+  META_MB_RELEASE_MISSING: "MusicBrainz Release-ID fehlt",
+  META_ISRC_MISSING: "ISRC fehlt",
+};
+const _MB_CANDIDATE_ROWS = 200;
+
+let _mbPreview = null;
+let _mbLoaded = false;
+let _mbBusy = false;
+let _mbJobPollTimer = null;
+let _mbJobId = null;
+
+function _stopMbJobPolling() {
+  if (_mbJobPollTimer) { clearInterval(_mbJobPollTimer); _mbJobPollTimer = null; }
+}
+
+function _mbScanTimeText(iso) {
+  if (!iso) return "unbekannt";
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? String(iso) : d.toLocaleString("de-DE");
+}
+
+// Album-Kontext: Feld aus dem Report, sonst aus dem Pfad (…/Artist/Album/Datei).
+function _mbAlbumContext(c) {
+  if (c.album) return c.album;
+  const parts = String(c.path || "").split("/").filter(Boolean);
+  return parts.length >= 3 ? parts[parts.length - 2] : "";
+}
+
+function _applyMbButtonState() {
+  const p = _mbPreview;
+  const canStart = !!(p && p.report_scanned_at && !_mbBusy);
+  document.getElementById("musicbrainz-start-all-btn").disabled = !(canStart && p.total > 0);
+  document.getElementById("musicbrainz-reload-btn").disabled = _mbBusy;
+  document.querySelectorAll(".musicbrainz-start-btn").forEach((btn) => {
+    const n = (p && p.counts_by_issue_code[btn.dataset.code]) || 0;
+    btn.disabled = !(canStart && n > 0);
+  });
+}
+
+function _mbCandidateRowHtml(c) {
+  const album = _mbAlbumContext(c);
+  const missing = '<span class="text-secondary">nicht im Report</span>';
+  return `<tr>
+    <td>${c.artist ? _escapeHtml(c.artist) : missing}</td>
+    <td>${c.title ? _escapeHtml(c.title) : missing}</td>
+    <td class="d-none d-md-table-cell">${album ? _escapeHtml(album) : '<span class="text-secondary">–</span>'}</td>
+    <td class="d-none d-md-table-cell"><span class="health-path text-secondary small">${_escapeHtml(c.path || "–")}</span></td>
+    <td><span class="small">${_escapeHtml(c.issue_code)}</span></td>
+    <td class="d-none d-md-table-cell">${ccStatusBadge(ccStatusKind(c.severity), c.severity)}</td>
+  </tr>`;
+}
+
+function renderMbPreview(el, p) {
+  _mbPreview = p;
+  const staleHtml = p.stale
+    ? '<div class="alert alert-warning mb-3" role="alert">'
+      + `${ccIcon("alert", "me-1")}Der gespeicherte Report ist veraltet (Stand ${_escapeHtml(_mbScanTimeText(p.report_scanned_at))}). `
+      + "Er wird nicht automatisch erneuert — die Kandidaten können nicht mehr dem aktuellen Stand der Library entsprechen. "
+      + "Ein neuer Health-Scan lässt sich im Seitenkopf manuell starten.</div>"
+    : "";
+  const noStampHtml = !p.report_scanned_at
+    ? '<div class="alert alert-warning mb-3" role="alert">'
+      + `${ccIcon("alert", "me-1")}Der Report enthält keinen Scan-Zeitpunkt. Die Reparatur ist erst nach einem neuen, manuell gestarteten Health-Scan möglich.</div>`
+    : "";
+  const statusBadge = p.stale
+    ? ccStatusBadge("warn", "Veraltet")
+    : ccStatusBadge("ok", "Aktuell");
+
+  const kpis = _MB_CODES.map((code) => {
+    const n = p.counts_by_issue_code[code] || 0;
+    return `<div class="col-12 col-sm-6 col-lg-4">
+      <div class="card card-sm"><div class="card-body">
+        <div class="subheader">${_escapeHtml(_MB_CODE_LABELS[code])}</div>
+        <div class="h2 mb-1">${_escapeHtml(String(n))}</div>
+        <div class="text-secondary small text-truncate mb-2">${_escapeHtml(code)}</div>
+        <button type="button" class="btn btn-sm btn-outline-warning musicbrainz-start-btn" data-code="${_escapeHtml(code)}" data-count="${n}"
+                aria-label="${_escapeHtml(_MB_CODE_LABELS[code])} reparieren" disabled>Reparieren</button>
+      </div></div>
+    </div>`;
+  }).join("");
+
+  let tableHtml;
+  if (!p.candidates.length) {
+    tableHtml = '<div class="empty py-4"><div class="empty-icon">' + ccIcon("check")
+      + '</div><p class="empty-title">Keine offenen Metadaten-Probleme</p>'
+      + '<p class="empty-subtitle text-secondary">Im gespeicherten Report gibt es keine offenen MusicBrainz-/ISRC-Findings.</p></div>';
+  } else {
+    const shown = p.candidates.slice(0, _MB_CANDIDATE_ROWS);
+    const more = p.candidates.length > shown.length
+      ? `<p class="small text-secondary mt-2 mb-0">Zeige ${shown.length} von ${p.candidates.length} Kandidaten — die Reparatur betrifft alle ${p.candidates.length}.</p>`
+      : "";
+    tableHtml = `<div class="table-responsive"><table class="table card-table table-vcenter">
+      <thead><tr><th>Artist</th><th>Titel</th><th class="d-none d-md-table-cell">Album</th><th class="d-none d-md-table-cell">Dateipfad</th><th>Issue-Code</th><th class="d-none d-md-table-cell">Severity</th></tr></thead>
+      <tbody>${shown.map(_mbCandidateRowHtml).join("")}</tbody></table></div>${more}`;
+  }
+
+  el.innerHTML = `${staleHtml}${noStampHtml}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      ${statusBadge}
+      <span class="small">Letzter Health-Scan: ${_escapeHtml(_mbScanTimeText(p.report_scanned_at))}</span>
+      <span class="small text-secondary ms-md-auto">Offene Metadaten-Findings gesamt: <strong>${_escapeHtml(String(p.total))}</strong></span>
+    </div>
+    <div class="row g-2 mb-3">${kpis}</div>
+    ${tableHtml}`;
+  _applyMbButtonState();
+}
+
+async function loadMbPreview() {
+  const el = document.getElementById("musicbrainz-content");
+  ccState.loading(el);
+  _mbPreview = null;
+  _applyMbButtonState();
+  try {
+    const body = await ccApi("GET", "/api/v1/library/repair-plan/metadata");
+    _mbLoaded = true;
+    renderMbPreview(el, body);
+  } catch (err) {
+    if (err.status === 401) return;
+    if (err.status === 403) { ccState.denied(el); return; }
+    if (err.status === 404) {
+      _mbLoaded = true;
+      ccState.empty(el, "Noch kein Health-Report vorhanden",
+        "Starte oben im Seitenkopf manuell einen Health Scan. Der Musicbrainz-Reiter liest anschließend den gespeicherten Report.");
+      return;
+    }
+    ccState.error(el, err.message, loadMbPreview);
+  }
+}
+
+function _mbSelectionLabel(code) {
+  return code ? `${_MB_CODE_LABELS[code] || code} (${code})` : "alle drei Metadaten-Typen";
+}
+
+function _mbConfirmText(code, count) {
+  const p = _mbPreview;
+  const stale = p && p.stale
+    ? ` ACHTUNG: Der Report ist veraltet (Stand ${_mbScanTimeText(p.report_scanned_at)}) und wird nicht erneuert.`
+    : "";
+  return `Betrifft ${count} offene Kandidat(en) aus der geladenen Vorschau: ${_mbSelectionLabel(code)}. `
+    + "Die MusicBrainz-Abfragen werden extern ausgeführt. "
+    + "Es werden nur fehlende IDs bzw. ISRC ergänzt; vorhandene IDs werden nicht überschrieben. "
+    + "Nicht eindeutig zuordenbare Fälle werden übersprungen. "
+    + "Die bestehenden Backup- und Rollback-Sicherungen bleiben aktiv, die Audio-Daten bleiben unverändert. "
+    + "Es wird kein neuer Health-Scan gestartet; die Findings werden erst durch einen späteren manuellen Scan aktualisiert."
+    + stale;
+}
+
+function _mbResultRow(label, valueHtml) {
+  return `<div class="col-6 col-md-3"><div class="subheader">${_escapeHtml(label)}</div><div>${valueHtml}</div></div>`;
+}
+
+function _renderMbJobStatus(job) {
+  const el = document.getElementById("musicbrainz-job-content");
+
+  if (job.status === "PENDING" || job.status === "RUNNING") {
+    _mbBusy = true;
+    _applyMbButtonState();
+    el.innerHTML = _jobRunningHtml(job);
+    return;
+  }
+
+  _stopMbJobPolling();
+  _mbBusy = false;
+  _applyMbButtonState();
+  const r = job.result || {};
+  const tail = r.stderr_tail && !r.stdout_tail ? r.stderr_tail : (r.stdout_tail || "");
+
+  if (job.status === "SUCCEEDED" || job.status === "FAILED") {
+    const kind = job.status === "FAILED" ? "error" : (r.failed ? "warn" : (r.status === "SUCCESS" ? "ok" : "warn"));
+    const num = (v) => _escapeHtml(String(v ?? 0));
+    const changed = (r.changed_files || []).length;
+    const affected = (r.affected_files || []).length;
+    el.innerHTML = _jobResultHtml(kind, job.status === "FAILED" ? "Fehlgeschlagen" : (r.status || "Fertig"),
+        job.status === "FAILED" ? _escapeHtml(job.error || r.error_message || "Unbekannter Fehler") : _escapeHtml(_repairOutcomeText(r)))
+      + `<div class="row g-2 mt-2">
+          ${_mbResultRow("Repair-ID", _escapeHtml(r.repair_id || "–"))}
+          ${_mbResultRow("Typ", _escapeHtml(r.issue_code || "alle drei"))}
+          ${_mbResultRow("Kandidaten", num(r.candidates_total))}
+          ${_mbResultRow("Exit-Code", _escapeHtml(r.exit_code == null ? "–" : String(r.exit_code)))}
+          ${_mbResultRow("Erfolgreich", num(r.success))}
+          ${_mbResultRow("Fehlgeschlagen", num(r.failed))}
+          ${_mbResultRow("Übersprungen", num(r.skipped))}
+          ${_mbResultRow("Zu überprüfen", num(r.unresolved))}
+          ${_mbResultRow("Betroffene Dateien", num(affected))}
+          ${_mbResultRow("Geänderte Dateien", num(changed))}
+        </div>`
+      + (r.error_message && job.status !== "FAILED" ? `<div class="text-danger small mt-2">${_escapeHtml(r.error_message)}</div>` : "")
+      + (r.note ? `<p class="small text-secondary mt-2 mb-0">${_escapeHtml(r.note)}</p>` : "")
+      + _jobTailHtml(tail);
+    if (job.status === "FAILED") {
+      ccToast("error", "Metadaten-Reparatur fehlgeschlagen", job.error || r.error_message || "");
+    } else {
+      ccToast(r.failed ? "error" : "ok", `Metadaten-Reparatur ${_repairOutcomeText(r)}`);
+    }
+    loadRepairHistory();
+    loadRepairStatistics();
+    loadJobs();
+  } else {
+    el.innerHTML = _jobResultHtml("neutral", "Abgebrochen", "");
+  }
+}
+
+async function _pollMbJob(jobId) {
+  try {
+    const res = await fetch(apiUrl(`/api/v1/jobs/${encodeURIComponent(jobId)}`), { credentials: "same-origin" });
+    if (res.status === 401) { showOnly("login-view"); _stopMbJobPolling(); return; }
+    if (!res.ok) return;
+    _renderMbJobStatus(await res.json());
+  } catch (err) {}
+}
+
+async function startMbJob(code, count) {
+  const p = _mbPreview;
+  if (!p || !p.report_scanned_at || _mbBusy) return;
+  if (code && !_MB_CODES.includes(code)) return;
+  const confirmed = await ccConfirm({
+    title: code ? `${_MB_CODE_LABELS[code] || code}: Metadaten-Reparatur starten?` : "Alle Metadaten-Probleme reparieren?",
+    text: _mbConfirmText(code, count),
+    confirmLabel: "Metadaten-Reparatur starten",
+    danger: true,
+  });
+  if (!confirmed) return;
+
+  _mbBusy = true;
+  _applyMbButtonState();
+  document.getElementById("musicbrainz-job-content").innerHTML = _jobRunningHtml({ status: "PENDING", progress: 0, message: "Wird gestartet …" });
+
+  const body = { report_scanned_at: p.report_scanned_at };
+  if (code) body.issue_code = code;
+  let job;
+  try {
+    job = await ccApi("POST", "/api/v1/jobs/repair-metadata", body);
+  } catch (err) {
+    _mbBusy = false;
+    _applyMbButtonState();
+    document.getElementById("musicbrainz-job-content").innerHTML = "";
+    if (err.status === 401) return;
+    ccToast("error", "Metadaten-Reparatur nicht gestartet", err.message);
+    return;
+  }
+  _mbJobId = job.job_id;
+  _renderMbJobStatus(job);
+  _stopMbJobPolling();
+  _mbJobPollTimer = setInterval(() => _pollMbJob(_mbJobId), 1000);
+}
+
+document.getElementById("musicbrainz-reload-btn").addEventListener("click", loadMbPreview);
+document.getElementById("musicbrainz-start-all-btn").addEventListener("click", () => {
+  if (_mbPreview) startMbJob(null, _mbPreview.total);
+});
+document.getElementById("musicbrainz-content").addEventListener("click", (event) => {
+  const btn = event.target.closest(".musicbrainz-start-btn");
+  if (!btn || btn.disabled) return;
+  startMbJob(btn.dataset.code, btn.dataset.count);
+});
+// Der gespeicherte Report wird erst beim ersten Öffnen des Reiters gelesen.
+document.getElementById("health-tab-musicbrainz-link").addEventListener("shown.bs.tab", () => {
+  if (!_mbLoaded) loadMbPreview();
 });
 
 // ── Repair-History / Repair-Statistik / Jobs ─────────────────────────────

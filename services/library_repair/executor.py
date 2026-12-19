@@ -2477,10 +2477,14 @@ def apply_external_metadata(
     *,
     dry_run: bool = True,
     backup_dir: Optional[Path] = None,
+    only_codes: Optional[frozenset] = None,
 ) -> list[ExecOutcome]:
     """Fehlende MusicBrainz Recording-/Artist-/Release-/Release-Group-IDs und
     ISRC nachtragen. `mb_lookup(artist, title) -> dict` (leer = kein
-    eindeutiger Match). Ergaenzt NUR fehlende Felder, ueberschreibt nie."""
+    eindeutiger Match). Ergaenzt NUR fehlende Felder, ueberschreibt nie.
+
+    `only_codes` (None = alle drei Codes, bisheriges Verhalten): verarbeitet
+    nur Kandidaten dieser Issue-Codes und schreibt nur deren ID-Felder."""
     from services.library_health.tag_reader import read_tags
 
     library_root = Path(library_root)
@@ -2493,6 +2497,8 @@ def apply_external_metadata(
     by_path: dict[str, RepairCandidate] = {}
     for c in candidates:
         if c.issue_code in EXTERNAL_MB_CODES and c.path:
+            if only_codes is not None and c.issue_code not in only_codes:
+                continue
             by_path.setdefault(c.path, c)
 
     for rel, c in sorted(by_path.items()):
@@ -2547,7 +2553,9 @@ def apply_external_metadata(
             "release_group_id": tags.mb_release_group_id,
             "isrc": tags.isrc,
         }
-        writes = external_metadata.plan_id_writes(current, mb, file_title=tags.title)
+        writes = external_metadata.plan_id_writes(
+            current, mb, file_title=tags.title, only_codes=only_codes,
+        )
         if not writes:
             oc.reason = "kein eindeutiger MusicBrainz-Match / keine neuen IDs"
             outcomes.append(oc)
