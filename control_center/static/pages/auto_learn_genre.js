@@ -148,7 +148,9 @@
           }).join("")}</ol>`
         : '<span class="text-secondary small">Keine Detailhistorie gespeichert</span>';
 
-      const isObserved = String(item.confidence || "").toUpperCase() === "OBSERVED";
+      const confidence = String(item.confidence || "").toUpperCase();
+      const isObserved = confidence === "OBSERVED";
+      const isTransferEligible = confidence === "OBSERVED" || confidence === "LEARNED";
       const statusBadge = isObserved
         ? `<span class="badge bg-yellow-lt">${ccIcon("eye", "icon-xs me-1")}OBSERVED</span>`
         : `<span class="badge bg-teal-lt">${ccIcon("check", "icon-xs me-1")}LEARNED</span>`;
@@ -198,6 +200,12 @@
               data-learn-artist="${esc(item.artist)}"
               ${state.actionBusy === `${item.artist}:promote` ? "disabled" : ""}>
               ${ccIcon("check", "icon-sm me-1")}OBSERVED → LEARNED
+            </button>` : ""}
+            ${isTransferEligible ? `<button type="button" class="btn btn-outline-primary btn-sm"
+              data-learn-action="transfer"
+              data-learn-artist="${esc(item.artist)}"
+              ${state.actionBusy === `${item.artist}:transfer` ? "disabled" : ""}>
+              ${ccIcon("arrow-right", "icon-sm me-1")}In Artist-Genres übernehmen
             </button>` : ""}
           </div>
         </td>
@@ -464,6 +472,94 @@
     }
   }
 
+  async function handleLearnTransfer(artist) {
+    const item = state.data?.results?.find((entry) => entry.artist === artist);
+    if (!item) return;
+
+    const confidence = String(item.confidence || "").toUpperCase();
+    if (confidence !== "OBSERVED" && confidence !== "LEARNED") {
+      ccToast(
+        "warning",
+        "Übernahme nicht möglich",
+        "Nur OBSERVED- und LEARNED-Einträge dürfen übernommen werden."
+      );
+      return;
+    }
+
+    if (isLearnDraftDirty(item)) {
+      ccToast(
+        "warning",
+        "Ungespeicherte Änderungen",
+        "Bitte speichere zuerst deine Genre-Änderungen."
+      );
+      return;
+    }
+
+    const etag = state.data?.etag;
+    if (!etag) {
+      ccToast(
+        "error",
+        "Übernahme nicht möglich",
+        "Der ETag fehlt. Bitte Learn Genre neu laden."
+      );
+      return;
+    }
+
+    const accepted = await ccConfirm({
+      title: "In Artist-Genres übernehmen?",
+      text: `${artist} wird mit Primary und Secondary neu in artist_genre.yaml angelegt. Bestehende Artist-Einträge werden nicht verändert. Learn Genre und die Beobachtungshistorie bleiben erhalten.`,
+      confirmLabel: "In Artist-Genres übernehmen",
+      danger: false,
+    });
+
+    if (!accepted) return;
+
+    state.actionBusy = `${artist}:transfer`;
+    render();
+
+    try {
+      const result = await ccApi(
+        "POST",
+        `/api/v1/admin/mapping-checks/learn-genre/${encodeURIComponent(artist)}/transfer`,
+        { expected_etag: etag }
+      );
+
+      ccToast(
+        "ok",
+        "Artist übernommen",
+        result?.message || `${artist} wurde in Artist-Genres übernommen.`
+      );
+      state.actionBusy = null;
+      await loadActive();
+    } catch (err) {
+      state.actionBusy = null;
+
+      const code = err.data?.detail?.code;
+      if (err.status === 409 && code === "ARTIST_ALREADY_EXISTS") {
+        ccToast(
+          "warning",
+          "Artist bereits vorhanden",
+          learnErrorMessage(err)
+        );
+        render();
+        return;
+      }
+
+      if (err.status === 409) {
+        ccToast(
+          "warning",
+          "Änderungskonflikt",
+          "Learn Genre wurde zwischenzeitlich geändert. Die aktuellen Daten werden neu geladen."
+        );
+        await loadActive();
+        return;
+      }
+
+      ccToast("error", "Übernahme fehlgeschlagen", learnErrorMessage(err));
+      render();
+    }
+  }
+
   function onClick(event) {
     const learnButton = event.target.closest("[data-learn-action]");
     if (!learnButton) return;
@@ -478,6 +574,10 @@
     }
     if (action === "promote") {
       handleLearnPromote(artist);
+      return;
+    }
+    if (action === "transfer") {
+      handleLearnTransfer(artist);
     }
   }
 

@@ -23,10 +23,12 @@ from services.mapping_check_actions import (
     remove_confirmation,
 )
 from services.learn_genre_actions import (
+    ArtistAlreadyExistsError,
     LearnGenreActionError,
     LearnGenreConflictError,
     get_learn_genre_etag,
     promote_observed_to_learned,
+    transfer_learn_genre_to_artist_mapping,
     update_learned_genres,
 )
 
@@ -164,6 +166,56 @@ def put_learn_genre(
 
     _logger.info(
         "[control_center] Learn-Genre geändert: artist=%r user_id=%s",
+        artist,
+        user_id,
+    )
+    return result
+
+
+@router.post(
+    "/learn-genre/{artist}/transfer",
+    dependencies=[Depends(verify_same_origin)],
+)
+def post_transfer_learn_genre(
+    artist: str,
+    body: LearnGenrePromoteBody,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Übernimmt einen OBSERVED-/LEARNED-Artist create-only ins Mapping."""
+    try:
+        result = transfer_learn_genre_to_artist_mapping(
+            _mapping_dir(),
+            artist,
+            body.expected_etag,
+        )
+    except ArtistAlreadyExistsError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "ARTIST_ALREADY_EXISTS",
+                "message": str(exc),
+            },
+        ) from exc
+    except LearnGenreConflictError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "LEARN_GENRE_CONFLICT",
+                "message": str(exc),
+            },
+        ) from exc
+    except LearnGenreActionError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "LEARN_GENRE_TRANSFER_INVALID",
+                "message": str(exc),
+            },
+        ) from exc
+
+    _logger.info(
+        "[control_center] Learn-Genre übernommen: "
+        "artist=%r user_id=%s",
         artist,
         user_id,
     )

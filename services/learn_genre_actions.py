@@ -378,3 +378,144 @@ def promote_observed_to_learned(
             "backup": backup_name,
             "etag": get_learn_genre_etag(mapping_dir),
         }
+
+
+
+class ArtistAlreadyExistsError(LearnGenreActionError):
+    """Der Artist existiert bereits in artist_genre.yaml."""
+
+
+def transfer_learn_genre_to_artist_mapping(
+    mapping_dir: Path,
+    artist: object,
+    expected_etag: object,
+) -> dict[str, Any]:
+    """Übernimmt OBSERVED/LEARNED nach artist_genre.yaml.
+
+    Create-only: Bestehende Artists werden niemals geändert.
+    auto_learned_genre.json wird ausschließlich gelesen.
+
+    Lock-Reihenfolge:
+      1. Learn-Genre-Prozesslock und Dateilock
+      2. Artist-Mapping-Prozesslock und Dateilock
+
+    Andere bestehende Writer sperren jeweils nur eine der beiden Dateien.
+    """
+    import yaml
+
+    from services.library_repair import genre as genre_domain
+
+    artist_name = genre_domain._validate_artist_name(artist)
+    mapping_dir = Path(mapping_dir)
+
+    source_path = mapping_dir / "auto_learned_genre.json"
+    target_path = mapping_dir / "artist_genre.yaml"
+
+    with _LOCK, cross_process_lock(source_path):
+        _, _, artist_map = _prepare_write(mapping_dir, expected_etag)
+
+        source_key = _find_artist_key(artist_map, artist_name)
+        source_entry = _require_editable(artist_map[source_key])
+
+        confidence = str(
+            source_entry.get("confidence", "")
+        ).upper()
+
+        primary, secondary = _validate_genres(
+            source_entry.get("primary"),
+            source_entry.get("secondary", []),
+        )
+
+        # Check und Write des Ziel-Mappings bleiben unter demselben Lock.
+        with (
+            genre_domain._MAPPING_WRITE_LOCK,
+            cross_process_lock(target_path),
+        ):
+            if not target_path.is_file():
+                raise LearnGenreActionError(
+                    "artist_genre.yaml wurde nicht gefunden."
+                )
+
+            try:
+                document = yaml.safe_load(
+                    target_path.read_text(encoding="utf-8")
+                )
+            except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+                raise LearnGenreActionError(
+                    f"artist_genre.yaml ist nicht lesbar: {exc}"
+                ) from exc
+
+            if not isinstance(document, dict):
+                raise LearnGenreActionError(
+                    "artist_genre.yaml besitzt keine gültige YAML-Struktur."
+                )
+
+            target_map = document.get("ARTIST_GENRE_MAP")
+            if not isinstance(target_map, dict):
+                raise LearnGenreActionError(
+                    "ARTIST_GENRE_MAP fehlt oder ist kein YAML-Objekt."
+                )
+
+            # Case-insensitiver Check direkt vor dem Schreiben.
+            existing_key = genre_domain._find_mapping_key(
+                target_map, artist_name
+            )
+            if existing_key is not None:
+                raise ArtistAlreadyExistsError(
+                    f"{artist_name} existiert bereits als "
+                    f"{existing_key!r} in artist_genre.yaml."
+                )
+
+            target_key = artist_name.lower()
+            if target_key in target_map:
+                # Zusätzliche Absicherung gegen ungewöhnliche Mapping-Keys.
+                raise ArtistAlreadyExistsError(
+                    f"{artist_name} existiert bereits in artist_genre.yaml."
+                )
+
+            new_entry = {
+                "primary": primary,
+                "secondary": secondary,
+                "description": (
+                    f"Übernommen aus Learn Genre ({confidence})"
+                ),
+            }
+
+            # Backup muss erfolgreich sein, bevor die Zieldatei geschrieben wird.
+            try:
+                genre_domain.snapshot_mapping_file(
+                    mapping_dir / "backups",
+                    "artist-genre",
+                    target_path,
+                )
+            except OSError as exc:
+                raise LearnGenreActionError(
+                    f"Backup vor der Übernahme fehlgeschlagen: {exc}"
+                ) from exc
+
+            target_map[target_key] = new_entry
+            document["ARTIST_GENRE_MAP"] = target_map
+
+            try:
+                genre_domain.atomic_write_text(
+                    target_path,
+                    yaml.safe_dump(
+                        document,
+                        allow_unicode=True,
+                        sort_keys=False,
+                    ),
+                )
+            except OSError as exc:
+                raise LearnGenreActionError(
+                    f"artist_genre.yaml konnte nicht sicher gespeichert "
+                    f"werden: {exc}"
+                ) from exc
+
+    return {
+        "changed": True,
+        "artist": target_key,
+        "primary": primary,
+        "secondary": secondary,
+        "confidence": confidence,
+        "message": f"{artist_name} wurde in Artist-Genres übernommen.",
+    }
