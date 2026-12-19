@@ -74,6 +74,11 @@ def _make_m4a(path, seconds=2, **tags):
 
         a = MP4(path)
         for k, v in tags.items():
+            if k == "track_number":
+                # Singles ohne Tracknummer erzeugen seit dem Single-Backfill ein
+                # zusaetzliches sicheres Finding; diese Tests pruefen Genre/Jahr.
+                a["trkn"] = [(v, 0)]
+                continue
             a[{"artist": "©ART", "title": "©nam", "album": "©alb",
                "genre": "©gen", "year": "©day",
                "album_artist": "aART"}[k]] = [v]
@@ -102,6 +107,7 @@ class TestFullRepairLifecycle:
         _make_m4a(
             target_file, artist="Test Artist", title="Song", album="Song",
             genre="Pop / Rock", year="2024", album_artist="Test Artist",
+            track_number=1,
         )
         registry_path = tmp_path / "findings.json"
 
@@ -238,7 +244,7 @@ class TestFullRepairLifecycle:
         target = library_root / "Artist" / "Singles" / "Song.m4a"
         # genre-delimiter (AUTO) + kein Jahr (MANUAL_REVIEW) auf DERSELBEN Datei
         _make_m4a(target, artist="Artist", title="Song", album="Song",
-                  genre="Pop / Rock", album_artist="Artist")
+                  genre="Pop / Rock", album_artist="Artist", track_number=1)
         registry_path = tmp_path / "findings.json"
 
         report = run_scan(library_root, genre_mapping_dir=None)

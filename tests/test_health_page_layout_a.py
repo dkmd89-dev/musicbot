@@ -69,11 +69,14 @@ async def test_health_page_keeps_dom_id(client, dom_id):
 
 
 @pytest.mark.asyncio
-async def test_health_page_has_four_tabler_tabs_with_panes(client):
+async def test_health_page_has_six_tabler_tabs_with_panes(client):
     html = (await client.get("/health")).text
     assert 'class="nav nav-tabs card-header-tabs"' in html
-    assert html.count('data-bs-toggle="tab"') == 4
-    for pane in ("health-tab-findings", "health-tab-repair", "health-tab-cover", "health-tab-history"):
+    assert html.count('data-bs-toggle="tab"') == 6
+    for pane in (
+        "health-tab-findings", "health-tab-repair", "health-tab-cover",
+        "health-tab-musicbrainz", "health-tab-album", "health-tab-history",
+    ):
         assert f'href="#{pane}"' in html
         assert f'id="{pane}"' in html
     # Findings ist der Standard-Tab (Deep-Link /health#findings-content).

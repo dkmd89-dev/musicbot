@@ -2455,6 +2455,187 @@ def _write_freeform_atoms(src: Path, atoms: dict[str, list[str]]) -> Path:
     return tmp
 
 
+RELEASE_ID_CODES = frozenset({"ALBUM_RELEASE_ID_INCONSISTENT"})
+_RELEASE_ATOM = external_metadata.ATOM["release_id"]
+
+
+def _norm_release_id(value) -> str:
+    return str(value).strip().lower() if value else ""
+
+
+def _tag_fingerprint(path: Path, skip: str) -> dict[str, str]:
+    """Hash je MP4-Atom ausser `skip` — belegt, dass ein Schreibvorgang nur
+    das gewuenschte Feld geaendert hat."""
+    from mutagen.mp4 import MP4
+
+    tags = MP4(path).tags or {}
+    return {
+        k: hashlib.sha256(repr(list(v)).encode("utf-8", "replace")).hexdigest()
+        for k, v in tags.items()
+        if k != skip
+    }
+
+
+def _do_release_id_write(path, rel, value, backup_dir, oc, journal) -> None:
+    """Schreibt genau das Release-ID-Atom: Backup ausserhalb der Library,
+    temp-Sibling, Verifikation (Atom, alle anderen Atome unveraendert,
+    Audio-Essenz identisch), atomarer replace, Rollback bei Fehler."""
+    from mutagen.mp4 import MP4
+
+    sha_before = _sha256(path)
+    audio_before = _audio_essence_md5(path)
+    others_before = _tag_fingerprint(path, _RELEASE_ATOM)
+    backup = Path(backup_dir) / f"{rel}.{int(time.time() * 1000)}.bak"
+    tmp = None
+    try:
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, backup)
+        tmp = _write_freeform_atoms(path, {_RELEASE_ATOM: [value]})
+        got = [
+            x.decode("utf-8", "replace") if isinstance(x, bytes) else str(x)
+            for x in (MP4(tmp).tags or {}).get(_RELEASE_ATOM, [])
+        ]
+        if got != [value]:
+            raise RuntimeError(f"Verifikation Release-ID: {got} != {[value]}")
+        if _tag_fingerprint(tmp, _RELEASE_ATOM) != others_before:
+            raise RuntimeError("Andere Metadatenfelder haetten sich veraendert")
+        at = _audio_essence_md5(tmp)
+        if at != audio_before or at.startswith("ERROR"):
+            raise RuntimeError(f"Audio-Essenz veraendert ({audio_before} -> {at})")
+        tmp.replace(path)
+        tmp = None
+        oc.status = "SUCCESS"
+        oc.backup_path = str(backup)
+    except Exception as e:  # noqa: BLE001
+        oc.status, oc.reason = "FAILED", repr(e)
+        try:
+            if backup.exists():
+                backup.replace(path)
+        except OSError:
+            pass
+        if tmp is not None:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+        try:
+            backup.unlink(missing_ok=True)
+        except OSError:
+            pass
+    je = _je_named(rel, oc, False)
+    je.sha256_before, je.sha256_after = sha_before, _sha256(path)
+    je.audio_sha256_before = audio_before
+    je.audio_sha256_after = (
+        _audio_essence_md5(path) if oc.status == "SUCCESS" else audio_before
+    )
+    je.backup_path = oc.backup_path
+    journal.record(je)
+
+
+def apply_release_id_unify(
+    candidates: list[RepairCandidate],
+    library_root: Path,
+    journal: RepairJournal,
+    release_id: str,
+    expected_ids: dict,
+    *,
+    dry_run: bool = True,
+    backup_dir: Optional[Path] = None,
+) -> list[ExecOutcome]:
+    """ALBUM_RELEASE_ID_INCONSISTENT: alle Tracks EINES Albums bekommen die
+    vom Benutzer gewaehlte, bereits im Album vorhandene MusicBrainz Release-ID.
+
+    Es gibt keine automatische Auswahl: `release_id` muss zu den im Album
+    gefundenen IDs gehoeren (`expected_ids`: relativer Pfad -> ID laut
+    Vorschau/Report), sonst wird nichts geschrieben. Pro Track gilt
+    Compare-and-Swap: nur wenn die aktuelle ID noch dem Stand der Vorschau
+    entspricht, wird geschrieben (Datei zwischenzeitlich geaendert -> FAILED).
+    Es wird ausschliesslich das Release-ID-Atom geschrieben."""
+    from services.library_health.tag_reader import read_tags
+
+    library_root = Path(library_root)
+    if backup_dir is None:
+        backup_dir = library_root.parent / ".library_repair_backups"
+    backup_dir = Path(backup_dir)
+    outcomes: list[ExecOutcome] = []
+    target = _norm_release_id(release_id)
+
+    for c in sorted(
+        (c for c in candidates if c.issue_code in RELEASE_ID_CODES),
+        key=lambda c: (c.artist or "", c.album or ""),
+    ):
+        rels = sorted(set(c.related_files or []))
+        album_oc = ExecOutcome(
+            file=f"{c.artist}/{c.album}", issue_code=c.issue_code,
+            action="RELEASE_ID_UNIFY", status="FAILED",
+            artist=c.artist, album=c.album,
+        )
+        known = {
+            _norm_release_id(expected_ids.get(r)): str(expected_ids[r]).strip()
+            for r in rels
+            if _norm_release_id(expected_ids.get(r))
+        }
+        if len(rels) < 2:
+            album_oc.status, album_oc.reason = "SKIPPED", "weniger als zwei Tracks"
+        elif not external_metadata._MBID_RE.match(release_id or ""):
+            album_oc.reason = "Release-ID ist keine gueltige MusicBrainz-ID"
+        elif target not in known:
+            album_oc.reason = "Release-ID gehoert nicht zu den im Album gefundenen IDs"
+        else:
+            album_oc = None
+        if album_oc is not None:
+            outcomes.append(album_oc)
+            journal.record(_je(c, album_oc, dry_run))
+            continue
+
+        value = known[target]
+        for rel in rels:
+            path = library_root / rel
+            oc = ExecOutcome(
+                file=rel, issue_code=c.issue_code, action="RELEASE_ID_UNIFY",
+                status="SKIPPED", artist=c.artist, album=c.album,
+            )
+            reason = safety_check(path, library_root)
+            if reason:
+                oc.reason = f"Safety: {reason}"
+                outcomes.append(oc)
+                journal.record(_je_named(rel, oc, dry_run))
+                continue
+            try:
+                tags = read_tags(path)
+            except Exception as e:  # noqa: BLE001
+                oc.status, oc.reason = "FAILED", f"Tag-Lesen: {e!r}"
+                outcomes.append(oc)
+                journal.record(_je_named(rel, oc, dry_run))
+                continue
+            live = _norm_release_id(tags.mb_release_id)
+            if rel not in expected_ids or live != _norm_release_id(expected_ids[rel]):
+                oc.status = "FAILED"
+                oc.reason = (
+                    "Datei seit der Vorschau veraendert "
+                    f"(Release-ID jetzt {tags.mb_release_id!r})"
+                )
+                outcomes.append(oc)
+                journal.record(_je_named(rel, oc, dry_run))
+                continue
+            oc.before = {"mb_release_id": tags.mb_release_id}
+            if live == target:
+                oc.reason = "hat bereits die gewaehlte Release-ID"
+                outcomes.append(oc)
+                journal.record(_je_named(rel, oc, dry_run))
+                continue
+            oc.after = {"mb_release_id": value}
+            if dry_run:
+                oc.status = "DRY_RUN"
+                outcomes.append(oc)
+                journal.record(_je_named(rel, oc, dry_run))
+                continue
+            _do_release_id_write(path, rel, value, backup_dir, oc, journal)
+            outcomes.append(oc)
+
+    return outcomes
+
+
 def _delete_atoms(src: Path, atom_names) -> Path:
     """Entfernt die genannten MP4-Atome auf einer temp-Sibling-Kopie."""
     from mutagen.mp4 import MP4

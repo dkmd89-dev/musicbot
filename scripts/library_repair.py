@@ -27,6 +27,14 @@ nichts und ruft keinen externen Dienst. Der Health-Scan selbst
                           KEIN Verification-Health-Scan danach (Control-
                           Center-Cover-Reiter, docs/LIBRARY_REPAIR.md §5a).
                           Optional mit --issue ARTWORK_* fuer genau einen Typ.
+    --album-consistency-only --issue ALBUM_COVER_INCONSISTENT
+                          NUR apply_album_cover_unify() fuer EIN Album des
+                          (Snapshot-)Reports, kein Verification-Scan
+                          (Control-Center-Reiter „Album-Konsistenz“).
+    --album-consistency-only --issue ALBUM_RELEASE_ID_INCONSISTENT --release-id <MBID>
+                          NUR apply_release_id_unify() fuer EIN Album: alle
+                          Tracks bekommen die gewaehlte, bereits im Album
+                          vorhandene Release-ID. Kein Verification-Scan.
     --level EXTERNAL_METADATA   zusaetzlich L3 MusicBrainz-IDs (extern)
     --level LOUDNESS      zusaetzlich Loudness-Executor — schreibt einen
                           verlustfreien replaygain_track_gain-Tag (Ziel -16
@@ -334,6 +342,17 @@ def _run_maintenance_action(args) -> int:
     return 1 if any(o.status == "FAILED" for o in outcomes) else 0
 
 
+def _release_expected_ids(report: dict, candidates) -> dict:
+    """Release-ID je Track laut (Snapshot-)Report — Referenzstand der Vorschau
+    fuer die Compare-and-Swap-Pruefung des Executors."""
+    wanted = {r for c in candidates for r in (c.related_files or [])}
+    return {
+        f["relative_path"]: f.get("mb_release_id")
+        for f in report.get("files") or []
+        if f.get("relative_path") in wanted
+    }
+
+
 def _load_or_scan_report(args, config, logger) -> dict:
     if args.report:
         path = Path(args.report)
@@ -430,6 +449,24 @@ def main(argv=None) -> int:
         "einen davon, dann werden auch nur dessen ID-Felder geschrieben). "
         "Erfordert --report und --apply (bzw. --dry-run); optional "
         "--level METADATA_REPAIR. Kein Verification-Health-Scan.",
+    )
+    parser.add_argument(
+        "--album-consistency-only",
+        dest="album_consistency_only",
+        action="store_true",
+        help="Control-Center-Modus fuer den Reiter Album-Konsistenz: "
+        "verarbeitet ausschliesslich --issue ALBUM_COVER_INCONSISTENT "
+        "(apply_album_cover_unify) oder ALBUM_RELEASE_ID_INCONSISTENT "
+        "(mit --release-id). Erfordert --report, --issue und --apply "
+        "(bzw. --dry-run). Kein Verification-Health-Scan.",
+    )
+    parser.add_argument(
+        "--release-id",
+        dest="release_id",
+        default=None,
+        help="Nur mit --album-consistency-only --issue "
+        "ALBUM_RELEASE_ID_INCONSISTENT: die kanonische, bereits im Album "
+        "vorhandene MusicBrainz Release-ID.",
     )
     parser.add_argument(
         "--apply",
@@ -543,6 +580,30 @@ def main(argv=None) -> int:
         if args.issue_code and args.issue_code not in _MB:
             parser.error(f"--metadata-repair-only erlaubt nur --issue aus {sorted(_MB)}.")
 
+    if args.album_consistency_only or args.release_id:
+        from services.library_repair.executor import ALBUM_COVER_CODES, RELEASE_ID_CODES
+
+        allowed = sorted(ALBUM_COVER_CODES | RELEASE_ID_CODES)
+        if not args.album_consistency_only:
+            parser.error("--release-id ist nur zusammen mit --album-consistency-only gueltig.")
+        if args.cover_artwork_only or args.metadata_repair_only or args.level:
+            parser.error("--album-consistency-only erlaubt kein --level, --cover-artwork-only oder --metadata-repair-only.")
+        if not args.report:
+            parser.error("--album-consistency-only erfordert --report <snapshot> (kein eigener Scan).")
+        if not (args.apply or args.dry_run):
+            parser.error("--album-consistency-only erfordert --apply (oder --dry-run).")
+        if args.issue_code not in allowed:
+            parser.error(f"--album-consistency-only erfordert --issue aus {allowed}.")
+        if args.issue_code in RELEASE_ID_CODES:
+            from services.library_repair.external_metadata import _MBID_RE
+
+            if not args.release_id:
+                parser.error("ALBUM_RELEASE_ID_INCONSISTENT erfordert --release-id.")
+            if not _MBID_RE.match(args.release_id):
+                parser.error("--release-id ist keine gueltige MusicBrainz-ID.")
+        elif args.release_id:
+            parser.error("--release-id ist nur bei ALBUM_RELEASE_ID_INCONSISTENT gueltig.")
+
     if args.maintenance_action:
         return _run_maintenance_action(args)
 
@@ -578,6 +639,10 @@ def main(argv=None) -> int:
 
         plan.candidates = [c for c in plan.candidates if c.issue_code in HANDLED_ISSUE_CODES]
 
+    if args.album_consistency_only:
+        # Hartes Limit: nur der eine gewaehlte Album-Code, nie ARTWORK_*.
+        plan.candidates = [c for c in plan.candidates if c.issue_code == args.issue_code]
+
     print(render_plan_text(plan))
     _print_candidates(plan)
 
@@ -601,6 +666,7 @@ def main(argv=None) -> int:
         L1_OPT_IN_TAG_CODES,
         L1_TAG_CODES,
         LOUDNESS_ISSUE_CODES,
+        RELEASE_ID_CODES,
         # Lyrics werden ueber den separaten, verlustfreien Genius-Executor
         # verarbeitet; bestehende Tags ausser ©lyr bleiben unberuehrt.
         apply_album_cover_unify,
@@ -608,6 +674,7 @@ def main(argv=None) -> int:
         apply_external_metadata,
         apply_level1,
         apply_level1_rename,
+        apply_release_id_unify,
         apply_replaygain,
     )
     from services.library_repair.lyrics_repairs import (
@@ -648,6 +715,14 @@ def main(argv=None) -> int:
         if album_cover_requested
         else []
     )
+    # Release-ID-Vereinheitlichung: NUR im Album-Konsistenz-Modus (Planner-
+    # Einstufung MANUAL_REVIEW bleibt; die Ausfuehrung ist durch die bewusste
+    # Auswahl im Control Center autorisiert).
+    release_cands = (
+        [c for c in plan.candidates if c.issue_code in RELEASE_ID_CODES]
+        if args.album_consistency_only
+        else []
+    )
     # L3 MusicBrainz-IDs: extern/rate-limited -> nur auf ausdrueckliche Anforderung
     mb_requested = (
         _lvl == "EXTERNAL_METADATA"
@@ -680,6 +755,7 @@ def main(argv=None) -> int:
         or l1_rename
         or cover_cands
         or album_cover_cands
+        or release_cands
         or mb_cands
         or loudness_cands
         or lyrics_cands
@@ -691,7 +767,8 @@ def main(argv=None) -> int:
     print(
         f"\n{'=' * 70}\nREPAIR {mode} — {len(l1_tags)} Tag-Fixes + "
         f"{len(l1_rename)} Renames + {len(cover_cands)} Cover + "
-        f"{len(album_cover_cands)} Album-Cover + {len(mb_cands)} MB-IDs + "
+        f"{len(album_cover_cands)} Album-Cover + {len(release_cands)} Release-ID-Alben + "
+        f"{len(mb_cands)} MB-IDs + "
         f"{len(loudness_cands)} Loudness + {len(lyrics_cands)} Lyrics\n"
         f"{'=' * 70}"
     )
@@ -733,6 +810,16 @@ def main(argv=None) -> int:
             album_cover_cands,
             library_root,
             journal,
+            dry_run=execute_dry,
+            backup_dir=backup_dir,
+        )
+    if release_cands:
+        outcomes += apply_release_id_unify(
+            release_cands,
+            library_root,
+            journal,
+            args.release_id,
+            _release_expected_ids(report, release_cands),
             dry_run=execute_dry,
             backup_dir=backup_dir,
         )
@@ -798,6 +885,13 @@ def main(argv=None) -> int:
     wrote_to_disk = tally.get("SUCCESS", 0) + tally.get("UNRESOLVED", 0)
     if wrote_to_disk > 0 and not args.no_navidrome_scan:
         _trigger_navidrome_scan(logger)
+
+    if args.album_consistency_only:
+        print(
+            "\nℹ️  --album-consistency-only: kein Verification-Health-Scan "
+            "(Findings werden erst beim naechsten manuellen Scan aktualisiert)."
+        )
+        return 0
 
     if args.metadata_repair_only:
         print(

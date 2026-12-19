@@ -183,7 +183,7 @@ Health-Issue-Code genau ein Mapping hat und kein Mapping veraltet ist.
 | `LYRICS_MISSING` / `_EMPTY` / `_INVALID` | **`LYRICS`** *(requires_external=True, requires_approval=True, is_destructive=False; vorher NOT_REPAIRABLE)* | Genius-Suche via `GeniusClient` (Fallback-Kette inkl. `LyricsCache`), `©lyr`-Tag nur bei better-Match setzen — siehe §6e |
 | `META_MB_*_MISSING` / `META_ISRC_MISSING` | EXTERNAL_METADATA | MusicBrainz-Match (nur bei Eindeutigkeit) |
 | `META_YEAR_MISSING` | MANUAL_REVIEW | keine Jahr-Fetch-Implementierung vorhanden (Production-Audit 2026-09-08: vorher fälschlich `EXTERNAL_METADATA` ohne Executor) |
-| `ALBUM_RELEASE_ID_INCONSISTENT` | MANUAL_REVIEW | mehrere Release-IDs im Album — welche kanonisch ist, manuell entscheiden (würde bestehende Werte überschreiben müssen statt nur fehlende zu ergänzen; Production-Audit 2026-09-08: vorher fälschlich `EXTERNAL_METADATA` ohne Executor) |
+| `ALBUM_RELEASE_ID_INCONSISTENT` | MANUAL_REVIEW | mehrere Release-IDs im Album — welche kanonisch ist, manuell entscheiden (würde bestehende Werte überschreiben müssen statt nur fehlende zu ergänzen; Production-Audit 2026-09-08: vorher fälschlich `EXTERNAL_METADATA` ohne Executor); Planner-Einstufung unverändert — ausführbar nur benutzergeführt im Control-Center-Reiter „Album-Konsistenz“ (`--album-consistency-only`) |
 | `ARTWORK_MISSING` / `_INVALID` / `_LOW_RESOLUTION` / `_NON_SQUARE` / `ALBUM_COVER_INCONSISTENT` | COVER | `CoverProcessor` — nur ersetzen bei eindeutig besserem Cover |
 | `LOUDNESS_OFF_TARGET` | LOUDNESS | `replaygain_track_gain`-/`_peak`-Tag schreiben (Ziel −16 LUFS, **Audio byte-identisch**), Backup + Rollback |
 | `LOUDNESS_TAG_MISSING` | NOT_REPAIRABLE | Legacy-ReplayGain-Tag; aktuelle Pipeline schreibt ihn bewusst nicht |
@@ -385,6 +385,93 @@ der Navidrome-Scan (§8).
   Dateien pro Minute.
 - Die CLI auf dem vollen Report (ohne Snapshot des Control Centers) nimmt auch
   akzeptierte Findings mit; der Control-Center-Pfad nur offene.
+
+### Album-Konsistenz: `--album-consistency-only` (Control-Center-Reiter „Album-Konsistenz“)
+
+Der Reiter bearbeitet **ausschließlich** zwei Album-Findings, jeweils für ein
+einzelnes, vom Benutzer gewähltes und bestätigtes Album:
+
+| Finding | Zuständig | Executor |
+|---|---|---|
+| `ALBUM_COVER_INCONSISTENT` | Bereich „Album-Cover vereinheitlichen“ | `apply_album_cover_unify()` (unverändert, kein zweiter Cover-Writer) |
+| `ALBUM_RELEASE_ID_INCONSISTENT` | Bereich „MusicBrainz Release-ID vereinheitlichen“ | `apply_release_id_unify()` (neu) |
+
+**Abgrenzung:** Der Reiter „Cover“ bleibt unverändert zuständig für
+`ARTWORK_MISSING`, `ARTWORK_INVALID`, `ARTWORK_LOW_RESOLUTION` und
+`ARTWORK_NON_SQUARE`. Der Album-Reiter löst nie eine `ARTWORK_*`-Reparatur,
+einen anderen Cover-Modus oder eine Metadaten-Reparatur aus.
+
+**CLI** (immer mit `--report <Snapshot>` und `--apply`/`--dry-run`, `--issue`
+Pflicht, kein `--level`, kein `--cover-artwork-only`/`--metadata-repair-only`):
+
+| Variante | Aufruf |
+|---|---|
+| Cover | `--report <snapshot> --album-consistency-only --issue ALBUM_COVER_INCONSISTENT --apply` |
+| Release-ID | `--report <snapshot> --album-consistency-only --issue ALBUM_RELEASE_ID_INCONSISTENT --release-id <MBID> --apply` |
+
+Die CLI beschränkt den Plan hart auf den gewählten Code und beendet sich ohne
+Verification-Scan (Exit 0). `ALBUM_RELEASE_ID_INCONSISTENT` bleibt im Planner
+`MANUAL_REVIEW`; ohne `--album-consistency-only` führt die CLI es nie aus. Die
+Ausführung ist allein durch die bewusste Auswahl und Bestätigung im Control
+Center autorisiert.
+
+**Ablauf Cover-Vereinheitlichung:** Vorschau (`GET
+/api/v1/library/repair-plan/album-cover`) zeigt Artist, Album, Tracks, erkannte
+Abmessungen, das Zielcover (größtes quadratisches, dekodierbares Cover im Album;
+nie herunterskaliert) und je Track „wird angepasst / Zielcover / unverändert“.
+Dafür werden die Cover-Maße der Album-Tracks nur gelesen (kein Scan). Start:
+`POST /api/v1/jobs/repair-album-cover` mit `{report_scanned_at, album_id,
+target_sha256, confirmed}`.
+
+**Benutzergeführte Auswahl der Release-ID:** Vorschau (`GET
+/api/v1/library/repair-plan/album-release-id`) zeigt je Album die aktuelle
+Release-ID jedes Tracks, die Gruppierung nach ID mit Anzahl und Tracks ohne ID.
+Es gibt keine Vorauswahl und keine Mehrheitsentscheidung; die UI bietet nur
+IDs an, die bei Tracks dieses Albums gefunden wurden (keine freie Eingabe,
+keine MusicBrainz-Abfrage). Start: `POST
+/api/v1/jobs/repair-album-release-id` mit `{report_scanned_at, album_id,
+release_id, confirmed}`. Alle Tracks des Albums — auch Tracks ohne ID —
+erhalten die gewählte ID; andere Alben und andere Felder bleiben unberührt.
+
+**Sicherheitsmechanismen (alle serverseitig):** ADMIN und Same-Origin;
+`confirmed` muss `true` sein (sonst 422, kein Job); `album_id` (Finding-ID)
+muss zu einem offenen Finding des richtigen Codes im gespeicherten Report
+gehören (Report-Status und aktuelle Findings-Registry); `report_scanned_at`
+muss zur Vorschau passen; die Release-ID muss das MusicBrainz-ID-Format haben
+und bei einem Track dieses Albums im Report stehen (Executor und CLI prüfen
+nochmals); die live gelesenen Release-IDs müssen dem Report entsprechen bzw.
+das Zielcover muss dem SHA der Vorschau entsprechen (sonst „Vorschau
+aktualisieren“); im Executor gilt zusätzlich Compare-and-Swap pro Track.
+Gemeinsamer Repair-Lock, Snapshot nur mit dem gewählten Album, Subprozess
+(`doctor_runner.run_album_consistency_repair()`, Timeout 30 min), Run-Record
+mit Level `ALBUM_CONSISTENCY`. Das Job-Ergebnis enthält Status, Fehler und
+before/after pro Track.
+
+**Backup und Rollback (Release-ID):** Backup der Originaldatei außerhalb der
+Library, Schreiben nur des Atoms `MusicBrainz Release Id` auf eine temp-Kopie,
+Verifikation (Atom, Hash aller übrigen Atome, Audio-Essenz-MD5 identisch),
+atomarer `replace`, bei jedem Fehler Rollback aus dem Backup; Journal mit
+SHA-256 vor/nach. Das Cover nutzt die bestehenden Mechanismen von
+`apply_album_cover_unify()` (Cover-SHA + Audio-Essenz, Rollback).
+
+**Health-Report und Scan:** Der Reiter liest nur den gespeicherten Report
+(`load_cached_report()`), lädt erst beim ersten Öffnen und startet nie einen
+Health-Scan (weder beim Öffnen, Auswählen, Starten noch nach dem Lauf). Ein
+veralteter Report wird gekennzeichnet, aber nicht erneuert; fehlt er, zeigt der
+Reiter einen Hinweis auf den manuellen Health-Scan. Findings werden nicht als
+behoben markiert; das passiert erst durch einen späteren manuellen Scan. Nach
+echten Änderungen läuft weiterhin der Navidrome-Scan (§8). Kein
+Abbrechen-Button (atomarer Subprozess).
+
+**Einschränkungen:**
+- Die Release-Group-ID wird nicht angepasst; nach der Vereinheitlichung können
+  Release-ID und Release-Group-ID nicht zusammenpassen.
+- Pro Lauf genau ein Album; bei mehreren Alben wird jedes einzeln gewählt und
+  bestätigt.
+- Die Cover-Vorschau liest Dateien (nur lesend); das Zielcover wird erst im
+  Executor endgültig festgelegt und bei Abweichung zur Vorschau abgelehnt.
+- Compilations werden vom Scanner bei `ALBUM_RELEASE_ID_INCONSISTENT` nicht
+  gemeldet und erscheinen deshalb nicht im Reiter.
 
 **Produktionsläufe (2026-09-04):**
 - `--issue ARTWORK_MISSING`: 5/5 `SKIPPED` — `CoverProcessor` fand kein Cover

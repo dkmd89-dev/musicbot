@@ -268,3 +268,18 @@ def test_health_js_musicbrainz_block_uses_api_helpers_not_absolute_urls():
     assert "apiUrl(`/api/v1/jobs/${encodeURIComponent(jobId)}`)" in block
     assert re.search(r"fetch\(\s*[\"'`]/", block) is None
     assert re.search(r"location\.(href|assign)", block) is None
+
+
+@pytest.mark.asyncio
+async def test_prefixed_health_page_contains_album_consistency_tab(client):
+    html = (await client.get("/health", headers=PREFIX_HEADER)).text
+    assert 'id="health-tab-album"' in html and 'id="health-tab-album-link"' in html
+    assert f'src="{PREFIX}/static/pages/health_album.js"' in html
+
+
+def test_health_album_js_uses_api_helpers_not_absolute_urls():
+    js = (HEALTH_JS.parent / "health_album.js").read_text(encoding="utf-8")
+    assert 'ccApi("GET", path)' in js and 'ccApi("POST", path, body)' in js
+    assert "apiUrl(`/api/v1/jobs/${encodeURIComponent(jobId)}`)" in js
+    assert re.search(r"fetch\(\s*[\"'`]/", js) is None
+    assert re.search(r"location\.(href|assign)", js) is None
