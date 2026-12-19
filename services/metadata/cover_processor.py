@@ -1015,35 +1015,59 @@ class CoverProcessor:
         cache_key = f"apple_{hashlib.md5(f'{artist}|{title}'.encode()).hexdigest()}"
         cached = self._cache_get(cache_key)
         if cached:
-            return self._validate_and_score("apple_music", cached)
+            cand = self._validate_and_score("apple_music", cached)
+            if cand and cand.is_square:
+                return cand
+            self.logger.debug("🖼️ [APPLE] Cache-Treffer nicht quadratisch - neu suchen")
         try:
-            resp = self._get(
-                _APPLE_SEARCH,
-                params={"term": f"{artist} {title}", "media": "music", "limit": 1},
-            )
-            if not resp or resp.status_code != 200:
-                self.logger.debug(
-                    f"🖼️ [APPLE] Keine Ergebnisse, HTTP {resp.status_code if resp else 'None'}"
+            # Fix 2026-12:
+            #  a) limit=1 lieferte haeufig einen Video-Treffer (16:9), der in
+            #     decide_cover_action als "nicht quadratisch" abgelehnt wurde,
+            #     obwohl der echte Music-Treffer auf Platz 2 stand.
+            #  b) Default-country=US liefert fuer DE-Rap oft 0; DE zuerst.
+            #  c) Video-Treffer (artwork-URL enthaelt "Video") ueberspringen.
+            #  d) limit=5 statt 1 - mehrere Treffer durchsuchen.
+            results = []
+            for country in ("DE", "US"):
+                resp = self._get(
+                    _APPLE_SEARCH,
+                    params={
+                        "term": f"{artist} {title}",
+                        "media": "music",
+                        "limit": 5,
+                        "country": country,
+                    },
                 )
-                return None
-            results = resp.json().get("results", [])
+                if resp and resp.status_code == 200:
+                    results = resp.json().get("results", [])
+                    if results:
+                        break
             if not results:
                 self.logger.debug("🖼️ [APPLE] Keine Ergebnisse in JSON")
                 return None
-            artwork_url = results[0].get("artworkUrl100", "")
-            if not artwork_url:
-                self.logger.debug("🖼️ [APPLE] Keine artworkUrl100")
-                return None
-            for resolution in _APPLE_RESOLUTIONS:
-                test_url = artwork_url.replace("100x100bb", resolution)
-                img_data = self._fetch_raw(test_url)
-                if img_data and len(img_data) > _MIN_IMAGE_BYTES:
+            for result in results:
+                artwork_url = result.get("artworkUrl100", "")
+                if not artwork_url:
+                    continue
+                if "Video" in artwork_url:
                     self.logger.debug(
-                        f"🖼️ [APPLE] Erfolg: Auflösung {resolution}, {len(img_data)} bytes"
+                        f"🖼️ [APPLE] Video-Treffer uebersprungen: "
+                        f"{result.get('artistName')} - {result.get('trackName')}"
                     )
-                    self._cache_set(cache_key, img_data)
-                    return self._validate_and_score("apple_music", img_data)
-            self.logger.debug("🖼️ [APPLE] Keine ausreichend große Auflösung gefunden")
+                    continue
+                for resolution in _APPLE_RESOLUTIONS:
+                    test_url = artwork_url.replace("100x100bb", resolution)
+                    img_data = self._fetch_raw(test_url)
+                    if img_data and len(img_data) > _MIN_IMAGE_BYTES:
+                        cand = self._validate_and_score("apple_music", img_data)
+                        if cand and cand.is_square:
+                            self.logger.debug(
+                                f"🖼️ [APPLE] Erfolg: {resolution}, "
+                                f"{len(img_data)} bytes, {cand.width}x{cand.height}"
+                            )
+                            self._cache_set(cache_key, img_data)
+                            return cand
+            self.logger.debug("🖼️ [APPLE] Keine passende quadratische Auflösung")
         except Exception as e:
             self.logger.debug(f"🖼️ [APPLE] Exception: {e}")
         return None
@@ -1055,31 +1079,42 @@ class CoverProcessor:
         if cached:
             return self._validate_and_score("deezer", cached)
         try:
-            resp = self._get(
-                _DEEZER_SEARCH,
-                params={"q": f'artist:"{artist}" track:"{title}"', "limit": 1},
-            )
-            if not resp or resp.status_code != 200:
-                self.logger.debug(
-                    f"🖼️ [DEEZER] Keine Ergebnisse, HTTP {resp.status_code if resp else 'None'}"
-                )
-                return None
-            items = resp.json().get("data", [])
-            if not items:
-                self.logger.debug("🖼️ [DEEZER] Keine Daten")
-                return None
-            album = items[0].get("album", {})
-            cover_url = (
-                album.get("cover_xl") or album.get("cover_big") or album.get("cover")
-            )
-            if not cover_url:
-                self.logger.debug("🖼️ [DEEZER] Keine Cover-URL")
-                return None
-            img_data = self._fetch_raw(cover_url)
-            if img_data:
-                self.logger.debug(f"🖼️ [DEEZER] Erfolg: {len(img_data)} bytes")
-                self._cache_set(cache_key, img_data)
-                return self._validate_and_score("deezer", img_data)
+            # Fix 2026-12: Die fruehere Advanced-Syntax artist:"X" track:"Y"
+            # liefert bei vielen Deutschrap-Singles 0 Treffer (verifiziert an
+            # "makko GX1000": advanced=0, simple=1 mit 1000x1000-Cover).
+            # Erst advanced, dann simple als Fallback. limit=3 pro Query, damit
+            # ein Treffer ohne Cover nicht die ganze Quelle wertlos macht.
+            for q in (f'artist:"{artist}" track:"{title}"', f"{artist} {title}"):
+                resp = self._get(_DEEZER_SEARCH, params={"q": q, "limit": 3})
+                if not resp or resp.status_code != 200:
+                    self.logger.debug(
+                        f"🖼️ [DEEZER] Query fehlgeschlagen q={q!r} "
+                        f"HTTP {resp.status_code if resp else 'None'}"
+                    )
+                    continue
+                items = resp.json().get("data", [])
+                if not items:
+                    self.logger.debug(f"🖼️ [DEEZER] Keine Daten q={q!r}")
+                    continue
+                for item in items:
+                    album = item.get("album", {})
+                    cover_url = (
+                        album.get("cover_xl")
+                        or album.get("cover_big")
+                        or album.get("cover")
+                    )
+                    if not cover_url:
+                        continue
+                    img_data = self._fetch_raw(cover_url)
+                    if img_data and len(img_data) > _MIN_IMAGE_BYTES:
+                        cand = self._validate_and_score("deezer", img_data)
+                        if cand:
+                            self.logger.debug(
+                                f"🖼️ [DEEZER] Erfolg: {len(img_data)} bytes "
+                                f"q={q!r} {cand.width}x{cand.height}"
+                            )
+                            self._cache_set(cache_key, img_data)
+                            return cand
         except Exception as e:
             self.logger.debug(f"🖼️ [DEEZER] Exception: {e}")
         return None
