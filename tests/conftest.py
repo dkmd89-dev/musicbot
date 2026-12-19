@@ -122,6 +122,64 @@ def mapping_dir_copy(tmp_path):
     return dest
 
 
+def _seed_yaml_mapping(mapping_dir, filename, root_key, update):
+    """Ergaenzt `root_key` in einer YAML-Datei der tmp-Mapping-Kopie.
+
+    Nur fuer die Kopie aus `mapping_dir_copy` gedacht - die echten, vom
+    Nutzer kuratierten Dateien werden nie angefasst.
+    """
+    import yaml
+
+    path = mapping_dir / filename
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    update(data.setdefault(root_key, {}) or {}, data, root_key)
+    path.write_text(
+        yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def mapping_dir_with_podcasts(mapping_dir_copy):
+    """`mapping_dir_copy` mit festen Podcast-Kanaelen in special_channel.yaml.
+
+    Die Tests pruefen die Sonderkanal-LOGIK (Router, Auto-Learn-Gate) und
+    brauchen dafuer bekannte Podcast-Namen. Die kuratierte Live-Liste darf
+    sich aendern (Stand 2026-12-19 ist sie leer), ohne dass diese Tests
+    kippen.
+    """
+
+    def update(section, data, root_key):
+        section = dict(section)
+        podcasts = list(section.get("Podcast") or [])
+        for name in ("Gemischtes Hack", "Mordlust"):
+            if name not in podcasts:
+                podcasts.append(name)
+        section["Podcast"] = podcasts
+        data[root_key] = section
+
+    _seed_yaml_mapping(mapping_dir_copy, "special_channel.yaml", "SPECIAL_CHANNELS", update)
+    return mapping_dir_copy
+
+
+@pytest.fixture
+def mapping_dir_with_channel_genres(mapping_dir_copy):
+    """`mapping_dir_copy` mit festen channel_genre-Eintraegen (Fuzzy-Tests)."""
+    seeded = {
+        "kontor.tv": "Electronic",
+        "vibe music": "Electronic",
+        "trap nation": "Hip Hop",
+    }
+
+    def update(section, data, root_key):
+        section = dict(section)
+        for key, primary in seeded.items():
+            section[key] = {"primary": primary, "secondary": [], "description": "Test-Seed"}
+        data[root_key] = section
+
+    _seed_yaml_mapping(mapping_dir_copy, "channel_genre.yaml", "CHANNEL_GENRE_MAP", update)
+    return mapping_dir_copy
+
+
 @pytest.fixture
 def sample_track_metadata():
     """Minimaler track_metadata-Dict, wie er aus dem YouTube-Download kommt."""

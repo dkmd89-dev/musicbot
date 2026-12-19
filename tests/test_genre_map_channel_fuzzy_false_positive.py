@@ -27,8 +27,11 @@ from utils.genre_map import GenreMapper
 
 
 @pytest.fixture
-def genre_mapper(config):
-    return GenreMapper(str(config.GENRE_MAPPING_DIR))
+def genre_mapper(mapping_dir_with_channel_genres):
+    # tmp-Kopie der echten Mapping-Dateien, ergaenzt um die Channel-Keys, gegen
+    # die die Fuzzy-Logik hier geprueft wird (kontor.tv, vibe music, trap
+    # nation). Die kuratierte Live-channel_genre.yaml darf sich aendern.
+    return GenreMapper(str(mapping_dir_with_channel_genres))
 
 
 class TestChannelFuzzyFalsePositives:

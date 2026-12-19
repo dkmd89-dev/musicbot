@@ -53,8 +53,8 @@ class FakeExternalClient:
 
 
 @pytest.fixture
-def gate_config(tmp_path, mapping_dir_copy):
-    return GateTestConfig(tmp_path, mapping_dir_copy)
+def gate_config(tmp_path, mapping_dir_with_podcasts):
+    return GateTestConfig(tmp_path, mapping_dir_with_podcasts)
 
 
 @pytest.fixture
