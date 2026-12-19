@@ -56,7 +56,8 @@ async def _page_with_scripts(client, path: str) -> str:
     den Text aller von ihr eingebundenen Seiten-Skripte - also denselben
     Inhalt, den diese Tests vorher im Inline-<script> geprüft haben."""
     html = (await client.get(path)).text
-    scripts = re.findall(r'<script src="(/static/pages/[^"]+\.js)"></script>', html)
+    # Cache-Busting-Query (?v=2) erlaubt - die Datei wird ohne Query geladen.
+    scripts = re.findall(r'<script src="(/static/pages/[^"?]+\.js)(?:\?[^"]*)?"></script>', html)
     assert scripts, f"{path}: kein Seiten-Skript eingebunden"
     return html + "".join(["\n" + (await client.get(src)).text for src in scripts])
 
@@ -385,7 +386,8 @@ async def test_downloads_js_cancel_button_only_for_active_states(client):
 async def test_library_page_has_metadata_browser_panel(client):
     html = (await client.get("/library")).text
 
-    assert "Library-Metadata" in html
+    # Library L2: das Werkzeug heisst "Library-Metadaten-Scan" (einklappbar)
+    assert "Library-Metadaten-Scan" in html
     assert 'id="metadata-tracks-btn"' in html
     assert 'id="metadata-artists-btn"' in html
     assert 'id="metadata-albums-btn"' in html
@@ -417,10 +419,12 @@ async def test_library_page_has_mapping_summary_wiring(client):
 async def test_library_page_has_no_repeated_rescan_pagination(client):
     """Bewusste Entscheidung: keine Weiter/Zurück-Buttons, da jede
     Anfrage einen vollen Library-Scan ausloest - stattdessen
-    Trunkierungshinweis wie beim Accepted-Findings-Panel."""
+    Trunkierungshinweis wie beim Accepted-Findings-Panel (Text seit L2:
+    "Zeige N von M - weitere nicht geladen")."""
     html = await _page_with_scripts(client, "/library")
 
-    assert "kein Auto-Rendern großer Listen" in html
+    assert "weitere nicht geladen" in html
+    assert "Weiter &raquo;" not in html and "Zurück</button>" not in html
 
 
 @pytest.mark.asyncio
@@ -469,12 +473,12 @@ async def test_library_page_keeps_legacy_metadata_browser_unchanged(client):
     Sektion bleibt vollstaendig erreichbar, unveraendert."""
     html = await _page_with_scripts(client, "/library")
 
-    assert "Library-Metadata" in html
+    assert "Library-Metadaten-Scan" in html
     assert 'id="metadata-tracks-btn"' in html
     assert 'id="metadata-artists-btn"' in html
     assert 'id="metadata-albums-btn"' in html
     assert 'id="metadata-mapping-btn"' in html
-    assert "kein Auto-Rendern großer Listen" in html
+    assert "weitere nicht geladen" in html
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -1419,18 +1423,16 @@ async def test_admin_page_has_cross_user_statistics_wiring(client):
 #
 @pytest.mark.asyncio
 async def test_library_page_has_maintenance_quick_access_tile(client):
-    """CC-LIB-FINAL Library-Home (Nutzer-Freigabe): die vierte KPI-Kachel
-    zeigt nicht mehr die Health-Zahl (die steht bereits prominent in der
-    Library-Health-Karte darunter, samt Trend/Sparkline) - stattdessen ein
-    Schnellzugriff-Link auf die Library-Wartung-Sektion (natives Anchor-
-    Link-Verhalten auf <details id="library-metadata-details">, kein JS)."""
+    """Der Schnellzugriff auf die Library-Werkzeuge ist seit Library L2 der
+    Header-Button "Werkzeuge" (natives Anchor-Link-Verhalten auf
+    <details id="library-metadata-details">, kein JS). Die vierte KPI-Kachel
+    zeigt dafuer die Health-Zahl samt Trend."""
     html = (await client.get("/library")).text
 
-    assert 'id="library-kpi-health"' not in html
-    assert 'href="#library-metadata-details"' in html
-    # CC-UI Library L2 (bewusst angepasst): Sprite-Icon statt Emoji.
-    tile = html[html.index('href="#library-metadata-details"'):][:600]
-    assert '<use href="#i-tool"/>' in tile and ">Wartung<" in tile
+    assert 'id="library-kpi-health"' in html and 'id="library-kpi-health-trend"' in html
+    assert 'href="#library-metadata-details"' in html and 'id="library-metadata-details"' in html
+    button = html[html.index('href="#library-metadata-details"'):][:300]
+    assert '<use href="#i-tool"/>' in button and "Werkzeuge" in button
 
 
 # @pytest.mark.asyncio
@@ -1445,19 +1447,18 @@ async def test_library_page_has_maintenance_quick_access_tile(client):
 #
 #
 @pytest.mark.asyncio
-async def test_library_page_attention_uses_severity_data(client):
-    """CC-AC-8 Schritt 3 / CC-LIB-FINAL: Attention liest issues_by_severity
-    (autoritative Quelle) + rankt die Top-Issues ueber die gemeinsame
-    Severity-Klassifikation (verifiziert gegen services/library_health/
-    issues.py, siehe common.js::_ISSUE_ERROR_CODES/_ISSUE_WARNING_CODES -
-    seit CC-LIB-FINAL zentral dort statt einer library.html-lokalen Kopie)."""
+async def test_library_page_attention_replaced_by_filter_chips(client):
+    """Library L2: die Attention-Karte und der Health-Snapshot sind entfallen;
+    offene Themen erscheinen als Filter-Chips mit Anzahl. Die gemeinsame
+    Severity-Klassifikation bleibt zentral in common.js bestehen."""
     html = await _page_with_scripts(client, "/library")
     common_js = (await client.get("/static/common.js")).text
 
-    assert "_renderLibraryAttention" in html
-    assert "_renderLibraryHealthSnapshot" in html
-    assert "issues_by_severity" in html
-    assert "_issueSeverityTier" in html
+    assert "_renderLibraryAttention" not in html
+    assert "_renderLibraryHealthSnapshot" not in html
+    assert "_renderArtistFilterChips" in html
+    assert 'id="artist-filter-chips"' in html
+    assert "_issueSeverityTier" in common_js
     assert "_ISSUE_WARNING_CODES" in common_js
     assert "_ISSUE_ERROR_CODES" in common_js
 
@@ -1721,7 +1722,8 @@ async def test_auto_learn_genre_renders_observed_and_learned_as_editable(client)
     assert 'data-learn-action="remove-genre"' in js
     assert 'data-learn-action="save"' in js
 
-    assert 'const isObserved = String(item.confidence || "").toUpperCase() === "OBSERVED";' in js
+    assert 'const confidence = String(item.confidence || "").toUpperCase();' in js
+    assert 'const isObserved = confidence === "OBSERVED";' in js
     assert 'bg-yellow-lt' in js and 'OBSERVED</span>' in js
     assert 'bg-teal-lt' in js and 'LEARNED</span>' in js
 
