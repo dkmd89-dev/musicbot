@@ -67,10 +67,14 @@ class ArtistProcessor:
 
         def _clean_and_normalize(
             artist_str: str,
+            preserve_records: bool = False,
         ) -> Tuple[Optional[str], str, List[str]]:
             if not artist_str:
                 return None, "none", []
-            cleaned = self.clean_artist_before_normalization(artist_str)
+            cleaned = self.clean_artist_before_normalization(
+                artist_str,
+                preserve_records=preserve_records,
+            )
             if not cleaned or len(cleaned) < 2:
                 return None, "cleaned_invalid", []
             main_part, feat_parts = split_main_and_featuring(cleaned)
@@ -81,17 +85,26 @@ class ArtistProcessor:
             return main_part, "cleaned_raw_fallback", feat_parts
 
         if dominant_artist:
-            norm_dom, src_dom, feat_dom = _clean_and_normalize(dominant_artist)
+            norm_dom, src_dom, feat_dom = _clean_and_normalize(
+                dominant_artist,
+                preserve_records=True,
+            )
             if src_dom in ["normalized", "cleaned_raw_fallback"]:
                 self.logger.debug(f"🎤 Artist aus Dominant/Playlist: '{norm_dom}'")
                 return norm_dom, "playlist_dominant", feat_dom
 
-        norm_parsed, src_parsed, feat_parsed = _clean_and_normalize(parsed_artist)
+        norm_parsed, src_parsed, feat_parsed = _clean_and_normalize(
+            parsed_artist,
+            preserve_records=True,
+        )
         if src_parsed in ["normalized", "cleaned_raw_fallback"]:
             self.logger.debug(f"🎤 Artist aus YouTube-Parser: '{norm_parsed}'")
             return norm_parsed, "youtube_parsed", feat_parsed
 
-        norm_raw, src_raw, feat_raw = _clean_and_normalize(raw_artist)
+        norm_raw, src_raw, feat_raw = _clean_and_normalize(
+            raw_artist,
+            preserve_records=True,
+        )
         if src_raw in ["normalized", "cleaned_raw_fallback"]:
             self.logger.debug(f"🎤 Artist aus Raw-Metadaten: '{norm_raw}'")
             return norm_raw, "raw_metadata", feat_raw
@@ -182,7 +195,11 @@ class ArtistProcessor:
             return artist_field
         return ""
 
-    def clean_artist_before_normalization(self, artist: str) -> str:
+    def clean_artist_before_normalization(
+        self,
+        artist: str,
+        preserve_records: bool = False,
+    ) -> str:
         """
         Bereinigt einen Roh-Artist-String vor der Normalisierung.
         Entfernt Channel-Suffixe (VEVO, Topic, Official usw.), Episodennummern
@@ -216,9 +233,15 @@ class ArtistProcessor:
             r"\s*VEVO$",
             r"\s*Official$",
             r"\s*Music$",
-            r"\s*Records$",
             r"^\s*Various\s*Artists?\s*$",
         ]
+
+        # "Records" ist nicht grundsätzlich ein YouTube-Channel-Suffix.
+        # Bei echten Artist-Kandidaten muss der vollständige Name erhalten
+        # bleiben, damit artist_overrides.json und case_preserve.yaml
+        # den Namen korrekt auflösen können.
+        if not preserve_records:
+            cleanup_patterns.insert(-1, r"\s*Records$")
 
         for pattern in cleanup_patterns:
             cleaned = re.sub(pattern, "", cleaned, flags=re.IGNORECASE)

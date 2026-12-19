@@ -536,6 +536,23 @@ class DuplicateDetector:
         # dieselbe kanonische Bereinigung, nicht nur denselben Normalizer).
         if self.artist_processor:
             try:
+                # Autoritative Artist-Identitäten zuerst mit dem ORIGINAL-
+                # Namen auflösen. Sonst entfernt das generische Channel-
+                # Cleanup z.B. "Records", bevor Overrides und case_preserve
+                # den vollständigen Namen erkennen können.
+                if self.artist_identity_resolver:
+                    raw_identity = self.artist_identity_resolver.resolve(artist)
+                    if (
+                        raw_identity.canonical
+                        and raw_identity.source in {
+                            "artist_override",
+                            "case_preserve",
+                            "known_artist",
+                            "library_identity",
+                        }
+                    ):
+                        return raw_identity.canonical
+
                 cleaned_for_normalize = self.artist_processor.clean_artist_before_normalization(
                     artist
                 )

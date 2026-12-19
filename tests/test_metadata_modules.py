@@ -222,6 +222,21 @@ class TestArtistProcessor(unittest.TestCase):
                 result = self.artist_processor.clean_artist_before_normalization(input_artist)
                 self.assertEqual(result, expected)
 
+    def test_clean_artist_preserves_records_for_real_artist_candidates(self):
+        """Records ist Bestandteil eines echten Artist-Namens."""
+        result = self.artist_processor.clean_artist_before_normalization(
+            "PATINA RECORDS",
+            preserve_records=True,
+        )
+        self.assertEqual(result, "PATINA RECORDS")
+
+    def test_clean_artist_still_removes_records_for_channel_fallback(self):
+        """Das bisherige Channel-Cleanup bleibt als Standard erhalten."""
+        result = self.artist_processor.clean_artist_before_normalization(
+            "Some Artist Records"
+        )
+        self.assertEqual(result, "Some Artist")
+
     def test_priority_chain_duplicate_guards_never_block_a_lower_priority_fallback(self):
         """
         P0-D-Charakterisierung (docs/audits/): determine_best_artist() prueft
