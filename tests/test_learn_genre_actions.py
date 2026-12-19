@@ -7,6 +7,7 @@ from services.learn_genre_actions import (
     LearnGenreConflictError,
     get_learn_genre_etag,
     promote_observed_to_learned,
+    transfer_learn_genre_to_artist_mapping,
     update_learned_genres,
 )
 
@@ -183,3 +184,145 @@ def test_promotion_rejects_non_observed_entry(mapping_dir):
             "Test Artist",
             get_learn_genre_etag(mapping_dir),
         )
+
+
+
+def _write_artist_mapping(mapping_dir, entries=None):
+    import yaml
+
+    payload = {
+        "ARTIST_GENRE_MAP": entries or {
+            "Existing Artist": {
+                "primary": "Rock",
+                "secondary": ["Alternative"],
+                "description": "Already mapped",
+            }
+        }
+    }
+    path = mapping_dir / "artist_genre.yaml"
+    path.write_text(
+        yaml.safe_dump(payload, allow_unicode=True, sort_keys=False),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_transfer_creates_new_artist_and_preserves_learn_genre_file(
+    mapping_dir,
+):
+    import yaml
+
+    target = _write_artist_mapping(mapping_dir)
+    source_path = mapping_dir / "auto_learned_genre.json"
+    source_before = source_path.read_bytes()
+    target_before = target.read_bytes()
+    source_etag = get_learn_genre_etag(mapping_dir)
+
+    result = transfer_learn_genre_to_artist_mapping(
+        mapping_dir,
+        "Test Artist",
+        source_etag,
+    )
+
+    document = yaml.safe_load(target.read_text(encoding="utf-8"))
+    entry = document["ARTIST_GENRE_MAP"]["test artist"]
+
+    assert result["changed"] is True
+    assert entry["primary"] == "Pop"
+    assert entry["secondary"] == ["Indie"]
+    assert entry["description"] == "Übernommen aus Learn Genre (OBSERVED)"
+    assert source_path.read_bytes() == source_before
+    assert result["confidence"] == "OBSERVED"
+
+    backup_dir = mapping_dir / "backups" / "artist-genre"
+    backups = list(backup_dir.glob("*.yaml"))
+
+    assert backups, "Vor dem Schreiben muss ein Backup existieren."
+    assert backups[-1].read_bytes() == target_before, (
+        "Das Backup muss den unveränderten Zustand vor dem Transfer enthalten."
+    )
+
+
+def test_transfer_is_case_insensitive_create_only_and_does_not_mutate(
+    mapping_dir,
+):
+    import yaml
+
+    target = _write_artist_mapping(
+        mapping_dir,
+        {
+            "TEST ARTIST": {
+                "primary": "Existing",
+                "secondary": ["Do Not Touch"],
+                "description": "Keep this",
+            }
+        },
+    )
+    source_path = mapping_dir / "auto_learned_genre.json"
+    source_before = source_path.read_bytes()
+    target_before = target.read_bytes()
+
+    from services.learn_genre_actions import ArtistAlreadyExistsError
+
+    with pytest.raises(ArtistAlreadyExistsError):
+        transfer_learn_genre_to_artist_mapping(
+            mapping_dir,
+            "Test Artist",
+            get_learn_genre_etag(mapping_dir),
+        )
+
+    assert target.read_bytes() == target_before
+    assert source_path.read_bytes() == source_before
+    document = yaml.safe_load(target.read_text(encoding="utf-8"))
+    assert len(document["ARTIST_GENRE_MAP"]) == 1
+
+
+def test_transfer_rejects_stale_etag_without_mutation(mapping_dir):
+    _write_artist_mapping(mapping_dir)
+    source_path = mapping_dir / "auto_learned_genre.json"
+    old_etag = get_learn_genre_etag(mapping_dir)
+
+    update_learned_genres(
+        mapping_dir,
+        "Test Artist",
+        "Deutschrap",
+        ["Hip Hop"],
+        old_etag,
+    )
+
+    target = mapping_dir / "artist_genre.yaml"
+    target_before = target.read_bytes()
+
+    with pytest.raises(LearnGenreConflictError):
+        transfer_learn_genre_to_artist_mapping(
+            mapping_dir,
+            "Test Artist",
+            old_etag,
+        )
+
+    assert target.read_bytes() == target_before
+
+
+def test_transfer_accepts_learned_status(mapping_dir):
+    import yaml
+
+    _write_artist_mapping(mapping_dir)
+    source_path = mapping_dir / "auto_learned_genre.json"
+    payload = json.loads(source_path.read_text(encoding="utf-8"))
+    payload["ARTIST_GENRE_MAP"]["Test Artist"]["confidence"] = "LEARNED"
+    source_path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    result = transfer_learn_genre_to_artist_mapping(
+        mapping_dir,
+        "Test Artist",
+        get_learn_genre_etag(mapping_dir),
+    )
+
+    document = yaml.safe_load(
+        (mapping_dir / "artist_genre.yaml").read_text(encoding="utf-8")
+    )
+    assert result["confidence"] == "LEARNED"
+    assert document["ARTIST_GENRE_MAP"]["test artist"]["primary"] == "Pop"
