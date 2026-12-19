@@ -176,3 +176,37 @@ def test_lyrics_issue_reaches_only_the_lyrics_executor(report_file, spies):
     assert spies["lyrics"] == 1
     assert spies["level1_candidates"] == 0
     assert spies["level1_rename"] == 1  # wie bisher: leerer Aufruf, keine Kandidaten
+
+
+# ── Opt-in: Tracknummer-Backfill laeuft nie im Default-Lauf ──────────────
+
+
+def _report_with_track_number(tmp_path):
+    rep = json.loads(json.dumps(_REPORT))
+    rep["issues"].append(
+        {
+            "issue_code": "META_TRACK_NUMBER_MISSING",
+            "severity": "INFO",
+            "scope": "file",
+            "path": "A/Singles/2020 - z.m4a",
+            "artist": "A",
+            "title": "z",
+            "details": {"album_context": False},
+            "finding_status": "OPEN",
+        }
+    )
+    f = tmp_path / "rep_tn.json"
+    f.write_text(json.dumps(rep), encoding="utf-8")
+    return f
+
+
+def test_track_number_backfill_not_in_default_safe_automatic_run(tmp_path, spies):
+    f = _report_with_track_number(tmp_path)
+    lr.main(["--level", "SAFE_AUTOMATIC", "--apply", "--report", str(f), "--library", "/fake/library"])
+    assert spies["level1_candidates"] == 1  # nur der Genre-Fix, nicht die Tracknummer
+
+
+def test_track_number_backfill_runs_with_explicit_issue(tmp_path, spies):
+    f = _report_with_track_number(tmp_path)
+    lr.main(["--issue", "META_TRACK_NUMBER_MISSING", "--apply", "--report", str(f), "--library", "/fake/library"])
+    assert spies["level1_candidates"] == 1  # genau die Tracknummer-Kandidatin

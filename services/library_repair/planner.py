@@ -164,12 +164,19 @@ _SPECS: tuple[RepairSpec, ...] = (
         change="Genre fehlt — im Control Center ueber Genre-Mapping / "
         "'Genre setzen' des Artists nachtragen",
     ),
+    # Backfill nur fuer eigenstaendige Singles (album_context=False): dort
+    # ist "1" die fachlich gesetzte Tracknummer (siehe EnhancedMetadata-
+    # Processor). Im Album-Kontext bleibt die Nummer nicht ableitbar; der
+    # Executor ueberspringt solche Findings. Opt-in: laeuft nur mit
+    # ausdruecklichem --issue META_TRACK_NUMBER_MISSING.
     _spec(
         "META_TRACK_NUMBER_MISSING",
-        _A.MANUAL_REVIEW,
-        _L.MANUAL_REVIEW,
-        "-",
-        change="Tracknummer nicht sicher ableitbar — manuell / aus Album-Kontext",
+        _A.TRACK_NUMBER_FIX,
+        _L.SAFE_AUTOMATIC,
+        "executor.apply_level1 (trkn)",
+        approval=False,
+        change="Tracknummer 1 setzen — nur eigenstaendige Singles ohne vorhandenes "
+        "trkn; Album-Kontext wird uebersprungen (nicht Teil dieses Backfills)",
     ),
     _spec(
         "META_MB_RECORDING_MISSING",
@@ -661,6 +668,8 @@ def plan_repairs(report: dict) -> RepairPlan:
                 is_destructive=spec.is_destructive,
                 expected_change=spec.expected_change,
                 issue_message=issue.get("message", ""),
+                album_context=(issue.get("details") or {}).get("album_context"),
+                finding_status=issue.get("finding_status"),
             )
         )
 

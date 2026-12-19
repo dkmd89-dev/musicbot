@@ -159,3 +159,16 @@ def repair_album_artist(
     if current_album_artist and current_album_artist.strip().lower() == target.lower():
         return None
     return target
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# META_TRACK_NUMBER_MISSING (nur eigenstaendige Singles)
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def repair_track_number(current_trkn: Optional[list]) -> Optional[list[tuple[int, int]]]:
+    """Fehlendes trkn-Atom -> [(1, 0)] (Single = Track 1, Gesamtzahl 0 wie
+    TagWriter). Ein vorhandenes trkn-Atom wird NIE ueberschrieben -> None."""
+    if current_trkn:
+        return None
+    return [(1, 0)]
