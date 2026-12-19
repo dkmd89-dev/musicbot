@@ -33,7 +33,7 @@
   </div>
 </div>
 
-<!-- Arbeitsbereiche: Findings | Repair | Cover | Musicbrainz | Verlauf -->
+<!-- Arbeitsbereiche: Findings | Repair | Cover | Musicbrainz | Album-Konsistenz | Verlauf -->
 <div class="card">
   <div class="card-header">
     <ul class="nav nav-tabs card-header-tabs" role="tablist">
@@ -54,6 +54,10 @@
       <li class="nav-item" role="presentation">
         <a href="#health-tab-musicbrainz" id="health-tab-musicbrainz-link" class="nav-link" data-bs-toggle="tab"
            role="tab" aria-selected="false" tabindex="-1">Musicbrainz</a>
+      </li>
+      <li class="nav-item" role="presentation">
+        <a href="#health-tab-album" id="health-tab-album-link" class="nav-link" data-bs-toggle="tab"
+           role="tab" aria-selected="false" tabindex="-1">Album-Konsistenz</a>
       </li>
       <li class="nav-item" role="presentation">
         <a href="#health-tab-history" class="nav-link" data-bs-toggle="tab"
@@ -227,6 +231,32 @@
         <div id="musicbrainz-job-content" class="text-secondary mt-3" aria-live="polite"></div>
       </div>
 
+      <!-- Album-Konsistenz (gespeicherter Report, kein Scan) -->
+      <div class="tab-pane" id="health-tab-album" role="tabpanel">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+          <div>
+            <h3 class="mb-0"><svg class="icon me-2"><use href="#i-books"/></svg>Album-Konsistenz</h3>
+            <div class="text-secondary small">
+              Arbeitet ausschließlich auf dem gespeicherten Health-Report.
+              Es wird kein Health-Scan gestartet. Jedes Album wird einzeln ausgewählt und bestätigt.
+            </div>
+          </div>
+          <div class="btn-list">
+            <button id="album-reload-btn" type="button" class="btn btn-outline-primary">
+              <svg class="icon me-1"><use href="#i-refresh"/></svg>Report neu laden
+            </button>
+          </div>
+        </div>
+
+        <h4 class="text-uppercase text-secondary fs-5 mb-2">Album-Cover vereinheitlichen</h4>
+        <div id="album-cover-content" class="text-secondary mb-2"></div>
+        <div id="album-cover-job-content" class="text-secondary mb-4" aria-live="polite"></div>
+
+        <h4 class="text-uppercase text-secondary fs-5 mb-2">MusicBrainz Release-ID vereinheitlichen</h4>
+        <div id="album-release-content" class="text-secondary mb-2"></div>
+        <div id="album-release-job-content" class="text-secondary" aria-live="polite"></div>
+      </div>
+
       <!-- Verlauf: Statistik, History, Jobs -->
       <div class="tab-pane" id="health-tab-history" role="tabpanel">
         <h3><svg class="icon me-2"><use href="#i-chart"/></svg>Repair-Statistik</h3>
@@ -250,4 +280,5 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/health.js"></script>
+<script src="{{ base_path }}/static/pages/health_album.js"></script>
 {% endblock %}

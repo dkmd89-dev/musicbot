@@ -134,6 +134,14 @@ from services.downloader.downloader import YoutubeDownloader
 from services.duplicate.detector import DuplicateDetector
 from services.jobs.job_registry import JobRegistry
 from services.jobs.step_context import step_reporter
+from services.library_repair.album_consistency import (
+    AlbumNotFoundError,
+    AlbumPreviewChangedError,
+    InvalidReleaseIdError,
+    execute_album_cover_unify,
+    execute_release_id_unify,
+    validate_release_id_format,
+)
 from services.library_repair.doctor_runner import run_health_scan, run_safe_automatic_repair
 from services.library_repair.duplicate_runner import run_duplicate_scan
 from services.library_repair.genre_revalidation_runner import run_genre_revalidation_subprocess
@@ -153,12 +161,14 @@ from services.library_repair.repair_service import (
 from ..dependencies import get_current_user_id, require_min_access_level, verify_same_origin
 from ..schemas.errors import ErrorDetail
 from ..schemas.jobs import (
+    AlbumCoverUnifyRequest,
     ArtistLevelRepairRequest,
     CoverRepairRequest,
     DownloadJobRequest,
     JobListResponse,
     JobSchema,
     MetadataRepairRequest,
+    ReleaseIdUnifyRequest,
     job_to_schema,
     jobs_to_response,
 )
@@ -612,6 +622,151 @@ async def start_metadata_repair_job(
             issue_code=issue_code, user_id=str(user_id),
         )
     )
+    return job_to_schema(job)
+
+
+_ALBUM_JOB_ERRORS = (
+    RepairAlreadyRunningError, CoverReportMissingError, CoverReportChangedError,
+    AlbumNotFoundError, AlbumPreviewChangedError, InvalidReleaseIdError,
+)
+
+
+def _require_album_fields(payload, *names: str) -> None:
+    """Gemeinsame serverseitige Pflichtprüfung der Album-Job-Bodies:
+    ausdrückliche Bestätigung und nicht-leere Felder."""
+    if not payload.confirmed:
+        raise HTTPException(
+            status_code=422,
+            detail=ErrorDetail(
+                code="CONFIRMATION_REQUIRED",
+                message="Die Reparatur wurde nicht ausdrücklich bestätigt.",
+            ).model_dump(),
+        )
+    for name in names:
+        if not str(getattr(payload, name, "") or "").strip():
+            raise HTTPException(
+                status_code=422,
+                detail=ErrorDetail(
+                    code="ALBUM_FIELD_REQUIRED", message=f"Feld {name} fehlt.",
+                ).model_dump(),
+            )
+
+
+async def _run_album_job(registry: JobRegistry, job_id: str, label: str, run) -> None:
+    """repair_album_cover / repair_album_release_id: Reparatur EINES Albums auf
+    dem gespeicherten Report, ohne Health-Scan. Atomarer Subprozess — kein
+    Abbruch-Checkpoint. UNRESOLVED/SKIPPED gelten als abgeschlossen, nur
+    FAILED als fehlgeschlagen."""
+    registry.mark_running(job_id)
+    registry.update_progress(job_id, 10.0, f"{label} läuft…")
+    try:
+        result = await run()
+    except _ALBUM_JOB_ERRORS as e:
+        registry.mark_failed(job_id, str(e))
+        return
+    except Exception as e:  # noqa: BLE001
+        _logger.error(f"Album-Repair-Job {job_id} fehlgeschlagen: {e!r}")
+        registry.mark_failed(job_id, "Interner Fehler im Repair-Job.")
+        return
+
+    result_dict = {
+        "repair_id": result.repair_id,
+        "status": result.status,
+        "issue_code": result.issue_code,
+        "album_id": result.album_id,
+        "artist": result.artist,
+        "album": result.album,
+        "release_id": result.release_id,
+        "candidates_total": result.candidates_total,
+        "success": result.success,
+        "failed": result.failed,
+        "skipped": result.skipped,
+        "unresolved": result.unresolved,
+        "tracks": [
+            {
+                "file": e.get("file"), "status": e.get("status"),
+                "before": e.get("before"), "after": e.get("after"),
+                "error": e.get("error"),
+            }
+            for e in result.entries
+        ],
+        "affected_files": result.affected_files,
+        "changed_files": result.changed_files,
+        "exit_code": result.exit_code,
+        "error_message": result.error_message,
+        "stdout_tail": result.stdout_tail,
+        "stderr_tail": result.stderr_tail,
+        "note": result.note,
+        "health_scan_triggered": False,
+    }
+    if result.status == "FAILED":
+        registry.mark_failed(
+            job_id, result.error_message or "Reparatur fehlgeschlagen.", result=result_dict,
+        )
+    else:
+        registry.mark_succeeded(job_id, result=result_dict)
+
+
+@router.post(
+    "/repair-album-cover",
+    response_model=JobSchema,
+    dependencies=[Depends(verify_same_origin)],
+)
+async def start_album_cover_job(
+    payload: AlbumCoverUnifyRequest,
+    user_id: int = Depends(get_current_user_id),
+    registry: JobRegistry = Depends(get_job_registry),
+) -> JobSchema:
+    _require_album_fields(payload, "report_scanned_at", "album_id", "target_sha256")
+    scanned_at = payload.report_scanned_at.strip()
+    job = registry.create(
+        kind="repair_album_cover", initiator=str(user_id),
+        context={"album_id": payload.album_id, "report_scanned_at": scanned_at},
+    )
+    asyncio.create_task(_run_album_job(
+        registry, job.job_id, "Album-Cover-Vereinheitlichung",
+        lambda: execute_album_cover_unify(
+            report_scanned_at=scanned_at, album_id=payload.album_id,
+            target_sha256=payload.target_sha256.strip(),
+            triggered_by=f"control_center:{user_id}",
+        ),
+    ))
+    return job_to_schema(job)
+
+
+@router.post(
+    "/repair-album-release-id",
+    response_model=JobSchema,
+    dependencies=[Depends(verify_same_origin)],
+)
+async def start_album_release_id_job(
+    payload: ReleaseIdUnifyRequest,
+    user_id: int = Depends(get_current_user_id),
+    registry: JobRegistry = Depends(get_job_registry),
+) -> JobSchema:
+    _require_album_fields(payload, "report_scanned_at", "album_id", "release_id")
+    try:
+        release_id = validate_release_id_format(payload.release_id)
+    except InvalidReleaseIdError as e:
+        raise HTTPException(
+            status_code=422,
+            detail=ErrorDetail(code="INVALID_RELEASE_ID", message=str(e)).model_dump(),
+        ) from e
+    scanned_at = payload.report_scanned_at.strip()
+    job = registry.create(
+        kind="repair_album_release_id", initiator=str(user_id),
+        context={
+            "album_id": payload.album_id, "release_id": release_id,
+            "report_scanned_at": scanned_at,
+        },
+    )
+    asyncio.create_task(_run_album_job(
+        registry, job.job_id, "Release-ID-Vereinheitlichung",
+        lambda: execute_release_id_unify(
+            report_scanned_at=scanned_at, album_id=payload.album_id,
+            release_id=release_id, triggered_by=f"control_center:{user_id}",
+        ),
+    ))
     return job_to_schema(job)
 
 

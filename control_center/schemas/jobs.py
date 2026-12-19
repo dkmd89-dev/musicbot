@@ -84,6 +84,29 @@ class MetadataRepairRequest(BaseModel):
     issue_code: Optional[str] = None
 
 
+class AlbumCoverUnifyRequest(BaseModel):
+    """Body für POST /repair-album-cover: Report-Kennung und Album der
+    Vorschau, SHA-256 des in der Vorschau gezeigten Zielcovers und die
+    ausdrückliche Bestätigung (`confirmed` muss true sein)."""
+
+    report_scanned_at: str
+    album_id: str
+    target_sha256: str
+    confirmed: bool = False
+
+
+class ReleaseIdUnifyRequest(BaseModel):
+    """Body für POST /repair-album-release-id: Report-Kennung und Album der
+    Vorschau, die gewählte (bereits im Album vorhandene) Release-ID und die
+    ausdrückliche Bestätigung. Der Server prüft die ID gegen die im Album
+    gefundenen IDs."""
+
+    report_scanned_at: str
+    album_id: str
+    release_id: str
+    confirmed: bool = False
+
+
 class ArtistLevelRepairRequest(BaseModel):
     """Body für POST /repair-level3 (und die Genre-Revalidierung) — Artist als Body-
     statt Pfad-Parameter (identisches Muster wie AcceptFindingRequest in

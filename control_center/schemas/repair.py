@@ -229,6 +229,72 @@ class MetadataRepairPreviewResponse(CoverRepairPreviewResponse):
     enthält die drei MusicBrainz-Codes."""
 
 
+class AlbumTrackSchema(BaseModel):
+    """Ein Track eines Albums in der Album-Konsistenz-Vorschau. Cover-Felder
+    nur bei der Cover-Vorschau, `release_id` nur bei der Release-ID-Vorschau."""
+
+    path: str
+    title: str | None = None
+    track_number: int | None = None
+    cover: str | None = None
+    action: str | None = None  # UNIFY | KEEP | SKIP
+    reason: str | None = None
+    release_id: str | None = None
+
+
+class AlbumCoverTargetSchema(BaseModel):
+    path: str
+    width: int | None = None
+    height: int | None = None
+    sha256: str | None = None
+
+
+class AlbumCoverItemSchema(BaseModel):
+    album_id: str
+    artist: str | None = None
+    album: str | None = None
+    dimensions: list[str] = Field(default_factory=list)
+    tracks: list[AlbumTrackSchema]
+    target: AlbumCoverTargetSchema | None = None
+    tracks_to_change: int = 0
+    can_execute: bool = False
+
+
+class AlbumReleaseGroupSchema(BaseModel):
+    release_id: str
+    count: int
+    tracks: list[str]
+
+
+class AlbumReleaseItemSchema(BaseModel):
+    album_id: str
+    artist: str | None = None
+    album: str | None = None
+    tracks: list[AlbumTrackSchema]
+    groups: list[AlbumReleaseGroupSchema]
+    tracks_without_id: int = 0
+
+
+class AlbumCoverPreviewResponse(BaseModel):
+    """Vorschau „Album-Cover vereinheitlichen“ (ALBUM_COVER_INCONSISTENT) aus
+    dem GESPEICHERTEN Health-Report; die Cover-Maße werden nur gelesen."""
+
+    report_scanned_at: str | None
+    stale: bool
+    total: int
+    albums: list[AlbumCoverItemSchema]
+
+
+class AlbumReleasePreviewResponse(BaseModel):
+    """Vorschau „Release-ID vereinheitlichen“ (ALBUM_RELEASE_ID_INCONSISTENT)
+    aus dem GESPEICHERTEN Health-Report. Keine Vorauswahl einer ID."""
+
+    report_scanned_at: str | None
+    stale: bool
+    total: int
+    albums: list[AlbumReleaseItemSchema]
+
+
 def _fill_display_metadata(
     schema: RepairCandidateSchema,
     metadata: dict[str, tuple[str | None, str | None]] | None,

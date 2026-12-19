@@ -32,6 +32,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from services.access_control import AccessLevel
 from logger import get_module_logger
+from services.library_repair.album_consistency import (
+    build_cover_preview,
+    build_release_preview,
+)
 from services.library_repair.planner import plan_repairs
 from services.library_repair.repair_service import (
     COVER_ARTWORK_CODES,
@@ -48,6 +52,8 @@ from .._library_scan import load_cached_report, run_library_scan
 from ..dependencies import require_min_access_level
 from ..schemas.errors import ErrorDetail
 from ..schemas.repair import (
+    AlbumCoverPreviewResponse,
+    AlbumReleasePreviewResponse,
     CoverRepairPreviewResponse,
     MetadataRepairPreviewResponse,
     cover_candidates_to_response,
@@ -168,6 +174,67 @@ def get_metadata_repair_plan() -> MetadataRepairPreviewResponse:
         report_scanned_at=stored_report_scanned_at(report), stale=stale,
         display_metadata=cover_display_metadata(report),
     ).model_dump())
+
+
+def _album_report_or_404() -> tuple[dict, bool]:
+    report, stale = load_cached_report(logger=_logger)
+    if report is None:
+        request_id = uuid.uuid4().hex
+        _logger.warning(f"[{request_id}] Kein persistenter Library-Report vorhanden")
+        raise HTTPException(
+            status_code=404,
+            detail=ErrorDetail(
+                code="LIBRARY_REPORT_MISSING",
+                message=(
+                    "Noch kein Library-Report vorhanden. Bitte zuerst einen "
+                    "Health-Scan ausführen."
+                ),
+                request_id=request_id,
+            ).model_dump(),
+        )
+    return report, stale
+
+
+def _album_preview_or_500(build, report: dict, what: str) -> list[dict]:
+    try:
+        return build(report)
+    except RepairServiceError as e:
+        request_id = uuid.uuid4().hex
+        _logger.error(f"[{request_id}] {what}-Vorschau nicht möglich: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=ErrorDetail(
+                code="ALBUM_PLAN_FAILED",
+                message=f"Die {what}-Vorschau konnte nicht erstellt werden.",
+                request_id=request_id,
+            ).model_dump(),
+        ) from e
+
+
+@router.get("/repair-plan/album-cover", response_model=AlbumCoverPreviewResponse)
+def get_album_cover_plan() -> AlbumCoverPreviewResponse:
+    """Vorschau „Album-Cover vereinheitlichen“ (nur ALBUM_COVER_INCONSISTENT)
+    aus dem GESPEICHERTEN Health-Report — load_cached_report(), kein Scan.
+    Die Cover-Maße der Album-Tracks werden nur gelesen."""
+    report, stale = _album_report_or_404()
+    albums = _album_preview_or_500(build_cover_preview, report, "Album-Cover")
+    return AlbumCoverPreviewResponse(
+        report_scanned_at=stored_report_scanned_at(report), stale=stale,
+        total=len(albums), albums=albums,
+    )
+
+
+@router.get("/repair-plan/album-release-id", response_model=AlbumReleasePreviewResponse)
+def get_album_release_id_plan() -> AlbumReleasePreviewResponse:
+    """Vorschau „Release-ID vereinheitlichen“ (nur
+    ALBUM_RELEASE_ID_INCONSISTENT) aus dem GESPEICHERTEN Health-Report —
+    ohne Scan, ohne Vorauswahl einer ID."""
+    report, stale = _album_report_or_404()
+    albums = _album_preview_or_500(build_release_preview, report, "Release-ID")
+    return AlbumReleasePreviewResponse(
+        report_scanned_at=stored_report_scanned_at(report), stale=stale,
+        total=len(albums), albums=albums,
+    )
 
 
 @router.get("/repairs/history", response_model=RepairHistoryResponse)

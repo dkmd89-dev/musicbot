@@ -1805,7 +1805,7 @@ async def test_health_has_cover_tab_between_repair_and_musicbrainz(client):
     tabs = re.findall(r'<a href="#(health-tab-[a-z]+)"[^>]*class="nav-link', html)
     assert tabs == [
         "health-tab-findings", "health-tab-repair", "health-tab-cover",
-        "health-tab-musicbrainz", "health-tab-history",
+        "health-tab-musicbrainz", "health-tab-album", "health-tab-history",
     ]
     assert 'id="health-tab-cover"' in html
     assert 'id="cover-reload-btn"' in html and 'id="cover-start-all-btn"' in html
@@ -1888,7 +1888,7 @@ def _mb_js_block(js: str) -> str:
 
 
 def _mb_html_block(html: str) -> str:
-    return html[html.index('id="health-tab-musicbrainz"'):html.index('id="health-tab-history"')]
+    return html[html.index('id="health-tab-musicbrainz"'):html.index('id="health-tab-album"')]
 
 
 @pytest.mark.asyncio
@@ -2002,3 +2002,117 @@ async def test_musicbrainz_tab_shows_placeholder_and_empty_state_hint(client):
     assert "Veraltet" in js and "Letzter Health-Scan" in js
     for col in ("Artist", "Titel", "Album", "Dateipfad", "Issue-Code", "Severity"):
         assert f"<th" in js and col in js, col
+
+
+# ── Health-Reiter „Album-Konsistenz“ ─────────────────────────────────────
+
+
+def _album_html_block(html: str) -> str:
+    return html[html.index('id="health-tab-album"'):html.index('id="health-tab-history"')]
+
+
+async def _album_js(client) -> str:
+    return (await client.get("/static/pages/health_album.js")).text
+
+
+@pytest.mark.asyncio
+async def test_health_has_album_consistency_tab_between_musicbrainz_and_history(client):
+    html = (await client.get("/health")).text
+    assert 'id="health-tab-album-link"' in html and ">Album-Konsistenz</a>" in html
+    block = _album_html_block(html)
+    for el_id in (
+        "album-reload-btn", "album-cover-content", "album-cover-job-content",
+        "album-release-content", "album-release-job-content",
+    ):
+        assert f'id="{el_id}"' in block, el_id
+    assert "Album-Cover vereinheitlichen" in block and "Release-ID vereinheitlichen" in block
+    assert "/static/pages/health_album.js" in html
+    assert html.index("health.js") < html.index("health_album.js")
+
+
+@pytest.mark.asyncio
+async def test_album_tab_leaves_cover_and_musicbrainz_tabs_untouched(client):
+    html = (await client.get("/health")).text
+    cover = html[html.index('id="health-tab-cover"'):html.index('id="health-tab-musicbrainz"')]
+    assert "album" not in cover.lower() and "Album-Konsistenz" not in cover
+    mb = _mb_html_block(html)
+    assert "album-" not in mb
+
+
+@pytest.mark.asyncio
+async def test_album_tab_uses_only_the_four_new_endpoints_and_no_scan(client):
+    js = await _album_js(client)
+    assert 'ccApi("GET", path)' in js
+    for url in (
+        "/api/v1/library/repair-plan/album-cover", "/api/v1/library/repair-plan/album-release-id",
+        "/api/v1/jobs/repair-album-cover", "/api/v1/jobs/repair-album-release-id",
+    ):
+        assert url in js, url
+    for forbidden in ("health-scan", "/repair-plan\"", "repair-safe-automatic", "repair-cover", "repair-metadata", "ARTWORK_MISSING", "ARTWORK_INVALID"):
+        assert forbidden not in js, forbidden
+    assert re.search(r"fetch\(\s*[\"'`]/", js) is None
+
+
+@pytest.mark.asyncio
+async def test_album_tab_loads_lazily_on_first_open(client):
+    js = await _album_js(client)
+    assert 'getElementById("health-tab-album-link").addEventListener("shown.bs.tab"' in js
+    assert js.count("loadAlbumPreviews()") >= 1
+    # kein automatischer Aufruf beim Laden der Seite
+    health = (await client.get("/static/pages/health.js")).text
+    assert "loadAlbumPreviews" not in health
+
+
+@pytest.mark.asyncio
+async def test_album_tab_requires_confirmation_and_sends_confirmed_flag(client):
+    js = await _album_js(client)
+    assert js.index("await ccConfirm(") < js.index('await ccApi("POST", path, body)')
+    assert js.count("confirmed: true") == 2
+    for note in ("ARTWORK_*", "Backup und Rollback", "kein neuer Health-Scan", "keine anderen Alben", "veraltet"):
+        assert note in js, note
+
+
+@pytest.mark.asyncio
+async def test_album_tab_has_no_release_id_preselection_or_free_input(client):
+    js = await _album_js(client)
+    html = _album_html_block((await client.get("/health")).text)
+    assert 'type="radio"' in js and "checked" in js
+    assert "choice: null" in js and "choice = null" in js
+    assert 'type="text"' not in js and 'type="text"' not in html
+    assert "<input" not in html
+    # Auswahl nur aus den vom Server gelieferten Gruppen, Start nur mit bekannter ID
+    assert "a.groups.some((g) => g.release_id === choice)" in js
+
+
+@pytest.mark.asyncio
+async def test_album_tab_prevents_double_start_and_has_no_cancel(client):
+    js = await _album_js(client)
+    assert "if (_alb.busy) return;" in js and "btn.disabled = _alb.busy" in js
+    assert "cancel" not in js.lower()
+    assert "Abbrechen" not in _album_html_block((await client.get("/health")).text)
+
+
+@pytest.mark.asyncio
+async def test_album_tab_escapes_dynamic_content_and_avoids_inline_code(client):
+    js = await _album_js(client)
+    html = _album_html_block((await client.get("/health")).text)
+    assert "style=" not in html and "onclick=" not in html
+    assert "onclick" not in js and "style=" not in js
+    # ccConfirm setzt Titel/Text per textContent; nur HTML-Template-Strings werden geprueft
+    html_part = js[js.index("function _albCoverDetailHtml"):js.index("// ── Bestätigung")]
+    html_part += js[js.index("function _albTrackResultsHtml"):js.index("async function _albPoll")]
+    for raw in ("${a.artist}", "${a.album}", "${t.title}", "${t.path}", "${t.release_id}", "${g.release_id}", "${r.note}", "${t.error}"):
+        assert raw not in html_part, raw
+    for field in ("a.artist", "a.album", "t.title", "g.release_id", "t.release_id", "r.repair_id", "r.note", "t.error"):
+        assert f"_escapeHtml({field}" in js, field
+
+
+@pytest.mark.asyncio
+async def test_album_tab_has_states_search_paging_and_per_track_results(client):
+    js = await _album_js(client)
+    for needle in (
+        "ccState.loading", "ccState.empty", "ccState.error", "ccState.denied", "err.status === 404",
+        "Keine betroffenen Alben", "Noch kein Health-Report vorhanden", "Veraltet",
+        "_ALB_PAGE_SIZE", "album-search", "_albTrackResultsHtml", "r.tracks",
+    ):
+        assert needle in js, needle

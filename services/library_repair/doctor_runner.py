@@ -47,6 +47,10 @@ COVER_REPAIR_TIMEOUT_SECONDS = 3600.0
 # der Timeout ist nur das aeusserste Sicherheitsnetz gegen einen Haenger.
 METADATA_REPAIR_TIMEOUT_SECONDS = 10800.0
 
+# Album-Konsistenz: EIN Album pro Lauf, rein lokal (kein Netzwerk). Nur
+# Sicherheitsnetz gegen einen Haenger.
+ALBUM_CONSISTENCY_TIMEOUT_SECONDS = 1800.0
+
 
 @dataclass
 class DoctorScanResult:
@@ -380,6 +384,66 @@ async def run_metadata_repair(
         logger.info("✅ Metadaten-Repair-Lauf beendet")
     else:
         logger.warning(f"⚠️ Metadaten-Repair-Lauf beendet mit Exit-Code {returncode}")
+
+    return DoctorRepairResult(
+        exit_code=returncode,
+        stdout_tail=stdout_text[-2000:], stderr_tail=stderr_text[-2000:],
+    )
+
+
+async def run_album_consistency_repair(
+    report_path,
+    issue_code: str,
+    release_id: Optional[str] = None,
+    timeout: float = ALBUM_CONSISTENCY_TIMEOUT_SECONDS,
+) -> DoctorRepairResult:
+    """Startet scripts/library_repair.py als Subprozess fuer den Control-
+    Center-Reiter "Album-Konsistenz" - IMMER mit `--report <report_path>`
+    (Snapshot mit genau einem Album, kein Health-Scan):
+
+        ALBUM_COVER_INCONSISTENT:
+            --album-consistency-only --issue ALBUM_COVER_INCONSISTENT --apply
+        ALBUM_RELEASE_ID_INCONSISTENT:
+            --album-consistency-only --issue ALBUM_RELEASE_ID_INCONSISTENT
+            --release-id <MBID> --apply
+
+    `--album-consistency-only` begrenzt die CLI auf diese zwei Codes und
+    schaltet den Verification-Scan ab. Ein anderer Code oder eine fehlende
+    bzw. ueberfluessige Release-ID wird abgelehnt, bevor ein Prozess startet."""
+    from services.library_repair.executor import ALBUM_COVER_CODES, RELEASE_ID_CODES
+
+    if issue_code in RELEASE_ID_CODES:
+        if not release_id:
+            raise ValueError("Release-ID fehlt")
+    elif issue_code in ALBUM_COVER_CODES:
+        if release_id:
+            raise ValueError("Release-ID ist bei ALBUM_COVER_INCONSISTENT nicht erlaubt")
+    else:
+        raise ValueError(f"Ungueltiger Album-Konsistenz-Issue-Code: {issue_code!r}")
+
+    cmd = [
+        sys.executable, str(REPAIR_SCRIPT), "--report", str(report_path),
+        "--album-consistency-only", "--issue", issue_code,
+    ]
+    if release_id:
+        cmd += ["--release-id", release_id]
+    cmd.append("--apply")
+
+    logger.info(f"🔧 Starte Album-Konsistenz-Repair ({issue_code}, Report-Snapshot, kein Health-Scan)")
+    returncode, stdout_text, stderr_text, error_message, timed_out = (
+        await _run_subprocess(cmd, timeout)
+    )
+
+    if error_message:
+        logger.error(f"❌ Album-Konsistenz-Subprozess-Fehler: {error_message}")
+        return DoctorRepairResult(
+            exit_code=None, timed_out=timed_out, error_message=error_message,
+        )
+
+    if returncode == 0:
+        logger.info("✅ Album-Konsistenz-Lauf beendet")
+    else:
+        logger.warning(f"⚠️ Album-Konsistenz-Lauf beendet mit Exit-Code {returncode}")
 
     return DoctorRepairResult(
         exit_code=returncode,
