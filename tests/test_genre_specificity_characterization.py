@@ -146,7 +146,10 @@ class TestSpecificAliasNowOutranksGenericAlias:
         Herleitung).
         """
         pairs = _all_specificity_pairs(genre_processor)
-        assert len(pairs) == 75
+        # Paarzahl waechst mit der kuratierten Alias-Pflege (Stand 2026-12-19: 93);
+        # der eigentliche Schutz ist `still_generic == []` unten, die exakte
+        # Zahl wird im Regression-Guard gepflegt.
+        assert len(pairs) >= 75
 
         still_generic = []
         for specific_key, generic_key in pairs:
@@ -338,15 +341,22 @@ class TestSpecificityPairCountRegressionGuard:
     unterschiedlichem Zielgenre), wirkt sich aber auf den direkten
     Alias-Lookup in `normalize_genre_name("britpop")` aus (siehe
     TestWordBoundaryNegativeCasesStillExcluded).
+
+    Nachtrag 2026-12-19: durch die laufende Alias-Pflege im Control Center
+    (mapping/genre_aliases.yaml, zuletzt 2026-12-07) sind es 93 statt 75
+    Paare. Verifiziert ueber `still_generic == []`: alle 93 werden weiter
+    ueber die Laenge-Regel auf den spezifischen Wert aufgeloest - keine
+    Verhaltensregression, nur die erwartete Folge der erweiterten Alias-Menge.
     """
 
     def test_known_pair_count(self, genre_processor):
         pairs = _all_specificity_pairs(genre_processor)
-        assert len(pairs) == 75, (
-            f"Erwartete 75 bekannte Spezifitaets-Paare (55 aus ARCH-014 + "
+        assert len(pairs) == 93, (
+            f"Erwartete 93 bekannte Spezifitaets-Paare (55 aus ARCH-014 + "
             f"2 aus ARCH-015 Phase 2 + 1 aus dem 'indie-pop'-Mapping-Update "
             f"vom 2026-09-07 + 17 aus dem GENRE_INVALID-Mapping-Update vom "
-            f"2026-09-15, Commit b67b56d), gefunden: {len(pairs)}. Wenn dies "
+            f"2026-09-15, Commit b67b56d + 18 aus der weiteren Alias-Pflege "
+            f"bis 2026-12-19), gefunden: {len(pairs)}. Wenn dies "
             f"durch eine bewusste YAML-Aenderung verursacht wurde, ist das "
             f"kein Fehler - die ARCH-014/015-Dokumentation und diese Zahl "
             f"sollten dann gemeinsam aktualisiert werden."

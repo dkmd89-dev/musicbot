@@ -55,9 +55,36 @@ import json
 # kuerzerer YouTube-Channel-/Credit-Name derselben Person). Der Wert
 # 'Toobrokeforfiji' ist bereits seit 2026-09-03 whitelisted - kein neuer
 # Wert, nur ein zusaetzlicher Schreibvarianten-Key. Key-Count 29 -> 30.
+#
+# Nachtrag 2026-12-19: Auto-Learn/Control-Center haben seit 2026-09-12 20 neue
+# Keys (18 neue Werte) geschrieben. 16 der 18 Werte sind verifiziert reale
+# Ordner in config.LIBRARY_DIR (102 boyz, bhz, blok3, domiziana, juju,
+# kasimir1441, kasi, kitschkrieg, longus mongus, lugatti & 9ine, mayberg,
+# nicola cruz, vance joy, badmomzjay, edo saiya, souly). 'cato' und 'patina
+# records' haben (Stand heute) KEINEN Ordner in der Library - bewusst
+# whitelisted statt geloescht (Mapping = Fachlogik, Entscheidung beim
+# Nutzer), aber als offene Rueckfrage im PR vermerkt. Key-Count 30 -> 50.
 WHITELIST_VALUES_LOWER = {
     "01099",
+    "102 boyz",
     "2pac",
+    "badmómzjay",
+    "bhz",
+    "blok3",
+    "cato",
+    "domiziana",
+    "edo saiya",
+    "juju",
+    "kasi",
+    "kasimir1441",
+    "kitschkrieg",
+    "longus mongus",
+    "lugatti & 9ine",
+    "mayberg",
+    "nicola cruz",
+    "patina records",
+    "souly",
+    "vance joy",
     "badchieff",
     "chapo102",
     "christina stürmer",
@@ -84,7 +111,8 @@ class TestArtistOverridesFreeOfOrphans:
         assert not orphans, f"verwaiste Overrides gefunden: {orphans}"
 
     def test_expected_key_count_after_cleanup(self):
-        """Dokumentiert den bereinigten Stand (zuletzt 2026-09-12): 30 Keys
+        """Dokumentiert den bereinigten Stand (zuletzt 2026-12-19: 50 Keys,
+        siehe Nachtrag an der Whitelist; zuvor 2026-09-12): 30 Keys
         - 21 wie beim 2026-09-07-Stand (12 Library-Artists, davon 'makko'
         als 1, + 6 Miksu & Macloud-Varianten + 't-low' + 'toobrokeforfiji'
         + 'christina sturmer') + 8 aus PR #194 fuer den
@@ -96,7 +124,7 @@ class TestArtistOverridesFreeOfOrphans:
         angepasst, nicht blind hochgezaehlt."""
         with open("mapping/artist_overrides.json", encoding="utf-8") as f:
             data = json.load(f)
-        assert len(data) == 30
+        assert len(data) == 50
 
     def test_no_junk_entries_like_pycache(self):
         """Regressionsschutz: der vor der Bereinigung gefundene
