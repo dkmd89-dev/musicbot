@@ -116,12 +116,19 @@ def test_library_has_no_emoji_inline_svg_or_old_states():
 @pytest.mark.asyncio
 async def test_library_header_and_workshop_controls(client):
     html = (await client.get("/library")).text
-    assert '<div class="page-pretitle">Music</div>' in html
-    assert '<use href="#i-books"/></svg>Library</h2>' in html
-    assert "Metadaten prüfen, bearbeiten und aktualisieren." in html
-    assert 'id="artist-issue-filter"' in html and 'id="artists-overview-stale"' in html
-    assert "Library-Metadata" in html and 'class="card-header cc-summary"' in html
-    for icon in ("music", "microphone", "disc", "tool", "health", "alert", "search", "filter", "scan"):
+    assert '<div class="page-pretitle">Music · Metadaten-Werkstatt</div>' in html
+    assert '<use href="#i-books"/></svg>Library' in html
+    assert "Metadaten finden, prüfen und bearbeiten." in html
+    # Filter: Chips statt Select; Stale-Hinweis und Refresh-Button haben feste Plaetze
+    assert 'id="artist-filter-chips"' in html and 'id="artists-overview-stale"' in html
+    assert 'id="artist-issue-filter"' not in html
+    assert 'id="artists-refresh-btn"' in html
+    # Das manuelle Scan-Werkzeug laeuft nie automatisch und ist einklappbar
+    assert 'id="library-metadata-details"' in html and 'class="card-body cc-summary' in html
+    assert "Library-Metadaten-Scan" in html and "läuft nie automatisch" in html
+    # Einstieg in die Health-Seite (die frueheren Attention-Links sind entfallen)
+    assert 'href="/health"' in html and 'href="/findings"' not in html
+    for icon in ("music", "microphone", "disc", "tool", "health", "search", "scan"):
         assert f'<use href="#i-{icon}"/>' in html, icon
 
 
@@ -139,19 +146,31 @@ const mkEl = (id) => {
     addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); },
     appendChild() {}, remove() {},
     insertAdjacentHTML(pos, html) { this.innerHTML = pos === "afterbegin" ? html + this.innerHTML : this.innerHTML + html; } };
-  if (id === "artist-issue-filter") {
-    // value nur setzbar, wenn eine passende <option> existiert (wie im Browser)
-    let v = "";
-    Object.defineProperty(el, "value", {
-      get: () => v,
-      set: (nv) => { v = (nv === "" || el.innerHTML.includes(`value="${nv}"`)) ? nv : ""; },
-    });
+  if (id === "artist-filter-chips") {
+    // Chips stehen als Buttons im innerHTML; die Seite findet sie per
+    // querySelector(All) und setzt den Aktiv-Zustand ueber classList.toggle("active").
+    el.querySelector = (sel) => {
+      const m = /\[data-issue="([^"]*)"\]/.exec(sel);
+      return m && chipCodes().includes(m[1]) ? chip(m[1]) : null;
+    };
+    el.appendChild = (child) => {
+      el.innerHTML += `<button data-issue="${child.dataset.issue}">${child.textContent}</button>`;
+    };
   }
   return el;
 };
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+let activeIssue = null;  // null = kein Chip aktiv; "" = Chip "Alle"
+const chipCodes = () => [...(els["artist-filter-chips"] ? els["artist-filter-chips"].innerHTML : "")
+  .matchAll(/data-issue="([^"]*)"/g)].map((m) => m[1]);
+const chip = (code) => ({
+  dataset: { issue: code },
+  classList: { toggle(name, on) { if (name === "active" && on) activeIssue = code; }, add() {}, remove() {}, contains: () => false },
+});
+global.CSS = { escape: (v) => v };
 global.document = {
-  querySelector: () => null, querySelectorAll: () => [],
+  querySelector: (sel) => (sel.includes("#artist-filter-chips") && sel.endsWith(".active") && activeIssue !== null ? chip(activeIssue) : null),
+  querySelectorAll: (sel) => (sel.includes("#artist-filter-chips") ? chipCodes().map(chip) : []),
   getElementById: (id) => (els[id] = els[id] || mkEl(id)),
   createElement: () => mkEl("created"), addEventListener() {},
   documentElement: { getAttribute: () => "dark", setAttribute() {} },
@@ -172,17 +191,19 @@ global.fetch = async (url, opts) => {
            text: async () => JSON.stringify(r.body), json: async () => r.body };
 };
 const src = fs.readFileSync(commonPath, "utf-8") + "\n" + fs.readFileSync(jsPath, "utf-8");
-const api = new Function(src + "\nreturn { renderArtistsOverview, _renderLibraryAttention, loadMetadataList, loadMappingSummary, refreshLibraryReport };")();
+const api = new Function(src + "\nreturn { renderArtistsOverview, loadMetadataList, loadMappingSummary, refreshLibraryReport };")();
 const tick = () => new Promise((r) => setTimeout(r, 20));
 (async () => {
   await tick();
   for (const op of sc.ops || []) {
     if (op.op === "call") await api[op.fn](...(op.args || []).map((a) => (typeof a === "string" && a[0] === "@" ? document.getElementById(a.slice(1)) : a)));
     else if (op.op === "set") { document.getElementById(op.id).value = op.value; for (const f of document.getElementById(op.id).listeners.change || []) f(); }
-    else if (op.op === "clickIssue") document.getElementById("library-attention-content").onclick({ target: { closest: () => ({ dataset: { issue: op.code } }) } });
+    else if (op.op === "clickChip") {
+      for (const f of document.getElementById("artist-filter-chips").listeners.click || []) f({ target: { closest: () => chip(op.code) } });
+    }
     await tick();
   }
-  const out = { calls, methods, els: {} };
+  const out = { calls, methods, activeIssue, els: {} };
   Object.keys(els).forEach((id) => { out.els[id] = { html: els[id].innerHTML, text: String(els[id].textContent), hidden: els[id].hidden, value: els[id].value, disabled: els[id].disabled }; });
   process.stdout.write(JSON.stringify(out) + "\n", () => process.exit(0));
 })();
@@ -215,23 +236,30 @@ _OK = {f"{_API}/artists-overview": {"status": 200, "body": _OVERVIEW},
 
 
 @needs_node
-def test_artist_rows_have_edit_link_topics_badge_and_escaping(tmp_path):
+def test_artist_rows_have_edit_link_topic_labels_and_escaping(tmp_path):
     out = _run(tmp_path, {"routes": _OK})
     html = out["els"]["artists-overview-content"]["html"]
     assert html.count('class="artist-row"') == 3
     assert "&lt;Apache&gt;" in html and "<Apache>" not in html
     assert 'href="/library/%3CApache%3E" class="btn btn-sm btn-ghost-teal"' in html
     assert '<use href="#i-edit"/>' in html and "Bearbeiten" in html
-    assert 'title="Genre-Tag leer, Cover fehlt">2 offen</span>' in html
+    # Offene Themen als Klartext-Badges (Labels aus _ISSUE_LABELS)
+    assert '<span class="badge bg-purple-lt me-1">Genre-Tag leer</span>' in html
+    assert '<span class="badge bg-purple-lt me-1">Cover fehlt</span>' in html
     assert out["els"]["artists-overview-count"]["text"] == "3 Artists"
+    assert out["els"]["artists-open-issues-badge"]["text"] == "2 Artists mit offenen Themen"
 
 
 @needs_node
-def test_issue_filter_offers_present_topics_with_counts_and_filters(tmp_path):
-    out = _run(tmp_path, {"routes": _OK, "ops": [{"op": "set", "id": "artist-issue-filter", "value": "GENRE_EMPTY"}]})
-    sel = out["els"]["artist-issue-filter"]["html"]
-    assert "Alle Artists (3)" in sel and "Mit offenen Themen (2)" in sel
-    assert sel.index("Genre-Tag leer (2)") < sel.index("Cover fehlt (1)")
+def test_issue_filter_chips_offer_present_topics_with_counts_and_filter(tmp_path):
+    out = _run(tmp_path, {"routes": _OK, "ops": [{"op": "clickChip", "code": "GENRE_EMPTY"}]})
+    chips = out["els"]["artist-filter-chips"]["html"]
+    assert 'data-issue="">Alle <span class="badge bg-white-lt ms-1">3</span>' in chips
+    assert 'data-issue="__any">Offene Themen <span class="badge bg-white-lt ms-1">2</span>' in chips
+    # Nicht gebuendelte Codes (GENRE_EMPTY) mit Anzahl; Gruppe "cover" bleibt eigener Chip
+    assert 'data-issue="GENRE_EMPTY">Genre-Tag leer <span class="badge bg-white-lt ms-1">2</span>' in chips
+    assert 'data-issue="cover">Cover <span class="badge bg-white-lt ms-1">1</span>' in chips
+    assert out["activeIssue"] == "GENRE_EMPTY"
     html = out["els"]["artists-overview-content"]["html"]
     assert html.count('class="artist-row"') == 2 and ">Cro<" not in html
     assert out["els"]["artists-overview-count"]["text"] == "2 von 3 Artists"
@@ -239,52 +267,45 @@ def test_issue_filter_offers_present_topics_with_counts_and_filters(tmp_path):
 
 @needs_node
 def test_issue_filter_any_and_empty_result(tmp_path):
-    out = _run(tmp_path, {"routes": _OK, "ops": [{"op": "set", "id": "artist-issue-filter", "value": "__any"}]})
+    out = _run(tmp_path, {"routes": _OK, "ops": [{"op": "clickChip", "code": "__any"}]})
     assert out["els"]["artists-overview-content"]["html"].count('class="artist-row"') == 2
     out = _run(tmp_path, {"routes": {**_OK, f"{_API}/artists-overview": {"status": 200, "body": {
-        **_OVERVIEW, "artists": [_ARTISTS[0]]}}}, "ops": [{"op": "set", "id": "artist-issue-filter", "value": "__any"}]})
+        **_OVERVIEW, "artists": [_ARTISTS[0]]}}}, "ops": [{"op": "clickChip", "code": "__any"}]})
     assert "Keine Artists für diese Auswahl" in out["els"]["artists-overview-content"]["html"]
 
 
 @needs_node
-def test_attention_click_filters_artists_by_topic(tmp_path):
-    out = _run(tmp_path, {"routes": _OK, "ops": [{"op": "clickIssue", "code": "ARTWORK_MISSING"}]})
-    assert out["els"]["artist-issue-filter"]["value"] == "ARTWORK_MISSING"
+def test_category_chip_filters_by_all_codes_of_its_group(tmp_path):
+    """Die Kategorie "Cover" bündelt ARTWORK_MISSING; ein Klick zeigt genau die
+    betroffenen Artists."""
+    out = _run(tmp_path, {"routes": _OK, "ops": [{"op": "clickChip", "code": "cover"}]})
+    assert out["activeIssue"] == "cover"
     html = out["els"]["artists-overview-content"]["html"]
     assert html.count('class="artist-row"') == 1 and "&lt;Apache&gt;" in html
-    att = out["els"]["library-attention-content"]["html"]
-    assert 'data-issue="GENRE_EMPTY"' in att and "Betroffene Artists anzeigen" in att
 
 
 @needs_node
-def test_attention_findings_link_points_to_health_not_missing_page(tmp_path):
-    """F1: /findings gibt es nicht (404) - Link auf die Findings der Health-Seite."""
-    out = _run(tmp_path, {"routes": _OK})
-    att = out["els"]["library-attention-content"]["html"]
-    assert 'href="/health#findings-content"' in att
-    assert 'href="/findings"' not in att
-    out = _run(tmp_path, {"routes": {**_OK, f"{_API}/health/cached": {"status": 200, "body": {
-        **_CACHED, "statistics": {"issues_by_severity": {}, "issues_by_code": {}}}}}})
-    att = out["els"]["library-attention-content"]["html"]
-    assert "Keine kritischen Probleme" in att and 'href="/health#findings-content"' in att
-
-
-@needs_node
-def test_missing_health_report_shows_empty_state_not_endless_loading(tmp_path):
-    """F2: /health/cached 404 -> vorher blieben beide Karten auf 'wird geladen'."""
+def test_missing_health_report_hides_kpi_tiles_without_estimating(tmp_path):
+    """/health/cached 404: die Kennzahlen bleiben ausgeblendet (niemals
+    geschaetzte Werte) und die Artists-Liste laedt trotzdem."""
     out = _run(tmp_path, {"routes": {**_OK, f"{_API}/health/cached": {"status": 404, "body": {
         "error": {"code": "LIBRARY_REPORT_MISSING", "message": "x"}}}}})
-    assert "Noch kein Health-Scan" in out["els"]["library-health-content"]["html"]
-    assert "Noch keine Auswertung" in out["els"]["library-attention-content"]["html"]
-    # Kennzahlen bleiben ausgeblendet (niemals geschätzte Werte)
     assert out["els"].get("library-kpi-tiles", {"hidden": True})["hidden"] is True
+    assert out["els"]["artists-overview-content"]["html"].count('class="artist-row"') == 3
 
 
 @needs_node
-def test_health_server_error_shows_error_with_retry(tmp_path):
+def test_health_server_error_keeps_kpi_tiles_hidden_and_page_usable(tmp_path):
     out = _run(tmp_path, {"routes": {**_OK, f"{_API}/health/cached": {"status": 500, "body": {}}}})
-    for key in ("library-health-content", "library-attention-content"):
-        assert "text-danger" in out["els"][key]["html"] and "Erneut versuchen" in out["els"][key]["html"]
+    assert out["els"].get("library-kpi-tiles", {"hidden": True})["hidden"] is True
+    assert out["els"]["artists-overview-content"]["html"].count('class="artist-row"') == 3
+
+
+@needs_node
+def test_artists_overview_server_error_shows_error_with_retry(tmp_path):
+    out = _run(tmp_path, {"routes": {**_OK, f"{_API}/artists-overview": {"status": 500, "body": {}}}})
+    html = out["els"]["artists-overview-content"]["html"]
+    assert "text-danger" in html and "Erneut versuchen" in html
 
 
 @needs_node
@@ -311,7 +332,7 @@ def test_live_scan_tracks_table_with_edit_link_and_truncation(tmp_path):
     html = out["els"]["metadata-content"]["html"]
     assert any(c == f"{_API}/tracks?limit=50&offset=0&issue_code=META_GENRE_MISSING" for c in out["calls"])
     assert "<table" in html and "row-list" not in html
-    assert "Zeige 2 von 120" in html and "kein Auto-Rendern großer Listen" in html
+    assert "Zeige 2 von 120" in html and "weitere nicht geladen" in html
     assert "&lt;b&gt;Easy&lt;/b&gt;" in html and ">2.m4a<" in html
     assert html.count('href="/library/Cro"') == 1  # nur Tracks mit artist_directory
 
@@ -328,17 +349,17 @@ def test_live_scan_mapping_summary_as_datagrid(tmp_path):
 
 
 @needs_node
-@pytest.mark.parametrize("search, expected_rows, value", [
+@pytest.mark.parametrize("search, expected_rows, active", [
     ("?issue=__any", 2, "__any"),          # Overview "In der Library bearbeiten"
     ("?issue=ARTWORK_MISSING", 1, "ARTWORK_MISSING"),
-    ("", 3, ""),
+    ("", 3, None),                         # ohne Parameter bleibt kein Chip aktiv
 ])
-def test_issue_url_parameter_preselects_the_artist_filter(tmp_path, search, expected_rows, value):
+def test_issue_url_parameter_preselects_the_artist_filter(tmp_path, search, expected_rows, active):
     """Overview O2 (2026-09-29): Einstieg aus der Overview mit ?issue= setzt den
-    Themen-Filter der Artist-Liste einmalig."""
+    Themen-Filter der Artist-Liste einmalig (aktiver Chip)."""
     out = _run(tmp_path, {"routes": _OK, "search": search})
     assert out["els"]["artists-overview-content"]["html"].count('class="artist-row"') == expected_rows
-    assert out["els"]["artist-issue-filter"]["value"] == value
+    assert out["activeIssue"] == active
 
 
 @needs_node
