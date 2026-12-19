@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import os
 import tempfile
 import threading
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 
 _LOCK = threading.RLock()
@@ -80,6 +81,12 @@ class DiscogsArtistIdStore:
             entry = self._load()["artists"].get(key)
             return dict(entry) if isinstance(entry, dict) else None
 
+    def get_by_key(self, key: str) -> dict[str, Any] | None:
+        """Eintrag über den vollständigen Schlüssel (``main:<name>``/``featured:<name>``)."""
+        with self._locked():
+            entry = self._load()["artists"].get(key)
+            return dict(entry) if isinstance(entry, dict) else None
+
     def upsert(
         self,
         artist_name: str,
@@ -105,6 +112,42 @@ class DiscogsArtistIdStore:
             data["version"] = 1
             data["artists"][key] = dict(entry)
             self._atomic_write(data)
+
+    def read_snapshot(self) -> tuple[dict[str, Any], str]:
+        """Liefert (Daten, Etag) konsistent unter der Store-Sperre.
+
+        Der Etag ist der SHA-256 der Rohbytes; fehlt die Datei, ist es der
+        Hash der leeren Bytefolge. Für die Verwaltung im Control Center.
+        """
+        with self._locked():
+            raw = self.path.read_bytes() if self.path.exists() else b""
+            return self._load(), hashlib.sha256(raw).hexdigest()
+
+    def delete_entry(
+        self,
+        key: str,
+        expected_etag: str,
+        before_write: Callable[[Path], Any] | None = None,
+    ) -> str | None:
+        """Entfernt genau einen Eintrag, wenn die Datei seit dem Laden unverändert ist.
+
+        Gibt den neuen Etag zurück. ``None`` bedeutet: Etag veraltet oder
+        Eintrag nicht vorhanden (``KeyError`` für Letzteres), es wurde nichts
+        geschrieben. ``before_write`` (Backup) läuft unter der Sperre; wirft es,
+        bleibt die Datei unverändert.
+        """
+        with self._locked():
+            raw = self.path.read_bytes() if self.path.exists() else b""
+            if hashlib.sha256(raw).hexdigest() != expected_etag:
+                return None
+            data = self._load()
+            if key not in data["artists"]:
+                raise KeyError(key)
+            if before_write is not None:
+                before_write(self.path)
+            del data["artists"][key]
+            self._atomic_write(data)
+            return hashlib.sha256(self.path.read_bytes()).hexdigest()
 
     def _atomic_write(self, data: dict[str, Any]) -> None:
         payload = json.dumps(

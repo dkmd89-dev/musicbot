@@ -86,6 +86,31 @@ async def cached_musicbrainz_search(query: str, search_type: str) -> dict:
         return {}
 
 
+def configure_musicbrainz_retries() -> None:
+    """Begrenzt die Retries von musicbrainzngs auf die Werte aus der Config.
+
+    musicbrainzngs wiederholt Anfragen bei 5xx/Timeouts standardmäßig 8-mal mit
+    wachsender Pause (insgesamt 56 s) und hat dafür keine öffentliche Einstellung.
+    Während der Wartezeit blockiert der Download; die Metadatenquelle ist aber
+    optional (Last.fm-Fallback). Deshalb wird die interne Lese-Funktion einmalig
+    mit kleineren Werten umhüllt. Mehrfaches Aufrufen stapelt keine Hüllen.
+    """
+    reader = musicbrainzngs.musicbrainz._safe_read
+    original = getattr(reader, "_musicbot_original", reader)
+
+    def limited(opener, req, body=None):
+        return original(
+            opener,
+            req,
+            body,
+            max_retries=Config.MUSICBRAINZ_MAX_RETRIES,
+            retry_delay_delta=Config.MUSICBRAINZ_RETRY_DELAY,
+        )
+
+    limited._musicbot_original = original
+    musicbrainzngs.musicbrainz._safe_read = limited
+
+
 def _get_artist_normalizer():
     """
     Lazy-Getter für den ArtistNormalizer.
@@ -121,6 +146,7 @@ class MusicBrainzClient:
         self.logger = logger or get_module_logger("MusicBrainzClient")
 
         musicbrainzngs.set_useragent("yt_music_bot", "1.0", "support@example.com")
+        configure_musicbrainz_retries()
 
         # Singleton-Referenz statt eigener Instanz
         self.artist_normalizer = _get_artist_normalizer()

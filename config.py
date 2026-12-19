@@ -452,6 +452,11 @@ class Config:
 
     MUSICBRAINZ_HOSTNAME = "dkmd"
     MUSICBRAINZ_TIMEOUT = 60
+    # Versuche pro MusicBrainz-Anfrage bei 5xx/Timeout (musicbrainzngs-Standard: 8,
+    # mit 56 s Gesamtpause). Mit 4 Versuchen und 2 s Pausenschritt sind es höchstens
+    # 0+2+4+6 = 12 s, danach greift der Last.fm-Fallback.
+    MUSICBRAINZ_MAX_RETRIES = 4
+    MUSICBRAINZ_RETRY_DELAY = 2.0
     MUSICBRAINZ_ENABLED = True
     MUSICBRAINZ_TITLE_WEIGHT = 0.5
     MUSICBRAINZ_ARTIST_WEIGHT = 0.5

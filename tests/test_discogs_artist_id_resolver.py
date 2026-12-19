@@ -252,6 +252,9 @@ def test_incomplete_search_never_confirms_artist_id(tmp_path):
             ],
             "pagination": {"pages": 1},
         }),
+        # Master-Suche ohne Treffer: Master-Weg nicht verfügbar, die
+        # unvollständige Release-Suche bleibt maßgeblich.
+        FakeResponse({"results": [], "pagination": {"pages": 1}}),
         FakeResponse(release(
             900, [{"id": 200, "name": "Feature Artist"}]
         )),

@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Dict, List, Any, Optional, Set, Tuple, TYPE_CHECKING
 from logger import get_module_logger
 from utils.file_lock import cross_process_lock
+from .discogs_genre_candidates import pick_new_secondary_genres
 
 if TYPE_CHECKING:
     from utils.artist_map import ArtistNormalizer
@@ -65,6 +66,7 @@ def _apply_manual_genre_controls(
     entry = existing_entry if isinstance(existing_entry, dict) else {}
 
     override = entry.get("manual_genre_override")
+    override_secondary_active = False
     if isinstance(override, dict):
         override_primary = override.get("primary")
         override_secondary = override.get("secondary")
@@ -77,6 +79,21 @@ def _apply_manual_genre_controls(
             and all(isinstance(item, str) and item.strip() for item in override_secondary)
         ):
             secondary = [item.strip() for item in override_secondary]
+            override_secondary_active = True
+
+    # Von Discogs ergaenzte Secondary-Genres ("discogs_secondary" = Historie
+    # aller je ergaenzten Genres) bleiben nach jeder neuen Beobachtung
+    # erhalten. Eine manuelle Override-Liste ist dagegen massgeblich: ein
+    # dort bewusst entferntes Genre kommt nicht zurueck.
+    discogs_secondary = entry.get("discogs_secondary")
+    if not override_secondary_active and isinstance(discogs_secondary, list):
+        known = {primary.casefold(), *(item.casefold() for item in secondary)}
+        merged = list(secondary)
+        for genre in discogs_secondary:
+            if isinstance(genre, str) and genre.strip() and genre.strip().casefold() not in known:
+                known.add(genre.strip().casefold())
+                merged.append(genre.strip())
+        secondary = merged
 
     confidence_floor = str(entry.get("manual_confidence_floor", "")).upper()
     confidence_rank = {"OBSERVED": 0, "LEARNED": 1, "CONFIRMED": 2}
@@ -796,6 +813,7 @@ class AutoLearnManager:
                     "manual_genre_override",
                     "manual_confidence_floor",
                     "manual_confidence",
+                    "discogs_secondary",
                 ):
                     if field in existing_entry:
                         updated_entry[field] = existing_entry[field]
@@ -805,6 +823,77 @@ class AutoLearnManager:
 
             self._write_json_atomic(auto_genre_path, data)
             return True
+
+    def add_discogs_secondary_sync(
+        self,
+        auto_genre_path: Path,
+        canonical_key: str,
+        candidates: List[str],
+    ) -> Optional[List[str]]:
+        """
+        Ergaenzt Discogs-Genres als Secondary in einem BESTEHENDEN
+        Auto-Learn-Eintrag (legt nie einen neuen an). Rueckgabe: die
+        tatsaechlich ergaenzten Genres, None wenn kein Eintrag existiert.
+
+        Jedes ergaenzte Genre wird in "discogs_secondary" vermerkt (Historie,
+        siehe _apply_manual_genre_controls). Hat der Eintrag eine manuelle
+        Override-Secondary-Liste, wird das Genre dort aufgenommen, weil diese
+        Liste die Pipeline-Ableitung ersetzt. Gleiche Locks wie der
+        Beobachtungs-Schreibpfad (Thread- und Datei-Lock).
+        """
+        with self._write_lock, cross_process_lock(auto_genre_path):
+            import json
+
+            if not auto_genre_path.exists():
+                return None
+            with open(auto_genre_path, "r", encoding="utf-8") as f:
+                data = json.load(f) or {}
+            genre_map = data.get("ARTIST_GENRE_MAP", {})
+
+            entry_key = None
+            search_lower = canonical_key.lower()
+            for key in genre_map:
+                if key == canonical_key or str(key).lower() == search_lower:
+                    entry_key = key
+                    break
+            if entry_key is None or not isinstance(genre_map[entry_key], dict):
+                return None
+
+            entry = genre_map[entry_key]
+            override = entry.get("manual_genre_override")
+            override_secondary = (
+                override.get("secondary") if isinstance(override, dict) else None
+            )
+            override_active = isinstance(override_secondary, list) and all(
+                isinstance(item, str) and item.strip() for item in override_secondary
+            )
+
+            primary = (
+                str(override.get("primary") or "").strip()
+                if isinstance(override, dict)
+                else ""
+            ) or str(entry.get("primary") or "")
+            current = list(override_secondary) if override_active else list(
+                entry.get("secondary") or []
+            )
+            history = [
+                item for item in (entry.get("discogs_secondary") or [])
+                if isinstance(item, str)
+            ]
+
+            added = pick_new_secondary_genres(candidates, primary, current, history)
+            if not added:
+                return []
+
+            entry["discogs_secondary"] = history + added
+            entry["secondary"] = current + added
+            if override_active:
+                override["secondary"] = current + added
+
+            genre_map[entry_key] = entry
+            data["ARTIST_GENRE_MAP"] = genre_map
+            self._write_json_atomic(auto_genre_path, data)
+            return added
 
     async def learn_artist(
         self,

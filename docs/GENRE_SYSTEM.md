@@ -59,6 +59,15 @@ dagegen *nur*, wenn weder Schritt 1 noch Schritt 2 ein Ergebnis
 lieferten. Das ist die Ursache für den in Abschnitt 6 beschriebenen
 Revalidierungs-Bug.
 
+**Last.fm-Status (Stand 2026-12-19):** Die Last.fm-API beantwortet `artist.getTopTags`,
+`track.getTopTags` und `artist.getInfo` mit HTTP 403 „Pro Required“ (Fehler 33), solange der
+Key-Eigentümer kein Pro-Abo hat (live geprüft). Schritt 4 liefert deshalb keine Tags. Der
+`LastFMClient` meldet das einmal als Warnung, fragt danach 24 Stunden lang nicht mehr an
+(`PRO_BLOCK_SECONDS`, prozessweit, Neustart prüft neu) und liefert unverändert leere Tags; die
+Quellen bleiben MusicBrainz, Discogs und die Mappings. Die öffentlichen Tag-Seiten von last.fm
+sind mit einer JavaScript-Bot-Prüfung („Client Challenge“) geschützt. Ein Browser-Scraping wurde
+bewusst nicht gebaut (Nutzungsbedingungen, Umgehung des Schutzes). Tests: `tests/test_lastfm_pro_block.py`.
+
 `prioritize_genres()` (`genre_processor.py:208`) verarbeitet eine
 Tag-Liste (aus MusicBrainz oder Last.fm) zu `(primary, secondary[:5])`:
 Tags werden normalisiert, gegen `GENRE_PRIORITY` (aus
@@ -166,6 +175,8 @@ der Loader erwartet aber `GENRE_RULES: [{pattern, replacement}]` — die Regel-E
 `artist_rules` ist nach `artist_genre.yaml` migriert; `title_rules` ist bewusst nicht aktiv (Einzelwort-Titel wie „liebe“ → Pop
 wären fehleranfällig). Eine Aktivierung wäre eine Fach-/Architekturänderung (Priorität, Übersteuerung bestehender Quellen)
 und kein UI-Fix. Charakterisiert in `tests/test_genre_rules_characterization.py`.
+
+**Discogs-Ergänzung (Secondary):** Bestätigt Discogs einen Hauptkünstler, werden Genres/Styles, die Discogs mindestens 2× taggt, als Secondary in den bestehenden Eintrag aufgenommen (`artist_genre.yaml` vorrangig, sonst `auto_learned_genre.json` mit dem Zusatzfeld `discogs_secondary`). Primary und Fallback-Kette bleiben unverändert. Details: `DISCOGS_INTEGRATION.md`, Abschnitt 9.4.
 
 ## 4. Auto-Learn-Konfidenz-Stufen
 

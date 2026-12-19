@@ -212,6 +212,15 @@
 
       <div class="nav-item">
         <a
+          href="{{ base_path }}/auto-learn/discogs-artists"
+          class="nav-link ps-5{{ ' active' if page_id == 'auto_learn_discogs' else '' }}"
+        >
+          <span class="nav-link-title">Discogs Artist</span>
+        </a>
+      </div>
+
+      <div class="nav-item">
+        <a
           href="{{ base_path }}/artist-genres"
           class="nav-link{{ ' active' if page_id == 'artist_genres' else '' }}"
         >

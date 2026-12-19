@@ -24,6 +24,10 @@ ENDPOINTS = [
     ("POST", f"{_BASE}/artist-aliases", {"raw": "a", "canonical": "B", "expected_etag": _ZERO}),
     ("PUT", f"{_BASE}/artist-aliases?name=a", {"canonical": "B", "expected_etag": _ZERO}),
     ("DELETE", f"{_BASE}/artist-aliases?name=a&expected_etag={_ZERO}", None),
+    ("GET", f"{_BASE}/discogs-artists", None),
+    ("DELETE", f"{_BASE}/discogs-artists?key=featured%3Ajuju&expected_etag={_ZERO}", None),
+    ("POST", f"{_BASE}/discogs-artists/secondary-genres",
+     {"key": "main:ariana grande", "genres": ["Dance"], "expected_etag": "0" * 16}),
 ]
 WRITES = [e for e in ENDPOINTS if e[0] != "GET"]
 
@@ -41,6 +45,11 @@ async def client_factory(tmp_path, monkeypatch):
     (mapping / "auto_learned_artist_aliases.json").write_text(
         json.dumps({"auto_learned": {"EminemMusic": "Eminem"}}), encoding="utf-8")
     (mapping / "artist_genre.yaml").write_text("ARTIST_GENRE_MAP: {}\n", encoding="utf-8")
+    (mapping / "discogs_artist_ids.json").write_text(json.dumps({"version": 1, "artists": {
+        "featured:juju": {"artist_name": "Juju", "status": "unresolved", "discogs_artist_id": None,
+                          "candidates": [], "reason": "no_matching_track_credit"},
+        "main:ariana grande": {"artist_name": "Ariana Grande", "status": "confirmed",
+                               "discogs_artist_id": 3310737, "credit_role": "main"}}}, indent=2), encoding="utf-8")
 
     import httpx
 
@@ -179,3 +188,135 @@ async def test_canonical_files_are_never_touched(client_factory, monkeypatch, tm
     etag = (await client.get(f"{_BASE}/featured-artists")).json()["etag"]
     await _call(client, "POST", f"{_BASE}/featured-artists/promote?name=Noah", {"expected_etag": etag})
     assert hashlib.sha256(protected.read_bytes()).hexdigest() == digest
+
+
+@pytest.mark.asyncio
+async def test_discogs_flow_lists_deletes_with_backup_and_conflicts(client_factory, monkeypatch, tmp_path):
+    _bypass(monkeypatch)
+    client = await client_factory(AccessLevel.ADMIN)
+    listing = (await client.get(f"{_BASE}/discogs-artists")).json()
+    assert listing["total"] == 2 and listing["counts"] == {"unresolved": 1, "confirmed": 1}
+
+    ok = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=featured%3Ajuju&expected_etag={listing['etag']}", None)
+    assert ok.status_code == 200, ok.text
+    backups = tmp_path / "data" / "mapping_backups" / "discogs-artist-ids"
+    assert len(list(backups.glob("*.yaml"))) == 1
+    assert [r["key"] for r in (await client.get(f"{_BASE}/discogs-artists")).json()["results"]] == ["main:ariana grande"]
+
+    stale = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=main%3Aariana%20grande&expected_etag={listing['etag']}", None)
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "AUTO_LEARN_CONFLICT"
+
+
+@pytest.mark.asyncio
+async def test_discogs_delete_status_codes_and_response_hides_raw_data(client_factory, monkeypatch):
+    _bypass(monkeypatch)
+    client = await client_factory(AccessLevel.ADMIN)
+    listing = (await client.get(f"{_BASE}/discogs-artists")).json()
+    assert all("evidence" not in item and "candidates" not in item for item in listing["results"])
+
+    missing = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=main%3Anix&expected_etag={listing['etag']}", None)
+    assert missing.status_code == 404
+    malformed = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=main%3Anix&expected_etag=zz", None)
+    assert malformed.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_discogs_backup_failure_returns_500_and_keeps_file(client_factory, monkeypatch, tmp_path):
+    _bypass(monkeypatch)
+    client = await client_factory(AccessLevel.ADMIN)
+    path = tmp_path / "mapping" / "discogs_artist_ids.json"
+    before = path.read_bytes()
+    etag = (await client.get(f"{_BASE}/discogs-artists")).json()["etag"]
+
+    from services import discogs_ids_admin
+
+    def boom(*a, **k):
+        raise OSError("kein Platz")
+
+    monkeypatch.setattr(discogs_ids_admin.mapping_backups, "snapshot", boom)
+    response = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=featured%3Ajuju&expected_etag={etag}", None)
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "AUTO_LEARN_WRITE_FAILED"
+    assert "kein Platz" not in response.text
+    assert path.read_bytes() == before
+
+
+def _prepare_secondary(tmp_path):
+    import yaml
+
+    mapping = tmp_path / "mapping"
+    store = json.loads((mapping / "discogs_artist_ids.json").read_text(encoding="utf-8"))
+    store["artists"]["main:ariana grande"]["genre_evidence"] = {
+        "source": "release_tags", "release_count": 4, "excluded_compilations": 0,
+        "genres": {"Pop": 4}, "styles": {"Dance": 2, "Trap": 2}}
+    (mapping / "discogs_artist_ids.json").write_text(json.dumps(store), encoding="utf-8")
+    (mapping / "artist_genre.yaml").write_text(yaml.safe_dump({"ARTIST_GENRE_MAP": {
+        "ariana grande": {"primary": "R&B", "secondary": ["Jazz"]}}}), encoding="utf-8")
+    return mapping
+
+
+@pytest.mark.asyncio
+async def test_secondary_flow_writes_yaml_with_backup_and_conflicts(client_factory, monkeypatch, tmp_path):
+    import yaml
+
+    _bypass(monkeypatch)
+    mapping = _prepare_secondary(tmp_path)
+    client = await client_factory(AccessLevel.ADMIN)
+    item = next(r for r in (await client.get(f"{_BASE}/discogs-artists")).json()["results"]
+                if r["key"] == "main:ariana grande")
+    assert item["manual"]["exists"] is True
+
+    ok = await _call(client, "POST", f"{_BASE}/discogs-artists/secondary-genres",
+                     {"key": "main:ariana grande", "genres": ["Dance"], "expected_etag": item["manual"]["etag"]})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["added"] == ["Dance"]
+    saved = yaml.safe_load((mapping / "artist_genre.yaml").read_text(encoding="utf-8"))["ARTIST_GENRE_MAP"]
+    assert saved["ariana grande"]["secondary"] == ["Jazz", "Dance"]
+    backups = tmp_path / "data" / "mapping_backups" / "artist-genre"
+    assert len(list(backups.glob("*.yaml"))) == 1
+
+    stale = await _call(client, "POST", f"{_BASE}/discogs-artists/secondary-genres",
+                        {"key": "main:ariana grande", "genres": ["Trap"], "expected_etag": item["manual"]["etag"]})
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "AUTO_LEARN_CONFLICT"
+
+
+@pytest.mark.asyncio
+async def test_secondary_rejects_unknown_genre_missing_entry_and_bad_body(client_factory, monkeypatch, tmp_path):
+    _bypass(monkeypatch)
+    _prepare_secondary(tmp_path)
+    client = await client_factory(AccessLevel.ADMIN)
+    url = f"{_BASE}/discogs-artists/secondary-genres"
+    etag = next(r for r in (await client.get(f"{_BASE}/discogs-artists")).json()["results"]
+                if r["key"] == "main:ariana grande")["manual"]["etag"]
+
+    bad = await _call(client, "POST", url, {"key": "main:ariana grande", "genres": ["Schlager"], "expected_etag": etag})
+    assert bad.status_code == 400 and bad.json()["error"]["code"] == "AUTO_LEARN_DISCOGS_INVALID"
+    missing = await _call(client, "POST", url, {"key": "main:nix", "genres": ["Dance"], "expected_etag": etag})
+    assert missing.status_code == 400
+    malformed = await _call(client, "POST", url, {"key": "main:ariana grande", "genres": [], "expected_etag": "zz"})
+    assert malformed.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_secondary_backup_failure_returns_500_and_keeps_yaml(client_factory, monkeypatch, tmp_path):
+    _bypass(monkeypatch)
+    mapping = _prepare_secondary(tmp_path)
+    before = (mapping / "artist_genre.yaml").read_bytes()
+    client = await client_factory(AccessLevel.ADMIN)
+    etag = next(r for r in (await client.get(f"{_BASE}/discogs-artists")).json()["results"]
+                if r["key"] == "main:ariana grande")["manual"]["etag"]
+
+    from services.library_repair import genre
+
+    def boom(*a, **k):
+        raise OSError("kein Platz")
+
+    monkeypatch.setattr(genre, "snapshot_mapping_file", boom)
+    response = await _call(client, "POST", f"{_BASE}/discogs-artists/secondary-genres",
+                           {"key": "main:ariana grande", "genres": ["Dance"], "expected_etag": etag})
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "AUTO_LEARN_WRITE_FAILED"
+    assert "kein Platz" not in response.text
+    assert (mapping / "artist_genre.yaml").read_bytes() == before

@@ -19,7 +19,8 @@ Maintenance
 ├── Auto Learn
 │   ├── Learn Genre      /auto-learn/learn-genre
 │   ├── Featured Artists /auto-learn/featured-artists
-│   └── Artist Aliases   /auto-learn/artist-aliases
+│   ├── Artist Aliases   /auto-learn/artist-aliases
+│   └── Discogs Artist   /auto-learn/discogs-artists
 └── Artist-Genres
 ```
 
@@ -33,6 +34,7 @@ Unterseiten; jede lädt ihr eigenes Modul. Die Unterpunkte sind aus jeder Seite 
 | Learn Genre | `auto_learned_genre.json` | `learn_genre_actions.py` | `/api/v1/admin/mapping-checks/learn-genre…` (unverändert) |
 | Featured Artists | `auto_learned_featured_artists.json` | `auto_learn_admin.py` | `/api/v1/admin/auto-learn/featured-artists` |
 | Artist Aliases | `auto_learned_artist_aliases.json` | `auto_learn_admin.py` | `/api/v1/admin/auto-learn/artist-aliases` |
+| Discogs Artist | `discogs_artist_ids.json` | `discogs_ids_admin.py` (über `DiscogsArtistIdStore`) | `/api/v1/admin/auto-learn/discogs-artists` |
 
 Die drei Dateien bleiben getrennt und werden nie zusammengeführt. Es wird nichts nach `artist_genre.yaml`
 übernommen.
@@ -71,6 +73,27 @@ Bestehende Auffälligkeiten werden als Warnung angezeigt. Die manuellen Dateien 
 **Wichtig:** Aliase wirken zur Laufzeit auf die Artist-Erkennung (Resolver, Tier 3). Sie werden beim
 Bot-Start geladen, Änderungen gelten also erst **nach einem Bot-Neustart**. Die Oberfläche weist darauf hin.
 
+## 4a. Discogs Artist
+
+Zeigt `discogs_artist_ids.json` (vom `DiscogsArtistIdResolver` befüllt, siehe `docs/DISCOGS_INTEGRATION.md`):
+Status (bestätigt, ungeklärt, mehrdeutig), Rolle (Main/Featured), Discogs-ID mit Link, Suchweg (Release/Master),
+Ablehnungsgrund und die Genre-Evidenz (Genres/Styles mit Release-Anzahl). Filter nach Status und Rolle, Suche nach Namen.
+
+- **Einzige Schreiboperation:** Eintrag verwerfen (`DELETE …/discogs-artists?key=…&expected_etag=…`). Der Künstler wird
+  beim nächsten Download neu aufgelöst; ungeklärte Einträge würden sonst 24 Stunden Cooldown abwarten.
+- Gelesen und geschrieben wird über `DiscogsArtistIdStore` (dieselbe Sperre und dasselbe Format wie im Bot);
+  Backup unter `…/discogs-artist-ids/`. Rohdaten der Discogs-Antworten (`evidence`, `candidates`) werden nicht ausgeliefert.
+- Der Schlüssel (`main:<name>` / `featured:<name>`) läuft als Query-Parameter, nicht im Pfad.
+- **Genres manuell als Secondary übernehmen:** Bei bestätigten Main-Künstlern sind die Evidenz-Chips anklickbar, wenn der
+  Artist einen Eintrag in `artist_genre.yaml` hat (`POST …/discogs-artists/secondary-genres`, Body `key`, `genres`,
+  `expected_etag` = `manual.etag` aus der Auflistung). Grün markierte Chips stehen schon im Mapping; Discogs-Sammelbegriffe
+  (`Folk, World, & Country`, `Funk / Soul` …) sind nicht wählbar. Geschrieben wird über `apply_manual_genre_mapping`
+  (Etag, Sperre, Backup `…/artist-genre/`): nur Secondary wird angehängt, Primary und Beschreibung bleiben, es wird nie ein
+  neuer Eintrag angelegt. Es sind nur Genres zulässig, die in der Evidenz dieses Künstlers stehen (serverseitig geprüft).
+  Wirkt im Bot erst nach einem Neustart (Control Center und Bot sind getrennte Prozesse).
+- Keine Wirkung auf `artist_genre.yaml` oder `auto_learned_genre.json`; die Ergänzung von Secondary-Genres macht der Bot
+  beim Download (`DISCOGS_INTEGRATION.md`, 9.4).
+
 ## 5. Schutzmechanismen
 
 - **Rechte:** ADMIN auf jedem Endpunkt, schreibende Aufrufe zusätzlich Same-Origin.
@@ -89,5 +112,5 @@ Bot-Start geladen, Änderungen gelten also erst **nach einem Bot-Neustart**. Die
 ## 6. Tests
 
 `test_auto_learn_admin_service.py`, `test_control_center_auto_learn_api.py`, `test_control_center_auto_learn_ui.py`,
-`test_auto_learn_manual_floor_and_locks.py`; angepasst: die Learn-Genre-Frontend-Verträge in `test_control_center_ui.py`
+`test_auto_learn_manual_floor_and_locks.py`, `test_discogs_ids_admin_service.py`, `test_discogs_artist_id_store.py`; angepasst: die Learn-Genre-Frontend-Verträge in `test_control_center_ui.py`
 und die `ALL_PAGES`-Listen der UI-Tests.

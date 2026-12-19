@@ -176,6 +176,11 @@ def auto_learn_aliases_page(request: Request) -> HTMLResponse:
     return _render(request, "auto_learn.html", "auto_learn_aliases")
 
 
+@router.get("/auto-learn/discogs-artists", response_class=HTMLResponse)
+def auto_learn_discogs_page(request: Request) -> HTMLResponse:
+    return _render(request, "auto_learn.html", "auto_learn_discogs")
+
+
 @router.get("/artist-genres", response_class=HTMLResponse)
 def artist_genres_page(request: Request) -> HTMLResponse:
     """Eigenständige Verwaltung der manuellen Artist-Genre-Zuordnungen."""

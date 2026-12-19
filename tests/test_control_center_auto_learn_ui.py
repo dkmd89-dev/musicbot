@@ -12,6 +12,7 @@ PAGES = {
     "/auto-learn/learn-genre": ("auto_learn_genre", "auto_learn_genre.js"),
     "/auto-learn/featured-artists": ("auto_learn_featured", "auto_learn_featured.js"),
     "/auto-learn/artist-aliases": ("auto_learn_aliases", "auto_learn_aliases.js"),
+    "/auto-learn/discogs-artists": ("auto_learn_discogs", "auto_learn_discogs.js"),
 }
 
 
@@ -61,7 +62,7 @@ async def test_maintenance_sidebar_has_required_structure_without_duplicates(cli
     sidebar = _sidebar((await client.get("/auto-learn/featured-artists")).text)
     order = ['href="/health"', 'href="/mappings"', 'href="/mapping-checks"', 'href="/auto-learn"',
              'href="/auto-learn/learn-genre"', 'href="/auto-learn/featured-artists"',
-             'href="/auto-learn/artist-aliases"', 'href="/artist-genres"']
+             'href="/auto-learn/artist-aliases"', 'href="/auto-learn/discogs-artists"', 'href="/artist-genres"']
     positions = [sidebar.index(o) for o in order]
     assert positions == sorted(positions)
     for href in order:
@@ -75,7 +76,8 @@ async def test_maintenance_sidebar_has_required_structure_without_duplicates(cli
 async def test_subitems_are_reachable_from_every_page(client):
     for path in ("/health", "/mappings", "/artist-genres", "/"):
         sidebar = _sidebar((await client.get(path)).text)
-        for href in ("/auto-learn/learn-genre", "/auto-learn/featured-artists", "/auto-learn/artist-aliases"):
+        for href in ("/auto-learn/learn-genre", "/auto-learn/featured-artists", "/auto-learn/artist-aliases",
+                     "/auto-learn/discogs-artists"):
             assert f'href="{href}"' in sidebar, (path, href)
         assert not re.search(r'href="/auto-learn[^"]*"\s*\n\s*class="nav-link[^"]*active', sidebar)
 
@@ -110,3 +112,21 @@ async def test_mapping_checks_and_artist_genres_pages_keep_their_scripts(client)
     assert re.search(r'/static/pages/mapping_checks\.js"></script>', checks)
     genres = (await client.get("/artist-genres")).text
     assert re.search(r'/static/pages/artist_genres\.js"></script>', genres)
+
+
+@pytest.mark.asyncio
+async def test_discogs_page_script_uses_only_the_auto_learn_api_and_etag(client):
+    js = (await client.get("/static/pages/auto_learn_discogs.js")).text
+    assert 'const API = "/api/v1/admin/auto-learn/discogs-artists";' in js
+    assert "expected_etag" in js and "err.status === 409" in js
+    assert "Verwerfen" in js and "discogs_url" in js
+    assert "noopener" in js and "mapping/" not in js and "fetch(" not in js
+
+
+@pytest.mark.asyncio
+async def test_discogs_page_offers_manual_secondary_genres_via_api_with_etag(client):
+    js = (await client.get("/static/pages/auto_learn_discogs.js")).text
+    assert "/secondary-genres" in js and "expected_etag: item.manual.etag" in js
+    assert "artist_genre.yaml" in js and "Bot übernimmt" in js
+    assert "item.manual?.exists" in js and "row.umbrella" in js and "row.in_mapping" in js
+    assert "ccConfirm" in js and "err.status === 409" in js and "fetch(" not in js
