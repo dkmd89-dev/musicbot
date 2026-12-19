@@ -23,8 +23,8 @@ class FakeConfig:
 
 
 @pytest.fixture
-def config(mapping_dir_copy):
-    return FakeConfig(mapping_dir_copy)
+def config(mapping_dir_with_podcasts):
+    return FakeConfig(mapping_dir_with_podcasts)
 
 
 @pytest.fixture

@@ -13,6 +13,7 @@ dann eine Exception wirft - vor dem Fix landete dieser Teil direkt in der
 Zieldatei.
 """
 
+from datetime import datetime
 import json
 from unittest.mock import Mock
 
@@ -190,9 +191,12 @@ class TestPlayHistoryAtomicSave:
     def test_cleanup_old_entries_uses_atomic_save(self, tmp_path):
         repo = PlayHistoryRepository(tmp_path, logger=Mock())
         old = {"timestamp": "2000-01-01T00:00:00", "tracks": []}
-        repo.save([old, _entry("neu")], "alice")
+        # Zeitstempel relativ zu "jetzt": ein fester Wert wuerde nach 30 Tagen
+        # selbst von der Retention erfasst und der Test wuerde still kippen.
+        fresh = {**_entry("neu"), "timestamp": datetime.now().isoformat()}
+        repo.save([old, fresh], "alice")
 
         repo.cleanup_old_entries("alice", retention_days=30)
 
-        assert repo.load("alice") == [_entry("neu")]
+        assert repo.load("alice") == [fresh]
         assert _leftover_tmp_files(tmp_path) == []

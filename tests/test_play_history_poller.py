@@ -127,7 +127,7 @@ class TestUpdatePlayHistory:
         api.get_now_playing.return_value = [
             {"song": song, "user": "alice", "player": "web"}
         ]
-        subsonic.songs["1"] = {**song, "playCount": 5}
+        subsonic.songs["1"] = {**song, "playCount": 0}
 
         result = asyncio.run(poller.update_play_history())
 
@@ -135,11 +135,50 @@ class TestUpdatePlayHistory:
         assert repo.load("alice") == []
         assert poller._state_path("alice").exists()
 
+    @pytest.mark.parametrize(
+        "play_count, expected_entries",
+        [(2, 2), (3, 3), (5, 3), (40, 3)],
+    )
+    def test_first_sighting_with_existing_playcount_records_init_entries_capped(
+        self, make_poller, play_count, expected_entries
+    ):
+        """Erst-Sichtung eines unbekannten Songs mit playCount > 0 trägt
+        min(playCount, MAX_INIT_RECORDS) Plays nach (Fix B), statt sie zu
+        verschlucken - der Cap schützt vor einer Flut bei neu aufgesetztem State."""
+        poller, repo, api, subsonic = make_poller()
+        song = {"title": "Song A", "artist": "Bausa", "album": "Alb", "id": "1"}
+        api.get_now_playing.return_value = [
+            {"song": song, "user": "alice", "player": "web"}
+        ]
+        subsonic.songs["1"] = {**song, "playCount": play_count}
+
+        result = asyncio.run(poller.update_play_history())
+
+        assert result is True
+        assert len(repo.load("alice")) == expected_entries
+        assert PlayHistoryPoller.MAX_INIT_RECORDS == 3
+
+    def test_known_song_is_not_recorded_again_on_second_sighting(self, make_poller):
+        """Nach dem Init-Record ist der playCount die Baseline: ein zweiter
+        Zyklus mit unverändertem Zähler erzeugt keine weiteren Einträge."""
+        poller, repo, api, subsonic = make_poller()
+        song = {"title": "Song A", "artist": "Bausa", "album": "Alb", "id": "1"}
+        api.get_now_playing.return_value = [
+            {"song": song, "user": "alice", "player": "web"}
+        ]
+        subsonic.songs["1"] = {**song, "playCount": 2}
+        asyncio.run(poller.update_play_history())
+
+        result = asyncio.run(poller.update_play_history())
+
+        assert result is False
+        assert len(repo.load("alice")) == 2
+
     def test_valid_entry_is_appended_when_playcount_increases(self, make_poller):
         poller, repo, api, subsonic = make_poller()
         song = {"title": "Song A", "artist": "Bausa", "album": "Alb", "id": "1"}
 
-        result = _play(poller, api, subsonic, song, before=5, after=6)
+        result = _play(poller, api, subsonic, song, before=0, after=1)
 
         assert result is True
         history = repo.load("alice")
@@ -155,14 +194,14 @@ class TestUpdatePlayHistory:
         poller, repo, api, subsonic = make_poller()
         song = {"title": "Song A", "artist": "Bausa", "album": "Alb", "id": "1"}
 
-        _play(poller, api, subsonic, song, before=5, after=8)
+        _play(poller, api, subsonic, song, before=0, after=3)
 
         assert len(repo.load("alice")) == 3
 
     def test_unchanged_playcount_creates_no_duplicate(self, make_poller):
         poller, repo, api, subsonic = make_poller()
         song = {"title": "Song A", "artist": "Bausa", "album": "Alb", "id": "1"}
-        _play(poller, api, subsonic, song, before=5, after=6)
+        _play(poller, api, subsonic, song, before=0, after=1)
 
         result = asyncio.run(poller.update_play_history())
 

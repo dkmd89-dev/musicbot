@@ -47,22 +47,40 @@ def test_genre_rules_is_not_editable_in_the_control_center():
 
 
 def test_keyword_rules_are_only_partly_covered_by_aliases():
-    """Widerspricht der älteren Aussage "1:1 redundant": 9 der 13 Keywords haben einen
-    Alias mit demselben Zielgenre, 4 nicht (anderes Ziel oder kein Alias)."""
+    """Charakterisiert den Ist-Stand (Stand 2026-12-19): 17 der 19 Keywords haben
+    einen Alias mit demselben Zielgenre, 2 nicht. Frueher (13 Keywords) waren es
+    9/4; die Regeln wurden um Underground Rap, Newschool, Rave, Spoken Word und
+    Poetry Slam erweitert und 'deutschpop'/'german pop' bekamen einen Alias."""
     covered, uncovered = [], []
     for rule in _RULES["keyword_rules"]:
         for keyword in rule["keywords"]:
             (covered if _ALIASES.get(keyword) == rule["genre"] else uncovered).append(keyword)
     assert sorted(covered) == sorted([
-        "schlager", "volkstümlich", "volksmusik", "party schlager",
-        "deutschrap", "german hip hop", "german rap", "deutschrock", "rock",
+        "deutschpop", "deutschrap", "deutschrock", "german hip hop", "german pop",
+        "german rap", "new school hip hop", "newschool", "party schlager",
+        "poetry slam", "rave", "rock", "schlager", "spoken word",
+        "underground rap", "volksmusik", "volkstümlich",
     ])
-    assert sorted(uncovered) == sorted(["deutschpop", "german pop", "neue deutsche welle", "german rock"])
+    assert sorted(uncovered) == sorted(["german rock", "neue deutsche welle"])
     assert _ALIASES["deutschpop"] == "Deutscher Pop" and _ALIASES["neue deutsche welle"] == "NDW"
     assert "german rock" not in _ALIASES
 
 
-def test_artist_rules_are_covered_by_artist_genre():
+def test_artist_rules_are_only_partly_covered_by_artist_genre():
+    """Charakterisiert den Ist-Stand (Stand 2026-12-19): 'Helene Fischer' und 'Cro'
+    werden ueber artist_genre.yaml aufgeloest (artist_exact). 'Florian Kuenstler'
+    und 'Mark Forster' stehen nur noch in genre_rules.yaml::artist_rules, nicht
+    mehr in artist_genre.yaml - GenreMapper.determine_genre wertet artist_rules
+    nicht aus (nur scripts/check_genre_consistency.py liest sie), das Ergebnis
+    ist dort deshalb None."""
     mapper = GenreMapper(str(_DIR))
-    for artist in _RULES["artist_rules"]:
-        assert mapper.determine_genre(artist_name=artist).source == "artist_exact"
+    resolved = {
+        artist
+        for artist in _RULES["artist_rules"]
+        if (result := mapper.determine_genre(artist_name=artist)) is not None
+        and result.source == "artist_exact"
+    }
+    assert resolved == {"Helene Fischer", "Cro"}
+    for artist in set(_RULES["artist_rules"]) - resolved:
+        assert mapper.determine_genre(artist_name=artist) is None
+
