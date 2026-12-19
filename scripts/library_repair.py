@@ -567,6 +567,7 @@ def main(argv=None) -> int:
         COVER_ISSUE_CODES,
         EXTERNAL_MB_CODES,
         L1_RENAME_CODES,
+        L1_OPT_IN_TAG_CODES,
         L1_TAG_CODES,
         LOUDNESS_ISSUE_CODES,
         # Lyrics werden ueber den separaten, verlustfreien Genius-Executor
@@ -589,7 +590,14 @@ def main(argv=None) -> int:
     journal_path = Path(config.DATA_DIR) / "library_repair_journal.jsonl"
     journal = RepairJournal(journal_path)
 
-    l1_tags = [c for c in plan.candidates if c.issue_code in L1_TAG_CODES]
+    # Opt-in-Codes (z. B. Tracknummer-Backfill) laufen nur mit ausdruecklichem
+    # --issue <CODE>, nie im Default-Lauf (--level SAFE_AUTOMATIC).
+    l1_tags = [
+        c
+        for c in plan.candidates
+        if c.issue_code in L1_TAG_CODES
+        and (c.issue_code not in L1_OPT_IN_TAG_CODES or args.issue_code == c.issue_code)
+    ]
     l1_rename = [c for c in plan.candidates if c.issue_code in L1_RENAME_CODES]
     # Cover ist EXTERN (Netzwerk) und langsam -> nur auf ausdrueckliche
     # Anforderung (--level COVER oder --issue ARTWORK_*), nie im Default-Lauf.

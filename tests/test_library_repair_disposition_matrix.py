@@ -92,7 +92,8 @@ def test_every_repair_level_is_classified():
 def test_disposition_partition_sizes_snapshot():
     """Change-Detector (analog test_library_repair_planner.py
     ::test_plan_counts_and_determinism): 53 Codes, aufgeteilt in
-    22 AUTO_REPAIR / 29 MANUAL_REVIEW / 2 UNREPAIRABLE. Seit CC-LIB-FINAL
+    23 AUTO_REPAIR / 28 MANUAL_REVIEW / 2 UNREPAIRABLE (META_TRACK_NUMBER_MISSING
+    ist seit dem Standalone-Single-Backfill AUTO_REPAIR, Opt-in). Seit CC-LIB-FINAL
     (L2 METADATA_REPROCESSING entfernt) sind sieben der zehn frueheren
     L2-Codes MANUAL_REVIEW. Die drei Lyrics-Codes (LYRICS_MISSING/_EMPTY/
     _INVALID) waren zwischenzeitlich UNREPAIRABLE (19 / 29 / 5); seit dem
@@ -100,8 +101,8 @@ def test_disposition_partition_sizes_snapshot():
     AUTO_REPAIR. Aendert sich diese Verteilung, muss die Coverage-Matrix-
     Doku mit angepasst werden."""
     assert len(ALL_CODES) == 53
-    assert len(_codes_with_disposition(DISPOSITION_AUTO_REPAIR)) == 22
-    assert len(_codes_with_disposition(DISPOSITION_MANUAL_REVIEW)) == 29
+    assert len(_codes_with_disposition(DISPOSITION_AUTO_REPAIR)) == 23
+    assert len(_codes_with_disposition(DISPOSITION_MANUAL_REVIEW)) == 28
     assert len(_codes_with_disposition(DISPOSITION_UNREPAIRABLE)) == 2
 
 

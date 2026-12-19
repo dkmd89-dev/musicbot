@@ -63,8 +63,13 @@ L1_TAG_CODES = frozenset(
         "MULTI_ARTIST_DUPLICATE",
         "META_ALBUM_ARTIST_MISSING",
         "ALBUM_ARTIST_INCONSISTENT",
+        "META_TRACK_NUMBER_MISSING",
     }
 )
+
+# Level-1-Codes, die NUR bei ausdruecklichem --issue <CODE> laufen, nie im
+# Default-Lauf (--level SAFE_AUTOMATIC / MusicBot Doctor).
+L1_OPT_IN_TAG_CODES = frozenset({"META_TRACK_NUMBER_MISSING"})
 
 L1_RENAME_CODES = frozenset(
     {
@@ -191,6 +196,7 @@ def _read_atoms(path: Path) -> dict:
         "artist": _txt(tags.get("©ART")),
         "album_artist": _txt(tags.get("aART")),
         "artists_freeform": _txt(tags.get(_ARTISTS_FREEFORM_ATOM)),
+        "track_number": list(tags.get("trkn") or []),
     }
 
 
@@ -221,6 +227,10 @@ def _compute_repair(
         )
         return {"album_artist": [new_aa]} if new_aa is not None else None
 
+    if code == "META_TRACK_NUMBER_MISSING":
+        new_trkn = tag_repairs.repair_track_number(cur["track_number"])
+        return {"track_number": new_trkn} if new_trkn is not None else None
+
     return None
 
 
@@ -246,6 +256,8 @@ def _write_atoms(src: Path, new_atoms: dict) -> Path:
             del audio[_ARTISTS_FREEFORM_ATOM]
     if "album_artist" in new_atoms:
         audio["aART"] = list(new_atoms["album_artist"])
+    if "track_number" in new_atoms:
+        audio["trkn"] = list(new_atoms["track_number"])
     audio.save()
     return tmp
 
@@ -258,6 +270,21 @@ def _write_atoms(src: Path, new_atoms: dict) -> Path:
 def _directory_artist(rel_path: str) -> Optional[str]:
     parts = Path(rel_path).parts
     return parts[0] if len(parts) >= 2 else None
+
+
+def _backfill_scope_reason(c: RepairCandidate) -> Optional[str]:
+    """Scope-Schutz fuer den Tracknummer-Backfill: nur OPEN-Findings mit
+    ausdruecklich `album_context=False`. Alles andere (Album-Kontext,
+    akzeptiert/resolved, unklar) wird uebersprungen. Andere Codes: None."""
+    if c.issue_code != "META_TRACK_NUMBER_MISSING":
+        return None
+    if c.finding_status not in (None, "OPEN"):
+        return f"Finding nicht OPEN ({c.finding_status}) – nicht Teil dieses Backfills"
+    if c.album_context is not False:
+        if c.album_context is True:
+            return "album context – nicht Teil dieses Backfills"
+        return "album context unklar – nicht Teil dieses Backfills"
+    return None
 
 
 def apply_level1(
@@ -290,6 +317,13 @@ def apply_level1(
             action=c.action.value,
             status="SKIPPED",
         )
+
+        scope_reason = _backfill_scope_reason(c)
+        if scope_reason:
+            oc.reason = scope_reason
+            outcomes.append(oc)
+            journal.record(_je(c, oc, dry_run))
+            continue
 
         reason = safety_check(path, library_root)
         if reason:

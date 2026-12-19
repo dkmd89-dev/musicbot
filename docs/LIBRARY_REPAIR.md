@@ -70,6 +70,11 @@ python scripts/library_repair.py --level SAFE_AUTOMATIC
 python scripts/library_repair.py --level SAFE_AUTOMATIC --apply --dry-run   # Before/After-Vorschau
 python scripts/library_repair.py --level SAFE_AUTOMATIC --apply             # tatsächlich + Verification-Scan
 
+# Opt-in: Tracknummer-Backfill für eigenständige Singles (nie im Default-Lauf)
+python scripts/library_repair.py --issue META_TRACK_NUMBER_MISSING --apply --dry-run --report data/library_health_report.json
+python scripts/library_repair.py --issue META_TRACK_NUMBER_MISSING --apply --report data/library_health_report.json
+# Der Health-Report wird dabei nicht aktualisiert; die Findings bleiben bis zum nächsten manuellen Scan OPEN.
+
 # Level LYRICS (extern, requires_approval, kein Auto-Trigger)
 python scripts/library_repair.py --level LYRICS                     # DRY-RUN
 python scripts/library_repair.py --level LYRICS --artist 01099 --apply
@@ -172,6 +177,7 @@ Health-Issue-Code genau ein Mapping hat und kein Mapping veraltet ist.
 | `MULTI_ARTIST_SUSPICIOUS` / `_INCONSISTENT` / `_DUPLICATE` | SAFE_AUTOMATIC | Multi-Artist-Tag korrekt splitten / angleichen |
 | `META_ALBUM_ARTIST_MISSING` | SAFE_AUTOMATIC | Album-Artist = Haupt-Artist |
 | `ALBUM_ARTIST_INCONSISTENT` | SAFE_AUTOMATIC | Album-Artist aller Tracks vereinheitlichen |
+| `META_TRACK_NUMBER_MISSING` | SAFE_AUTOMATIC *(**Opt-in**, nur mit `--issue META_TRACK_NUMBER_MISSING`)* | `trkn` = `(1, 0)` — nur OPEN-Findings mit `album_context=False` (eigenständige Singles) und ohne vorhandenes `trkn`. Album-Kontext, ACCEPTED/RESOLVED und unklarer Kontext werden übersprungen („album context – nicht Teil dieses Backfills“ bzw. „Finding nicht OPEN“); vorhandene Nummern werden nie überschrieben. Neue Singles erhalten die 1 bereits beim Download (`EnhancedMetadataProcessor`) |
 | `FILENAME_TITLE_MISMATCH` / `FILENAME_SUSPICIOUS` | SAFE_AUTOMATIC | Dateiname im selben Verzeichnis neu bilden |
 | `META_ARTIST_MISSING` / `_TITLE_MISSING` / `_ALBUM_MISSING` / `META_TITLE_NOT_CLEAN` / `GENRE_INVALID` / `META_GENRE_MISSING` / `GENRE_EMPTY` | MANUAL_REVIEW *(vor CC-LIB-FINAL: METADATA_REPROCESSING)* | Kein automatischer Fix mehr — im Control Center über Artist/Titel/Album/Genre bearbeiten manuell setzen |
 | `LYRICS_MISSING` / `_EMPTY` / `_INVALID` | **`LYRICS`** *(requires_external=True, requires_approval=True, is_destructive=False; vorher NOT_REPAIRABLE)* | Genius-Suche via `GeniusClient` (Fallback-Kette inkl. `LyricsCache`), `©lyr`-Tag nur bei better-Match setzen — siehe §6e |

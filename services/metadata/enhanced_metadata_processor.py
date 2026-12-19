@@ -1226,6 +1226,19 @@ class EnhancedMetadataProcessor(SingletonMixin):
 
             is_single_download = playlist_metadata is None
 
+            # Eigenständige Singles ohne ermittelte Tracknummer bekommen "1",
+            # damit trkn/TRCK nicht fehlen. Spezialkanäle/Podcasts bleiben
+            # bewusst ausgenommen (bisherige Metadatenlogik unverändert).
+            if (
+                is_single_download
+                and not _is_special_channel_pre
+                and not track_number
+            ):
+                track_number = 1
+                self.logger.info(
+                    "🔢 Eigenständiger Single-Download: fehlende Tracknummer wird auf 1 gesetzt."
+                )
+
             # ── 15. Spezialkanal-Logik ───────────────────────────────────────
             is_special_channel = _is_special_channel_pre
             category = _pre_category

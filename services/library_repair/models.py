@@ -89,6 +89,11 @@ class RepairCandidate:
     is_destructive: bool = False
     expected_change: str = ""
     issue_message: str = ""
+    # Nur fuer Reparaturen, die vom Kontext des Findings abhaengen (z. B.
+    # META_TRACK_NUMBER_MISSING: Standalone-Single vs. Album-Kontext). Bewusst
+    # nicht Teil von to_dict(), damit das Plan-JSON unveraendert bleibt.
+    album_context: Optional[bool] = None
+    finding_status: Optional[str] = None
 
     def sort_key(self) -> tuple:
         return (

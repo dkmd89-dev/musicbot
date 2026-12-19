@@ -1999,3 +1999,102 @@ class TestReadCurrentAlbumAndAlbumArtist:
         p = lib / "Bausa" / "2020 - Album X" / "01.m4a"
         _m4a(p)
         assert read_current_album_artist(p) == ""
+
+
+# ── META_TRACK_NUMBER_MISSING: Backfill nur fuer Standalone-Singles ──────
+
+
+def _tn_cand(rel, *, album_context=False, status="OPEN"):
+    return RepairCandidate(
+        issue_code="META_TRACK_NUMBER_MISSING",
+        action=RepairAction.TRACK_NUMBER_FIX,
+        level=RepairLevel.SAFE_AUTOMATIC,
+        severity="INFO",
+        scope="file",
+        path=rel,
+        album_context=album_context,
+        finding_status=status,
+    )
+
+
+def _trkn(path):
+    return (MP4(path).tags or {}).get("trkn")
+
+
+@requires_ffmpeg
+def test_track_number_backfill_standalone_single_gets_1(lib):
+    p = lib / "A" / "Singles" / "2020 - x.m4a"
+    _m4a(p, artist="A")
+    md5_before = _audio_md5(p)
+    j = RepairJournal(lib / "j.jsonl")
+    oc = apply_level1([_tn_cand("A/Singles/2020 - x.m4a")], lib, j, dry_run=False)
+    assert oc[0].status == "SUCCESS"
+    assert _trkn(p) == [(1, 0)]
+    assert _audio_md5(p) == md5_before
+    assert _read(p)["art"] == ["A"]  # andere Atome unveraendert
+    assert len(list((lib.parent / ".library_repair_backups").rglob("*.bak"))) == 1
+
+
+@requires_ffmpeg
+def test_track_number_backfill_dry_run_writes_nothing(lib):
+    p = lib / "A" / "Singles" / "2020 - x.m4a"
+    _m4a(p)
+    j = RepairJournal(lib / "j.jsonl")
+    oc = apply_level1([_tn_cand("A/Singles/2020 - x.m4a")], lib, j, dry_run=True)
+    assert oc[0].status == "DRY_RUN"
+    assert oc[0].after == {"track_number": [(1, 0)]}
+    assert _trkn(p) is None
+
+
+@requires_ffmpeg
+def test_track_number_backfill_album_context_is_skipped_file_untouched(lib):
+    p = lib / "Compilations" / "Highontracks" / "x.m4a"
+    _m4a(p)
+    sha = p.read_bytes()
+    j = RepairJournal(lib / "j.jsonl")
+    oc = apply_level1(
+        [_tn_cand("Compilations/Highontracks/x.m4a", album_context=True)],
+        lib, j, dry_run=False,
+    )
+    assert oc[0].status == "SKIPPED"
+    assert "album context" in oc[0].reason
+    assert p.read_bytes() == sha
+    assert not (lib.parent / ".library_repair_backups").exists()
+
+
+@requires_ffmpeg
+def test_track_number_backfill_unclear_album_context_is_skipped(lib):
+    p = lib / "A" / "Singles" / "2020 - x.m4a"
+    _m4a(p)
+    j = RepairJournal(lib / "j.jsonl")
+    oc = apply_level1(
+        [_tn_cand("A/Singles/2020 - x.m4a", album_context=None)], lib, j, dry_run=False
+    )
+    assert oc[0].status == "SKIPPED"
+    assert _trkn(p) is None
+
+
+@requires_ffmpeg
+def test_track_number_backfill_accepted_finding_is_not_touched(lib):
+    p = lib / "A" / "Singles" / "2020 - x.m4a"
+    _m4a(p)
+    j = RepairJournal(lib / "j.jsonl")
+    oc = apply_level1(
+        [_tn_cand("A/Singles/2020 - x.m4a", status="FALSE_POSITIVE")],
+        lib, j, dry_run=False,
+    )
+    assert oc[0].status == "SKIPPED"
+    assert _trkn(p) is None
+
+
+@requires_ffmpeg
+def test_track_number_backfill_existing_trkn_is_not_overwritten(lib):
+    p = lib / "A" / "Singles" / "2020 - x.m4a"
+    _m4a(p)
+    a = MP4(p)
+    a["trkn"] = [(7, 12)]
+    a.save()
+    j = RepairJournal(lib / "j.jsonl")
+    oc = apply_level1([_tn_cand("A/Singles/2020 - x.m4a")], lib, j, dry_run=False)
+    assert oc[0].status == "SKIPPED"
+    assert _trkn(p) == [(7, 12)]

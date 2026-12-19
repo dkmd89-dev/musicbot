@@ -89,3 +89,20 @@ def test_album_artist_no_change_when_already_correct():
 
 def test_album_artist_none_when_nothing_derivable():
     assert tr.repair_album_artist(None, []) is None
+
+
+# ── META_TRACK_NUMBER_MISSING (Standalone-Single-Backfill) ───────────────
+
+
+def test_track_number_missing_gets_1():
+    from services.library_repair.tag_repairs import repair_track_number
+
+    assert repair_track_number(None) == [(1, 0)]
+    assert repair_track_number([]) == [(1, 0)]
+
+
+def test_track_number_existing_is_never_overwritten():
+    from services.library_repair.tag_repairs import repair_track_number
+
+    assert repair_track_number([(5, 12)]) is None
+    assert repair_track_number([(1, 0)]) is None

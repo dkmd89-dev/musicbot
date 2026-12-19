@@ -299,3 +299,21 @@ def test_group_candidates_by_artist_falls_back_to_path_prefix_when_artist_field_
     groups = group_candidates_by_artist(plan_repairs(r))
     assert "01099" in groups
     assert groups["01099"].l3_count == 1
+
+
+def test_track_number_missing_is_safe_automatic_and_carries_context():
+    plan = plan_repairs(
+        _report(
+            _issue(
+                "META_TRACK_NUMBER_MISSING",
+                details={"album_context": False},
+                finding_status="OPEN",
+            )
+        )
+    )
+    c = plan.candidates[0]
+    assert c.level is RepairLevel.SAFE_AUTOMATIC
+    assert c.action.value == "TRACK_NUMBER_FIX"
+    assert c.album_context is False
+    assert c.finding_status == "OPEN"
+    assert "album_context" not in c.to_dict()  # Plan-JSON unveraendert
