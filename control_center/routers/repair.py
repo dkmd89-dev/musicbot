@@ -35,9 +35,11 @@ from logger import get_module_logger
 from services.library_repair.planner import plan_repairs
 from services.library_repair.repair_service import (
     COVER_ARTWORK_CODES,
+    METADATA_ISSUE_CODES,
     RepairServiceError,
     cover_display_metadata,
     select_cover_candidates,
+    select_metadata_candidates,
     stored_report_scanned_at,
 )
 from services.library_repair.run_tracking import compute_repair_statistics, load_repair_history
@@ -47,6 +49,7 @@ from ..dependencies import require_min_access_level
 from ..schemas.errors import ErrorDetail
 from ..schemas.repair import (
     CoverRepairPreviewResponse,
+    MetadataRepairPreviewResponse,
     cover_candidates_to_response,
     ArtistRepairPlanResponse,
     RepairHistoryResponse,
@@ -124,6 +127,47 @@ def get_cover_repair_plan() -> CoverRepairPreviewResponse:
         report_scanned_at=stored_report_scanned_at(report), stale=stale,
         display_metadata=cover_display_metadata(report),
     )
+
+
+@router.get("/repair-plan/metadata", response_model=MetadataRepairPreviewResponse)
+def get_metadata_repair_plan() -> MetadataRepairPreviewResponse:
+    """MusicBrainz-Metadaten-Vorschau aus dem GESPEICHERTEN Health-Report —
+    wie /repair-plan/cover bewusst load_cached_report() statt eines Scans.
+    Nur offene META_MB_RECORDING/RELEASE_MISSING- und META_ISRC_MISSING-
+    Findings; META_TRACK_NUMBER_MISSING ist nicht enthalten."""
+    report, stale = load_cached_report(logger=_logger)
+    if report is None:
+        request_id = uuid.uuid4().hex
+        _logger.warning(f"[{request_id}] Kein persistenter Library-Report vorhanden")
+        raise HTTPException(
+            status_code=404,
+            detail=ErrorDetail(
+                code="LIBRARY_REPORT_MISSING",
+                message=(
+                    "Noch kein Library-Report vorhanden. Bitte zuerst einen "
+                    "Health-Scan ausführen."
+                ),
+                request_id=request_id,
+            ).model_dump(),
+        )
+    try:
+        candidates = select_metadata_candidates(report)
+    except RepairServiceError as e:
+        request_id = uuid.uuid4().hex
+        _logger.error(f"[{request_id}] Metadaten-Vorschau nicht möglich: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=ErrorDetail(
+                code="METADATA_PLAN_FAILED",
+                message="Die Metadaten-Vorschau konnte nicht erstellt werden.",
+                request_id=request_id,
+            ).model_dump(),
+        ) from e
+    return MetadataRepairPreviewResponse(**cover_candidates_to_response(
+        candidates, sorted(METADATA_ISSUE_CODES),
+        report_scanned_at=stored_report_scanned_at(report), stale=stale,
+        display_metadata=cover_display_metadata(report),
+    ).model_dump())
 
 
 @router.get("/repairs/history", response_model=RepairHistoryResponse)

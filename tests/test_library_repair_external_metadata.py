@@ -69,3 +69,39 @@ def test_title_trust():
 def test_handled_codes():
     assert em.HANDLED_ISSUE_CODES == frozenset(
         {"META_MB_RECORDING_MISSING", "META_MB_RELEASE_MISSING", "META_ISRC_MISSING"})
+
+
+_EMPTY = {"recording_id": None, "artist_id": None, "release_id": None,
+          "release_group_id": None, "isrc": None}
+
+
+@pytest.mark.parametrize("code,expected", [
+    ("META_MB_RECORDING_MISSING", {"MusicBrainz Recording Id"}),
+    ("META_MB_RELEASE_MISSING", {"MusicBrainz Release Id"}),
+    ("META_ISRC_MISSING", {"ISRC"}),
+])
+def test_only_codes_limits_writes_to_that_codes_field(code, expected):
+    w = em.plan_id_writes(_EMPTY, _mb(), file_title="Real Song", only_codes=frozenset({code}))
+    assert {k.split(":")[-1] for k in w} == expected
+
+
+def test_only_codes_none_keeps_full_behavior():
+    w = em.plan_id_writes(_EMPTY, _mb(), file_title="Real Song")
+    assert len(w) == 5
+
+
+def test_only_codes_never_overwrites_existing_id():
+    current = dict(_EMPTY, recording_id="already-there")
+    w = em.plan_id_writes(
+        current, _mb(), file_title="Real Song",
+        only_codes=frozenset({"META_MB_RECORDING_MISSING"}),
+    )
+    assert w == {}
+
+
+def test_only_codes_unknown_code_writes_nothing():
+    w = em.plan_id_writes(
+        _EMPTY, _mb(), file_title="Real Song",
+        only_codes=frozenset({"META_TRACK_NUMBER_MISSING"}),
+    )
+    assert w == {}

@@ -238,10 +238,33 @@ async def test_prefixed_health_page_contains_cover_tab(client):
 
 def test_health_js_cover_block_uses_api_helpers_not_absolute_urls():
     js = HEALTH_JS.read_text(encoding="utf-8")
-    block = js[js.index("// ── Cover-Reparatur (gespeicherter Report"):js.index("// ── Repair-History / Repair-Statistik / Jobs")]
+    block = js[js.index("// ── Cover-Reparatur (gespeicherter Report"):js.index("// ── Musicbrainz-Reparatur (gespeicherter Report")]
     # Alle Aufrufe laufen ueber ccApi()/apiUrl() (setzen den Subpath-Praefix).
     assert 'ccApi("GET", "/api/v1/library/repair-plan/cover")' in block
     assert 'ccApi("POST", "/api/v1/jobs/repair-cover"' in block
+    assert "apiUrl(`/api/v1/jobs/${encodeURIComponent(jobId)}`)" in block
+    assert re.search(r"fetch\(\s*[\"'`]/", block) is None
+    assert re.search(r"location\.(href|assign)", block) is None
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# Health: Musicbrainz-Reiter im Subpath-Betrieb
+# ─────────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_prefixed_health_page_contains_musicbrainz_tab(client):
+    html = (await client.get("/health", headers=PREFIX_HEADER)).text
+    assert 'id="health-tab-musicbrainz"' in html
+    assert 'id="health-tab-musicbrainz-link"' in html
+    assert f'src="{PREFIX}/static/pages/health.js"' in html
+
+
+def test_health_js_musicbrainz_block_uses_api_helpers_not_absolute_urls():
+    js = HEALTH_JS.read_text(encoding="utf-8")
+    block = js[js.index("// ── Musicbrainz-Reparatur (gespeicherter Report"):js.index("// ── Repair-History / Repair-Statistik / Jobs")]
+    assert 'ccApi("GET", "/api/v1/library/repair-plan/metadata")' in block
+    assert 'ccApi("POST", "/api/v1/jobs/repair-metadata"' in block
     assert "apiUrl(`/api/v1/jobs/${encodeURIComponent(jobId)}`)" in block
     assert re.search(r"fetch\(\s*[\"'`]/", block) is None
     assert re.search(r"location\.(href|assign)", block) is None

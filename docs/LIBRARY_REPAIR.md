@@ -330,6 +330,62 @@ gestarteten Health-Scan. Der Lauf ist ein atomarer Subprozess und nicht
 abbrechbar (kein Abbrechen-Button). Nach echten Änderungen löst die
 bestehende Navidrome-Auto-Scan-Automatik (§8) weiterhin aus.
 
+### Nur META_MB_*/ISRC: `--metadata-repair-only` (Control-Center-Reiter „Musicbrainz“)
+
+Ausführbar sind `META_MB_RECORDING_MISSING`, `META_MB_RELEASE_MISSING` und
+`META_ISRC_MISSING` (`HANDLED_ISSUE_CODES` in `external_metadata.py`).
+`META_TRACK_NUMBER_MISSING` gehört **nicht** dazu (Opt-in per `--issue`, Exit 2
+im neuen Modus; das Finding bleibt in der Findings-Ansicht).
+
+`--level METADATA_REPAIR --metadata-repair-only --apply` bzw.
+`--metadata-repair-only --issue <CODE> --apply` führt **ausschließlich**
+`apply_external_metadata()` aus:
+
+- `--report <Snapshot>` und `--apply` (oder `--dry-run`) sind Pflicht,
+  `--level METADATA_REPAIR` gilt nur mit dem Flag,
+- harte Beschränkung auf die drei Codes, keine SAFE_AUTOMATIC-, Cover-,
+  Lyrics-, Loudness- oder Duplicate-Reparatur,
+- **kein Verification-Scan** (Exit 0 nach dem Lauf; die Per-Datei-
+  Verifikation des Executors bleibt aktiv),
+- Einzelaktion: `only_codes` in `apply_external_metadata()`/`plan_id_writes()`
+  schreibt nur das ID-Feld des gewählten Codes (Recording-ID, Release-ID bzw.
+  ISRC). Die Gesamtaktion schreibt wie bisher alle fehlenden Felder
+  (inkl. `artist_id`/`release_group_id`), mit **einer** Suche pro Datei.
+
+`--level EXTERNAL_METADATA` und `--issue META_… --apply` ohne das Flag
+bleiben unverändert (mit Verification-Scan, alle Felder).
+
+| Variante | CLI-Aufruf (Control Center, immer mit `--report <Snapshot>`) |
+|---|---|
+| A — alle drei Typen | `--report <snapshot> --level METADATA_REPAIR --metadata-repair-only --apply` |
+| B — ein Typ | `--report <snapshot> --metadata-repair-only --issue META_<TYP> --apply` |
+
+**Control Center (Health › Reiter „Musicbrainz“):**
+`GET /api/v1/library/repair-plan/metadata` (Vorschau, `load_cached_report()`,
+kein Scan, nur offene Findings der drei Codes) und
+`POST /api/v1/jobs/repair-metadata` (Job `repair_metadata`, ADMIN,
+Same-Origin, Body `{report_scanned_at, issue_code?}`).
+`repair_service.py::execute_metadata_repair()` folgt `execute_cover_repair()`
+(Lock, `report_scanned_at`-Prüfung, Snapshot nur mit offenen Kandidaten,
+`doctor_runner.run_metadata_repair()` als Subprozess mit 3-h-Timeout,
+Journal-Fenster, `append_run_record` mit Level `METADATA`). Die
+Cover-Fehlerklassen `CoverReportMissingError`/`CoverReportChangedError` werden
+wiederverwendet. Kein Health-Scan vor oder nach dem Lauf, keine Registry-
+Änderung, kein Abbrechen-Button; Findings und Report aktualisieren sich erst
+beim nächsten manuellen Health-Scan. Nach echten Änderungen läuft weiterhin
+der Navidrome-Scan (§8).
+
+**Einschränkungen:**
+- Journal und Zähler gelten pro Datei, nicht pro Finding.
+- Der Lauf macht eine MusicBrainz-Suche pro Datei (ca. 1 s bei normalem
+  Betrieb). Antwortet MusicBrainz mit HTTP 503, meldet der Client „Kein
+  Ergebnis“; die Datei wird `SKIPPED` und bleibt unverändert, ist aber von
+  „kein Treffer“ nicht zu unterscheiden. Ein Wiederholungslauf ist
+  idempotent. Beobachtet beim Trockenlauf am 2026-12-19: ca. 3 statt ca. 60
+  Dateien pro Minute.
+- Die CLI auf dem vollen Report (ohne Snapshot des Control Centers) nimmt auch
+  akzeptierte Findings mit; der Control-Center-Pfad nur offene.
+
 **Produktionsläufe (2026-09-04):**
 - `--issue ARTWORK_MISSING`: 5/5 `SKIPPED` — `CoverProcessor` fand kein Cover
   (2Pac-Bonus/Visualizer, makko-Remix, alle ohne MB-IDs). Kein Overwrite.

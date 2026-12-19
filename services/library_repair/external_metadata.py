@@ -34,6 +34,14 @@ HANDLED_ISSUE_CODES = frozenset({
     "META_ISRC_MISSING",
 })
 
+# Welche ID-Felder ein Issue-Code abdeckt. artist_id/release_group_id haben
+# keinen eigenen Code; sie werden nur im ungefilterten Lauf mitgeschrieben.
+CODE_TO_KEYS = {
+    "META_MB_RECORDING_MISSING": ("recording_id",),
+    "META_MB_RELEASE_MISSING": ("release_id",),
+    "META_ISRC_MISSING": ("isrc",),
+}
+
 _MBID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
                       r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _ISRC_RE = re.compile(r"^[A-Za-z]{2}[A-Za-z0-9]{3}\d{7}$")
@@ -64,13 +72,23 @@ def title_is_trustworthy(file_title: str) -> bool:
     return True
 
 
-def plan_id_writes(current: dict, mb_result: dict, *, file_title: str = "") -> dict[str, list[str]]:
+def plan_id_writes(
+    current: dict, mb_result: dict, *, file_title: str = "",
+    only_codes: Optional[frozenset] = None,
+) -> dict[str, list[str]]:
     """`current`: {id_key -> vorhandener Wert | None}. `mb_result`:
     Rueckgabe von MusicBrainzClient.fetch_metadata() (leer = kein Match).
 
     Rueckgabe: {atom_name -> [wert]} nur fuer FEHLENDE Felder mit gueltigem
     MB-Wert. Leeres Dict = nichts zu tun.
+
+    `only_codes` (None = bisheriges Verhalten): beschraenkt die Ergaenzung auf
+    die ID-Felder der genannten Issue-Codes (CODE_TO_KEYS), z. B. nur die
+    Recording-ID bei META_MB_RECORDING_MISSING.
     """
+    allowed_keys = None
+    if only_codes is not None:
+        allowed_keys = {k for code in only_codes for k in CODE_TO_KEYS.get(code, ())}
     if not mb_result:
         return {}
     if file_title and not title_is_trustworthy(file_title):
@@ -84,6 +102,8 @@ def plan_id_writes(current: dict, mb_result: dict, *, file_title: str = "") -> d
 
     writes: dict[str, list[str]] = {}
     for key in ("recording_id", "artist_id", "release_id", "release_group_id", "isrc"):
+        if allowed_keys is not None and key not in allowed_keys:
+            continue
         if not _blank(current.get(key)):
             continue
         val = mb_result.get(key)

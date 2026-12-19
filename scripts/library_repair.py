@@ -421,6 +421,17 @@ def main(argv=None) -> int:
         "ARTWORK_* nur dieser eine Typ.",
     )
     parser.add_argument(
+        "--metadata-repair-only",
+        dest="metadata_repair_only",
+        action="store_true",
+        help="Control-Center-Modus fuer die MusicBrainz-Metadaten-Reparatur: "
+        "verarbeitet ausschliesslich META_MB_RECORDING_MISSING, "
+        "META_MB_RELEASE_MISSING und META_ISRC_MISSING (mit --issue nur "
+        "einen davon, dann werden auch nur dessen ID-Felder geschrieben). "
+        "Erfordert --report und --apply (bzw. --dry-run); optional "
+        "--level METADATA_REPAIR. Kein Verification-Health-Scan.",
+    )
+    parser.add_argument(
         "--apply",
         action="store_true",
         help="Level-1-Tag-Reparaturen tatsaechlich ausfuehren (mit Per-Datei-"
@@ -518,6 +529,20 @@ def main(argv=None) -> int:
                 f"--cover-artwork-only erlaubt nur --issue aus {sorted(HANDLED_ISSUE_CODES)}."
             )
 
+    if args.metadata_repair_only or (args.level or "").upper() == "METADATA_REPAIR":
+        from services.library_repair.external_metadata import HANDLED_ISSUE_CODES as _MB
+
+        if not args.metadata_repair_only:
+            parser.error("--level METADATA_REPAIR ist nur zusammen mit --metadata-repair-only gueltig.")
+        if (args.level or "").upper() not in ("", "METADATA_REPAIR"):
+            parser.error("--metadata-repair-only erlaubt nur --level METADATA_REPAIR.")
+        if not args.report:
+            parser.error("--metadata-repair-only erfordert --report <snapshot> (kein eigener Scan).")
+        if not (args.apply or args.dry_run):
+            parser.error("--metadata-repair-only erfordert --apply (oder --dry-run).")
+        if args.issue_code and args.issue_code not in _MB:
+            parser.error(f"--metadata-repair-only erlaubt nur --issue aus {sorted(_MB)}.")
+
     if args.maintenance_action:
         return _run_maintenance_action(args)
 
@@ -544,8 +569,14 @@ def main(argv=None) -> int:
             artist=args.artist,
             issue_code=args.issue_code,
             severity=args.severity,
-            level=args.level,
+            # METADATA_REPAIR ist kein Planner-Level, sondern ein CLI-Modus
+            level=None if args.metadata_repair_only else args.level,
         )
+    if args.metadata_repair_only:
+        # Hartes Limit: nur die drei MusicBrainz-Codes, nie Tracknummer o. a.
+        from services.library_repair.external_metadata import HANDLED_ISSUE_CODES
+
+        plan.candidates = [c for c in plan.candidates if c.issue_code in HANDLED_ISSUE_CODES]
 
     print(render_plan_text(plan))
     _print_candidates(plan)
@@ -618,7 +649,11 @@ def main(argv=None) -> int:
         else []
     )
     # L3 MusicBrainz-IDs: extern/rate-limited -> nur auf ausdrueckliche Anforderung
-    mb_requested = _lvl == "EXTERNAL_METADATA" or args.issue_code in EXTERNAL_MB_CODES
+    mb_requested = (
+        _lvl == "EXTERNAL_METADATA"
+        or args.issue_code in EXTERNAL_MB_CODES
+        or args.metadata_repair_only
+    )
     mb_cands = (
         [c for c in plan.candidates if c.issue_code in EXTERNAL_MB_CODES]
         if mb_requested
@@ -709,6 +744,11 @@ def main(argv=None) -> int:
             _build_mb_lookup(logger),
             dry_run=execute_dry,
             backup_dir=backup_dir,
+            only_codes=(
+                frozenset({args.issue_code})
+                if args.metadata_repair_only and args.issue_code
+                else None
+            ),
         )
     if loudness_cands:
         outcomes += apply_replaygain(
@@ -758,6 +798,13 @@ def main(argv=None) -> int:
     wrote_to_disk = tally.get("SUCCESS", 0) + tally.get("UNRESOLVED", 0)
     if wrote_to_disk > 0 and not args.no_navidrome_scan:
         _trigger_navidrome_scan(logger)
+
+    if args.metadata_repair_only:
+        print(
+            "\nℹ️  --metadata-repair-only: kein Verification-Health-Scan "
+            "(Findings werden erst beim naechsten manuellen Scan aktualisiert)."
+        )
+        return 0
 
     if args.cover_artwork_only:
         # Kein Verification-Scan: der Aufrufer (Control Center) verlangt, dass

@@ -2098,3 +2098,83 @@ def test_track_number_backfill_existing_trkn_is_not_overwritten(lib):
     oc = apply_level1([_tn_cand("A/Singles/2020 - x.m4a")], lib, j, dry_run=False)
     assert oc[0].status == "SKIPPED"
     assert _trkn(p) == [(7, 12)]
+
+
+def _mb_candidate(code, rel):
+    return RepairCandidate(
+        issue_code=code,
+        action=RepairAction.EXTERNAL_ID_LOOKUP,
+        level=RepairLevel.EXTERNAL_METADATA,
+        severity="INFO",
+        scope="file",
+        path=rel,
+    )
+
+
+_MB_ALL = {
+    "title": "Real Song",
+    "artist": "Real Artist",
+    "recording_id": "12345678-1234-1234-1234-1234567890ab",
+    "artist_id": "12345678-1234-1234-1234-1234567890ab",
+    "release_id": "abcdef01-2345-6789-abcd-ef0123456789",
+    "release_group_id": "abcdef01-2345-6789-abcd-ef0123456789",
+    "isrc": "DEA123456789",
+}
+
+
+def _tagged_song(lib):
+    p = lib / "A" / "Singles" / "2020 - Real Song.m4a"
+    _m4a(p)
+    a = MP4(p)
+    a["©ART"] = ["Real Artist"]
+    a["©nam"] = ["Real Song"]
+    a.save()
+    return p
+
+
+@requires_ffmpeg
+def test_external_metadata_only_codes_writes_only_selected_field(lib):
+    p = _tagged_song(lib)
+    md5_before = _audio_md5(p)
+    c = _mb_candidate("META_MB_RECORDING_MISSING", "A/Singles/2020 - Real Song.m4a")
+    outcomes = apply_external_metadata(
+        [c], lib, RepairJournal(lib / "j.jsonl"),
+        mb_lookup=lambda ar, ti: _MB_ALL, dry_run=False,
+        only_codes=frozenset({"META_MB_RECORDING_MISSING"}),
+    )
+    assert outcomes[0].status == "SUCCESS"
+    t = MP4(p).tags
+    assert "----:com.apple.iTunes:MusicBrainz Recording Id" in t
+    for other in ("MusicBrainz Release Id", "MusicBrainz Artist Id",
+                  "MusicBrainz Release Group Id", "ISRC"):
+        assert f"----:com.apple.iTunes:{other}" not in t
+    assert _audio_md5(p) == md5_before
+
+
+@requires_ffmpeg
+def test_external_metadata_only_codes_ignores_other_candidates(lib):
+    p = _tagged_song(lib)
+    calls = []
+    c = _mb_candidate("META_ISRC_MISSING", "A/Singles/2020 - Real Song.m4a")
+    outcomes = apply_external_metadata(
+        [c], lib, RepairJournal(lib / "j.jsonl"),
+        mb_lookup=lambda ar, ti: calls.append(1) or _MB_ALL, dry_run=False,
+        only_codes=frozenset({"META_MB_RELEASE_MISSING"}),
+    )
+    assert outcomes == [] and not calls
+    assert "----:com.apple.iTunes:ISRC" not in (MP4(p).tags or {})
+
+
+@requires_ffmpeg
+def test_external_metadata_three_codes_one_file_one_lookup(lib):
+    _tagged_song(lib)
+    calls = []
+    cands = [
+        _mb_candidate(code, "A/Singles/2020 - Real Song.m4a")
+        for code in ("META_MB_RECORDING_MISSING", "META_MB_RELEASE_MISSING", "META_ISRC_MISSING")
+    ]
+    outcomes = apply_external_metadata(
+        cands, lib, RepairJournal(lib / "j.jsonl"),
+        mb_lookup=lambda ar, ti: calls.append(1) or _MB_ALL, dry_run=False,
+    )
+    assert len(calls) == 1 and len(outcomes) == 1 and outcomes[0].status == "SUCCESS"
