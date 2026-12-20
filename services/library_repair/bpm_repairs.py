@@ -190,6 +190,92 @@ def classify_analysis(
     )
 
 
+# ── Erklaerung einer Analyse (nur Darstellung) ───────────────────────────
+REASON_IMPLAUSIBLE = "IMPLAUSIBLE_VALUE"
+REASON_HALF_DOUBLE = "HALF_DOUBLE"
+REASON_DISAGREE = "ESTIMATORS_DISAGREE"
+REASON_LOW_CONFIDENCE = "LOW_CONFIDENCE"
+REASON_UNSTABLE_PULSE = "UNSTABLE_PULSE"
+
+AGREEMENT_AGREE = "AGREE"
+AGREEMENT_HALF_DOUBLE = "HALF_DOUBLE"
+AGREEMENT_DISAGREE = "DISAGREE"
+AGREEMENT_UNKNOWN = "UNKNOWN"
+
+
+def _num_or_none(value, digits: Optional[int] = None):
+    if not _finite(value):
+        return None
+    return float(value) if digits is None else round(float(value), digits)
+
+
+def explain_analysis(primary, confidence, secondary=None, beat_cv=None) -> dict:
+    """Macht die Entscheidung von classify_analysis() nachvollziehbar - ohne sie zu beeinflussen.
+
+    Reine Darstellungsfunktion mit denselben Eingaben und denselben Grenzwerten wie
+    classify_analysis(). Sie wird nie zur Entscheidung herangezogen; Status, Kandidaten und
+    erlaubte Werte kommen ausschliesslich aus classify_analysis().
+
+    Anders als dieses (das beim ersten Treffer stoppt) listet sie ALLE zutreffenden Gruende:
+    - `reasons`   Liste von {code, value, limit}, in der Prioritaet des Status geordnet
+                  (der erste Eintrag entspricht dem Status). Leer genau dann, wenn der Status OK ist.
+    - `agreement` Verhaeltnis der beiden Schaetzer: state, ratio, Differenz in BPM und Prozent.
+    - `quality`   Confidence und Beat-CV getrennt, je Wert, Grenze und ok (None = nicht bewertet).
+    - `levels`    Nur bei 2:1: hohe und tiefe Tempoebene mit ganzzahligem Wert und Schaetzer.
+    """
+    reasons: list = []
+    plausible_p = _plausible(primary)
+    p = float(primary) if plausible_p else None
+    s = float(secondary) if _plausible(secondary) else None
+
+    agreement = {"state": AGREEMENT_UNKNOWN, "ratio": None, "difference_bpm": None,
+                 "difference_pct": None, "tolerance_pct": AGREE_TOLERANCE * 100.0}
+    levels = None
+    if p is not None and s is not None:
+        ratio = max(p, s) / min(p, s)
+        diff_pct = abs(p - s) / p * 100.0
+        agreement.update(ratio=round(ratio, 3), difference_bpm=round(abs(p - s), 2),
+                         difference_pct=round(diff_pct, 2))
+        if abs(ratio - 2.0) <= 2.0 * HALF_DOUBLE_TOLERANCE:
+            agreement["state"] = AGREEMENT_HALF_DOUBLE
+            high, low = (("primary", p), ("secondary", s)) if p >= s else (("secondary", s), ("primary", p))
+            levels = {
+                "high": {"bpm": _round(high[1]), "raw": round(high[1], 2), "source": high[0]},
+                "low": {"bpm": _round(low[1]), "raw": round(low[1], 2), "source": low[0]},
+            }
+        elif diff_pct / 100.0 > AGREE_TOLERANCE:
+            agreement["state"] = AGREEMENT_DISAGREE
+        else:
+            agreement["state"] = AGREEMENT_AGREE
+
+    conf = float(confidence) if _finite(confidence) else 0.0
+    cv_known = _finite(beat_cv)
+    conf_ok = conf >= MIN_CONFIDENCE
+    cv_ok = (float(beat_cv) <= MAX_BEAT_CV) if cv_known else None
+
+    if not plausible_p:
+        reasons.append({"code": REASON_IMPLAUSIBLE, "value": _num_or_none(primary), "limit": None})
+    if agreement["state"] == AGREEMENT_HALF_DOUBLE:
+        reasons.append({"code": REASON_HALF_DOUBLE, "value": agreement["ratio"], "limit": 2.0})
+    elif agreement["state"] == AGREEMENT_DISAGREE:
+        reasons.append({"code": REASON_DISAGREE, "value": agreement["difference_pct"],
+                        "limit": agreement["tolerance_pct"]})
+    if not conf_ok:
+        reasons.append({"code": REASON_LOW_CONFIDENCE, "value": round(conf, 3), "limit": MIN_CONFIDENCE})
+    if cv_ok is False:
+        reasons.append({"code": REASON_UNSTABLE_PULSE, "value": round(float(beat_cv), 4), "limit": MAX_BEAT_CV})
+
+    return {
+        "reasons": reasons,
+        "agreement": agreement,
+        "quality": {
+            "confidence": {"value": _num_or_none(confidence, 3), "limit": MIN_CONFIDENCE, "ok": conf_ok},
+            "beat_cv": {"value": _num_or_none(beat_cv, 4), "limit": MAX_BEAT_CV, "ok": cv_ok},
+        },
+        "levels": levels,
+    }
+
+
 def allowed_new_values(verdict: AnalysisVerdict) -> list:
     """Werte, die ein Benutzer fuer diese Analyse ueberhaupt freigeben darf.
     Der Server prueft jede Freigabe gegen diese Liste (nie dem Client trauen)."""

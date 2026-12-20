@@ -116,6 +116,26 @@ Es wird nie rekodiert. Das Journal wird nach jeder Datei geschrieben.
 | POST | `/analyze` | Job `bpm_analyze` (`scope` = `eligible`/`selected`, `track_ids`, `include_valid`); 409 ohne Scan oder bei laufendem Job, 503 ohne Engine |
 | POST | `/apply` | Job `bpm_apply` (`scan_id`, `confirmed: true`, `items`); 422 bei ungültiger Anfrage |
 
+### 6.1 Erklärung der Analyse (`analysis.reasons`, `agreement`, `quality`, `levels`)
+
+`GET /preview` ergänzt den Analyse-Block jeder Zeile um vier **rein darstellende** Felder. Sie werden von
+`bpm_repairs.explain_analysis()` aus denselben Rohwerten und denselben Grenzwerten berechnet wie `classify_analysis()`.
+`status`, `candidates`, `bpm`, `allowed_new_values`, der Aktionsplan, der Schreibpfad, das Journal und der Cache bleiben
+unverändert; die Erklärung wird nirgends zur Entscheidung herangezogen. Alte Clients ignorieren die Felder.
+
+| Feld | Inhalt |
+|---|---|
+| `reasons` | **Alle** zutreffenden Gründe als `{code, value, limit}`, in der Reihenfolge der Statuspriorität (der erste entspricht dem Status). Leer genau dann, wenn der Status `OK` ist. Codes: `IMPLAUSIBLE_VALUE`, `HALF_DOUBLE`, `ESTIMATORS_DISAGREE`, `LOW_CONFIDENCE`, `UNSTABLE_PULSE`. |
+| `agreement` | Verhältnis von Primary (Schätzer A) und Secondary (Schätzer B): `state` (`AGREE`, `HALF_DOUBLE`, `DISAGREE`, `UNKNOWN`), `ratio`, `difference_bpm`, `difference_pct`, `tolerance_pct` (4). |
+| `quality` | `confidence` und `beat_cv` getrennt, je `value`, `limit` (1,5 bzw. 0,08) und `ok` (`null` = nicht gemessen). |
+| `levels` | Nur bei 2:1: `high` und `low` mit ganzzahligem `bpm`, `raw` und `source` (`primary`/`secondary`). Entspricht den `candidates`. `null` sonst. |
+
+Beispiel: Confidence 0,3 und Beat-CV 0,2 bei 160/80 BPM ergibt den Status `HALF_DOUBLE_AMBIGUOUS` (wie bisher) und
+zusätzlich die Gründe `HALF_DOUBLE`, `LOW_CONFIDENCE`, `UNSTABLE_PULSE`. Im Reiter „Vorschau & Freigabe“ erscheinen sie im
+Bereich „Unsicher – manuelle Prüfung“ und im Freigabe-Dialog als kurze Liste, mit beiden Tempoebenen und getrennten
+Angaben zu Confidence und Beat-CV. Die Darstellung bietet keine neue Aktion; die Einzelbestätigung bleibt unverändert.
+Fehlgeschlagene Analysen tragen die Felder nicht.
+
 Die Endpunkte des Referenz-Abgleichs stehen in Abschnitt 12.
 
 Abbrechen: `POST /api/v1/jobs/{id}/cancel` (nur Analyse). Der Apply-Job ist atomar und nicht abbrechbar.

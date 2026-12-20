@@ -33,6 +33,42 @@ class BpmOverviewResponse(BaseModel):
     progress: Optional[dict] = None
 
 
+class BpmReasonSchema(BaseModel):
+    code: str
+    value: Optional[float] = None
+    limit: Optional[float] = None
+
+
+class BpmAgreementSchema(BaseModel):
+    state: str
+    ratio: Optional[float] = None
+    difference_bpm: Optional[float] = None
+    difference_pct: Optional[float] = None
+    tolerance_pct: Optional[float] = None
+
+
+class BpmQualityValueSchema(BaseModel):
+    value: Optional[float] = None
+    limit: float
+    ok: Optional[bool] = None
+
+
+class BpmQualitySchema(BaseModel):
+    confidence: BpmQualityValueSchema
+    beat_cv: BpmQualityValueSchema
+
+
+class BpmLevelSchema(BaseModel):
+    bpm: int
+    raw: float
+    source: str
+
+
+class BpmLevelsSchema(BaseModel):
+    high: BpmLevelSchema
+    low: BpmLevelSchema
+
+
 class BpmAnalysisSchema(BaseModel):
     status: str
     failed: bool = False
@@ -45,6 +81,11 @@ class BpmAnalysisSchema(BaseModel):
     reason: str = ""
     error: Optional[str] = None
     analysed_at: Optional[str] = None
+    # Darstellung der Entscheidung (additiv; Status und Kandidaten bleiben massgeblich).
+    reasons: list[BpmReasonSchema] = []
+    agreement: Optional[BpmAgreementSchema] = None
+    quality: Optional[BpmQualitySchema] = None
+    levels: Optional[BpmLevelsSchema] = None
 
 
 class BpmRowSchema(BaseModel):
