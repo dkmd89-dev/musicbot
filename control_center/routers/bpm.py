@@ -208,7 +208,7 @@ async def _run_apply_job(registry: JobRegistry, job_id: str, payload: BpmApplyRe
     registry.mark_running(job_id)
     registry.update_progress(job_id, 10.0, "BPM-Werte werden geschrieben …")
     items = [
-        bpm_service.ApplyItem(i.track_id, i.new_bpm, i.individually_confirmed, i.overwrite_confirmed)
+        bpm_service.ApplyItem(i.track_id, i.new_bpm, i.individually_confirmed, i.overwrite_confirmed, i.source)
         for i in payload.items
     ]
     try:
@@ -249,7 +249,7 @@ async def start_apply(
     if not payload.confirmed:
         raise _err(422, "CONFIRMATION_REQUIRED", "Das Schreiben wurde nicht ausdrücklich bestätigt.")
     items = [
-        bpm_service.ApplyItem(i.track_id, i.new_bpm, i.individually_confirmed, i.overwrite_confirmed)
+        bpm_service.ApplyItem(i.track_id, i.new_bpm, i.individually_confirmed, i.overwrite_confirmed, i.source)
         for i in payload.items
     ]
     try:

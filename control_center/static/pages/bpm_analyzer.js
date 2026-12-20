@@ -439,6 +439,9 @@ function _bpmTrackJob(jobId) {
         else if (job.status === "FAILED") ccToast("error", `${_BPM_JOB_LABEL[job.kind] || "Job"} fehlgeschlagen`, job.error || "");
         await _bpmLoadAll();
         _bpmLoadHistory();
+        if (job.kind === "bpm_apply" && typeof document.dispatchEvent === "function") {
+          document.dispatchEvent(new CustomEvent("bpm:apply-finished"));
+        }
       } else if (job.kind === "bpm_analyze") {
         _bpm.overview = { ..._bpm.overview, analysis_running: true };
       }

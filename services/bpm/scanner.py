@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional
 
+from services.bpm import reference_text as rt
 from services.library_repair import bpm_repairs as bpm
 from services.library_repair.run_tracking import write_json_atomic
 
@@ -36,6 +37,23 @@ def _first(tags, *keys) -> Optional[str]:
         if v:
             return str(v[0])
     return None
+
+
+def _isrc(tags) -> Optional[str]:
+    """ISRC aus dem Freiform-Atom (nur lesen); ungueltige Werte werden ignoriert."""
+    if tags is None:
+        return None
+    raw = tags.get("----:com.apple.iTunes:ISRC")
+    if not raw:
+        return None
+    first = raw[0]
+    text = bytes(first).decode("utf-8", "ignore") if isinstance(first, (bytes, bytearray)) else str(first)
+    return rt.norm_isrc(text)
+
+
+def _duration(mp4) -> Optional[float]:
+    length = getattr(getattr(mp4, "info", None), "length", None)
+    return round(float(length), 2) if length else None
 
 
 def _iter_files(root: Path):
@@ -56,11 +74,12 @@ def _read_track(root: Path, path: Path) -> dict:
     st = path.stat()
     rec = {
         "id": track_id_for(rel), "rel": rel, "size": st.st_size, "mtime_ns": st.st_mtime_ns,
-        "artist": None, "title": None, "album": None,
+        "artist": None, "title": None, "album": None, "isrc": None, "duration": None,
         "existing_state": STATE_UNREADABLE, "existing_bpm": None, "read_error": None,
     }
     try:
-        tags = MP4(path).tags
+        mp4 = MP4(path)
+        tags = mp4.tags
     except Exception as e:  # noqa: BLE001
         rec["read_error"] = str(e)[:200]
         return rec
@@ -68,6 +87,7 @@ def _read_track(root: Path, path: Path) -> dict:
     rec.update(
         artist=_first(tags, "\xa9ART", "aART"), title=_first(tags, "\xa9nam"),
         album=_first(tags, "\xa9alb"), existing_state=existing.state, existing_bpm=existing.value,
+        isrc=_isrc(tags), duration=_duration(mp4),
     )
     return rec
 
