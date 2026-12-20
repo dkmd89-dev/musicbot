@@ -179,6 +179,13 @@ def _build_row(track: dict, cache_entry: Optional[dict], store: dict, index: rma
     }
 
 
+def reference_row(track: dict, cache_entry: Optional[dict], store: dict, index: rmatch.ReferenceIndex,
+                  entries: dict, second: Optional[dict] = None) -> dict:
+    """Zuordnung und Vergleich eines einzelnen Tracks (lesend). Fuer andere Auswertungen, die dieselbe
+    Regel wie der Referenz-Abgleich brauchen, ohne sie zu duplizieren; unabhaengig vom Track-Zustand."""
+    return _build_row(track, cache_entry, store, index, entries, second)
+
+
 def build_reference_view(scan: Optional[dict], cache: dict, store: dict, second_methods: Optional[dict] = None) -> dict:
     """Alle offenen Tracks (BPM fehlt oder ungueltig) mit Zuordnung und Vergleich."""
     groups = {c: 0 for c in FILTER_CLASSES}

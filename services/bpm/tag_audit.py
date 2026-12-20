@@ -1,0 +1,200 @@
+# services/bpm/tag_audit.py
+# -*- coding: utf-8 -*-
+"""
+Qualitaetspruefung gueltiger, aber unsicherer BPM-Tags (strikt lesend).
+
+Die Vorschau des BPM Analyzers zeigt nur, was sich jetzt aendern laesst. Ein gueltiger tmpo-Wert
+mit unsicherer Analyse erzeugt dort bewusst keinen Vorschlag. Dieses Modul beantwortet die
+andere Frage: Wie belastbar ist ein solcher Tag? Es verbindet fuer jeden Track mit gueltigem Wert
+und aktueller, unsicherer Analyse vier Informationen:
+
+- Tag gegen die beiden Schaetzer (Essentia, Percival),
+- Tag gegen eine eindeutige oder bestaetigte Referenz (nie gegen Vorschlaege oder Mehrdeutiges),
+- Herkunft laut Repair-Journal (protokolliert und freigegeben oder ohne Eintrag),
+- die Erklaerung der Analyse (Gruende, Tempoebenen).
+
+Daraus folgt eine Pruefstufe zur Einordnung der Reihenfolge einer manuellen Pruefung. Sie ist eine
+Information: nichts wird geschrieben, freigegeben oder korrigiert; Analyse, Schwellen, Cache,
+Referenzspeicher und Journal bleiben unberuehrt.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Optional
+
+from services.bpm import reference_compare as rcmp
+from services.bpm import reference_matcher as rmatch
+from services.bpm import reference_provider as rprov
+from services.bpm import reference_service as rsvc
+from services.bpm import reference_store as rstore
+from services.bpm import service as bsvc
+from services.library_repair import bpm_repairs as bpm
+from services.library_repair.run_tracking import journal_path
+
+# ── Pruefstufen ──────────────────────────────────────────────────────────
+LEVEL_REFERENCE_CONFLICT = "REFERENCE_CONFLICT"      # Referenz und Tag passen nicht zusammen
+LEVEL_TAG_OFF_ANALYSIS = "TAG_OFF_ANALYSIS"          # Tag passt zu keinem Schaetzer
+LEVEL_LEVEL_UNCLEAR = "LEVEL_UNCLEAR"                # Tempoebene (Halb-/Doppeltempo) offen
+LEVEL_REFERENCE_SUPPORTED = "REFERENCE_SUPPORTED"    # Referenz stuetzt den Tag
+LEVEL_WEAK_QUALITY = "WEAK_QUALITY"                  # Schaetzer stuetzen den Tag, Analyse aber schwach
+LEVELS = (LEVEL_REFERENCE_CONFLICT, LEVEL_TAG_OFF_ANALYSIS, LEVEL_LEVEL_UNCLEAR,
+          LEVEL_REFERENCE_SUPPORTED, LEVEL_WEAK_QUALITY)
+
+PRIORITY_HIGH, PRIORITY_MEDIUM, PRIORITY_LOW = "HIGH", "MEDIUM", "LOW"
+_PRIORITY = {
+    LEVEL_REFERENCE_CONFLICT: PRIORITY_HIGH, LEVEL_TAG_OFF_ANALYSIS: PRIORITY_MEDIUM,
+    LEVEL_LEVEL_UNCLEAR: PRIORITY_MEDIUM, LEVEL_REFERENCE_SUPPORTED: PRIORITY_LOW,
+    LEVEL_WEAK_QUALITY: PRIORITY_LOW,
+}
+_PRIORITY_ORDER = {PRIORITY_HIGH: 0, PRIORITY_MEDIUM: 1, PRIORITY_LOW: 2}
+
+# ── Herkunft laut Journal ────────────────────────────────────────────────
+ORIGIN_JOURNAL = "JOURNAL"                  # Tag entspricht dem protokollierten Schreibvorgang
+ORIGIN_JOURNAL_CHANGED = "JOURNAL_CHANGED"  # Eintrag vorhanden, Tag wurde danach anders gesetzt
+ORIGIN_UNJOURNALED = "UNJOURNALED"          # kein Schreibvorgang protokolliert
+
+TAG_LEVEL_HIGH, TAG_LEVEL_LOW = "HIGH", "LOW"
+_UNCERTAIN = (bpm.STATUS_LOW_CONFIDENCE, bpm.STATUS_HALF_DOUBLE, bpm.STATUS_IMPLAUSIBLE)
+_MATCHING = (rcmp.REL_MATCH, rcmp.REL_SMALL)
+_REFERENCE_USED = (rmatch.S_CONFIRMED, rmatch.S_UNIQUE)
+
+
+def load_journal_index(path: Optional[Path] = None) -> dict:
+    """rel -> letzter erfolgreicher BPM-Schreibvorgang aus dem Repair-Journal (nur Lesen).
+
+    Unlesbare Zeilen und fremde Eintraege werden uebersprungen; fehlt die Datei, ist das Ergebnis leer."""
+    index: dict = {}
+    try:
+        with open(path or journal_path(), encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    entry = json.loads(line)
+                except ValueError:
+                    continue
+                if (not isinstance(entry, dict) or entry.get("issue_code") not in bpm.BPM_ISSUE_CODES
+                        or entry.get("status") != "SUCCESS" or not entry.get("file")):
+                    continue
+                after = entry.get("after") or {}
+                decision = after.get("decision") if isinstance(after, dict) else None
+                decision = decision if isinstance(decision, dict) else {}
+                index[entry["file"]] = {
+                    "bpm": after.get("bpm") if isinstance(after, dict) else None,
+                    "timestamp": entry.get("timestamp"),
+                    "source": decision.get("source"),
+                    "individually_confirmed": bool(decision.get("individually_confirmed")),
+                }
+    except OSError:
+        return {}
+    return index
+
+
+def _origin(tag: Optional[int], journaled: Optional[dict]) -> dict:
+    if not journaled:
+        return {"state": ORIGIN_UNJOURNALED, "timestamp": None, "source": None, "individually_confirmed": False}
+    state = ORIGIN_JOURNAL if journaled.get("bpm") == tag else ORIGIN_JOURNAL_CHANGED
+    return {"state": state, "timestamp": journaled.get("timestamp"), "source": journaled.get("source"),
+            "individually_confirmed": journaled.get("individually_confirmed", False)}
+
+
+def _tag_level(tag: float, analysis: dict, status: str) -> Optional[str]:
+    """Auf welcher Tempoebene liegt der Tag bei Halb-/Doppeltempo? (sonst None)"""
+    levels = analysis.get("levels")
+    if status != bpm.STATUS_HALF_DOUBLE or not levels:
+        return None
+    to_high = rcmp.pair_relation(levels["high"]["raw"], tag)
+    to_low = rcmp.pair_relation(levels["low"]["raw"], tag)
+    if to_high in _MATCHING:
+        return TAG_LEVEL_HIGH
+    if to_low in _MATCHING:
+        return TAG_LEVEL_LOW
+    return None
+
+
+def _audit_row(track: dict, row: dict, ref_row: dict, journaled: Optional[dict]) -> dict:
+    tag = track["existing_bpm"]
+    a = row["analysis"]
+    to_primary = rcmp.pair_relation(tag, a.get("raw_bpm"))
+    to_secondary = rcmp.pair_relation(tag, a.get("secondary_bpm"))
+    assignment = ref_row["assignment"]
+    ref = ref_row["reference"] if assignment["status"] in _REFERENCE_USED else None
+    tag_to_ref = rcmp.pair_relation(ref["bpm"], tag) if ref else None
+
+    if ref is not None and tag_to_ref in (rcmp.REL_HALF_DOUBLE, rcmp.REL_OTHER):
+        level = LEVEL_REFERENCE_CONFLICT
+    elif ref is not None and tag_to_ref in _MATCHING:
+        level = LEVEL_REFERENCE_SUPPORTED
+    elif to_primary not in _MATCHING and to_secondary not in _MATCHING:
+        level = LEVEL_TAG_OFF_ANALYSIS
+    elif a["status"] == bpm.STATUS_HALF_DOUBLE:
+        level = LEVEL_LEVEL_UNCLEAR
+    else:
+        level = LEVEL_WEAK_QUALITY
+
+    return {
+        "track_id": track["id"], "rel": track["rel"], "artist": track.get("artist"),
+        "title": track.get("title"), "album": track.get("album"), "tag_bpm": tag,
+        "analysis": {
+            "status": a["status"], "raw_bpm": a.get("raw_bpm"), "secondary_bpm": a.get("secondary_bpm"),
+            "confidence": a.get("confidence"), "beat_cv": a.get("beat_cv"),
+            "candidates": list(a.get("candidates") or []), "reasons": a.get("reasons") or [],
+            "levels": a.get("levels"),
+        },
+        "tag_vs_primary": to_primary, "tag_vs_secondary": to_secondary,
+        "tag_level": _tag_level(tag, a, a["status"]),
+        "reference": {
+            "status": assignment["status"], "bpm": ref["bpm"] if ref else None,
+            "quality": assignment.get("quality"), "tag_relation": tag_to_ref,
+            "rejected": assignment.get("rejected", 0),
+        },
+        "origin": _origin(tag, journaled),
+        "audit_level": level, "priority": _PRIORITY[level],
+    }
+
+
+def build_tag_audit(scan: Optional[dict], cache: dict, store: dict, journal: Optional[dict] = None) -> dict:
+    """Alle Tracks mit gueltigem Tag und aktueller, unsicherer Analyse samt Pruefstufe."""
+    empty_groups = {level: 0 for level in LEVELS}
+    if scan is None:
+        return {"scanned": False, "scan_id": None, "scanned_at": None, "rows": [], "groups": empty_groups,
+                "origins": {}, "totals": {"tracks": 0, "valid_tags": 0, "audited": 0, "analysis_ok": 0}}
+    journal = journal or {}
+    entries = rprov.active_entries(store)
+    index = rmatch.ReferenceIndex(entries)
+    second_methods = rsvc.load_second_methods()
+    rows, groups = [], dict(empty_groups)
+    origins = {ORIGIN_JOURNAL: 0, ORIGIN_JOURNAL_CHANGED: 0, ORIGIN_UNJOURNALED: 0}
+    totals = {"tracks": len(scan["tracks"]), "valid_tags": 0, "audited": 0, "analysis_ok": 0}
+    for track in scan["tracks"]:
+        if track["existing_state"] != bpm.EXISTING_VALID:
+            continue
+        totals["valid_tags"] += 1
+        entry = cache.get(track["rel"])
+        row = bsvc.build_row(track, entry)
+        analysis = row["analysis"]
+        if analysis is None:
+            continue
+        if analysis["status"] == bpm.STATUS_OK:
+            totals["analysis_ok"] += 1
+            continue
+        if analysis["status"] not in _UNCERTAIN:
+            continue
+        ref_row = rsvc.reference_row(track, entry, store, index, entries, second_methods.get(track["rel"]))
+        audited = _audit_row(track, row, ref_row, journal.get(track["rel"]))
+        groups[audited["audit_level"]] += 1
+        origins[audited["origin"]["state"]] += 1
+        rows.append(audited)
+    totals["audited"] = len(rows)
+    rows.sort(key=lambda r: (_PRIORITY_ORDER[r["priority"]], LEVELS.index(r["audit_level"]), r["rel"]))
+    return {"scanned": True, "scan_id": scan.get("scan_id"), "scanned_at": scan.get("scanned_at"),
+            "rows": rows, "groups": groups, "origins": origins, "totals": totals}
+
+
+def current_tag_audit() -> dict:
+    """Pruefung auf Basis des gespeicherten Scans, Analyse-Caches, Referenzspeichers und Journals."""
+    from services.bpm import cache as bcache
+    from services.bpm import scanner
+
+    scan = scanner.load_scan(bsvc.scan_path())
+    return build_tag_audit(scan, bcache.load_cache(bsvc.cache_path()), rstore.load_store(), load_journal_index())
