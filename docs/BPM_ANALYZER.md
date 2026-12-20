@@ -166,8 +166,8 @@ automatisiert getestet und wird nicht behauptet. Manuell:
 **Zweck:** Die offenen Tracks (BPM fehlt oder ungültig) lassen sich mit externen Referenzwerten vergleichen, die der
 Benutzer selbst als CSV bereitstellt. Die Referenz ist **eine zusätzliche Information, keine Ground Truth**. Sie
 überstimmt weder Essentia noch das Zweitverfahren und ändert keine Schwellenwerte und keine Analyse-Entscheidung. Ein
-Referenzwert wird **nie selbst als `tmpo` geschrieben**: Beim Schreiben (Abschnitt 12.8) wird der Analyse-Kandidat
-geschrieben, der zur bestätigten Referenz passt, und zwar ausschließlich über den bestehenden Executor. Oberfläche: Reiter
+Referenzwert wird nur geschrieben, wenn der Benutzer die Zuordnung bestätigt hat (Abschnitt 12.8), und zwar ausschließlich
+über den bestehenden Executor nach serverseitiger Prüfung. Oberfläche: Reiter
 „Referenz-Abgleich“ in `/bpm-analyzer` (keine eigene Seite).
 
 ### 12.1 Beatport-Anbindung: was möglich ist und was nicht
@@ -286,7 +286,7 @@ liegt nur für die dort untersuchten Tracks vor.
 | POST | `/import/commit` | geprüfte CSV übernehmen (`confirmed: true`, `content_sha256`, `conflict_policy` `skip`/`replace`) |
 | POST | `/link` | `confirm`/`reject`/`clear` für einen Track und Treffer (nur Referenzspeicher) |
 | POST | `/link/bulk` | Sammelbestätigung (`items: [{track_id, ref_id}]`, `confirmed: true`): bestätigt nur eindeutige, unbestätigte Treffer mit Vergleich `MATCH`; jeder Eintrag wird serverseitig neu geprüft, Rest wird mit Grund gemeldet; ein atomarer Schreibvorgang, höchstens 5000 Einträge |
-| POST | `/apply` | Schreibt den Analyse-Wert aller bestätigten Übereinstimmungen (`scan_id`, `track_ids`, `confirmed: true`). Der Server berechnet neu, was in Frage kommt (höchstens 500 je Durchgang, Rest als `remaining`), und startet denselben Job wie `POST /bpm/apply` (Repair-Lock, `409`, Backup, Journal, SHA-256, Audio-Essence). `422 REFERENCE_APPLY_EMPTY`, `409 BPM_SCAN_CHANGED` |
+| POST | `/apply` | Schreibt die Referenz-BPM aller bestätigten Zuordnungen mit Übereinstimmung oder geringer Abweichung (`scan_id`, `track_ids`, `confirmed: true`). Der Server berechnet neu, was in Frage kommt (höchstens 500 je Durchgang, Rest als `remaining`), und startet denselben Job wie `POST /bpm/apply` (Repair-Lock, `409`, Backup, Journal, SHA-256, Audio-Essence). `422 REFERENCE_APPLY_EMPTY`, `409 BPM_SCAN_CHANGED` |
 
 Fehlercodes: `CONFIRMATION_REQUIRED` 422, `REFERENCE_CSV_INVALID` 422, `REFERENCE_CONTENT_CHANGED` 409,
 `REFERENCE_LINK_NOT_FOUND` 404, `REFERENCE_BULK_INVALID` 422, `BPM_SCAN_REQUIRED` 409, `REFERENCE_STORE_WRITE_FAILED` 500.
@@ -302,21 +302,30 @@ Fehlercodes: `CONFIRMATION_REQUIRED` 422, `REFERENCE_CSV_INVALID` 422, `REFERENC
 - Die Rechte an den importierten Daten liegen beim Benutzer, der sie bereitstellt.
 - Der Import prüft nicht, wie die Daten beschafft wurden. Daten aus automatisierten Abfragen der Beatport-Website (Scraping, übernommene Browser-Cookies) sind ausdrücklich nicht vorgesehen und gehören nicht in den Import.
 
-### 12.8 Bestätigte Übereinstimmungen schreiben
+### 12.8 Bestätigte Referenzwerte schreiben
 
-Der Knopf „N bestätigte Werte schreiben“ schreibt die Werte aller Tracks, bei denen **alles** zutrifft:
+Der Knopf „N bestätigte Werte schreiben“ schreibt die **ganze BPM der bestätigten Referenz** (kaufmännisch gerundet, z. B.
+128,4 → 128) für alle Tracks, bei denen **alles** zutrifft:
 
 | Bedingung | Prüfung |
 |---|---|
 | Zuordnung vom Benutzer bestätigt | Status `CONFIRMED` (ein eindeutiger, aber unbestätigter Treffer genügt nicht) |
-| Vergleich `MATCH` | Halb-/Doppeltempo, Abweichungen und nicht vergleichbare Tracks sind ausgeschlossen |
-| Passender Analyse-Kandidat | Die Referenz muss zu einem Wert der aktuellen Analyse passen (±max(1 BPM, 1 %)); geschrieben wird dieser Kandidat als ganze Zahl, nie der Referenzwert (128,4 wird zu 128) |
+| Vergleich `MATCH` oder `SMALL_DEVIATION` | Referenz höchstens 4 % von den eigenen Schätzern entfernt. Halb-/Doppeltempo, `OTHER_DEVIATION` und nicht vergleichbare Tracks sind ausgeschlossen |
 | Track ist offen | nur BPM fehlt oder ungültig; ein vorhandener gültiger Wert wird nie überschrieben |
+| Wertebereich | 40–250 |
 | Aktuelle Analyse und unveränderte Datei | prüft der Executor unabhängig erneut (SHA-256, TOCTOU); Abgelehntes erscheint im Job-Ergebnis |
 
-Damit lassen sich auch Tracks mit unsicherer Analyse (Confidence unter 1,5 oder Halb-/Doppeltempo-Verdacht der Schätzer)
-ohne Einzelfreigabe schreiben, **sofern** der Benutzer die Zuordnung bestätigt und die Referenz einen der Kandidaten stützt.
-Das ist eine bewusste Entscheidung des Benutzers: die Bestätigung der Zuordnung ersetzt die Einzelbestätigung (im Journal
-`individually_confirmed: true`). Der Journal-Eintrag trägt zusätzlich `decision.source = "reference_match"`.
-Vor dem Schreiben erscheint eine Sicherheitsabfrage mit der Anzahl; der Fortschritt erscheint im Job-Bereich oben auf der
-Seite, danach lädt der Reiter neu. Bei mehr als 500 Tracks läuft das Schreiben in mehreren Durchgängen.
+**Zweite Schreibregel:** Die normale Freigabe erlaubt nur Werte, die ein Analyse-Kandidat sind. Aufträge mit Herkunft
+`reference_match` dürfen stattdessen genau den Referenzwert des Tracks schreiben. Das prüft der Server unabhängig vom Client
+(`bpm_service._check_reference_item`, `reference_service.reference_write_checker`): bestätigte Zuordnung, Vergleich,
+offener Track und Wert müssen zum aktuellen Stand des Referenzspeichers passen. Ein manipulierter Client kann über
+`POST /bpm/apply` keinen anderen Wert, keinen unbestätigten Track und keinen Track mit gültigem BPM-Wert einschleusen.
+
+Das gilt auch für Tracks mit unsicherer Analyse (Confidence unter 1,5 oder Halb-/Doppeltempo-Verdacht der Schätzer). Die
+Bestätigung der Zuordnung durch den Benutzer ersetzt die Einzelbestätigung (im Journal `individually_confirmed: true`,
+zusätzlich `decision.source = "reference_match"`). Vor dem Schreiben erscheint eine Sicherheitsabfrage mit der Anzahl; der
+Fortschritt erscheint im Job-Bereich oben auf der Seite, danach lädt der Reiter neu. Bei mehr als 500 Tracks läuft das
+Schreiben in mehreren Durchgängen.
+
+Hinweis zur Genauigkeit: Referenzwerte (insbesondere Beatport) sind ganzzahlig und können selbst von der tatsächlichen
+Geschwindigkeit abweichen. Der geschriebene Wert ist die Referenz, nicht die Messung.

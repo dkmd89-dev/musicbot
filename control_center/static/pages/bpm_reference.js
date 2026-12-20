@@ -106,7 +106,7 @@ async function _brefWrite() {
   if (!rows.length || _bref.busy) return;
   const ok = await ccConfirm({
     title: `${rows.length} BPM-Werte in die Musikdateien schreiben?`,
-    text: `Geschrieben wird der Analyse-Wert, der zur bestätigten Referenz passt, nicht der Referenzwert selbst. Es werden nur Tracks ohne gültigen BPM-Wert beschrieben, vorhandene gültige Werte bleiben unberührt. Vor jeder Änderung entstehen Backup und Journal, danach wird geprüft. Sie sehen den Fortschritt oben auf der Seite.`,
+    text: `Geschrieben wird die ganze BPM der bestätigten Referenz, sofern sie höchstens 4 % von Ihren Schätzern abweicht. Halb-/Doppeltempo und größere Abweichungen sind ausgeschlossen. Es werden nur Tracks ohne gültigen BPM-Wert beschrieben, vorhandene gültige Werte bleiben unberührt. Vor jeder Änderung entstehen Backup und Journal, danach wird geprüft. Sie sehen den Fortschritt oben auf der Seite.`,
     confirmLabel: `${rows.length} BPM schreiben`, danger: true,
   });
   if (!ok) return;

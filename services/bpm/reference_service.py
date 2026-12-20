@@ -101,21 +101,41 @@ def _filter_class(relation: str, status: str) -> str:
     return F_SUGGESTION if status == rmatch.S_SUGGESTION else F_NONE
 
 
-def _writable_value(track: dict, cache_entry: Optional[dict], status: str, cmp_: dict) -> Optional[int]:
-    """Der Analyse-Wert, der ueber den bestehenden Schreibpfad geschrieben werden darf, oder None.
+WRITE_RELATIONS = (rcmp.REL_MATCH, rcmp.REL_SMALL)
 
-    Voraussetzung: bestaetigte Zuordnung, Vergleich `MATCH` und ein Kandidat der aktuellen Analyse, der zur
-    Referenz passt. Geschrieben wird nie der Referenzwert selbst, sondern dieser Kandidat. Ob der Track
-    tatsaechlich schreibbar ist, prueft der Executor unabhaengig davon erneut."""
-    if status != rmatch.S_CONFIRMED or cmp_.get("relation") != rcmp.REL_MATCH:
+
+def _writable_value(track: dict, cache_entry: Optional[dict], status: str, cmp_: dict,
+                    ref: Optional[dict]) -> Optional[int]:
+    """Die ganze BPM der bestaetigten Referenz, die ueber den Schreibpfad geschrieben werden darf, oder None.
+
+    Voraussetzung: vom Benutzer bestaetigte Zuordnung, der Vergleich mit den eigenen Schaetzern ergibt
+    Uebereinstimmung oder geringe Abweichung (bis 4 %) und der Track ist offen (BPM fehlt oder ungueltig).
+    Halb-/Doppeltempo und sonstige Abweichungen sind ausgeschlossen. Ob die Datei tatsaechlich geschrieben
+    werden darf, prueft der Executor unabhaengig davon erneut."""
+    if ref is None or status != rmatch.S_CONFIRMED or cmp_.get("relation") not in WRITE_RELATIONS:
         return None
-    value = cmp_.get("supports_candidate")
-    brow = bsvc.build_row(track, cache_entry)
-    if value is None or brow["action"] not in (bpm.ACTION_SET, bpm.ACTION_REVIEW) or value not in brow["candidates"]:
+    if bsvc.build_row(track, cache_entry)["action"] not in (bpm.ACTION_SET, bpm.ACTION_REVIEW):
         return None
-    if brow["action"] == bpm.ACTION_SET and value != brow["proposed_bpm"]:
-        return None
-    return int(value)
+    value = int(float(ref["bpm"]) + 0.5)
+    return value if bpm.BPM_MIN <= value <= bpm.BPM_MAX else None
+
+
+def reference_write_checker():
+    """Liefert `check(track, cache_entry) -> Optional[int]`: den erlaubten Referenzwert eines Tracks nach
+    aktuellem Stand des Referenzspeichers, oder None. Der Speicher wird einmal geladen. Der Executor-Pfad
+    nutzt das, um einen Schreibauftrag mit Herkunft `reference_match` unabhaengig vom Client zu pruefen."""
+    store = rstore.load_store()
+    entries = rprov.active_entries(store)
+    index = rmatch.ReferenceIndex(entries)
+    second_methods = load_second_methods()
+
+    def check(track: dict, cache_entry: Optional[dict]) -> Optional[int]:
+        if track.get("existing_state") not in OPEN_STATES:
+            return None
+        return _build_row(track, cache_entry, store, index, entries,
+                          second_methods.get(track["rel"]))["reference_apply"]
+
+    return check
 
 
 def _build_row(track: dict, cache_entry: Optional[dict], store: dict, index: rmatch.ReferenceIndex,
@@ -143,7 +163,7 @@ def _build_row(track: dict, cache_entry: Optional[dict], store: dict, index: rma
         cmp_ = rcmp.compare(ref["bpm"], a.get("essentia"), a.get("percival"), a.get("second"))
         cmp_["supports_candidate"] = next(
             (c for c in (a.get("candidates") or []) if rcmp.pair_relation(ref["bpm"], c) == rcmp.REL_MATCH), None)
-    apply_bpm = _writable_value(track, cache_entry, status, cmp_)
+    apply_bpm = _writable_value(track, cache_entry, status, cmp_, ref)
     return {
         "track_id": track["id"], "rel": track["rel"], "artist": track.get("artist"), "title": track.get("title"),
         "album": track.get("album"), "existing_state": track["existing_state"], "analysis": analysis,

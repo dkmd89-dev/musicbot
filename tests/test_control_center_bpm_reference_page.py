@@ -403,7 +403,7 @@ class TestWriteConfirmed:
         resp[self.APPLY] = {"status": 200, "body": {"job": {"job_id": "j1"}, "planned": 2, "skipped": [], "remaining": 0}}
         out = run(tmp_path, resp, [{"op": "load"}, {"op": "fire", "id": "bpm-ref-write-btn", "type": "click"}])
         c = out["confirms"][0]
-        assert c["danger"] is True and "2 BPM-Werte in die Musikdateien" in c["title"] and "nicht der Referenzwert" in c["text"]
+        assert c["danger"] is True and "2 BPM-Werte in die Musikdateien" in c["title"] and "ganze BPM der bestätigten Referenz" in c["text"]
         assert posts(out) == [{"call": self.APPLY, "body": {"scan_id": "s1", "track_ids": ["w1", "w2"], "confirmed": True}}]
         assert any(t.startswith("ok|Schreiben von 2 Werten gestartet") for t in out["toasts"])
 
