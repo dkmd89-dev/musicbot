@@ -312,6 +312,31 @@ class TestPlanReferenceApply:
         assert row(env, "open1")["reference_apply"] == 128
         assert self.plan(env, ["open1"])["items"] == [{"track_id": env.ids["open1"], "new_bpm": 128}]
 
+    def test_small_deviation_plans_the_reference_value(self, env):
+        do_import(csv_text("Song One,,Artist A,Album,130,,,"))               # Analyse 128.2, Kandidat 128
+        self.confirm(env, "open1")
+        r = row(env, "open1")
+        assert r["comparison"]["relation"] == "SMALL_DEVIATION" and r["reference_apply"] == 130
+        assert self.plan(env, ["open1"])["items"] == [{"track_id": env.ids["open1"], "new_bpm": 130}]
+
+    def test_other_deviation_is_not_planned_even_when_confirmed(self, env):
+        do_import(csv_text("Song One,,Artist A,Album,140,,,"))
+        self.confirm(env, "open1")
+        assert row(env, "open1")["comparison"]["relation"] == "OTHER_DEVIATION"
+        assert row(env, "open1")["reference_apply"] is None
+
+    def test_checker_follows_the_current_store_state(self, env):
+        do_import(csv_text("Song One,,Artist A,Album,130,,,"))
+        scan = scanner.load_scan(bsvc.scan_path())
+        cache = bcache.load_cache(bsvc.cache_path())
+        track = next(t for t in scan["tracks"] if t["id"] == env.ids["open1"])
+        check = rsvc.reference_write_checker()
+        assert check(track, cache.get(track["rel"])) is None              # nicht bestaetigt
+        self.confirm(env, "open1")
+        assert rsvc.reference_write_checker()(track, cache.get(track["rel"])) == 130
+        valid = next(t for t in scan["tracks"] if t["id"] == env.ids["valid"])
+        assert rsvc.reference_write_checker()(valid, cache.get(valid["rel"])) is None   # nicht offen
+
     def test_unconfirmed_deviation_and_half_double_are_not_planned(self, env):
         do_import(csv_text("Song One,,Artist A,Album,128,,,", "Song Two,,Artist B,Album,130,,,"))
         assert row(env, "open1")["reference_apply"] is None            # nur UNIQUE, nicht bestaetigt

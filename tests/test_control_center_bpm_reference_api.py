@@ -464,6 +464,67 @@ class TestApplyConfirmed:
         r = await c.post(f"{REF}/apply", headers=ORIGIN, json=self.body(env, "a"))
         assert r.status_code == 422 and tmpo(env.root, "a") is None
 
+    async def direct_apply(self, c, env, tid, value, source="reference_match"):
+        """Wie ein manipulierter Client: Auftrag direkt an den normalen Apply-Endpunkt."""
+        r = await c.post("/api/v1/music-intelligence/bpm/apply", headers=ORIGIN, json={
+            "scan_id": env.scan["scan_id"], "confirmed": True,
+            "items": [{"track_id": tid, "new_bpm": value, "individually_confirmed": True, "source": source}]})
+        assert r.status_code == 200, r.text
+        return await wait_job(c, r.json()["job_id"])
+
+    @pytest.mark.asyncio
+    async def test_small_deviation_writes_the_reference_value_not_the_candidate(self, env, client_factory):
+        c = client_factory()
+        await self.confirm(c, env, "a", "Song One,,Artist A,Rel,130,,,")          # Analyse 128.0, Abweichung 1,6 %
+        row = (await self.rows(c))[env.ids["a"]]
+        assert row["comparison"]["relation"] == "SMALL_DEVIATION" and row["reference_apply"] == 130
+        res = (await c.post(f"{REF}/apply", headers=ORIGIN, json=self.body(env, "a"))).json()
+        assert (await wait_job(c, res["job"]["job_id"]))["result"]["success"] == 1
+        assert tmpo(env.root, "a") == [130]
+        entries = [json.loads(x) for x in rt.journal_path().read_text().splitlines() if x.strip()]
+        assert entries[-1]["after"]["decision"]["source"] == "reference_match"
+        assert entries[-1]["after"]["decision"]["analysis"]["candidates"] == [128]
+
+    @pytest.mark.asyncio
+    async def test_larger_deviation_is_not_offered_and_not_accepted_from_a_manipulated_client(self, env, client_factory):
+        c = client_factory()
+        await self.confirm(c, env, "a", "Song One,,Artist A,Rel,140,,,")          # 9 % Abweichung
+        row = (await self.rows(c))[env.ids["a"]]
+        assert row["comparison"]["relation"] == "OTHER_DEVIATION" and row["reference_apply"] is None
+        job = await self.direct_apply(c, env, env.ids["a"], 140)
+        assert job["result"]["success"] == 0 and job["result"]["rejected"] and tmpo(env.root, "a") is None
+
+    @pytest.mark.asyncio
+    async def test_manipulated_client_cannot_write_without_confirmed_reference(self, env, client_factory):
+        c = client_factory()
+        await do_import(c, csv_text("Song One,,Artist A,Rel,130,,,"))             # nur UNIQUE, nicht bestaetigt
+        job = await self.direct_apply(c, env, env.ids["a"], 130)
+        assert job["result"]["success"] == 0 and "Referenz" in job["result"]["rejected"][0]["reason"]
+        job = await self.direct_apply(c, env, env.ids["b"], 99)                   # gar keine Referenz
+        assert job["result"]["success"] == 0 and tmpo(env.root, "a") is None and tmpo(env.root, "b") is None
+
+    @pytest.mark.asyncio
+    async def test_manipulated_client_cannot_choose_a_different_value(self, env, client_factory):
+        c = client_factory()
+        await self.confirm(c, env, "a", "Song One,,Artist A,Rel,130,,,")
+        job = await self.direct_apply(c, env, env.ids["a"], 131)
+        assert job["result"]["success"] == 0 and "bestaetigten Referenz (130)" in job["result"]["rejected"][0]["reason"]
+        assert tmpo(env.root, "a") is None
+
+    @pytest.mark.asyncio
+    async def test_existing_valid_value_is_never_overwritten_by_a_reference(self, env, client_factory):
+        bcache.save_cache(bsvc.cache_path(), {
+            "X/a.m4a": cache_entry("X/a.m4a", env.root / "X/a.m4a", 128.0),
+            "X/v.m4a": cache_entry("X/v.m4a", env.root / "X/v.m4a", 128.0)})
+        c = client_factory()
+        await do_import(c, csv_text("Song One,,Artist A,Rel,130,,,"))
+        store = rstore.load_store()
+        ref_id = next(iter(store["entries"]))
+        link = await c.post(f"{REF}/link", headers=ORIGIN, json={"track_id": env.ids["v"], "action": "confirm", "ref_id": ref_id})
+        assert link.status_code == 200
+        job = await self.direct_apply(c, env, env.ids["v"], 130)
+        assert job["result"]["success"] == 0 and tmpo(env.root, "v") == [90]
+
     @pytest.mark.asyncio
     async def test_unconfirmed_match_is_never_written(self, env, client_factory):
         c = client_factory()

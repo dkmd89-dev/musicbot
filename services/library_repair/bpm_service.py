@@ -59,6 +59,7 @@ from services.library_repair.run_tracking import (
 )
 
 MAX_ITEMS = 500
+REFERENCE_SOURCE = "reference_match"
 LEVEL = "BPM"
 
 APPLY_NOTE = (
@@ -182,6 +183,22 @@ def _check_item(item: ApplyItem, row: dict) -> Optional[str]:
     return None
 
 
+def _check_reference_item(item: ApplyItem, row: dict, track: dict, cache_entry: Optional[dict], checker) -> Optional[str]:
+    """Pruefung fuer Auftraege mit Herkunft `reference_match`. Der Wert muss genau der ganzen BPM der vom Benutzer
+    bestaetigten Referenz dieses Tracks entsprechen; der Client wird nie als Wahrheit behandelt. Nur offene Tracks
+    (BPM fehlt oder ungueltig) sind zulaessig, ein vorhandener gueltiger Wert wird nie ueberschrieben."""
+    if row["cache_state"] != bsvc.CACHE_CURRENT:
+        return "Analyse fehlt oder ist veraltet - bitte neu analysieren"
+    if row["action"] not in (bpm.ACTION_SET, bpm.ACTION_REVIEW):
+        return "Referenz-Schreiben ist nur fuer Tracks ohne gueltigen BPM-Wert moeglich"
+    allowed = checker(track, cache_entry)
+    if allowed is None:
+        return "Keine bestaetigte Referenz-Zuordnung mit passender Uebereinstimmung"
+    if item.new_bpm != allowed:
+        return f"Wert {item.new_bpm} entspricht nicht der bestaetigten Referenz ({allowed})"
+    return None
+
+
 def _refresh_cache_after_write(cache: dict, root: Path, changed: list, accepted: list) -> None:
     """Stellt die Analyse-Eintraege geschriebener Tracks auf die neue Datei um,
     damit sie nach dem eigenen Schreiben nicht als veraltet erscheinen. Ein
@@ -228,6 +245,7 @@ async def execute_bpm_apply(
         by_id = {t["id"]: t for t in scan["tracks"]}
 
         accepted, rejected = [], []
+        reference_checker = None
         for item in items:
             track = by_id.get(item.track_id)
             if track is None:
@@ -235,7 +253,15 @@ async def execute_bpm_apply(
                 continue
             # library_root: Freigabe nur mit per SHA-256 bestaetigter Analyse
             row = bsvc.build_row(track, cache.get(track["rel"]), root)
-            reason = _live_file_changed(root, track) or _check_item(item, row)
+            if item.source == REFERENCE_SOURCE:
+                if reference_checker is None:
+                    from services.bpm import reference_service as rsvc
+
+                    reference_checker = rsvc.reference_write_checker()
+                reason = _live_file_changed(root, track) or _check_reference_item(
+                    item, row, track, cache.get(track["rel"]), reference_checker)
+            else:
+                reason = _live_file_changed(root, track) or _check_item(item, row)
             if reason:
                 rejected.append({"track_id": item.track_id, "rel": track["rel"], "reason": reason})
                 continue
