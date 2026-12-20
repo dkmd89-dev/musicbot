@@ -81,6 +81,7 @@ class ApplyItem:
     new_bpm: object
     individually_confirmed: bool = False
     overwrite_confirmed: bool = False
+    source: Optional[str] = None
 
 
 @dataclass
@@ -133,7 +134,9 @@ def validate_request(items: list) -> None:
 
 def _decision(user: str, scan_id: str, item: ApplyItem, track: dict, row: dict) -> dict:
     a = row["analysis"] or {}
+    extra = {"source": item.source} if item.source else {}
     return {
+        **extra,
         "user": user, "decided_at": now_iso(), "scan_id": scan_id,
         "individually_confirmed": item.individually_confirmed,
         "overwrite_confirmed": item.overwrite_confirmed,

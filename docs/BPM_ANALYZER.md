@@ -1,6 +1,6 @@
 # BPM Analyzer (Control Center › Music Intelligence)
 
-**Status:** CURRENT (implementiert, noch nicht committet) · **Seite:** `/bpm-analyzer` · **API:** `/api/v1/music-intelligence/bpm`
+**Status:** CURRENT · **Seite:** `/bpm-analyzer` · **API:** `/api/v1/music-intelligence/bpm`
 
 Der BPM Analyzer ermittelt das Tempo der M4A-Dateien der Bibliothek, zeigt die Ergebnisse
 mit Zuverlässigkeitsbewertung und schreibt sie **nur nach ausdrücklicher Freigabe** in das
@@ -33,6 +33,7 @@ Geschrieben wird ausschließlich durch `services/library_repair/bpm_executor.py`
 | Apply-Orchestrierung | `services/library_repair/bpm_service.py` |
 | Router / Schemas | `control_center/routers/bpm.py`, `control_center/schemas/bpm.py` |
 | Seite | `templates/bpm_analyzer.html`, `static/pages/bpm_analyzer.js` |
+| Referenz-Abgleich (Abschnitt 12) | `services/bpm/reference_*.py`, `control_center/routers/bpm_reference.py`, `schemas/bpm_reference.py`, `static/pages/bpm_reference.js` |
 
 Der Executor liegt in einem eigenen Modul, weil `executor.py` bereits über 3000 Zeilen hat.
 Er verwendet dessen Bausteine (`safety_check`, `_sha256`, `_audio_essence_md5`,
@@ -115,6 +116,8 @@ Es wird nie rekodiert. Das Journal wird nach jeder Datei geschrieben.
 | POST | `/analyze` | Job `bpm_analyze` (`scope` = `eligible`/`selected`, `track_ids`, `include_valid`); 409 ohne Scan oder bei laufendem Job, 503 ohne Engine |
 | POST | `/apply` | Job `bpm_apply` (`scan_id`, `confirmed: true`, `items`); 422 bei ungültiger Anfrage |
 
+Die Endpunkte des Referenz-Abgleichs stehen in Abschnitt 12.
+
 Abbrechen: `POST /api/v1/jobs/{id}/cancel` (nur Analyse). Der Apply-Job ist atomar und nicht abbrechbar.
 
 ## 7. Nutzung
@@ -153,4 +156,167 @@ automatisiert getestet und wird nicht behauptet. Manuell:
 ## 11. Tests
 
 `tests/test_bpm_repairs.py`, `test_bpm_executor.py` (echte M4A), `test_bpm_analysis.py`, `test_bpm_runner.py`
-(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung).
+(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
+`test_bpm_consistency_check.py` (zweites Verfahren, siehe `BPM_CONSISTENCY_CHECK.md`). Referenz-Abgleich:
+`test_bpm_reference_text_csv.py`, `test_bpm_reference_matching.py`, `test_bpm_reference_service.py`,
+`test_control_center_bpm_reference_api.py`, `test_control_center_bpm_reference_page.py`.
+
+## 12. Referenz-Abgleich (externe BPM-Werte, z. B. Beatport)
+
+**Zweck:** Die offenen Tracks (BPM fehlt oder ungültig) lassen sich mit externen Referenzwerten vergleichen, die der
+Benutzer selbst als CSV bereitstellt. Die Referenz ist **eine zusätzliche Information, keine Ground Truth**. Sie
+überstimmt weder Essentia noch das Zweitverfahren und ändert keine Schwellenwerte und keine Analyse-Entscheidung. Ein
+Referenzwert wird **nie selbst als `tmpo` geschrieben**: Beim Schreiben (Abschnitt 12.8) wird der Analyse-Kandidat
+geschrieben, der zur bestätigten Referenz passt, und zwar ausschließlich über den bestehenden Executor. Oberfläche: Reiter
+„Referenz-Abgleich“ in `/bpm-analyzer` (keine eigene Seite).
+
+### 12.1 Beatport-Anbindung: was möglich ist und was nicht
+
+| Punkt | Stand |
+|---|---|
+| Offizielle Beatport-API | **nicht genutzt.** Sie erfordert eine vorherige Genehmigung, private Hobbyprojekte werden laut Integrationsprogramm derzeit nicht zugelassen (Angabe des Auftraggebers, hier nicht geprüft). |
+| Automatische Suche, Scraping, Umgehen von Anmeldung oder Rate Limits, inoffizielle Client-IDs | **nicht vorhanden und nicht vorgesehen.** Es gibt keinen Netzwerkzugriff im Referenz-Code (ein Test sperrt `socket.connect`). |
+| Manueller CSV-Import | **aktiv.** Der Benutzer exportiert oder erstellt die Daten selbst; die Quelle wird als „Beatport (manueller CSV-Import)“ gekennzeichnet. |
+| Spätere API | Platzhalter `BeatportApiProvider` (`reference_provider.py`): deaktiviert, wirft nur `ProviderUnavailableError`, kennt keine Zugangsdaten und lässt sich nicht per Konfiguration einschalten. Eine genehmigte Anbindung implementiert `ReferenceProvider`, schreibt in denselben Referenzspeicher und ersetzt nur diesen Platzhalter. Matching, Vergleich, Analyse und Executor bleiben unverändert. |
+
+Die Zulässigkeit einer API- oder Web-Nutzung wurde nicht eigenständig bewertet. Vor jeder Anbindung ist die Genehmigung
+bzw. die aktuelle Nutzungsbedingung von Beatport zu klären (offener Punkt in `FINDINGS_INDEX.md`).
+
+### 12.2 Datenfluss und Speicher
+
+```text
+CSV (Browser liest den Text)  ->  POST /reference/import/preview   prüft, speichert nichts
+                              ->  POST /reference/import/commit    nach Bestätigung, atomar -> data/bpm_reference.json
+Scan + Analyse-Cache + Referenzspeicher  ->  GET /reference/tracks   Zuordnung + Vergleich je offenem Track (read-only)
+Treffer bestätigen/ablehnen   ->  POST /reference/link             nur Referenzspeicher
+```
+
+`data/bpm_reference.json` ist von Scan, Cache und Journal getrennt (`entries`, `decisions`, `imports`). Es wird nie in die
+Bibliothek geschrieben. Der CSV-Inhalt kommt als JSON-Text (kein Datei-Upload, keine neue Abhängigkeit); die Originaldatei
+wird nie verändert. Import, Zuordnung und Sammelbestätigung brauchen den Repair-Lock nicht, weil sie keine Bibliotheksdatei
+berühren; sie laufen daher auch während eines Analyse- oder Reparaturlaufs. Nur `POST /reference/apply` startet den
+Schreib-Job (und unterliegt damit dem Lock).
+
+Gespeichert wird je Eintrag: Artist, Titel, Version/Mix, Remixer, BPM, Label, Release, Veröffentlichungsdatum, ISRC,
+Laufzeit, Quelle (`source`, `source_name`), Track-URL (nur `https` auf `beatport.com`), Importdatum, Import-ID und der
+Verlauf ersetzter Werte. Zuordnungsqualität und Bestätigungsstatus stehen in `decisions` bzw. in der Ansicht.
+Nichts wird erfunden: fehlt ein Feld in der CSV, bleibt es leer.
+
+### 12.3 CSV-Format
+
+Kopfzeile Pflicht, Trennzeichen Komma, Semikolon oder Tab, UTF-8 (BOM erlaubt), höchstens 5 Mio. Zeichen und 20 000 Zeilen.
+Spaltennamen werden ohne Beachtung der Groß-/Kleinschreibung erkannt (englische Beatport- und deutsche Namen).
+
+**Arbeitsliste:** Eine Liste der offenen Tracks zum Ausfüllen lässt sich aus dem Scan ableiten (`artist;title;release;duration;isrc;bpm`,
+`bpm` leer). `isrc` und `duration` stehen erst nach einem neuen Scan im Scan-Ergebnis; ohne ISRC bleibt das Matching auf Artist,
+Titel und Version bzw. Laufzeit angewiesen. Zeilen mit leerer `bpm`-Spalte werden beim Import als ungültig gemeldet und nicht
+übernommen, eine teilweise ausgefüllte Liste ist daher zulässig.
+
+| Feld | Pflicht | Erkannte Spaltennamen (Auszug) |
+|---|---|---|
+| `artist` | ja | Artist, Artists, Künstler, Interpret |
+| `title` | ja | Title, Track, Track Name, Titel |
+| `bpm` | ja | BPM, Tempo (Komma als Dezimaltrenner erlaubt, 40–250) |
+| `version` | nein | Mix Name, Mix, Version |
+| `remixers`, `label`, `release` | nein | Remixers, Label, Release, Album |
+| `release_date` | nein | Release Date (JJJJ oder JJJJ-MM-TT) |
+| `isrc` | nein | ISRC (12 Zeichen, Bindestriche erlaubt) |
+| `duration` | nein | Length, Duration, Laufzeit (`3:45`, `1:02:03` oder Sekunden) |
+| `url` | nein | Track URL, URL, Link (nur `https://…beatport.com/…`) |
+
+Validierung pro Zeile: Fehlen von Artist, Titel oder BPM sowie ein unplausibler BPM-Wert (`nan`, außerhalb 40–250) machen die
+Zeile **ungültig**; sie wird mit Zeilennummer und Grund gelistet und nicht importiert. Ein ungültiges Datum, eine
+ungültige ISRC, eine unlesbare Laufzeit oder eine fremde URL erzeugen nur einen **Hinweis**, das Feld wird verworfen.
+Doppelte Zeilen (gleicher Eintrag, gleicher Wert) werden einmal übernommen; gleiche Einträge mit **verschiedenen** Werten
+in einer Datei werden beide nicht importiert. Gegen den Bestand gilt: gleicher Wert = „bereits vorhanden“, anderer Wert
+= Konflikt. Standard ist **Behalten**; „Ersetzen“ ist eine eigene Wahl mit zusätzlicher Bestätigung, der alte Wert bleibt im
+Verlauf des Eintrags. Ein erneuter Import desselben Inhalts schreibt nichts. Ein abgebrochener oder fehlgeschlagener
+Import ändert den Bestand nicht (atomares Schreiben) und kann wiederholt werden; der Import ist kein Job und hat deshalb
+keinen halb fertigen Zustand. Beim Commit wird der SHA-256 der geprüften Vorschau verglichen (`409
+REFERENCE_CONTENT_CHANGED`).
+
+### 12.4 Matching (`reference_matcher.py`)
+
+Die erste Stufe mit mindestens einem Treffer entscheidet.
+
+| Stufe | Qualität | Bedingung | Ergebnis |
+|---|---|---|---|
+| 1 | `ISRC_EXACT` | gleiche ISRC (Track-ISRC aus dem Scan) | ein Treffer = `UNIQUE` |
+| 2 | `ARTIST_TITLE_VERSION` | Artist + Basistitel + identische Version | ein Treffer = `UNIQUE` |
+| 3 | `ARTIST_TITLE_RELEASE_DURATION` | Artist + Basistitel + Release + Laufzeit (±2 s) | ein Treffer = `UNIQUE` |
+| 4 | `FUZZY_SUGGESTION` | Textähnlichkeit ≥ 85 % | nur `SUGGESTION` |
+
+Mehrere Treffer einer Stufe sind immer `AMBIGUOUS` und gelten nie als eindeutig. Auch `UNIQUE` heißt nur „genau ein
+Kandidat“ und bleibt **unbestätigt**, bis der Benutzer bestätigt. Vorschläge fließen erst nach Bestätigung in den
+Vergleich ein. Versionen werden nie gleichgesetzt: Radio Edit, Extended Mix, Remix, Live und Remaster sind verschiedene
+Aufnahmen (nur „Original Mix“ = keine Version). Featured Artists (`feat.`, `&`, `,`, `x`) und Schreibvarianten
+(Akzente, Satzzeichen, Apostroph) werden normalisiert; ein Artist, der nur Teilmenge ist, gilt als `partial`. Gleichnamige
+Titel anderer Artists passen nicht. Die Laufzeit stammt aus dem Scan, ersatzweise aus dem Analyse-Cache.
+
+**Sammelbestätigung:** Der Knopf „N Übereinstimmungen bestätigen“ im Reiter bestätigt alle Tracks, die genau einen
+Kandidaten haben, noch nicht bestätigt sind und deren Referenz-BPM zu Essentia oder Percival passt (`MATCH`). Mehrdeutige
+Treffer, Vorschläge, Abweichungen und Halb-/Doppeltempo bleiben ausgeschlossen. Der Knopf zählt unabhängig von Suche und
+Filter, vor dem Speichern erscheint eine Bestätigung, und der Server prüft jeden Eintrag erneut gegen den aktuellen Stand.
+Bestätigt wird nur im Referenzspeicher; es wird kein BPM-Wert in die Bibliothek geschrieben. Eine Einzelentscheidung lässt sich
+mit „Zurücknehmen“ widerrufen.
+
+### 12.5 BPM-Vergleich (`reference_compare.py`)
+
+Maßgeblich ist Essentia (ersatzweise Percival); Percival und das Zweitverfahren werden je Schätzer mit angezeigt. Das
+Zweitverfahren stammt aus `data/bpm_consistency_result.json` (Konsistenztest, siehe `BPM_CONSISTENCY_CHECK.md`) und
+liegt nur für die dort untersuchten Tracks vor.
+
+| Ergebnis | Bedingung |
+|---|---|
+| `MATCH` | Abweichung ≤ max(1 BPM, 1 %) |
+| `SMALL_DEVIATION` | ≤ 4 % (wie `AGREE_TOLERANCE`) |
+| `HALF_DOUBLE` | Verhältnis 2:1 (Toleranz wie in `classify_analysis`); nur Hinweis, **keine** Korrektur |
+| `OTHER_DEVIATION` | sonst |
+| `NOT_COMPARABLE` | kein vergleichbarer Schätzwert (z. B. Analyse fehlt oder veraltet) |
+| `AMBIGUOUS_REFERENCE` | mehrere mögliche Treffer, der Referenzwert wird nicht verwendet |
+| `NO_REFERENCE` | kein Treffer oder nur Vorschlag |
+
+### 12.6 API (ADMIN; POST mit Same-Origin-Prüfung), Präfix `/api/v1/music-intelligence/bpm/reference`
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/overview` | Provider und Status, Zähler, Quellen, letzte Importe |
+| GET | `/tracks` | offene Tracks mit Zuordnung, Referenz, Vergleich und Filterklasse |
+| POST | `/import/preview` | CSV prüfen, nichts speichern |
+| POST | `/import/commit` | geprüfte CSV übernehmen (`confirmed: true`, `content_sha256`, `conflict_policy` `skip`/`replace`) |
+| POST | `/link` | `confirm`/`reject`/`clear` für einen Track und Treffer (nur Referenzspeicher) |
+| POST | `/link/bulk` | Sammelbestätigung (`items: [{track_id, ref_id}]`, `confirmed: true`): bestätigt nur eindeutige, unbestätigte Treffer mit Vergleich `MATCH`; jeder Eintrag wird serverseitig neu geprüft, Rest wird mit Grund gemeldet; ein atomarer Schreibvorgang, höchstens 5000 Einträge |
+| POST | `/apply` | Schreibt den Analyse-Wert aller bestätigten Übereinstimmungen (`scan_id`, `track_ids`, `confirmed: true`). Der Server berechnet neu, was in Frage kommt (höchstens 500 je Durchgang, Rest als `remaining`), und startet denselben Job wie `POST /bpm/apply` (Repair-Lock, `409`, Backup, Journal, SHA-256, Audio-Essence). `422 REFERENCE_APPLY_EMPTY`, `409 BPM_SCAN_CHANGED` |
+
+Fehlercodes: `CONFIRMATION_REQUIRED` 422, `REFERENCE_CSV_INVALID` 422, `REFERENCE_CONTENT_CHANGED` 409,
+`REFERENCE_LINK_NOT_FOUND` 404, `REFERENCE_BULK_INVALID` 422, `BPM_SCAN_REQUIRED` 409, `REFERENCE_STORE_WRITE_FAILED` 500.
+
+### 12.7 Grenzen
+
+- Der Scan liest zusätzlich `isrc` und `duration` (nur lesend). Ein älterer Scan enthält sie nicht; für den ISRC-Abgleich ist
+  ein neuer Scan nötig (die Oberfläche weist darauf hin).
+- Das Matching ist textbasiert. Titel mit ungewöhnlichen Klammern oder Versionsnamen können als Vorschlag statt als
+  Treffer enden; das ist gewollt vorsichtig.
+- Referenzwerte (insbesondere Beatport, ganzzahlig und Tanzmusik-orientiert) können selbst falsch oder auf einer anderen
+  metrischen Ebene (Halb-/Doppeltempo) liegen. Sie sind ein Hinweis für die manuelle Einzelprüfung.
+- Die Rechte an den importierten Daten liegen beim Benutzer, der sie bereitstellt.
+- Der Import prüft nicht, wie die Daten beschafft wurden. Daten aus automatisierten Abfragen der Beatport-Website (Scraping, übernommene Browser-Cookies) sind ausdrücklich nicht vorgesehen und gehören nicht in den Import.
+
+### 12.8 Bestätigte Übereinstimmungen schreiben
+
+Der Knopf „N bestätigte Werte schreiben“ schreibt die Werte aller Tracks, bei denen **alles** zutrifft:
+
+| Bedingung | Prüfung |
+|---|---|
+| Zuordnung vom Benutzer bestätigt | Status `CONFIRMED` (ein eindeutiger, aber unbestätigter Treffer genügt nicht) |
+| Vergleich `MATCH` | Halb-/Doppeltempo, Abweichungen und nicht vergleichbare Tracks sind ausgeschlossen |
+| Passender Analyse-Kandidat | Die Referenz muss zu einem Wert der aktuellen Analyse passen (±max(1 BPM, 1 %)); geschrieben wird dieser Kandidat als ganze Zahl, nie der Referenzwert (128,4 wird zu 128) |
+| Track ist offen | nur BPM fehlt oder ungültig; ein vorhandener gültiger Wert wird nie überschrieben |
+| Aktuelle Analyse und unveränderte Datei | prüft der Executor unabhängig erneut (SHA-256, TOCTOU); Abgelehntes erscheint im Job-Ergebnis |
+
+Damit lassen sich auch Tracks mit unsicherer Analyse (Confidence unter 1,5 oder Halb-/Doppeltempo-Verdacht der Schätzer)
+ohne Einzelfreigabe schreiben, **sofern** der Benutzer die Zuordnung bestätigt und die Referenz einen der Kandidaten stützt.
+Das ist eine bewusste Entscheidung des Benutzers: die Bestätigung der Zuordnung ersetzt die Einzelbestätigung (im Journal
+`individually_confirmed: true`). Der Journal-Eintrag trägt zusätzlich `decision.source = "reference_match"`.
+Vor dem Schreiben erscheint eine Sicherheitsabfrage mit der Anzahl; der Fortschritt erscheint im Job-Bereich oben auf der
+Seite, danach lädt der Reiter neu. Bei mehr als 500 Tracks läuft das Schreiben in mehreren Durchgängen.

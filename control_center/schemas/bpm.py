@@ -93,6 +93,8 @@ class BpmApplyItemRequest(BaseModel):
     new_bpm: object
     individually_confirmed: bool = False
     overwrite_confirmed: bool = False
+    # Herkunftsmarke fuer das Journal; nur dieser eine Wert ist zulaessig
+    source: Optional[Literal["reference_match"]] = None
 
 
 class BpmApplyRequest(BaseModel):
