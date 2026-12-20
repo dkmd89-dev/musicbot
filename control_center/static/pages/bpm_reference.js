@@ -369,7 +369,7 @@ function _brefRenderImport() {
       <label class="form-check"><input type="radio" class="form-check-input" name="bpm-ref-policy" value="skip" checked><span class="form-check-label">Vorhandene Werte behalten (Standard)</span></label>
       <label class="form-check"><input type="radio" class="form-check-input" name="bpm-ref-policy" value="replace"><span class="form-check-label">Vorhandene Werte ersetzen (der alte Wert bleibt im Verlauf)</span></label></div>` : "";
   body.innerHTML = `<div class="text-secondary mb-2">${_escapeHtml(_bref.draft.filename)} · Quelle: ${_escapeHtml(pv.source_name)} · Trennzeichen „${_escapeHtml(pv.delimiter === "\t" ? "Tab" : pv.delimiter || ",")}“</div>
-    <table class="table table-sm mb-2"><tbody>${stat("Zeilen gesamt", t.rows)}${stat("Gültig", t.valid)}${stat("Ungültig", t.invalid)}
+    <table class="table table-sm mb-2"><tbody>${stat("Zeilen gesamt", t.rows)}${pv.worksheet ? stat("Noch nicht ausgefüllt (übersprungen)", pv.unfilled) : ""}${stat("Gültig", t.valid)}${stat("Ungültig", t.invalid)}
       ${stat("Neu", t.new)}${stat("Bereits vorhanden (gleicher Wert)", t.already_present)}${stat("Konflikt mit Bestand", t.conflict_existing)}
       ${stat("Doppelt in der Datei", t.duplicate_in_file)}${stat("Widerspruch in der Datei", t.conflict_in_file)}</tbody></table>
     <div class="alert alert-info py-2" role="status">${ccIcon("info", "me-1")}Die Originaldatei wird nicht verändert. Es wird nur ein Auszug in den Referenzspeicher übernommen, nie in die Musikbibliothek.</div>

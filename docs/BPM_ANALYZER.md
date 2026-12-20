@@ -207,10 +207,8 @@ Nichts wird erfunden: fehlt ein Feld in der CSV, bleibt es leer.
 Kopfzeile Pflicht, Trennzeichen Komma, Semikolon oder Tab, UTF-8 (BOM erlaubt), höchstens 5 Mio. Zeichen und 20 000 Zeilen.
 Spaltennamen werden ohne Beachtung der Groß-/Kleinschreibung erkannt (englische Beatport- und deutsche Namen).
 
-**Arbeitsliste:** Eine Liste der offenen Tracks zum Ausfüllen lässt sich aus dem Scan ableiten (`artist;title;release;duration;isrc;bpm`,
-`bpm` leer). `isrc` und `duration` stehen erst nach einem neuen Scan im Scan-Ergebnis; ohne ISRC bleibt das Matching auf Artist,
-Titel und Version bzw. Laufzeit angewiesen. Zeilen mit leerer `bpm`-Spalte werden beim Import als ungültig gemeldet und nicht
-übernommen, eine teilweise ausgefüllte Liste ist daher zulässig.
+**Arbeitsliste für unsichere Tracks:** siehe 12.3a. Zeilen mit leerer `bpm`-Spalte werden bei einer gewöhnlichen CSV als
+ungültig gemeldet und nicht übernommen, eine teilweise ausgefüllte Liste ist daher zulässig.
 
 | Feld | Pflicht | Erkannte Spaltennamen (Auszug) |
 |---|---|---|
@@ -234,6 +232,42 @@ Verlauf des Eintrags. Ein erneuter Import desselben Inhalts schreibt nichts. Ein
 Import ändert den Bestand nicht (atomares Schreiben) und kann wiederholt werden; der Import ist kein Job und hat deshalb
 keinen halb fertigen Zustand. Beim Commit wird der SHA-256 der geprüften Vorschau verglichen (`409
 REFERENCE_CONTENT_CHANGED`).
+
+### 12.3a Arbeitsliste `data/beatport_reference_review.csv` (Arbeitsblatt-Modus)
+
+`python3 scripts/bpm_reference_worksheet.py [--out PFAD] [--force]` erzeugt die Liste aus dem aktuellen Scan
+(`data/bpm_scan.json`) und dem Analyse-Cache. Sie enthält alle Tracks mit **aktueller** Analyse und unsicherem Ergebnis
+(`LOW_CONFIDENCE`, `HALF_DOUBLE_AMBIGUOUS`, `IMPLAUSIBLE`). Das Script öffnet keine Audiodatei, schreibt nichts in die
+Bibliothek, ruft kein Netzwerk auf und ersetzt die Datei atomar. Eine bereits ausgefüllte Datei wird ohne `--force` nicht
+überschrieben (Exit 3). Die Datei liegt unter `data/` (nicht versioniert), UTF-8 mit BOM, Semikolon, CRLF, Dezimalkomma.
+
+| Spalten | Inhalt |
+|---|---|
+| `track_path`, `track_id` | stabiler Bibliothekspfad und Scan-ID (Zuordnung nie nur über den Titel) |
+| `artist`, `title`, `version`, `isrc`, `duration` | aus dem Scan; `title` ohne Versionsklammer, `version` getrennt (z. B. „Radio Edit“); Laufzeit `m:ss` |
+| `existing_bpm`, `essentia_bpm`, `percival_bpm`, `confidence`, `beat_spread` | vorhandener Tag und Analysewerte |
+| `analysis_status`, `half_double`, `candidates` | Analysestatus, `ja` bei 2:1-Verdacht (Schätzer untereinander oder gegen den vorhandenen Wert), Kandidaten (`a\|b`) |
+| `beatport_search_url` | reiner Suchlink für die Recherche von Hand; wird nie abgerufen |
+| `beatport_bpm`, `beatport_version`, `beatport_release`, `beatport_isrc` | **leer, vom Benutzer auszufüllen** |
+| `match_status` | `NO_REFERENCE` (Referenz fehlt), `VERSION_CHECK` (Titel trägt eine Version: `beatport_version` bewusst eintragen), `DUPLICATE_KEY` (gleicher Artist, Titel und Version mehrfach in der Liste, nie eindeutig) |
+| `review_status` | `OPEN`; wird nirgends automatisch geändert |
+
+Textzellen, die mit `=`, `+`, `-` oder `@` beginnen, erhalten einen Schutz-Apostroph gegen Formel-Injektion; der Importer
+entfernt ihn wieder.
+
+**Import (gleicher Reiter „Referenz-Abgleich“, kein zweiter Importer):** Enthält die Kopfzeile `beatport_bpm`, erkennt
+`reference_csv.py` den Arbeitsblatt-Modus (`worksheet: true` in der Vorschau):
+
+- Referenzwerte stammen **nur** aus `beatport_bpm`, `beatport_version`, `beatport_release`, `beatport_isrc`. Die Spalten
+  `isrc` und `duration` der Bibliothek werden nie als Referenz gelesen (sonst stimmte jeder Track mit sich selbst überein).
+- Artist und Titel stammen aus der Bibliothek, `track_path` bleibt als `library_rel` am Eintrag.
+- Die Version der Referenz ist ausschließlich `beatport_version`; leer heißt „Original Mix“. Eine Version im
+  Bibliothekstitel wird nicht übernommen: ein „Radio Edit“-Track ohne eingetragene Beatport-Version wird deshalb nicht
+  stillschweigend zugeordnet.
+- Zeilen ohne `beatport_bpm` zählen als „noch nicht ausgefüllt“ (Vorschau: `unfilled`), nicht als Fehler.
+- Auch hier gilt: Treffer sind erst nach manueller Bestätigung gültig, mehrere Treffer sind nie eindeutig, die BPM-Schreibregel
+  aus 12.8 bleibt unverändert (offene Tracks, bestätigt, `MATCH`/`SMALL_DEVIATION`). Tracks mit vorhandenem gültigem Wert
+  werden nie überschrieben.
 
 ### 12.4 Matching (`reference_matcher.py`)
 

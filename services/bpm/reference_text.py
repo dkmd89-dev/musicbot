@@ -60,10 +60,8 @@ def norm_version(version: object) -> str:
     return "" if v in ("original mix", "original", "original version") else v
 
 
-def split_title(title: object) -> tuple:
-    """(Basistitel, Version, Featured) aus einem Titel wie 'Song (feat. X) [Radio Edit]'.
-
-    Klammern ohne Versionswort bleiben Teil des Basistitels ('Song (Intro)')."""
+def _split_raw(title: object) -> tuple:
+    """(Basistitel im Originaltext, Versions-Teile, Featured) - Grundlage von split_title()."""
     text = clean(title, 500)
     version_parts: list = []
     featured: list = []
@@ -85,7 +83,21 @@ def split_title(title: object) -> tuple:
     if trailing:
         version_parts.append(trailing.group(1))
         base = base[: trailing.start()]
+    return base, version_parts, featured
+
+
+def split_title(title: object) -> tuple:
+    """(Basistitel, Version, Featured) aus einem Titel wie 'Song (feat. X) [Radio Edit]'.
+
+    Klammern ohne Versionswort bleiben Teil des Basistitels ('Song (Intro)')."""
+    base, version_parts, featured = _split_raw(title)
     return norm_text(base), norm_version(" ".join(version_parts)), featured
+
+
+def split_title_display(title: object) -> tuple:
+    """(Basistitel, Version) im Originaltext, fuer Anzeige und Arbeitslisten."""
+    base, version_parts, _ = _split_raw(title)
+    return re.sub(r"\s+", " ", base).strip(), " ".join(version_parts).strip()
 
 
 def title_key(title: object, mix: object = None) -> tuple:
