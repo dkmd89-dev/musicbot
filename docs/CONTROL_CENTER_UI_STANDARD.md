@@ -91,6 +91,7 @@ Feste Zuordnung (Auszug, erweiterbar im Sprite):
   bräuchten auf jeder Seite zusätzliche API-Abfragen. Eine Seite darf sie später
   nur ergänzen, wenn der Wert bereits aus einer vorhandenen API kommt.
 - **Mappings** (`/mappings`, Icon `i-tag`) ist ein eigener Eintrag in der Gruppe *Maintenance* direkt nach Health — kein Unterpunkt von Administration. Seitenkopf-Pretitle „Wartung“ (wie Health).
+- **Music Intelligence** ist eine eigene Gruppe (Überschrift wie *Maintenance*) mit **BPM Analyzer** (`/bpm-analyzer`, Icon `i-metronome`, Pretitle „Music Intelligence“). BPM ist kein Health-Reiter.
 - Administration unten abgesetzt (`mt-3`).
 - Header (auf dem Handy einzeilig: Menü, Theme, Abmelden; Titel und Benutzer erst ab `md`/`sm`): links Kontext „Control Center“, rechts Theme-Umschalter,
   Benutzer (Avatar + Name + Rollen-Badge `bg-purple-lt`), Abmelden

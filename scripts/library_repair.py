@@ -35,6 +35,11 @@ nichts und ruft keinen externen Dienst. Der Health-Scan selbst
                           NUR apply_release_id_unify() fuer EIN Album: alle
                           Tracks bekommen die gewaehlte, bereits im Album
                           vorhandene Release-ID. Kein Verification-Scan.
+    --bpm-only --bpm-snapshot <json> --library <root> (--apply | --dry-run)
+                          NUR apply_bpm_write(): schreibt das tmpo-Atom der im
+                          Snapshot ausdruecklich freigegebenen Tracks (Control
+                          Center, Music Intelligence -> BPM Analyzer, siehe
+                          docs/BPM_ANALYZER.md). Kein Health-Scan/Report.
     --level EXTERNAL_METADATA   zusaetzlich L3 MusicBrainz-IDs (extern)
     --level LOUDNESS      zusaetzlich Loudness-Executor — schreibt einen
                           verlustfreien replaygain_track_gain-Tag (Ziel -16
@@ -469,6 +474,28 @@ def main(argv=None) -> int:
         "vorhandene MusicBrainz Release-ID.",
     )
     parser.add_argument(
+        "--bpm-only",
+        dest="bpm_only",
+        action="store_true",
+        help="Control-Center-Modus BPM Analyzer: schreibt ausschliesslich das "
+        "tmpo-Atom der Auftraege aus --bpm-snapshot. Erfordert --bpm-snapshot "
+        "und --apply (bzw. --dry-run); kein Report, kein Verification-Scan.",
+    )
+    parser.add_argument(
+        "--bpm-snapshot",
+        dest="bpm_snapshot",
+        default=None,
+        help="Nur mit --bpm-only: JSON mit den serverseitig validierten "
+        "Schreibauftraegen ({\"items\": [...]}).",
+    )
+    parser.add_argument(
+        "--lock-held-by-caller",
+        dest="lock_held_by_caller",
+        action="store_true",
+        help="Nur mit --bpm-only: der aufrufende Prozess haelt bereits den "
+        "Repair-Lock (verhindert ein doppeltes Einnehmen).",
+    )
+    parser.add_argument(
         "--apply",
         action="store_true",
         help="Level-1-Tag-Reparaturen tatsaechlich ausfuehren (mit Per-Datei-"
@@ -603,6 +630,21 @@ def main(argv=None) -> int:
                 parser.error("--release-id ist keine gueltige MusicBrainz-ID.")
         elif args.release_id:
             parser.error("--release-id ist nur bei ALBUM_RELEASE_ID_INCONSISTENT gueltig.")
+
+    if args.bpm_only or args.bpm_snapshot or args.lock_held_by_caller:
+        if not args.bpm_only:
+            parser.error("--bpm-snapshot/--lock-held-by-caller sind nur zusammen mit --bpm-only gueltig.")
+        if not args.bpm_snapshot:
+            parser.error("--bpm-only erfordert --bpm-snapshot.")
+        if not (args.apply or args.dry_run):
+            parser.error("--bpm-only erfordert --apply (oder --dry-run).")
+        if any((
+            args.level, args.artist, args.issue_code, args.severity, args.report,
+            args.maintenance_action, args.allow_delete, args.cover_artwork_only,
+            args.metadata_repair_only, args.album_consistency_only,
+        )):
+            parser.error("--bpm-only erlaubt keine weiteren Filter- oder Modus-Optionen.")
+        return _run_bpm_apply(args)
 
     if args.maintenance_action:
         return _run_maintenance_action(args)
@@ -933,6 +975,62 @@ def main(argv=None) -> int:
         touched,
         measure_loudness=bool(loudness_cands),
     )
+
+
+def _run_bpm_apply(args) -> int:
+    """--bpm-only: schreibt tmpo fuer die Auftraege des Snapshots (docs/BPM_ANALYZER.md).
+
+    Der Snapshot stammt vom Control Center (bpm_service.execute_bpm_apply) und
+    ist dort bereits serverseitig validiert; der Executor prueft trotzdem jede
+    Datei einzeln (SHA-256 der Analyse, vorhandener Wert, Safety)."""
+    from services.library_repair.bpm_executor import BpmWriteItem, apply_bpm_write
+    from services.library_repair.journal import RepairJournal
+    from services.library_repair.run_tracking import (
+        RepairAlreadyRunningError,
+        acquire_repair_lock,
+        journal_path,
+        release_repair_lock,
+    )
+
+    try:
+        snapshot = json.loads(Path(args.bpm_snapshot).read_text(encoding="utf-8"))
+        items = [BpmWriteItem(**raw) for raw in snapshot["items"]]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"ERROR: BPM-Snapshot nicht lesbar: {e!r}", file=sys.stderr)
+        return 2
+
+    config = Config()
+    logger = get_module_logger("library_repair")
+    library_root = Path(args.library) if args.library else Path(config.LIBRARY_DIR)
+    backup_dir = Path(args.backup_dir) if args.backup_dir else None
+    dry_run = bool(args.dry_run)
+
+    if not args.lock_held_by_caller:
+        try:
+            acquire_repair_lock()
+        except RepairAlreadyRunningError as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            return 3
+    try:
+        outcomes = apply_bpm_write(
+            items, library_root, RepairJournal(journal_path()),
+            dry_run=dry_run, backup_dir=backup_dir,
+        )
+    finally:
+        if not args.lock_held_by_caller:
+            release_repair_lock()
+
+    for o in outcomes:
+        extra = f" - {o.reason}" if o.reason else ""
+        print(f"[{o.status}] {o.file}: {o.before.get('bpm')} -> {o.after.get('bpm')}{extra}")
+    from collections import Counter
+
+    tally = Counter(o.status for o in outcomes)
+    print(" · ".join(f"{n} {k.lower()}" for k, n in sorted(tally.items())) or "keine Auftraege")
+    if tally.get("SUCCESS", 0) > 0 and not dry_run and not args.no_navidrome_scan:
+        _trigger_navidrome_scan(logger)
+    print("ℹ️  --bpm-only: kein Verification-Health-Scan.")
+    return 1 if tally.get("FAILED", 0) else 0
 
 
 def _trigger_navidrome_scan(logger) -> None:
