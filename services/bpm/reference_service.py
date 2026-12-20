@@ -335,6 +335,7 @@ def preview_import(text: str, filename: str = "", store: Optional[dict] = None) 
         "filename": filename, "content_sha256": sha, "valid": not parsed.file_errors,
         "file_errors": parsed.file_errors, "delimiter": parsed.delimiter,
         "columns": sorted(parsed.columns), "source_name": rcsv.SOURCE_NAME,
+        "worksheet": parsed.worksheet, "unfilled": parsed.unfilled,
         "totals": {"rows": len(parsed.rows), "valid": len(parsed.valid_rows), "invalid": len(parsed.invalid_rows),
                    "new": 0, "already_present": 0, "conflict_existing": 0, "duplicate_in_file": 0,
                    "conflict_in_file": 0},

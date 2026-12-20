@@ -55,6 +55,39 @@ function _bpmStatusBadge(analysis) {
   return ccStatusBadge(kind, label);
 }
 
+// ── Details zur Unsicherheit (reine Darstellung; Status und Kandidaten bleiben maßgeblich) ──
+
+function _bpmReasonText(r) {
+  const v = r.value, lim = r.limit;
+  switch (r.code) {
+    case "IMPLAUSIBLE_VALUE": return "Der erkannte Wert liegt außerhalb des plausiblen Bereichs.";
+    case "HALF_DOUBLE": return `Halb-/Doppeltempo möglich: Die beiden Schätzer liegen im Verhältnis 2:1 (${_bpmNum(v, 2)}).`;
+    case "ESTIMATORS_DISAGREE": return `Die Schätzer sind uneinig: Abweichung ${_bpmNum(v, 1)} % (erlaubt bis ${_bpmNum(lim, 1)} %).`;
+    case "LOW_CONFIDENCE": return `Niedrige Confidence: ${_bpmNum(v, 2)} (Mindestwert ${_bpmNum(lim, 1)}).`;
+    case "UNSTABLE_PULSE": return `Unregelmäßiger Puls: Beat-CV ${_bpmNum(v, 3)} (höchstens ${_bpmNum(lim, 2)}).`;
+    default: return String(r.code);
+  }
+}
+
+function _bpmQualityBadge(label, q) {
+  if (!q) return "";
+  const kind = q.ok === true ? "ok" : q.ok === false ? "warn" : "neutral";
+  const verdict = q.ok === true ? "ok" : q.ok === false ? "unzureichend" : "nicht gemessen";
+  return `<span class="me-2">${_escapeHtml(label)} ${_escapeHtml(_bpmNum(q.value, label === "Beat-CV" ? 3 : 2))} ${ccStatusBadge(kind, verdict)}</span>`;
+}
+
+function _bpmDetails(a) {
+  if (!a || (!a.reasons && !a.quality && !a.levels)) return "";
+  const reasons = (a.reasons || []).length
+    ? `<ul class="mb-1 ps-3">${a.reasons.map((r) => `<li>${_escapeHtml(_bpmReasonText(r))}</li>`).join("")}</ul>` : "";
+  const levels = a.levels
+    ? `<div class="mb-1">Hohe Ebene <strong>${_escapeHtml(String(a.levels.high.bpm))}</strong> BPM (Schätzer ${a.levels.high.source === "primary" ? "A" : "B"})
+        · Tiefe Ebene <strong>${_escapeHtml(String(a.levels.low.bpm))}</strong> BPM (Schätzer ${a.levels.low.source === "primary" ? "A" : "B"})</div>` : "";
+  const q = a.quality || {};
+  const quality = `<div>${_bpmQualityBadge("Confidence", q.confidence)}${_bpmQualityBadge("Beat-CV", q.beat_cv)}</div>`;
+  return `<div class="small mt-1 bpm-details">${reasons}${levels}${quality}</div>`;
+}
+
 function _bpmTrackCell(row) {
   return `<div>${_escapeHtml(row.artist || "–")} – ${_escapeHtml(row.title || "–")}</div>`
     + `<div class="text-secondary small text-truncate" title="${_escapeHtml(row.rel)}">${_escapeHtml(row.album || "–")} · ${_escapeHtml(row.rel)}</div>`;
@@ -241,7 +274,7 @@ function _bpmReviewSection(rows) {
       <td>${_bpmStatusBadge(r.analysis)}</td>
       <td class="d-none d-md-table-cell">${_escapeHtml(_bpmNum(a.raw_bpm, 1))} / ${_escapeHtml(_bpmNum(a.secondary_bpm, 1))}</td>
       <td class="d-none d-md-table-cell">${_escapeHtml(_bpmNum(a.confidence, 2))}</td>
-      <td class="text-secondary small">${_escapeHtml(r.reason || "")}</td>
+      <td class="text-secondary small">${_escapeHtml(r.reason || "")}${_bpmDetails(a)}</td>
       <td class="text-nowrap"><div class="btn-list">${buttons}</div></td></tr>`;
   }).join("");
   const head = '<th>Track</th><th>Status</th><th class="d-none d-md-table-cell">Schätzer A / B</th><th class="d-none d-md-table-cell">Confidence</th><th>Hinweis</th><th>Wert wählen</th>';
@@ -333,7 +366,7 @@ function _bpmOpenApply(kind, entries) {
   let confirmBox = "";
   if (kind === "review") {
     const a = entries[0].row.analysis || {};
-    notice += `<div class="alert alert-warning" role="alert">${ccIcon("alert", "me-1")}${_escapeHtml(a.reason || "Das Ergebnis ist unsicher.")}</div>`;
+    notice += `<div class="alert alert-warning" role="alert">${ccIcon("alert", "me-1")}${_escapeHtml(a.reason || "Das Ergebnis ist unsicher.")}${_bpmDetails(a)}</div>`;
     confirmBox = '<label class="form-check"><input type="checkbox" id="bpm-apply-check" class="form-check-input"><span class="form-check-label">Ich habe den Wert geprüft und übernehme ihn für diesen Track.</span></label>';
   } else if (kind === "overwrite") {
     const r = entries[0].row;

@@ -116,6 +116,26 @@ Es wird nie rekodiert. Das Journal wird nach jeder Datei geschrieben.
 | POST | `/analyze` | Job `bpm_analyze` (`scope` = `eligible`/`selected`, `track_ids`, `include_valid`); 409 ohne Scan oder bei laufendem Job, 503 ohne Engine |
 | POST | `/apply` | Job `bpm_apply` (`scan_id`, `confirmed: true`, `items`); 422 bei ungültiger Anfrage |
 
+### 6.1 Erklärung der Analyse (`analysis.reasons`, `agreement`, `quality`, `levels`)
+
+`GET /preview` ergänzt den Analyse-Block jeder Zeile um vier **rein darstellende** Felder. Sie werden von
+`bpm_repairs.explain_analysis()` aus denselben Rohwerten und denselben Grenzwerten berechnet wie `classify_analysis()`.
+`status`, `candidates`, `bpm`, `allowed_new_values`, der Aktionsplan, der Schreibpfad, das Journal und der Cache bleiben
+unverändert; die Erklärung wird nirgends zur Entscheidung herangezogen. Alte Clients ignorieren die Felder.
+
+| Feld | Inhalt |
+|---|---|
+| `reasons` | **Alle** zutreffenden Gründe als `{code, value, limit}`, in der Reihenfolge der Statuspriorität (der erste entspricht dem Status). Leer genau dann, wenn der Status `OK` ist. Codes: `IMPLAUSIBLE_VALUE`, `HALF_DOUBLE`, `ESTIMATORS_DISAGREE`, `LOW_CONFIDENCE`, `UNSTABLE_PULSE`. |
+| `agreement` | Verhältnis von Primary (Schätzer A) und Secondary (Schätzer B): `state` (`AGREE`, `HALF_DOUBLE`, `DISAGREE`, `UNKNOWN`), `ratio`, `difference_bpm`, `difference_pct`, `tolerance_pct` (4). |
+| `quality` | `confidence` und `beat_cv` getrennt, je `value`, `limit` (1,5 bzw. 0,08) und `ok` (`null` = nicht gemessen). |
+| `levels` | Nur bei 2:1: `high` und `low` mit ganzzahligem `bpm`, `raw` und `source` (`primary`/`secondary`). Entspricht den `candidates`. `null` sonst. |
+
+Beispiel: Confidence 0,3 und Beat-CV 0,2 bei 160/80 BPM ergibt den Status `HALF_DOUBLE_AMBIGUOUS` (wie bisher) und
+zusätzlich die Gründe `HALF_DOUBLE`, `LOW_CONFIDENCE`, `UNSTABLE_PULSE`. Im Reiter „Vorschau & Freigabe“ erscheinen sie im
+Bereich „Unsicher – manuelle Prüfung“ und im Freigabe-Dialog als kurze Liste, mit beiden Tempoebenen und getrennten
+Angaben zu Confidence und Beat-CV. Die Darstellung bietet keine neue Aktion; die Einzelbestätigung bleibt unverändert.
+Fehlgeschlagene Analysen tragen die Felder nicht.
+
 Die Endpunkte des Referenz-Abgleichs stehen in Abschnitt 12.
 
 Abbrechen: `POST /api/v1/jobs/{id}/cancel` (nur Analyse). Der Apply-Job ist atomar und nicht abbrechbar.
@@ -207,10 +227,8 @@ Nichts wird erfunden: fehlt ein Feld in der CSV, bleibt es leer.
 Kopfzeile Pflicht, Trennzeichen Komma, Semikolon oder Tab, UTF-8 (BOM erlaubt), höchstens 5 Mio. Zeichen und 20 000 Zeilen.
 Spaltennamen werden ohne Beachtung der Groß-/Kleinschreibung erkannt (englische Beatport- und deutsche Namen).
 
-**Arbeitsliste:** Eine Liste der offenen Tracks zum Ausfüllen lässt sich aus dem Scan ableiten (`artist;title;release;duration;isrc;bpm`,
-`bpm` leer). `isrc` und `duration` stehen erst nach einem neuen Scan im Scan-Ergebnis; ohne ISRC bleibt das Matching auf Artist,
-Titel und Version bzw. Laufzeit angewiesen. Zeilen mit leerer `bpm`-Spalte werden beim Import als ungültig gemeldet und nicht
-übernommen, eine teilweise ausgefüllte Liste ist daher zulässig.
+**Arbeitsliste für unsichere Tracks:** siehe 12.3a. Zeilen mit leerer `bpm`-Spalte werden bei einer gewöhnlichen CSV als
+ungültig gemeldet und nicht übernommen, eine teilweise ausgefüllte Liste ist daher zulässig.
 
 | Feld | Pflicht | Erkannte Spaltennamen (Auszug) |
 |---|---|---|
@@ -234,6 +252,42 @@ Verlauf des Eintrags. Ein erneuter Import desselben Inhalts schreibt nichts. Ein
 Import ändert den Bestand nicht (atomares Schreiben) und kann wiederholt werden; der Import ist kein Job und hat deshalb
 keinen halb fertigen Zustand. Beim Commit wird der SHA-256 der geprüften Vorschau verglichen (`409
 REFERENCE_CONTENT_CHANGED`).
+
+### 12.3a Arbeitsliste `data/beatport_reference_review.csv` (Arbeitsblatt-Modus)
+
+`python3 scripts/bpm_reference_worksheet.py [--out PFAD] [--force]` erzeugt die Liste aus dem aktuellen Scan
+(`data/bpm_scan.json`) und dem Analyse-Cache. Sie enthält alle Tracks mit **aktueller** Analyse und unsicherem Ergebnis
+(`LOW_CONFIDENCE`, `HALF_DOUBLE_AMBIGUOUS`, `IMPLAUSIBLE`). Das Script öffnet keine Audiodatei, schreibt nichts in die
+Bibliothek, ruft kein Netzwerk auf und ersetzt die Datei atomar. Eine bereits ausgefüllte Datei wird ohne `--force` nicht
+überschrieben (Exit 3). Die Datei liegt unter `data/` (nicht versioniert), UTF-8 mit BOM, Semikolon, CRLF, Dezimalkomma.
+
+| Spalten | Inhalt |
+|---|---|
+| `track_path`, `track_id` | stabiler Bibliothekspfad und Scan-ID (Zuordnung nie nur über den Titel) |
+| `artist`, `title`, `version`, `isrc`, `duration` | aus dem Scan; `title` ohne Versionsklammer, `version` getrennt (z. B. „Radio Edit“); Laufzeit `m:ss` |
+| `existing_bpm`, `essentia_bpm`, `percival_bpm`, `confidence`, `beat_spread` | vorhandener Tag und Analysewerte |
+| `analysis_status`, `half_double`, `candidates` | Analysestatus, `ja` bei 2:1-Verdacht (Schätzer untereinander oder gegen den vorhandenen Wert), Kandidaten (`a\|b`) |
+| `beatport_search_url` | reiner Suchlink für die Recherche von Hand; wird nie abgerufen |
+| `beatport_bpm`, `beatport_version`, `beatport_release`, `beatport_isrc` | **leer, vom Benutzer auszufüllen** |
+| `match_status` | `NO_REFERENCE` (Referenz fehlt), `VERSION_CHECK` (Titel trägt eine Version: `beatport_version` bewusst eintragen), `DUPLICATE_KEY` (gleicher Artist, Titel und Version mehrfach in der Liste, nie eindeutig) |
+| `review_status` | `OPEN`; wird nirgends automatisch geändert |
+
+Textzellen, die mit `=`, `+`, `-` oder `@` beginnen, erhalten einen Schutz-Apostroph gegen Formel-Injektion; der Importer
+entfernt ihn wieder.
+
+**Import (gleicher Reiter „Referenz-Abgleich“, kein zweiter Importer):** Enthält die Kopfzeile `beatport_bpm`, erkennt
+`reference_csv.py` den Arbeitsblatt-Modus (`worksheet: true` in der Vorschau):
+
+- Referenzwerte stammen **nur** aus `beatport_bpm`, `beatport_version`, `beatport_release`, `beatport_isrc`. Die Spalten
+  `isrc` und `duration` der Bibliothek werden nie als Referenz gelesen (sonst stimmte jeder Track mit sich selbst überein).
+- Artist und Titel stammen aus der Bibliothek, `track_path` bleibt als `library_rel` am Eintrag.
+- Die Version der Referenz ist ausschließlich `beatport_version`; leer heißt „Original Mix“. Eine Version im
+  Bibliothekstitel wird nicht übernommen: ein „Radio Edit“-Track ohne eingetragene Beatport-Version wird deshalb nicht
+  stillschweigend zugeordnet.
+- Zeilen ohne `beatport_bpm` zählen als „noch nicht ausgefüllt“ (Vorschau: `unfilled`), nicht als Fehler.
+- Auch hier gilt: Treffer sind erst nach manueller Bestätigung gültig, mehrere Treffer sind nie eindeutig, die BPM-Schreibregel
+  aus 12.8 bleibt unverändert (offene Tracks, bestätigt, `MATCH`/`SMALL_DEVIATION`). Tracks mit vorhandenem gültigem Wert
+  werden nie überschrieben.
 
 ### 12.4 Matching (`reference_matcher.py`)
 

@@ -75,7 +75,9 @@ def _analysis_block(entry: dict, verdict: Optional[bpm.AnalysisVerdict]) -> dict
             "raw_bpm": raw.get("primary"), "secondary_bpm": raw.get("secondary"),
             "confidence": raw.get("confidence"), "beat_cv": raw.get("beat_cv"),
             "candidates": list(verdict.candidates), "reason": verdict.reason,
-            "analysed_at": entry.get("analysed_at"), "sha256": entry.get("sha256"), "error": None}
+            "analysed_at": entry.get("analysed_at"), "sha256": entry.get("sha256"), "error": None,
+            **bpm.explain_analysis(raw.get("primary"), raw.get("confidence"), raw.get("secondary"),
+                                   raw.get("beat_cv"))}
 
 
 def build_row(track: dict, entry: Optional[dict], library_root: Optional[Path] = None) -> dict:

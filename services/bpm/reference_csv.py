@@ -13,6 +13,19 @@ Optionale Spalten: version (mix), remixers, label, release, release_date,
 Kopfzeilen werden ohne Beachtung von Gross-/Kleinschreibung erkannt; englische
 Beatport-Namen (Artists, Mix Name, Track URL, Length ...) und deutsche Namen
 werden auf diese Felder abgebildet. Trennzeichen: Komma, Semikolon oder Tab.
+
+Arbeitsblatt-Modus: Enthaelt die Kopfzeile `beatport_bpm`, ist die Datei eine
+Arbeitsliste aus services/bpm/reference_worksheet.py. Dann gilt:
+- Referenzwerte kommen nur aus beatport_bpm, beatport_version, beatport_release
+  und beatport_isrc. ISRC und Laufzeit der Bibliothek (Spalten isrc, duration)
+  werden nie als Referenz gelesen, sonst wuerde der Track mit sich selbst
+  uebereinstimmen.
+- Artist und Titel (Basistitel) stammen aus der Bibliothek; track_path wird als
+  `library_rel` zur Nachvollziehbarkeit am Eintrag gespeichert.
+- Die Version der Referenz ist ausschliesslich beatport_version. Leer heisst
+  "Original Mix"; eine Version im Bibliothekstitel wird nicht uebernommen.
+- Zeilen ohne beatport_bpm sind noch nicht ausgefuellt und werden gezaehlt
+  (`unfilled`), nicht als Fehler gemeldet.
 """
 
 from __future__ import annotations
@@ -50,6 +63,14 @@ _ALIASES = {
 }
 _HEADER_TO_FIELD = {rt.norm_text(alias): field_ for field_, aliases in _ALIASES.items() for alias in aliases}
 
+WORKSHEET_MARKER = rt.norm_text("beatport_bpm")
+_WORKSHEET_HEADERS = {
+    "artist": "artist", "title": "title", "track path": "library_rel",
+    "beatport bpm": "bpm", "beatport version": "version",
+    "beatport release": "release", "beatport isrc": "isrc",
+}
+_SHEET_FORMULA_GUARD = "'"
+
 
 @dataclass
 class ParsedRow:
@@ -65,6 +86,8 @@ class ParseResult:
     file_errors: list = field(default_factory=list)
     delimiter: Optional[str] = None
     columns: dict = field(default_factory=dict)
+    worksheet: bool = False
+    unfilled: int = 0
 
     @property
     def valid_rows(self) -> list:
@@ -125,10 +148,17 @@ def _parse_url(raw: str) -> tuple:
     return None, "Track-URL ist kein https-Link auf beatport.com, ignoriert"
 
 
-def _build_entry(raw: dict) -> tuple:
+def _unguard(value: object) -> str:
+    """Entfernt den Schutz-Apostroph, den die Arbeitsliste vor Zellen setzt, die mit
+    =, +, - oder @ beginnen (Formel-Injektion in Tabellenkalkulationen)."""
+    text = rt.clean(value)
+    return text[1:] if text.startswith(_SHEET_FORMULA_GUARD) and text[1:2] in ("=", "+", "-", "@") else text
+
+
+def _build_entry(raw: dict, worksheet: bool = False) -> tuple:
     errors, warnings = [], []
-    artist = rt.clean(raw.get("artist"))
-    title = rt.clean(raw.get("title"))
+    artist = _unguard(raw.get("artist")) if worksheet else rt.clean(raw.get("artist"))
+    title = _unguard(raw.get("title")) if worksheet else rt.clean(raw.get("title"))
     if not artist:
         errors.append("Artist fehlt")
     if not title:
@@ -149,13 +179,16 @@ def _build_entry(raw: dict) -> tuple:
     url, w = _parse_url(raw.get("url", ""))
     if w:
         warnings.append(w)
-    duration_raw = rt.clean(raw.get("duration"), 20)
+    duration_raw = "" if worksheet else rt.clean(raw.get("duration"), 20)
     duration = rt.parse_duration(duration_raw)
     if duration_raw and duration is None:
         warnings.append(f"Laufzeit '{duration_raw}' unlesbar, ignoriert")
 
     mix = rt.clean(raw.get("version"))
-    base_title, version = rt.title_key(title, mix)
+    if worksheet:
+        base_title, version = rt.split_title(title)[0], rt.norm_version(mix)
+    else:
+        base_title, version = rt.title_key(title, mix)
     entry = {
         "artist": artist, "title": title,
         "version": mix or version,
@@ -172,6 +205,8 @@ def _build_entry(raw: dict) -> tuple:
         "_base_title": base_title,
         "_version_norm": version,
     }
+    if worksheet and raw.get("library_rel"):
+        entry["library_rel"] = _unguard(raw.get("library_rel"))[:500]
     return entry, errors, warnings
 
 
@@ -195,9 +230,11 @@ def parse_csv(text: str) -> ParseResult:
         if not header:
             result.file_errors.append("Kopfzeile fehlt.")
             return result
+        result.worksheet = any(rt.norm_text(name) == WORKSHEET_MARKER for name in header)
+        header_map = _WORKSHEET_HEADERS if result.worksheet else _HEADER_TO_FIELD
         columns = {}
         for idx, name in enumerate(header):
-            f = _HEADER_TO_FIELD.get(rt.norm_text(name))
+            f = header_map.get(rt.norm_text(name))
             if f and f not in columns:
                 columns[f] = idx
         result.columns = columns
@@ -213,7 +250,10 @@ def parse_csv(text: str) -> ParseResult:
                 result.rows = []
                 return result
             raw = {f: (cells[i] if i < len(cells) else "") for f, i in columns.items()}
-            entry, errors, warnings = _build_entry(raw)
+            if result.worksheet and not rt.clean(raw.get("bpm"), 20):
+                result.unfilled += 1
+                continue
+            entry, errors, warnings = _build_entry(raw, result.worksheet)
             result.rows.append(ParsedRow(line=line_no, entry=entry, errors=errors, warnings=warnings))
     except csv.Error as exc:
         result.file_errors.append(f"CSV nicht lesbar: {exc}")

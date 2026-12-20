@@ -499,3 +499,8 @@ class TestImportFlow:
         big = {"op": "file", "name": "gross.csv", "content": "x" * 5000001}
         out = run(tmp_path, self.base(), [{"op": "load"}, big])
         assert not posts(out) and any(t.startswith("error|Datei zu groß") for t in out["toasts"])
+
+
+def test_import_preview_shows_unfilled_worksheet_rows():
+    js = JS.read_text(encoding="utf-8")
+    assert "pv.worksheet" in js and "pv.unfilled" in js and "Noch nicht ausgefüllt" in js
