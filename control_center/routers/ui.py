@@ -112,6 +112,13 @@ def health_page(request: Request) -> HTMLResponse:
     return _render(request, "health.html", "health")
 
 
+@router.get("/bpm-analyzer", response_class=HTMLResponse)
+def bpm_analyzer_page(request: Request) -> HTMLResponse:
+    """Music Intelligence -> BPM Analyzer. Reine Seitenhuelle; Daten und Jobs
+    kommen aus /api/v1/music-intelligence/bpm (routers/bpm.py)."""
+    return _render(request, "bpm_analyzer.html", "bpm_analyzer")
+
+
 @router.get("/mappings", response_class=HTMLResponse)
 def mappings_page(request: Request) -> HTMLResponse:
     """Mapping-Administration (Phase 5) — UI auf den bestehenden Endpunkten

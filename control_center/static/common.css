@@ -1079,6 +1079,10 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 /* Metadaten-Editor: etwas breiter als der Bootstrap-Standard (400px). */
 .offcanvas.cc-md-editor-offcanvas { width: 520px; max-width: 94vw; }
 
+/* BPM Analyzer: Freigabe-Panel, etwas breiter als der Bootstrap-Standard (400px)
+   - Tabler bietet keine Offcanvas-Breitenklasse. */
+.offcanvas.cc-bpm-offcanvas { width: 620px; max-width: 96vw; }
+
 /* Track-Tabelle: kompakte Zeilen */
 #av-table-overview .table > :not(caption) > * > *,
 #av-table-tracks .table > :not(caption) > * > * {

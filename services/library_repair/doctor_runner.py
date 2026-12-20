@@ -449,3 +449,41 @@ async def run_album_consistency_repair(
         exit_code=returncode,
         stdout_tail=stdout_text[-2000:], stderr_tail=stderr_text[-2000:],
     )
+
+
+BPM_REPAIR_TIMEOUT_SECONDS = 3600.0
+
+
+async def run_bpm_repair(
+    snapshot_path,
+    *,
+    library_root,
+    dry_run: bool = False,
+    timeout: float = BPM_REPAIR_TIMEOUT_SECONDS,
+) -> DoctorRepairResult:
+    """Startet scripts/library_repair.py als Subprozess fuer den Control-
+    Center-Bereich Music Intelligence -> BPM Analyzer:
+
+        --bpm-only --bpm-snapshot <snapshot> --library <root>
+        --lock-held-by-caller (--apply | --dry-run)
+
+    Der Snapshot enthaelt ausschliesslich die serverseitig validierten,
+    ausdruecklich freigegebenen Schreibauftraege. Kein Health-Scan, kein
+    Verification-Scan. Der Aufrufer (bpm_service) haelt den Repair-Lock."""
+    cmd = [
+        sys.executable, str(REPAIR_SCRIPT), "--bpm-only", "--bpm-snapshot", str(snapshot_path),
+        "--library", str(library_root), "--lock-held-by-caller",
+        "--dry-run" if dry_run else "--apply",
+    ]
+    logger.info("🎵 Starte BPM-Schreiblauf (Snapshot, kein Health-Scan)")
+    returncode, stdout_text, stderr_text, error_message, timed_out = (
+        await _run_subprocess(cmd, timeout)
+    )
+    if error_message:
+        logger.error(f"❌ BPM-Subprozess-Fehler: {error_message}")
+        return DoctorRepairResult(exit_code=None, timed_out=timed_out, error_message=error_message)
+    if returncode != 0:
+        logger.warning(f"⚠️ BPM-Schreiblauf beendet mit Exit-Code {returncode}")
+    return DoctorRepairResult(
+        exit_code=returncode, stdout_tail=stdout_text[-2000:], stderr_tail=stderr_text[-2000:],
+    )

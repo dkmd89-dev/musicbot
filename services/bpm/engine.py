@@ -1,0 +1,122 @@
+# services/bpm/engine.py
+# -*- coding: utf-8 -*-
+"""
+BPM-Engine: Essentia (lokal, kein Netzwerk, aendert nie eine Audiodatei).
+
+Zwei unabhaengige Schaetzer liefern die Rohwerte, die services/library_repair/
+bpm_repairs.py::classify_analysis() bewertet:
+
+- RhythmExtractor2013(method="multifeature") -> BPM, Confidence, Beat-Positionen
+- PercivalBpmEstimator                       -> zweiter BPM-Wert
+
+Warum Essentia statt librosa (gemessen auf Python 3.14.4): Essentia liest
+M4A/AAC nativ ueber seinen eigenen Loader, librosa/soundfile erkennt M4A nicht
+und braucht einen ffmpeg-Umweg plus numba/llvmlite/scipy/scikit-learn.
+Essentia steht unter AGPL-3.0; fuer dieses private, nicht verbreitete Projekt
+unkritisch (siehe docs/BPM_ANALYZER.md).
+
+Essentia wird erst beim ersten Aufruf importiert. Fehlt es, meldet
+engine_available() False und analyze_file() wirft EngineUnavailableError -
+der Rest des Control Centers bleibt lauffaehig.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Optional
+
+# Erhoehen, sobald sich Parameter oder Rohwert-Definition aendern: alle
+# Cache-Eintraege mit anderer Revision gelten dann als veraltet.
+ANALYSIS_REVISION = 1
+SAMPLE_RATE = 44100
+# Begrenzt Laufzeit und RAM je Track (ein 8-Minuten-Track braucht sonst
+# ca. 440 MB). Ausgewertet werden die ersten 6 Minuten.
+MAX_ANALYSIS_SECONDS = 360
+
+
+class AnalysisError(Exception):
+    """Datei nicht lesbar/dekodierbar oder kein Audio."""
+
+
+class EngineUnavailableError(Exception):
+    """Essentia ist nicht installiert oder nicht ladbar."""
+
+
+@dataclass(frozen=True)
+class RawAnalysis:
+    primary: float
+    confidence: float
+    secondary: Optional[float]
+    beat_cv: Optional[float]
+    duration: float
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def _import_essentia():
+    import essentia
+    import essentia.standard as es
+
+    return essentia, es
+
+
+def engine_available() -> bool:
+    try:
+        _import_essentia()
+    except Exception:  # noqa: BLE001 - jede Ladeprobleme heisst "nicht verfuegbar"
+        return False
+    return True
+
+
+def engine_id() -> str:
+    """Eindeutige Kennung der Engine-Version, Teil jedes Cache-Eintrags."""
+    try:
+        essentia, _ = _import_essentia()
+    except Exception:  # noqa: BLE001
+        return "essentia-unavailable"
+    return f"essentia-{essentia.__version__}"
+
+
+
+def analyze_file(path: Path) -> RawAnalysis:
+    """Analysiert EINE Datei rein lesend und liefert Rohwerte."""
+    try:
+        essentia, es = _import_essentia()
+    except Exception as e:  # noqa: BLE001
+        raise EngineUnavailableError(f"Essentia nicht verfuegbar: {e!r}") from e
+
+    path = Path(path)
+    try:
+        if not path.is_file() or path.stat().st_size == 0:
+            raise AnalysisError(f"{path.name}: Datei fehlt oder ist leer")
+    except OSError as e:
+        raise AnalysisError(f"{path.name}: {e}") from e
+
+    essentia.log.infoActive = False
+    essentia.log.warningActive = False
+    try:
+        audio = es.MonoLoader(filename=str(path), sampleRate=SAMPLE_RATE)()
+    except Exception as e:  # noqa: BLE001 - Essentia wirft RuntimeError bei defekten Dateien
+        raise AnalysisError(f"{path.name}: nicht dekodierbar ({str(e)[:120]})") from e
+    audio = audio[: SAMPLE_RATE * MAX_ANALYSIS_SECONDS]
+    if len(audio) < SAMPLE_RATE * 5:
+        raise AnalysisError(f"{path.name}: weniger als 5 Sekunden Audio")
+
+    try:
+        bpm, ticks, confidence, _est, _iv = es.RhythmExtractor2013(method="multifeature")(audio)
+        secondary = float(es.PercivalBpmEstimator()(audio))
+    except Exception as e:  # noqa: BLE001
+        raise AnalysisError(f"{path.name}: Analyse fehlgeschlagen ({str(e)[:120]})") from e
+
+    cv = None
+    if len(ticks) >= 5:
+        gaps = [b - a for a, b in zip(ticks[:-1], ticks[1:])]
+        mean = sum(gaps) / len(gaps)
+        if mean > 0:
+            cv = (sum((g - mean) ** 2 for g in gaps) / len(gaps)) ** 0.5 / mean
+    return RawAnalysis(
+        primary=float(bpm), confidence=float(confidence), secondary=secondary,
+        beat_cv=None if cv is None else float(cv), duration=len(audio) / SAMPLE_RATE,
+    )

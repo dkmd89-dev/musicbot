@@ -1,0 +1,269 @@
+# control_center/routers/bpm.py
+# -*- coding: utf-8 -*-
+"""
+Music Intelligence -> BPM Analyzer.
+
+Duenne Orchestrierung, keine Fachlogik (services/bpm/*, services/library_repair/
+bpm_*). Strikte Trennung:
+
+    Scan (POST /scan)       liest tmpo-Werte, schreibt nichts
+    Analyse (POST /analyze) Subprozess, read-only, Ergebnisse im Cache
+    Vorschau (GET /preview) read-only
+    Apply (POST /apply)     einzige schreibende Operation, nur mit
+                            confirmed=true und serverseitig validierten Freigaben
+
+Scan/Analyse/Apply sind Jobs der gemeinsamen JobRegistry (Fortschritt und
+Abbruch ueber /api/v1/jobs/{id}). Abbrechen einer Analyse loest nie einen
+Schreibvorgang aus. Alle Endpunkte erfordern ADMIN, schreibende zusaetzlich
+einen Same-Origin-Check.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from config import Config
+from logger import get_module_logger
+from services.access_control import AccessLevel
+from services.bpm import engine, runner, scanner
+from services.bpm import cache as bcache
+from services.bpm import service as bsvc
+from services.jobs.job_registry import JobRegistry
+from services.jobs.models import JobStatus
+from services.library_repair import bpm_service
+from services.library_repair.run_tracking import (
+    RepairAlreadyRunningError,
+    is_repair_running,
+    load_repair_history,
+)
+
+from ..dependencies import get_current_user_id, require_min_access_level, verify_same_origin
+from ..schemas.bpm import (
+    BpmAnalyzeRequest,
+    BpmApplyRequest,
+    BpmHistoryEntry,
+    BpmHistoryResponse,
+    BpmOverviewResponse,
+    BpmPreviewResponse,
+)
+from ..schemas.errors import ErrorDetail
+from ..schemas.jobs import JobSchema, job_to_schema
+from .jobs import get_job_registry
+
+router = APIRouter(
+    prefix="/api/v1/music-intelligence/bpm",
+    tags=["music-intelligence"],
+    dependencies=[Depends(require_min_access_level(AccessLevel.ADMIN))],
+)
+_logger = get_module_logger("control_center.bpm")
+
+KIND_SCAN = "bpm_scan"
+KIND_ANALYZE = "bpm_analyze"
+KIND_APPLY = "bpm_apply"
+_ACTIVE = (JobStatus.PENDING, JobStatus.RUNNING)
+ANALYSIS_WORKERS = 2
+
+
+def _err(status: int, code: str, message: str) -> HTTPException:
+    return HTTPException(status_code=status, detail=ErrorDetail(code=code, message=message).model_dump())
+
+
+def _running(registry: JobRegistry, *kinds: str) -> bool:
+    return any(j.kind in kinds and j.status in _ACTIVE for j in registry.list(limit=500))
+
+
+def _library_root() -> Path:
+    return Path(Config.LIBRARY_DIR)
+
+
+@router.get("/overview", response_model=BpmOverviewResponse)
+def get_overview(registry: JobRegistry = Depends(get_job_registry)) -> BpmOverviewResponse:
+    scan = scanner.load_scan(bsvc.scan_path())
+    data = bsvc.build_overview(scan, bcache.load_cache(bsvc.cache_path()))
+    running = _running(registry, KIND_ANALYZE)
+    return BpmOverviewResponse(
+        **data, analysis_running=running, repair_running=is_repair_running(),
+        progress=runner.read_progress() if running else None,
+    )
+
+
+@router.get("/preview", response_model=BpmPreviewResponse)
+def get_preview() -> BpmPreviewResponse:
+    scan = scanner.load_scan(bsvc.scan_path())
+    if scan is None:
+        return BpmPreviewResponse(
+            scanned=False, rows=[], groups={"ready": 0, "review": 0, "disagreement": 0, "failed": 0},
+        )
+    return BpmPreviewResponse(scanned=True, **bsvc.build_preview(scan, bcache.load_cache(bsvc.cache_path())))
+
+
+@router.get("/history", response_model=BpmHistoryResponse)
+def get_history() -> BpmHistoryResponse:
+    runs = [r for r in load_repair_history() if r.get("level") == bpm_service.LEVEL][:50]
+    return BpmHistoryResponse(runs=[
+        BpmHistoryEntry(**{k: r.get(k) for k in BpmHistoryEntry.model_fields if r.get(k) is not None})
+        for r in runs
+    ])
+
+
+# ── Scan ────────────────────────────────────────────────────────────────
+
+
+async def _run_scan_job(registry: JobRegistry, job_id: str) -> None:
+    registry.mark_running(job_id)
+    registry.update_progress(job_id, 1.0, "Library wird gelesen …")
+
+    def progress(done: int, total: int) -> None:
+        registry.update_progress(job_id, 1.0 + 98.0 * done / max(total, 1), f"{done} von {total} Dateien gelesen")
+
+    try:
+        scan = await asyncio.to_thread(scanner.scan_library, _library_root(), progress=progress)
+        scanner.save_scan(bsvc.scan_path(), scan)
+    except FileNotFoundError as e:
+        registry.mark_failed(job_id, str(e))
+        return
+    except Exception as e:  # noqa: BLE001
+        _logger.error(f"BPM-Scan {job_id} fehlgeschlagen: {e!r}")
+        registry.mark_failed(job_id, "Interner Fehler beim Scan.")
+        return
+    registry.mark_succeeded(job_id, result={"scan_id": scan["scan_id"], "counts": scan["counts"]})
+
+
+@router.post("/scan", response_model=JobSchema, dependencies=[Depends(verify_same_origin)])
+async def start_scan(
+    user_id: int = Depends(get_current_user_id), registry: JobRegistry = Depends(get_job_registry),
+) -> JobSchema:
+    if _running(registry, KIND_SCAN, KIND_ANALYZE, KIND_APPLY) or is_repair_running():
+        raise _err(409, "BPM_JOB_RUNNING", "Es läuft bereits ein Scan, eine Analyse oder eine Reparatur.")
+    job = registry.create(kind=KIND_SCAN, initiator=str(user_id))
+    asyncio.create_task(_run_scan_job(registry, job.job_id))
+    return job_to_schema(job)
+
+
+# ── Analyse ─────────────────────────────────────────────────────────────
+
+
+async def _run_analyze_job(registry: JobRegistry, job_id: str, tracks: list) -> None:
+    registry.mark_running(job_id)
+    registry.update_progress(job_id, 1.0, f"Analyse von {len(tracks)} Tracks startet …")
+    cancel = asyncio.Event()
+
+    def on_progress(p: dict) -> None:
+        total = max(int(p.get("total") or 0), 1)
+        done = int(p.get("done") or 0)
+        registry.update_progress(
+            job_id, 1.0 + 98.0 * done / total,
+            f"{done} von {total} analysiert ({p.get('failed', 0)} fehlgeschlagen, {p.get('cached', 0)} aus Cache)",
+        )
+        if registry.is_cancel_requested(job_id):
+            cancel.set()
+
+    try:
+        result = await runner.run_analysis(
+            tracks, _library_root(), workers=ANALYSIS_WORKERS, on_progress=on_progress, cancel_event=cancel,
+        )
+    except Exception as e:  # noqa: BLE001
+        _logger.error(f"BPM-Analyse {job_id} fehlgeschlagen: {e!r}")
+        registry.mark_failed(job_id, "Interner Fehler in der Analyse.")
+        return
+    summary = {k: result.progress.get(k) for k in ("state", "total", "done", "cached", "ok", "failed", "workers")}
+    if result.progress.get("state") == "cancelled":
+        registry.mark_cancelled(job_id)
+    elif result.error or result.exit_code != 0:
+        registry.mark_failed(job_id, result.error or "Analyse fehlgeschlagen.", result=summary)
+    else:
+        registry.mark_succeeded(job_id, result=summary)
+
+
+@router.post("/analyze", response_model=JobSchema, dependencies=[Depends(verify_same_origin)])
+async def start_analyze(
+    payload: BpmAnalyzeRequest,
+    user_id: int = Depends(get_current_user_id),
+    registry: JobRegistry = Depends(get_job_registry),
+) -> JobSchema:
+    if not engine.engine_available():
+        raise _err(503, "BPM_ENGINE_UNAVAILABLE", "Die BPM-Engine (Essentia) ist nicht installiert.")
+    scan = scanner.load_scan(bsvc.scan_path())
+    if scan is None:
+        raise _err(409, "BPM_SCAN_REQUIRED", "Bitte zuerst die Bibliothek scannen.")
+    if _running(registry, KIND_SCAN, KIND_ANALYZE):
+        raise _err(409, "BPM_JOB_RUNNING", "Es läuft bereits ein Scan oder eine Analyse.")
+    if payload.scope == "selected" and not payload.track_ids:
+        raise _err(422, "BPM_NO_TRACKS", "Keine Tracks ausgewählt.")
+    tracks = bsvc.select_tracks(scan, payload.scope, payload.track_ids, payload.include_valid)
+    if not tracks:
+        raise _err(422, "BPM_NO_TRACKS", "Keine geeigneten Tracks gefunden.")
+    job = registry.create(kind=KIND_ANALYZE, initiator=str(user_id), context={"tracks": len(tracks), "scope": payload.scope})
+    asyncio.create_task(_run_analyze_job(registry, job.job_id, tracks))
+    return job_to_schema(job)
+
+
+# ── Apply (einzige schreibende Operation) ───────────────────────────────
+
+
+async def _run_apply_job(registry: JobRegistry, job_id: str, payload: BpmApplyRequest, user_id: int) -> None:
+    registry.mark_running(job_id)
+    registry.update_progress(job_id, 10.0, "BPM-Werte werden geschrieben …")
+    items = [
+        bpm_service.ApplyItem(i.track_id, i.new_bpm, i.individually_confirmed, i.overwrite_confirmed)
+        for i in payload.items
+    ]
+    try:
+        res = await bpm_service.execute_bpm_apply(
+            scan_id=payload.scan_id, items=items, triggered_by=f"control_center:{user_id}",
+        )
+    except (RepairAlreadyRunningError, bpm_service.BpmScanChangedError, bpm_service.BpmApplyError) as e:
+        registry.mark_failed(job_id, str(e))
+        return
+    except Exception as e:  # noqa: BLE001
+        _logger.error(f"BPM-Apply {job_id} fehlgeschlagen: {e!r}")
+        registry.mark_failed(job_id, "Interner Fehler im Schreib-Job.")
+        return
+    result = {
+        "repair_id": res.repair_id, "status": res.status, "requested": res.requested,
+        "success": res.success, "failed": res.failed, "skipped": res.skipped,
+        "unresolved": res.unresolved, "rejected": res.rejected,
+        "tracks": [
+            {"file": e.get("file"), "status": e.get("status"), "before": e.get("before"),
+             "after": {"bpm": (e.get("after") or {}).get("bpm")}, "error": e.get("error")}
+            for e in res.entries
+        ],
+        "changed_files": res.changed_files, "exit_code": res.exit_code,
+        "error_message": res.error_message, "note": res.note,
+    }
+    if res.status == "FAILED":
+        registry.mark_failed(job_id, res.error_message or "Schreiben fehlgeschlagen.", result=result)
+    else:
+        registry.mark_succeeded(job_id, result=result)
+
+
+@router.post("/apply", response_model=JobSchema, dependencies=[Depends(verify_same_origin)])
+async def start_apply(
+    payload: BpmApplyRequest,
+    user_id: int = Depends(get_current_user_id),
+    registry: JobRegistry = Depends(get_job_registry),
+) -> JobSchema:
+    if not payload.confirmed:
+        raise _err(422, "CONFIRMATION_REQUIRED", "Das Schreiben wurde nicht ausdrücklich bestätigt.")
+    items = [
+        bpm_service.ApplyItem(i.track_id, i.new_bpm, i.individually_confirmed, i.overwrite_confirmed)
+        for i in payload.items
+    ]
+    try:
+        bpm_service.validate_request(items)
+    except bpm_service.BpmApplyError as e:
+        raise _err(422, "BPM_APPLY_INVALID", str(e)) from e
+    scan = scanner.load_scan(bsvc.scan_path())
+    if scan is None or scan.get("scan_id") != payload.scan_id:
+        raise _err(409, "BPM_SCAN_CHANGED", "Der Scan hat sich seit der Vorschau geändert. Bitte Vorschau neu laden.")
+    if is_repair_running() or _running(registry, KIND_APPLY):
+        raise _err(409, "REPAIR_ALREADY_RUNNING", "Es läuft bereits eine Reparatur - bitte warten.")
+    job = registry.create(
+        kind=KIND_APPLY, initiator=str(user_id),
+        context={"scan_id": payload.scan_id, "tracks": len(items)},
+    )
+    asyncio.create_task(_run_apply_job(registry, job.job_id, payload, user_id))
+    return job_to_schema(job)

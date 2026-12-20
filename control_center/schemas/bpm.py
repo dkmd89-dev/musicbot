@@ -1,0 +1,118 @@
+# control_center/schemas/bpm.py
+# -*- coding: utf-8 -*-
+"""Duenne Pydantic-Modelle fuer Music Intelligence -> BPM Analyzer.
+Reines Mapping der Service-Ergebnisse (services/bpm/service.py), keine Fachlogik."""
+
+from __future__ import annotations
+
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+
+class BpmOverviewResponse(BaseModel):
+    scanned: bool
+    scan_id: Optional[str] = None
+    scanned_at: Optional[str] = None
+    tracks_total: int
+    with_bpm: int
+    missing: int
+    invalid: int
+    unreadable: int
+    analysed: int
+    analysis_ok: int
+    uncertain: int
+    failed: int
+    stale: int
+    disagreements: int
+    pending: int
+    engine_available: bool
+    engine: str
+    analysis_running: bool
+    repair_running: bool
+    progress: Optional[dict] = None
+
+
+class BpmAnalysisSchema(BaseModel):
+    status: str
+    failed: bool = False
+    bpm: Optional[int] = None
+    raw_bpm: Optional[float] = None
+    secondary_bpm: Optional[float] = None
+    confidence: Optional[float] = None
+    beat_cv: Optional[float] = None
+    candidates: list[int] = []
+    reason: str = ""
+    error: Optional[str] = None
+    analysed_at: Optional[str] = None
+
+
+class BpmRowSchema(BaseModel):
+    track_id: str
+    rel: str
+    artist: Optional[str] = None
+    title: Optional[str] = None
+    album: Optional[str] = None
+    existing_bpm: Optional[int] = None
+    existing_state: str
+    cache_state: str
+    analysis: Optional[BpmAnalysisSchema] = None
+    issue_code: Optional[str] = None
+    action: str
+    proposed_bpm: Optional[int] = None
+    candidates: list[int] = []
+    bulk_eligible: bool
+    requires_single_confirmation: bool
+    reason: str = ""
+
+
+class BpmGroupsSchema(BaseModel):
+    ready: int
+    review: int
+    disagreement: int
+    failed: int
+
+
+class BpmPreviewResponse(BaseModel):
+    scanned: bool
+    scan_id: Optional[str] = None
+    scanned_at: Optional[str] = None
+    rows: list[BpmRowSchema]
+    groups: BpmGroupsSchema
+
+
+class BpmAnalyzeRequest(BaseModel):
+    scope: Literal["eligible", "selected"] = "eligible"
+    track_ids: list[str] = Field(default_factory=list, max_length=5000)
+    include_valid: bool = False
+
+
+class BpmApplyItemRequest(BaseModel):
+    track_id: str = Field(min_length=1, max_length=64)
+    # bewusst ungetypt: der Service lehnt Nicht-Ganzzahlen mit eigener Meldung ab
+    new_bpm: object
+    individually_confirmed: bool = False
+    overwrite_confirmed: bool = False
+
+
+class BpmApplyRequest(BaseModel):
+    scan_id: str = Field(min_length=1, max_length=64)
+    confirmed: bool = False
+    items: list[BpmApplyItemRequest] = Field(default_factory=list, max_length=1000)
+
+
+class BpmHistoryEntry(BaseModel):
+    repair_id: str
+    started_at: Optional[str] = None
+    finished_at: Optional[str] = None
+    triggered_by: Optional[str] = None
+    status: str
+    status_counts: dict = {}
+    issue_codes: list[str] = []
+    changed_files: list[str] = []
+    rejected: int = 0
+    dry_run: bool = False
+
+
+class BpmHistoryResponse(BaseModel):
+    runs: list[BpmHistoryEntry]
