@@ -51,6 +51,10 @@ function _bpmTime(iso) {
 
 function _bpmStatusBadge(analysis) {
   if (!analysis) return '<span class="text-secondary">nicht analysiert</span>';
+  const q = analysis.segment_quality;
+  if (analysis.status === "OK" && q && q.status !== "STABLE") {
+    return ccStatusBadge("warn", "Segmentprüfung: " + q.status);
+  }
   const [kind, label] = _BPM_STATUS[analysis.status] || ["neutral", analysis.status];
   return ccStatusBadge(kind, label);
 }
@@ -77,7 +81,7 @@ function _bpmQualityBadge(label, q) {
 }
 
 function _bpmDetails(a) {
-  if (!a || (!a.reasons && !a.quality && !a.levels)) return "";
+  if (!a || (!a.reasons && !a.quality && !a.levels && !a.segment_quality)) return "";
   const reasons = (a.reasons || []).length
     ? `<ul class="mb-1 ps-3">${a.reasons.map((r) => `<li>${_escapeHtml(_bpmReasonText(r))}</li>`).join("")}</ul>` : "";
   const levels = a.levels
@@ -85,7 +89,12 @@ function _bpmDetails(a) {
         · Tiefe Ebene <strong>${_escapeHtml(String(a.levels.low.bpm))}</strong> BPM (Schätzer ${a.levels.low.source === "primary" ? "A" : "B"})</div>` : "";
   const q = a.quality || {};
   const quality = `<div>${_bpmQualityBadge("Confidence", q.confidence)}${_bpmQualityBadge("Beat-CV", q.beat_cv)}</div>`;
-  return `<div class="small mt-1 bpm-details">${reasons}${levels}${quality}</div>`;
+  const sq = a.segment_quality;
+  const segment = sq ? `<div class="mt-1">Segmentprüfung: <strong>${_escapeHtml(sq.status || "unbekannt")}</strong>
+    · ${_escapeHtml(String(sq.segment_count || 0))} Segmente
+    · Median PRIMARY/PERCIVAL: ${_escapeHtml(_bpmNum(sq.median_ratio, 4))}
+    · größte Gruppe: ${_escapeHtml(String(Math.round((sq.largest_cluster_share || 0) * 100)))} %</div>` : "";
+  return `<div class="small mt-1 bpm-details">${reasons}${levels}${quality}${segment}</div>`;
 }
 
 function _bpmTrackCell(row) {

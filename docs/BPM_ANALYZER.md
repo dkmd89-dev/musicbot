@@ -75,6 +75,30 @@ Schätzer einig bei ≤ 4 %, 2:1-Verhältnis (Half-/Double-Time) mit 6 % Toleran
 Konsistenz Bestand↔Analyse `max(2 BPM, 3 %)`. **Es wird nie automatisch halbiert oder
 verdoppelt**: bei 2:1 werden beide Kandidaten angeboten (`REVIEW_REQUIRED`), der Benutzer wählt.
 
+### 3.1 Segmentqualitaet vor der Sammelfreigabe
+
+Nur Tracks ohne gueltigen BPM-Tag, deren Gesamtanalyse `OK` ergibt, erhalten zusaetzlich
+eine read-only Segmentpruefung: 60-Sekunden-Fenster mit 30-Sekunden-Schritt, maximal die
+ersten sechs Minuten. Bewertet wird PRIMARY/PERCIVAL je Segment. Die Segmentpruefung hat
+eine eigene Cache-Revision; die Full-Track-Revision bleibt unveraendert. Eine aktuelle
+Full-Track-Analyse wird wiederverwendet, wenn nur das Segmentergebnis fehlt, veraltet oder
+fehlgeschlagen ist.
+
+| Status | Bedeutung | Freigabe |
+|---|---|---|
+| `STABLE` | mindestens 3 gueltige Segmente in einer Gruppe innerhalb 3 % | Sammelfreigabe |
+| `STABLE_WITH_OUTLIERS` | Hauptgruppe mindestens 80 %, einzelne Ausreisser | einzeln |
+| `MULTI_CLUSTER` | mindestens zwei Gruppen mit je mindestens 2 Segmenten | einzeln |
+| `UNSTABLE` | keine stabile Gruppe | einzeln |
+| `INSUFFICIENT` / `FAILED` | zu wenige Segmente oder Analysefehler | einzeln |
+
+Die ueberlappenden Fenster sind korrelierte Beobachtungen und keine Ground Truth.
+Ein Kandidat kann weiterhin einzeln bestaetigt werden. Gueltige vorhandene Tags werden
+nicht durch diese Zusatzpruefung bewertet. `FAILED` wird bei einem spaeteren Analyselauf
+erneut versucht. Der bestaetigte Beatport-Referenzpfad bleibt eigenstaendig und wird nicht
+durch den Segmentstatus blockiert; seine bisherigen Referenz-, Scan- und SHA-256-Pruefungen
+bleiben aktiv.
+
 ## 4. M4A-Schreibverfahren und Verifikation
 
 `tmpo` ist ein ganzzahliges 16-Bit-Atom; Dezimalwerte werden gerundet (172,3 → 172).

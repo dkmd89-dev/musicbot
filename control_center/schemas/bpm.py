@@ -86,6 +86,7 @@ class BpmAnalysisSchema(BaseModel):
     agreement: Optional[BpmAgreementSchema] = None
     quality: Optional[BpmQualitySchema] = None
     levels: Optional[BpmLevelsSchema] = None
+    segment_quality: Optional[dict] = None
 
 
 class BpmRowSchema(BaseModel):

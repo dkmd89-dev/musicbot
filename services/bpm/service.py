@@ -76,6 +76,7 @@ def _analysis_block(entry: dict, verdict: Optional[bpm.AnalysisVerdict]) -> dict
             "confidence": raw.get("confidence"), "beat_cv": raw.get("beat_cv"),
             "candidates": list(verdict.candidates), "reason": verdict.reason,
             "analysed_at": entry.get("analysed_at"), "sha256": entry.get("sha256"), "error": None,
+            "segment_quality": entry.get("segment_quality"),
             **bpm.explain_analysis(raw.get("primary"), raw.get("confidence"), raw.get("secondary"),
                                    raw.get("beat_cv"))}
 
@@ -98,6 +99,20 @@ def build_row(track: dict, entry: Optional[dict], library_root: Optional[Path] =
                 "candidates": [], "bulk_eligible": False, "requires_single_confirmation": False,
                 "reason": track.get("read_error") or "Datei nicht lesbar"}
     p = bpm.plan_bpm_action(existing, verdict, analysis_failed=failed)
+    # Nur offene Tags, die sonst sicher waeren, erhalten die Segment-Sammelfreigabe.
+    if p.action == bpm.ACTION_SET and existing.state in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID):
+        q = (current or {}).get("segment_quality") or {}
+        q_status = q.get("status") if q.get("revision") == engine.SEGMENT_ANALYSIS_REVISION else "INSUFFICIENT"
+        if q_status != "STABLE":
+            detail = {"INSUFFICIENT": "zu wenige Segmente oder nicht gemessen",
+                      "MULTI_CLUSTER": "mehrere stabile Segmentgruppen",
+                      "STABLE_WITH_OUTLIERS": "Hauptgruppe mit Ausreissern",
+                      "UNSTABLE": "keine stabile Segmentgruppe",
+                      "FAILED": "Segmentanalyse fehlgeschlagen"}.get(q_status, "Segmentqualitaet nicht bestaetigt")
+            return {**base, "issue_code": p.issue_code, "action": bpm.ACTION_REVIEW,
+                    "proposed_bpm": None, "candidates": list(p.candidates), "bulk_eligible": False,
+                    "requires_single_confirmation": True,
+                    "reason": f"{p.reason} Segmentpruefung: {detail}; bitte einzeln pruefen."}
     return {**base, "issue_code": p.issue_code, "action": p.action, "proposed_bpm": p.proposed_bpm,
             "candidates": p.candidates, "bulk_eligible": p.bulk_eligible,
             "requires_single_confirmation": p.requires_single_confirmation, "reason": p.reason}

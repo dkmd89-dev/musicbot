@@ -120,3 +120,89 @@ def analyze_file(path: Path) -> RawAnalysis:
         primary=float(bpm), confidence=float(confidence), secondary=secondary,
         beat_cv=None if cv is None else float(cv), duration=len(audio) / SAMPLE_RATE,
     )
+
+# Separate Segmentrevision: Full-Track-Analyse-Revision bleibt unveraendert.
+SEGMENT_ANALYSIS_REVISION = 1
+SEGMENT_WINDOW_SECONDS = 60
+SEGMENT_HOP_SECONDS = 30
+SEGMENT_RATIO_TOLERANCE = 0.03
+
+
+def classify_segment_ratios(ratios: list[float]) -> dict:
+    values = sorted(float(x) for x in ratios if x is not None and 0 < float(x) < float("inf"))
+    n = len(values)
+    clusters = []
+    for value in values:
+        if not clusters or value / clusters[-1][0] > 1.0 + SEGMENT_RATIO_TOLERANCE:
+            clusters.append([value])
+        else:
+            clusters[-1].append(value)
+    largest = max((len(c) for c in clusters), default=0)
+    if n < 3:
+        status = "INSUFFICIENT"
+    elif len(clusters) == 1:
+        status = "STABLE"
+    elif sum(len(c) >= 2 for c in clusters) >= 2:
+        status = "MULTI_CLUSTER"
+    elif largest / n >= 0.80:
+        status = "STABLE_WITH_OUTLIERS"
+    else:
+        status = "UNSTABLE"
+    med = (values[n // 2] if n % 2 else (values[n // 2 - 1] + values[n // 2]) / 2) if n else None
+    return {
+        "revision": SEGMENT_ANALYSIS_REVISION, "status": status, "segment_count": n,
+        "ratios": [round(x, 5) for x in values],
+        "median_ratio": round(med, 5) if med is not None else None,
+        "largest_cluster_count": largest,
+        "largest_cluster_share": round(largest / n, 4) if n else 0.0,
+        "clusters": [
+            {"count": len(c), "min": round(c[0], 5), "max": round(c[-1], 5),
+             "median": round(c[len(c) // 2] if len(c) % 2 else
+                             (c[len(c) // 2 - 1] + c[len(c) // 2]) / 2, 5)}
+            for c in clusters
+        ],
+    }
+
+
+def analyze_segments(path: Path) -> dict:
+    # Read-only: 60-second windows, 30-second hop, max. first six minutes.
+    try:
+        essentia, es = _import_essentia()
+    except Exception as e:
+        raise EngineUnavailableError(f"Essentia nicht verfuegbar: {e!r}") from e
+    path = Path(path)
+    try:
+        if not path.is_file() or path.stat().st_size == 0:
+            raise AnalysisError(f"{path.name}: Datei fehlt oder ist leer")
+        essentia.log.infoActive = False
+        essentia.log.warningActive = False
+        audio = es.MonoLoader(filename=str(path), sampleRate=SAMPLE_RATE)()
+    except AnalysisError:
+        raise
+    except Exception as e:
+        raise AnalysisError(f"{path.name}: Segment-Audio nicht dekodierbar ({str(e)[:120]})") from e
+    audio = audio[:SAMPLE_RATE * MAX_ANALYSIS_SECONDS]
+    duration = len(audio) / SAMPLE_RATE
+    if duration < SEGMENT_WINDOW_SECONDS:
+        return {**classify_segment_ratios([]), "duration": round(duration, 3),
+                "window_seconds": SEGMENT_WINDOW_SECONDS, "hop_seconds": SEGMENT_HOP_SECONDS}
+    last = duration - SEGMENT_WINDOW_SECONDS
+    starts = list(range(0, int(last) + 1, SEGMENT_HOP_SECONDS))
+    if not starts or last - starts[-1] > 1.0:
+        starts.append(last)
+    ratios = []
+    for start in starts:
+        lo = int(round(start * SAMPLE_RATE))
+        segment = audio[lo:min(len(audio), lo + SEGMENT_WINDOW_SECONDS * SAMPLE_RATE)]
+        if len(segment) < SEGMENT_WINDOW_SECONDS * SAMPLE_RATE * 0.98:
+            continue
+        try:
+            p, _ticks, _conf, _est, _iv = es.RhythmExtractor2013(method="multifeature")(segment)
+            s = es.PercivalBpmEstimator()(segment)
+            p, s = float(p), float(s)
+            if 40.0 <= p <= 250.0 and 40.0 <= s <= 250.0:
+                ratios.append(p / s)
+        except Exception:
+            continue
+    return {**classify_segment_ratios(ratios), "duration": round(duration, 3),
+            "window_seconds": SEGMENT_WINDOW_SECONDS, "hop_seconds": SEGMENT_HOP_SECONDS}

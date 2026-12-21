@@ -44,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from services.bpm import cache as bcache  # noqa: E402
 from services.bpm import engine  # noqa: E402
+from services.library_repair import bpm_repairs as bpm  # noqa: E402
 from services.library_repair.executor import safety_check  # noqa: E402
 from services.library_repair.run_tracking import write_json_atomic  # noqa: E402
 
@@ -91,7 +92,25 @@ def _analyze_task(root: str, track: dict) -> dict:
         if st.st_size != track.get("size") or st.st_mtime_ns != track.get("mtime_ns"):
             return _failed_entry(track, "Datei seit dem Scan veraendert - bitte neu scannen")
         digest = _sha256(path)
-        raw = engine.analyze_file(path)
+        cached = track.get("_cached_entry")
+        # Reuse a current full-track result; only redo it if its content hash differs.
+        if cached and cached.get("raw") and cached.get("sha256") == digest:
+            raw = engine.RawAnalysis(**cached["raw"])
+        else:
+            raw = engine.analyze_file(path)
+
+        segment_quality = None
+        if track.get("existing_state") in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID):
+            verdict = bpm.classify_analysis(raw.primary, raw.confidence, raw.secondary, raw.beat_cv)
+            if verdict.status == bpm.STATUS_OK:
+                try:
+                    segment_quality = engine.analyze_segments(path)
+                except Exception as e:
+                    segment_quality = {
+                        "revision": engine.SEGMENT_ANALYSIS_REVISION, "status": "FAILED",
+                        "segment_count": 0, "ratios": [], "clusters": [],
+                        "reason": f"Segmentanalyse fehlgeschlagen: {str(e)[:160]}",
+                    }
         st2 = path.stat()
         # Nach der Analyse Inhalt erneut pruefen: mtime allein erkennt kein
         # Ueberschreiben mit zurueckgesetztem Zeitstempel. Bei Abweichung wird das
@@ -100,11 +119,25 @@ def _analyze_task(root: str, track: dict) -> dict:
             return _failed_entry(track, "Datei waehrend der Analyse veraendert")
         return {"rel": rel, "size": st.st_size, "mtime_ns": st.st_mtime_ns, "sha256": digest,
                 "engine": engine.engine_id(), "revision": engine.ANALYSIS_REVISION,
-                "analysed_at": _now(), "ok": True, "raw": raw.to_dict(), "error": None}
+                "analysed_at": _now(), "ok": True, "raw": raw.to_dict(),
+                "segment_quality": segment_quality, "error": None}
     except engine.AnalysisError as e:
         return _failed_entry(track, str(e))
     except Exception as e:  # noqa: BLE001
         return _failed_entry(track, f"Unerwarteter Fehler: {e!r}"[:300])
+
+
+def _needs_segment_quality(entry: dict, track: dict) -> bool:
+    if track.get("existing_state") not in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID):
+        return False
+    raw = entry.get("raw") or {}
+    verdict = bpm.classify_analysis(raw.get("primary"), raw.get("confidence"),
+                                    raw.get("secondary"), raw.get("beat_cv"))
+    if verdict.status != bpm.STATUS_OK:
+        return False
+    q = entry.get("segment_quality") or {}
+    # Retry FAILED on later runs; also process missing or obsolete segment revisions.
+    return q.get("revision") != engine.SEGMENT_ANALYSIS_REVISION or q.get("status") == "FAILED"
 
 
 class _Run:
@@ -118,12 +151,18 @@ class _Run:
         self.pending_tracks = []
         for t in tracks:
             e = self.cache.get(t["rel"])
-            if e and e.get("ok") and bcache.entry_is_current(
-                e, size=t.get("size"), mtime_ns=t.get("mtime_ns"),
-                engine_id=engine.engine_id(), revision=engine.ANALYSIS_REVISION,
-            ) and bcache.entry_hash_matches(e, self.root / t["rel"]):
+            current = bool(
+                e and e.get("ok") and bcache.entry_is_current(
+                    e, size=t.get("size"), mtime_ns=t.get("mtime_ns"),
+                    engine_id=engine.engine_id(), revision=engine.ANALYSIS_REVISION,
+                ) and bcache.entry_hash_matches(e, self.root / t["rel"])
+            )
+            if current and not _needs_segment_quality(e, t):
                 self.state["cached"] += 1
                 self.state["done"] += 1
+            elif current:
+                # Carry the validated cache entry into the worker for segment-only retry.
+                self.pending_tracks.append({**t, "_cached_entry": e})
             else:
                 self.pending_tracks.append(t)
         self._dirty, self._last_flush = 0, time.monotonic()

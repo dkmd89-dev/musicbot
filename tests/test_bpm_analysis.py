@@ -230,6 +230,9 @@ def centry(rel, primary, conf=3.0, secondary=None, cv=0.01, ok=True, size=100, m
             "raw": {"primary": primary, "confidence": conf,
                     "secondary": primary if secondary is None else secondary,
                     "beat_cv": cv, "duration": 100.0} if ok else None,
+            "segment_quality": {"revision": engine.SEGMENT_ANALYSIS_REVISION, "status": "STABLE",
+                                "segment_count": 4, "median_ratio": 1.34,
+                                "largest_cluster_share": 1.0, "clusters": []},
             "error": None if ok else "kaputt", **kw}
 
 
@@ -276,6 +279,14 @@ class TestPreviewAndOverview:
     def test_not_analysed_track_has_no_proposal(self):
         row = self.rows(self.scan(track("m.m4a", b.EXISTING_MISSING)), {})["m.m4a"]
         assert row["cache_state"] == "NONE" and row["proposed_bpm"] is None and not row["bulk_eligible"]
+
+    def test_nonstable_segments_require_single_review(self):
+        q = {"revision": engine.SEGMENT_ANALYSIS_REVISION, "status": "MULTI_CLUSTER",
+             "segment_count": 5, "median_ratio": 1.34, "largest_cluster_share": 0.6}
+        row = self.rows(self.scan(track("m.m4a", b.EXISTING_MISSING)),
+                        {"m.m4a": centry("m.m4a", 110, segment_quality=q)})["m.m4a"]
+        assert row["action"] == b.ACTION_REVIEW and row["candidates"] == [110]
+        assert not row["bulk_eligible"] and row["requires_single_confirmation"]
 
     def test_unreadable_tracks_have_no_action(self):
         row = self.rows(self.scan(track("u.m4a", scanner.STATE_UNREADABLE)), {})["u.m4a"]

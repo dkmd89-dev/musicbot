@@ -37,7 +37,11 @@ def cache_entry(rel, path: Path, primary, conf=3.0, secondary=None, cv=0.01):
             "engine": engine.engine_id(), "revision": engine.ANALYSIS_REVISION,
             "analysed_at": "2026-01-01T00:00:00+00:00", "ok": True, "error": None,
             "raw": {"primary": primary, "confidence": conf, "secondary": primary if secondary is None else secondary,
-                    "beat_cv": cv, "duration": 120.0}}
+                    "beat_cv": cv, "duration": 120.0},
+            "segment_quality": {
+                "revision": engine.SEGMENT_ANALYSIS_REVISION,
+                "status": "STABLE",
+            }}
 
 
 @pytest.fixture
