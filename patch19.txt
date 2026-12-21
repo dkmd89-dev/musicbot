@@ -1,0 +1,1521 @@
+==============================================================================
+PATCH19 – KORRIGIERTE SEGMENTAUSWERTUNG | READ ONLY
+==============================================================================================================
+Datensätze erkannt: 122
+
+[001/122] 01099/2019 - Skyr/03 - vor der Polizei.m4a
+Tag=107.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P=  79.90 | S=  80.12
+ S02   30.0-  90.0s | P= 106.44 | S=  80.12
+ S03   60.0- 120.0s | P= 162.33 | S=  80.12
+ S04   90.0- 150.0s | P= 106.91 | S=  79.51
+ S05  120.0- 180.0s | P= 106.60 | S=  80.12
+ S06  134.0- 194.0s | P= 161.55 | S=  80.12
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OTOTTO | Median=106.75 | Spanne=82.43 | T/H/D/O=3/0/0/3
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOOO | Median=80.12 | Spanne=0.62 | T/H/D/O=0/0/0/6
+
+[002/122] 01099/2020 - Morgensonne/04 - NOUGAT.m4a
+Tag=82.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P= 124.80 | S=  84.72
+ S02   30.0-  90.0s | P=  82.40 | S=  83.35
+ S03   60.0- 120.0s | P=  82.41 | S=  82.69
+ S04   90.0- 150.0s | P=  82.44 | S=  82.69
+ S05  120.0- 180.0s | P=  82.54 | S=  82.69
+ S06  150.0- 210.0s | P= 164.29 | S=  83.35
+ S07  157.3- 217.3s | P= 164.28 | S=  82.69
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OTTTTDD | Median=82.54 | Spanne=81.89 | T/H/D/O=4/0/2/1
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTTTT | Median=82.69 | Spanne=2.03 | T/H/D/O=7/0/0/0
+
+[003/122] 01099/2023 - Blaue Stunden/11 - Unsinn.m4a
+Tag=78.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P=  77.99 | S=  78.01
+ S02   30.0-  90.0s | P=  77.99 | S=  78.01
+ S03   60.0- 120.0s | P=  78.00 | S=  78.01
+ S04   90.0- 150.0s | P=  78.00 | S=  78.01
+ S05  120.0- 180.0s | P=  77.62 | S=  77.71
+ S06  133.4- 193.4s | P=  78.15 | S=  76.56
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTTT | Median=78.00 | Spanne=0.54 | T/H/D/O=6/0/0/0
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTTT | Median=78.01 | Spanne=1.44 | T/H/D/O=6/0/0/0
+
+[004/122] 01099/2023 - Blaue Stunden/13 - August.m4a
+Tag=160.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P= 161.50 | S=  80.12
+ S02   30.0-  90.0s | P= 161.86 | S=  80.12
+ S03   60.0- 120.0s | P= 161.90 | S=  80.12
+ S04   79.5- 139.5s | P= 162.12 | S=  80.12
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTT | Median=161.88 | Spanne=0.62 | T/H/D/O=4/0/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHH | Median=80.12 | Spanne=0.00 | T/H/D/O=0/4/0/0
+
+[005/122] 01099/2024 - Kinder der Nacht/07 - Angekommen Interlude.m4a
+Tag=96.0 | Segmente=1
+Segmentfolge:
+ S01    0.0-  52.4s | P=  96.01 | S= 128.40
+Segmentnummern: [1] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[006/122] 01099/2026 - Panzerglas Pop/05 - Илья Ilya.m4a
+Tag=122.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 120.28 | S=  89.88
+ S02   30.0-  90.0s | P= 123.08 | S=  84.72
+ S03   60.0- 120.0s | P= 120.59 | S=  95.70
+ S04   90.0- 150.0s | P= 120.58 | S=  97.51
+ S05  120.0- 180.0s | P= 126.66 | S=  97.51
+ S06  130.2- 190.2s | P= 127.83 | S=  93.12
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=TTTTOO | Median=121.84 | Spanne=7.55 | T/H/D/O=4/0/0/2
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOOO | Median=94.41 | Spanne=12.79 | T/H/D/O=0/0/0/6
+
+[007/122] 01099/2026 - Panzerglas Pop/06 - Hallo Hallo.m4a
+Tag=159.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P= 156.32 | S=  79.51
+ S02   30.0-  90.0s | P= 161.50 | S=  79.51
+ S03   60.0- 120.0s | P= 156.22 | S=  79.51
+ S04   87.5- 147.5s | P= 155.74 | S=  79.51
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTT | Median=156.27 | Spanne=5.76 | T/H/D/O=4/0/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHH | Median=79.51 | Spanne=0.00 | T/H/D/O=0/4/0/0
+
+[008/122] 1986zig/2022 - Zweite Chance/01 - Einer von Euch.m4a
+Tag=123.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 123.11 | S= 123.78
+ S02   30.0-  90.0s | P= 123.31 | S= 123.78
+ S03   60.0- 120.0s | P= 123.19 | S= 123.78
+ S04   90.0- 150.0s | P= 123.66 | S= 123.78
+ S05  118.4- 178.4s | P= 123.65 | S= 123.78
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=123.31 | Spanne=0.54 | T/H/D/O=5/0/0/0
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTT | Median=123.78 | Spanne=0.00 | T/H/D/O=5/0/0/0
+
+[009/122] 1986zig/2022 - Zweite Chance/08 - Keine Pause.m4a
+Tag=135.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 133.51 | S=  99.38
+ S02   30.0-  90.0s | P= 132.81 | S= 100.35
+ S03   60.0- 120.0s | P= 132.70 | S=  99.38
+ S04   90.0- 150.0s | P= 134.77 | S= 100.35
+ S05  118.4- 178.4s | P= 132.79 | S=  98.44
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=132.81 | Spanne=2.07 | T/H/D/O=5/0/0/0
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOO | Median=99.38 | Spanne=1.91 | T/H/D/O=0/0/0/5
+
+[010/122] 1986zig/2022 - Zweite Chance/15 - Danke.m4a
+Tag=144.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P=  72.82 | S=  97.51
+ S02   30.0-  90.0s | P= 144.25 | S=  88.34
+ S03   60.0- 120.0s | P= 117.70 | S=  86.13
+ S04   90.0- 150.0s | P= 143.67 | S=  92.29
+ S05  119.0- 179.0s | P=  72.99 | S=  95.70
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=HTOTH | Median=117.70 | Spanne=71.43 | T/H/D/O=2/2/0/1
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOO | Median=92.29 | Spanne=11.38 | T/H/D/O=0/0/0/5
+
+[011/122] 1986zig/2024 - Einer von Euch/11 - Freunde sein.m4a
+Tag=152.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P=  77.52 | S=  78.90
+ S02   30.0-  90.0s | P=  77.86 | S=  86.13
+ S03   60.0- 120.0s | P=  77.73 | S=  88.34
+ S04   90.0- 150.0s | P= 152.08 | S=  85.42
+ S05  120.0- 180.0s | P=  77.65 | S=  88.34
+ S06  129.1- 189.1s | P=  78.34 | S=  90.67
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL HALBTEMPO – EINZELNE ABWEICHUNG | Folge=HHHTHH | Median=77.80 | Spanne=74.56 | T/H/D/O=1/5/0/0
+PERCIVAL: STABIL ANDERES TEMPO – EINZELNE ABWEICHUNG | Folge=HOOOOO | Median=87.24 | Spanne=11.77 | T/H/D/O=0/1/0/5
+
+[012/122] 1986zig/2024 - Einer von Euch/21 - Froh, dass Du da bist.m4a
+Tag=100.0 | Segmente=2
+Segmentfolge:
+ S01    0.0-  60.0s | P=  99.54 | S=  88.34
+ S02   21.8-  81.8s | P=  99.94 | S=  88.34
+Segmentnummern: [1, 2] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[013/122] ABSENT/Singles/2025 - PAYPAL.m4a
+Tag=162.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 163.05 | S=  82.69
+ S02   30.0-  90.0s | P= 162.15 | S=  81.39
+ S03   60.0- 120.0s | P= 162.21 | S=  82.03
+ S04   90.0- 150.0s | P= 162.30 | S=  82.03
+ S05  120.0- 180.0s | P=  80.90 | S=  80.75
+ S06  124.1- 184.1s | P=  80.71 | S=  80.75
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=TTTTHH | Median=162.18 | Spanne=82.34 | T/H/D/O=4/2/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHHH | Median=81.71 | Spanne=1.94 | T/H/D/O=0/6/0/0
+
+[014/122] Ariana Grande/Singles/2019 - 7 rings.m4a
+Tag=70.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P=  69.85 | S=  69.84
+ S02   30.0-  90.0s | P=  70.07 | S=  69.84
+ S03   60.0- 120.0s | P=  70.08 | S=  69.84
+ S04   90.0- 150.0s | P= 139.92 | S= 139.67
+ S05  120.0- 180.0s | P= 140.15 | S= 139.67
+ S06  124.9- 184.9s | P= 140.06 | S= 139.67
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=TTTDDD | Median=105.00 | Spanne=70.30 | T/H/D/O=3/0/3/0
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=TTTDDD | Median=104.76 | Spanne=69.84 | T/H/D/O=3/0/3/0
+
+[015/122] Badchieff/2022 - I SEE YOU WHEN I SEE YOU/04 - PARKHAUS.m4a
+Tag=172.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P= 172.27 | S=  84.72
+ S02   30.0-  90.0s | P= 172.27 | S=  84.72
+ S03   60.0- 120.0s | P= 172.27 | S=  84.72
+ S04   77.9- 137.9s | P= 172.27 | S=  85.42
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTT | Median=172.27 | Spanne=0.00 | T/H/D/O=4/0/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHH | Median=84.72 | Spanne=0.70 | T/H/D/O=0/4/0/0
+
+[016/122] Badchieff/2025 - HEUTE ODER GESTERN/06 - MAMAS HAUS.m4a
+Tag=81.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P=  80.01 | S=  80.75
+ S02   30.0-  90.0s | P= 162.56 | S= 123.78
+ S03   60.0- 120.0s | P=  80.22 | S= 130.83
+ S04   86.3- 146.3s | P=  78.56 | S=  80.12
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: INKONSISTENT / UNKLAR | Folge=TDTT | Median=80.12 | Spanne=84.00 | T/H/D/O=3/0/1/0
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=TOOT | Median=102.27 | Spanne=50.71 | T/H/D/O=2/0/0/2
+
+[017/122] Boloboys/Singles/2025 - Intro.m4a
+Tag=94.0 | Segmente=1
+Segmentfolge:
+ S01    0.0-  46.3s | P=  93.64 | S=  84.72
+Segmentnummern: [1] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[018/122] Boloboys/Singles/2025 - Vibecheck.m4a
+Tag=152.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 151.90 | S=  76.00
+ S02   30.0-  90.0s | P= 151.83 | S=  76.56
+ S03   60.0- 120.0s | P= 151.75 | S=  76.00
+ S04   90.0- 150.0s | P= 152.03 | S=  76.00
+ S05   95.2- 155.2s | P= 151.69 | S=  76.00
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=151.83 | Spanne=0.34 | T/H/D/O=5/0/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHH | Median=76.00 | Spanne=0.56 | T/H/D/O=0/5/0/0
+
+[019/122] CHAPO102/2019 - MISCHKONSUM EP/09 - DANKE.m4a
+Tag=160.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P=  80.02 | S=  79.51
+ S02   30.0-  90.0s | P= 161.55 | S=  80.12
+ S03   60.0- 120.0s | P= 162.01 | S=  80.12
+ S04   74.8- 134.8s | P= 161.50 | S=  80.12
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: INKONSISTENT / UNKLAR | Folge=HTTT | Median=161.52 | Spanne=81.99 | T/H/D/O=3/1/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHH | Median=80.12 | Spanne=0.62 | T/H/D/O=0/4/0/0
+
+[020/122] CHAPO102/2024 - Helldunkel/05 - Randali (Behind The Scenes).m4a
+Tag=158.0 | Segmente=10
+Segmentfolge:
+ S01    0.0-  60.0s | P=  96.92 | S=  91.47
+ S02   30.0-  90.0s | P= 156.03 | S=  93.12
+ S03   60.0- 120.0s | P= 156.10 | S=  80.12
+ S04   90.0- 150.0s | P= 155.34 | S=  78.90
+ S05  120.0- 180.0s | P= 113.45 | S=  96.60
+ S06  150.0- 210.0s | P= 155.55 | S=  81.39
+ S07  180.0- 240.0s | P= 155.13 | S=  78.90
+ S08  210.0- 270.0s | P= 155.45 | S=  78.90
+ S09  240.0- 300.0s | P= 156.03 | S=  78.30
+ S10  260.2- 320.2s | P= 161.50 | S=  78.30
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=OTTTOTTTTT | Median=155.50 | Spanne=64.58 | T/H/D/O=8/0/0/2
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OOHHOHHHHH | Median=79.51 | Spanne=18.29 | T/H/D/O=0/7/0/3
+
+[021/122] CHAPO102/2024 - Helldunkel/12 - Letzter Tanz.m4a
+Tag=158.0 | Segmente=8
+Segmentfolge:
+ S01    0.0-  60.0s | P= 162.70 | S=  84.72
+ S02   30.0-  90.0s | P= 162.77 | S=  81.39
+ S03   60.0- 120.0s | P= 162.23 | S=  80.75
+ S04   90.0- 150.0s | P= 162.08 | S=  80.12
+ S05  120.0- 180.0s | P= 162.00 | S=  80.12
+ S06  150.0- 210.0s | P= 162.30 | S=  80.12
+ S07  180.0- 240.0s | P= 162.08 | S=  80.12
+ S08  185.8- 245.8s | P= 162.33 | S=  80.12
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7, 8] | Fehlende Nummern: -
+PRIMARY: STABIL ANDERES TEMPO | Folge=OOOOOOOO | Median=162.27 | Spanne=0.77 | T/H/D/O=0/0/0/8
+PERCIVAL: STABIL HALBTEMPO – EINZELNE ABWEICHUNG | Folge=OHHHHHHH | Median=80.12 | Spanne=4.60 | T/H/D/O=0/7/0/1
+
+[022/122] CHAPO102/2026 - Ruhe vor dem Sturm/01 - RUHE VOR DEM STURM.m4a
+Tag=162.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P=  80.78 | S=  80.12
+ S02   30.0-  90.0s | P=  80.91 | S=  81.07
+ S03   60.0- 120.0s | P= 162.27 | S=  81.07
+ S04   90.0- 150.0s | P= 162.50 | S=  81.07
+ S05  120.0- 180.0s | P=  81.01 | S=  81.07
+ S06  150.0- 210.0s | P= 162.21 | S=  81.07
+ S07  159.1- 219.1s | P= 162.05 | S=  81.07
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=HHTTHTT | Median=162.05 | Spanne=81.72 | T/H/D/O=4/3/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHHHH | Median=81.07 | Spanne=0.94 | T/H/D/O=0/7/0/0
+
+[023/122] Clueso/2014 - Stadtrandlichter/08 - Okay.m4a
+Tag=153.0 | Segmente=1
+Segmentfolge:
+ S01    0.0-  56.0s | P= 154.51 | S=  96.60
+Segmentnummern: [1] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[024/122] Clueso/2014 - Stadtrandlichter/16 - Interlude III.m4a
+Tag=120.0 | Segmente=1
+Segmentfolge:
+ S01    0.0-  40.0s | P= 119.73 | S= 100.35
+Segmentnummern: [1] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[025/122] Clueso/2016 - Neuanfang/09 - Jeder lebt für sich allein.m4a
+Tag=81.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P=  80.86 | S=  81.39
+ S02   30.0-  90.0s | P=  81.06 | S=  94.83
+ S03   60.0- 120.0s | P=  80.84 | S=  86.13
+ S04   90.0- 150.0s | P=  80.99 | S=  83.35
+ S05  120.0- 180.0s | P=  80.98 | S=  82.69
+ S06  150.0- 210.0s | P=  81.03 | S=  82.03
+ S07  178.3- 238.3s | P= 162.27 | S=  81.39
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=TTTTTTD | Median=80.99 | Spanne=81.43 | T/H/D/O=6/0/1/0
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=TOOTTTT | Median=82.69 | Spanne=13.44 | T/H/D/O=5/0/0/2
+
+[026/122] Clueso/2016 - Neuanfang/28 - Jeder lebt für sich allein (Instrumental).m4a
+Tag=81.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P=  80.86 | S=  80.75
+ S02   30.0-  90.0s | P=  81.01 | S=  81.39
+ S03   60.0- 120.0s | P=  80.80 | S=  81.39
+ S04   90.0- 150.0s | P=  81.19 | S=  80.75
+ S05  120.0- 180.0s | P=  80.82 | S=  81.07
+ S06  150.0- 210.0s | P=  81.09 | S=  81.39
+ S07  178.3- 238.3s | P= 161.78 | S=  81.39
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=TTTTTTD | Median=81.01 | Spanne=80.98 | T/H/D/O=6/0/1/0
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTTTT | Median=81.39 | Spanne=0.64 | T/H/D/O=7/0/0/0
+
+[027/122] Clueso/2018 - Handgepäck I/01 - Aufbruch.m4a
+Tag=123.0 | Segmente=2
+Segmentfolge:
+ S01    0.0-  60.0s | P= 123.15 | S= 122.32
+ S02    8.5-  68.5s | P= 122.63 | S=  61.16
+Segmentnummern: [1, 2] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[028/122] Clueso/2018 - Handgepäck I/05 - Stein.m4a
+Tag=108.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 107.19 | S=  98.44
+ S02   30.0-  90.0s | P= 108.03 | S=  94.83
+ S03   60.0- 120.0s | P= 107.60 | S= 101.33
+ S04   90.0- 150.0s | P= 107.36 | S= 101.33
+ S05  100.0- 160.0s | P= 108.20 | S=  99.38
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=107.60 | Spanne=1.01 | T/H/D/O=5/0/0/0
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOO | Median=99.38 | Spanne=6.51 | T/H/D/O=0/0/0/5
+
+[029/122] Clueso/2018 - Handgepäck I/09 - Wenn ein Mensch lebt.m4a
+Tag=112.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 111.26 | S=  94.83
+ S02   30.0-  90.0s | P= 111.11 | S=  94.83
+ S03   60.0- 120.0s | P= 111.54 | S= 112.96
+ S04   90.0- 150.0s | P= 112.82 | S=  90.67
+ S05  120.0- 180.0s | P= 111.45 | S=  86.13
+ S06  127.1- 187.1s | P= 111.76 | S=  89.10
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTTT | Median=111.50 | Spanne=1.71 | T/H/D/O=6/0/0/0
+PERCIVAL: STABIL ANDERES TEMPO – EINZELNE ABWEICHUNG | Folge=OOTOOO | Median=92.75 | Spanne=26.83 | T/H/D/O=1/0/0/5
+
+[030/122] Clueso/2018 - Handgepäck I/14 - Auf Kredit.m4a
+Tag=97.0 | Segmente=8
+Segmentfolge:
+ S01    0.0-  60.0s | P=  96.95 | S=  97.51
+ S02   30.0-  90.0s | P=  97.04 | S=  97.51
+ S03   60.0- 120.0s | P=  95.92 | S=  97.51
+ S04   90.0- 150.0s | P=  95.74 | S=  96.60
+ S05  120.0- 180.0s | P=  96.11 | S=  97.51
+ S06  150.0- 210.0s | P=  97.07 | S=  97.51
+ S07  180.0- 240.0s | P=  97.14 | S=  97.51
+ S08  207.8- 267.8s | P=  96.93 | S=  96.60
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7, 8] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTTTTT | Median=96.94 | Spanne=1.40 | T/H/D/O=8/0/0/0
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTTTTT | Median=97.51 | Spanne=0.91 | T/H/D/O=8/0/0/0
+
+[031/122] Clueso/2018 - Handgepäck I/17 - Morgen ist der Winter vorbei.m4a
+Tag=117.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 116.64 | S=  94.83
+ S02   30.0-  90.0s | P= 115.38 | S=  91.47
+ S03   60.0- 120.0s | P= 117.12 | S=  87.59
+ S04   90.0- 150.0s | P= 117.07 | S=  89.10
+ S05  120.0- 180.0s | P= 117.07 | S=  91.47
+ S06  139.5- 199.5s | P= 116.78 | S=  92.29
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTTT | Median=116.92 | Spanne=1.74 | T/H/D/O=6/0/0/0
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOOO | Median=91.47 | Spanne=7.23 | T/H/D/O=0/0/0/6
+
+[032/122] Clueso/2020 - 37 Grad im Paradies/04 - Du warst immer dabei.m4a
+Tag=104.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 103.42 | S=  77.13
+ S02   30.0-  90.0s | P= 104.00 | S=  77.71
+ S03   60.0- 120.0s | P= 103.93 | S=  77.13
+ S04   90.0- 150.0s | P= 103.57 | S=  76.56
+ S05  120.0- 180.0s | P= 103.80 | S=  77.13
+ S06  143.5- 203.5s | P= 103.97 | S=  78.30
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTTT | Median=103.86 | Spanne=0.58 | T/H/D/O=6/0/0/0
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOOO | Median=77.13 | Spanne=1.74 | T/H/D/O=0/0/0/6
+
+[033/122] Clueso/2021 - ALBUM/10 - Alles Zu Seiner Zeit.m4a
+Tag=99.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 129.59 | S= 101.33
+ S02   30.0-  90.0s | P= 100.40 | S=  99.38
+ S03   60.0- 120.0s | P=  98.65 | S=  97.51
+ S04   90.0- 150.0s | P=  99.29 | S= 100.35
+ S05  120.0- 180.0s | P=  99.32 | S= 100.35
+ S06  149.4- 209.4s | P=  99.10 | S=  98.44
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=OTTTTT | Median=99.31 | Spanne=30.94 | T/H/D/O=5/0/0/1
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTTT | Median=99.87 | Spanne=3.82 | T/H/D/O=6/0/0/0
+
+[034/122] Clueso/2021 - ALBUM/15 - Interlude Bozza.m4a
+Tag=132.0 | Segmente=1
+Segmentfolge:
+ S01    0.0-  58.0s | P= 132.46 | S=  89.88
+Segmentnummern: [1] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[035/122] Eli Preiss/2023 - b.a.d./01 - bewusstseinsaufbauende downs.m4a
+Tag=69.0 | Segmente=2
+Segmentfolge:
+ S01    0.0-  60.0s | P=  68.96 | S=  92.29
+ S02   13.2-  73.2s | P= 139.61 | S=  93.12
+Segmentnummern: [1, 2] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[036/122] Eli Preiss/2023 - b.a.d./02 - was ist der prei$$.m4a
+Tag=117.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 116.68 | S=  87.59
+ S02   30.0-  90.0s | P= 116.45 | S=  87.59
+ S03   60.0- 120.0s | P= 114.98 | S=  87.59
+ S04   90.0- 150.0s | P= 116.85 | S=  87.59
+ S05   91.1- 151.1s | P= 116.63 | S=  87.59
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=116.63 | Spanne=1.87 | T/H/D/O=5/0/0/0
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOO | Median=87.59 | Spanne=0.00 | T/H/D/O=0/0/0/5
+
+[037/122] Eli Preiss/2024 - fuck (ich liebe dich)/01 - (Nicht) Perfekt.m4a
+Tag=93.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P=  92.20 | S= 123.78
+ S02   30.0-  90.0s | P=  92.45 | S=  93.12
+ S03   60.0- 120.0s | P=  93.12 | S=  93.12
+ S04   76.8- 136.8s | P=  92.77 | S=  93.12
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTT | Median=92.61 | Spanne=0.92 | T/H/D/O=4/0/0/0
+PERCIVAL: INKONSISTENT / UNKLAR | Folge=OTTT | Median=93.12 | Spanne=30.67 | T/H/D/O=3/0/0/1
+
+[038/122] Eli Preiss/2024 - fuck (ich liebe dich)/09 - Alles (und nichts).m4a
+Tag=144.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P=  99.03 | S=  99.38
+ S02   30.0-  90.0s | P= 143.90 | S=  71.78
+ S03   60.0- 120.0s | P= 144.13 | S= 144.56
+ S04   90.0- 150.0s | P= 144.90 | S=  72.28
+ S05  120.0- 180.0s | P= 145.24 | S=  72.28
+ S06  121.3- 181.3s | P= 144.10 | S=  72.28
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=OTTTTT | Median=144.11 | Spanne=46.21 | T/H/D/O=5/0/0/1
+PERCIVAL: INKONSISTENT / UNKLAR | Folge=OHTHHH | Median=72.28 | Spanne=72.78 | T/H/D/O=1/4/0/1
+
+[039/122] Eli Preiss/Singles/2024 - Alles (und nichts) A COLORS SHOW.m4a
+Tag=144.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 143.35 | S=  94.83
+ S02   30.0-  90.0s | P= 143.74 | S=  72.28
+ S03   60.0- 120.0s | P= 144.36 | S= 144.56
+ S04   90.0- 150.0s | P= 144.32 | S=  71.78
+ S05  120.0- 180.0s | P= 145.02 | S=  71.78
+ S06  120.5- 180.5s | P= 144.74 | S=  72.28
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTTT | Median=144.34 | Spanne=1.66 | T/H/D/O=6/0/0/0
+PERCIVAL: INKONSISTENT / UNKLAR | Folge=OHTHHH | Median=72.28 | Spanne=72.78 | T/H/D/O=1/4/0/1
+
+[040/122] Esther Graf/Singles/2022 - Nie begegnet.m4a
+Tag=90.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 178.21 | S=  90.67
+ S02   30.0-  90.0s | P=  90.01 | S=  89.88
+ S03   60.0- 120.0s | P=  89.85 | S=  89.88
+ S04   90.0- 150.0s | P=  89.95 | S=  89.88
+ S05  105.0- 165.0s | P=  90.10 | S=  89.88
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=DTTTT | Median=90.01 | Spanne=88.35 | T/H/D/O=4/0/1/0
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTT | Median=89.88 | Spanne=0.79 | T/H/D/O=5/0/0/0
+
+[041/122] Julia Engelmann/Singles/2017 - Grapefruit.m4a
+Tag=116.0 | Segmente=10
+Segmentfolge:
+ S01    0.0-  60.0s | P= 111.14 | S=  96.60
+ S02   30.0-  90.0s | P= 112.17 | S=  98.44
+ S03   60.0- 120.0s | P= 112.50 | S=  97.51
+ S04   90.0- 150.0s | P= 112.46 | S=  79.51
+ S05  120.0- 180.0s | P= 112.74 | S=  84.03
+ S06  150.0- 210.0s | P= 112.71 | S=  78.90
+ S07  180.0- 240.0s | P= 112.43 | S=  57.10
+ S08  210.0- 270.0s | P= 112.26 | S=  57.10
+ S09  240.0- 300.0s | P= 112.17 | S= 114.84
+ S10  255.6- 315.6s | P= 111.85 | S=  77.13
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] | Fehlende Nummern: -
+PRIMARY: STABIL ANDERES TEMPO | Folge=OOOOOOOOOO | Median=112.34 | Spanne=1.60 | T/H/D/O=0/0/0/10
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OOOOOOHHTO | Median=81.77 | Spanne=57.74 | T/H/D/O=1/2/0/7
+
+[042/122] Kraftklub/2025 - Sterben in Karl-Marx-Stadt/01 - Unsterblich sein.m4a
+Tag=80.0 | Segmente=11
+Segmentfolge:
+ S01    0.0-  60.0s | P= 161.84 | S=  80.12
+ S02   30.0-  90.0s | P= 161.76 | S=  80.12
+ S03   60.0- 120.0s | P= 161.63 | S=  80.12
+ S04   90.0- 150.0s | P= 161.55 | S=  80.12
+ S05  120.0- 180.0s | P=  79.94 | S=  80.12
+ S06  150.0- 210.0s | P=  79.89 | S=  80.75
+ S07  180.0- 240.0s | P=  79.64 | S=  84.03
+ S08  210.0- 270.0s | P=  80.18 | S=  98.44
+ S09  240.0- 300.0s | P= 163.00 | S= 102.34
+ S10  270.0- 330.0s | P= 106.69 | S=  95.70
+ S11  300.0- 360.0s | P=  79.85 | S=  83.35
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=DDDDTTTTDOT | Median=106.69 | Spanne=83.36 | T/H/D/O=5/0/5/1
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=TTTTTTOOOOO | Median=80.75 | Spanne=22.21 | T/H/D/O=6/0/0/5
+
+[043/122] Kraftklub/2025 - Sterben in Karl-Marx-Stadt/02 - Marlboro Mann.m4a
+Tag=165.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 163.66 | S=  84.03
+ S02   30.0-  90.0s | P= 164.29 | S=  82.69
+ S03   60.0- 120.0s | P= 164.67 | S=  82.69
+ S04   90.0- 150.0s | P= 163.55 | S=  82.69
+ S05  116.4- 176.4s | P= 162.42 | S=  83.35
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=163.66 | Spanne=2.25 | T/H/D/O=5/0/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHH | Median=82.69 | Spanne=1.34 | T/H/D/O=0/5/0/0
+
+[044/122] Kraftklub/2025 - Sterben in Karl-Marx-Stadt/03 - All die schönen Worte.m4a
+Tag=172.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P= 116.71 | S=  86.86
+ S02   30.0-  90.0s | P=  87.00 | S=  86.86
+ S03   60.0- 120.0s | P= 172.27 | S=  86.86
+ S04   90.0- 150.0s | P= 172.27 | S=  87.59
+ S05  120.0- 180.0s | P= 172.27 | S=  86.86
+ S06  150.0- 210.0s | P= 172.27 | S=  88.34
+ S07  156.1- 216.1s | P= 172.27 | S=  88.34
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: INKONSISTENT / UNKLAR | Folge=OHTTTTT | Median=172.27 | Spanne=85.27 | T/H/D/O=5/1/0/1
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHHHH | Median=86.86 | Spanne=1.48 | T/H/D/O=0/7/0/0
+
+[045/122] Kraftklub/2025 - Sterben in Karl-Marx-Stadt/11 - Ein letztes Mal.m4a
+Tag=83.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P=  82.58 | S=  82.69
+ S02   30.0-  90.0s | P=  82.54 | S=  82.69
+ S03   60.0- 120.0s | P=  82.20 | S=  82.69
+ S04   90.0- 150.0s | P=  82.46 | S=  82.69
+ S05  107.3- 167.3s | P= 164.08 | S=  82.69
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=TTTTD | Median=82.54 | Spanne=81.89 | T/H/D/O=4/0/1/0
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTT | Median=82.69 | Spanne=0.00 | T/H/D/O=5/0/0/0
+
+[046/122] LEA/2020 - Treppenhaus/01 - Wenn nur Liebe hilft.m4a
+Tag=74.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P=  73.90 | S= 147.66
+ S02   30.0-  90.0s | P= 150.20 | S= 147.66
+ S03   60.0- 120.0s | P=  73.75 | S= 147.66
+ S04   90.0- 150.0s | P= 147.93 | S=  73.83
+ S05  120.0- 180.0s | P= 147.98 | S=  73.83
+ S06  124.1- 184.1s | P= 147.61 | S=  74.36
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=TDTDDD | Median=147.77 | Spanne=76.46 | T/H/D/O=2/0/4/0
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=DDDTTT | Median=111.01 | Spanne=73.83 | T/H/D/O=3/0/3/0
+
+[047/122] LEA/2020 - Treppenhaus/08 - Staub.m4a
+Tag=123.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P= 122.97 | S= 100.35
+ S02   30.0-  90.0s | P= 122.64 | S=  99.38
+ S03   60.0- 120.0s | P= 122.97 | S=  99.38
+ S04   90.0- 150.0s | P= 122.60 | S=  95.70
+ S05  120.0- 180.0s | P= 123.03 | S=  93.96
+ S06  150.0- 210.0s | P= 123.07 | S=  97.51
+ S07  169.9- 229.9s | P= 123.30 | S=  95.70
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTTTT | Median=122.97 | Spanne=0.70 | T/H/D/O=7/0/0/0
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOOOO | Median=97.51 | Spanne=6.39 | T/H/D/O=0/0/0/7
+
+[048/122] LEA/2020 - Treppenhaus/10 - 7 Stunden.m4a
+Tag=165.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P=  82.95 | S=  82.69
+ S02   30.0-  90.0s | P= 165.41 | S=  83.35
+ S03   60.0- 120.0s | P= 165.64 | S=  83.35
+ S04   90.0- 150.0s | P= 165.64 | S=  83.35
+ S05  115.1- 175.1s | P=  83.11 | S=  84.03
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=HTTTH | Median=165.41 | Spanne=82.69 | T/H/D/O=3/2/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHH | Median=83.35 | Spanne=1.34 | T/H/D/O=0/5/0/0
+
+[049/122] LEA/2021 - Fluss/01 - Fluss.m4a
+Tag=77.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 147.89 | S=  86.86
+ S02   30.0-  90.0s | P=  76.44 | S=  92.29
+ S03   60.0- 120.0s | P= 123.39 | S= 100.35
+ S04   90.0- 150.0s | P=  77.23 | S=  99.38
+ S05  120.0- 180.0s | P=  76.64 | S=  77.71
+ S06  135.5- 195.5s | P=  76.97 | S= 101.33
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OTOTTT | Median=77.10 | Spanne=71.45 | T/H/D/O=4/0/0/2
+PERCIVAL: STABIL ANDERES TEMPO – EINZELNE ABWEICHUNG | Folge=OOOOTO | Median=95.83 | Spanne=23.62 | T/H/D/O=1/0/0/5
+
+[050/122] LEA/2021 - Fluss/04 - Küsse wie Gift.m4a
+Tag=162.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 161.84 | S=  80.75
+ S02   30.0-  90.0s | P= 162.00 | S=  80.75
+ S03   60.0- 120.0s | P= 161.77 | S=  80.12
+ S04   90.0- 150.0s | P= 162.14 | S=  80.12
+ S05  105.6- 165.6s | P=  79.29 | S=  80.12
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=TTTTH | Median=161.84 | Spanne=82.85 | T/H/D/O=4/1/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHH | Median=80.12 | Spanne=0.63 | T/H/D/O=0/5/0/0
+
+[051/122] LEA/2021 - Fluss/05 - Sommer.m4a
+Tag=152.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 152.37 | S= 100.35
+ S02   30.0-  90.0s | P= 152.41 | S=  78.90
+ S03   60.0- 120.0s | P=  75.89 | S=  80.12
+ S04   90.0- 150.0s | P=  76.01 | S=  78.90
+ S05  120.0- 180.0s | P= 151.90 | S=  81.39
+ S06  124.3- 184.3s | P= 152.17 | S=  82.03
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=TTHHTT | Median=152.03 | Spanne=76.52 | T/H/D/O=4/2/0/0
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OHOHOO | Median=80.75 | Spanne=21.45 | T/H/D/O=0/2/0/4
+
+[052/122] LEA/2021 - Fluss/08 - Wenn Du Mich Lässt.m4a
+Tag=135.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 135.22 | S=  91.47
+ S02   30.0-  90.0s | P= 135.42 | S=  88.34
+ S03   60.0- 120.0s | P= 135.26 | S=  89.88
+ S04   90.0- 150.0s | P= 135.37 | S=  91.47
+ S05  120.0- 180.0s | P= 135.49 | S=  88.34
+ S06  128.9- 188.9s | P= 135.36 | S=  89.10
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTTT | Median=135.36 | Spanne=0.27 | T/H/D/O=6/0/0/0
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOOO | Median=89.49 | Spanne=3.13 | T/H/D/O=0/0/0/6
+
+[053/122] LEA/2021 - Fluss/14 - Schwarz.m4a
+Tag=157.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 155.69 | S=  78.90
+ S02   30.0-  90.0s | P= 155.55 | S=  78.90
+ S03   60.0- 120.0s | P= 155.89 | S=  78.90
+ S04   90.0- 150.0s | P= 156.38 | S=  79.51
+ S05   96.7- 156.7s | P= 154.54 | S=  78.90
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=155.69 | Spanne=1.85 | T/H/D/O=5/0/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHH | Median=78.90 | Spanne=0.61 | T/H/D/O=0/5/0/0
+
+[054/122] LEA/2024 - Von der Schönheit und Zerbrechlichkeit der Dinge/03 - Welt.m4a
+Tag=122.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 117.54 | S=  93.96
+ S02   30.0-  90.0s | P= 121.86 | S=  84.03
+ S03   60.0- 120.0s | P= 117.71 | S=  80.75
+ S04   90.0- 150.0s | P= 120.53 | S=  82.03
+ S05  104.2- 164.2s | P= 120.72 | S=  87.59
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OTOTT | Median=120.53 | Spanne=4.33 | T/H/D/O=3/0/0/2
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOO | Median=84.03 | Spanne=13.21 | T/H/D/O=0/0/0/5
+
+[055/122] LEA/2024 - Von der Schönheit und Zerbrechlichkeit der Dinge/06 - Danke dass es dich gibt.m4a
+Tag=115.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 116.78 | S= 116.13
+ S02   30.0-  90.0s | P= 114.69 | S=  83.35
+ S03   60.0- 120.0s | P= 116.76 | S=  92.29
+ S04   90.0- 150.0s | P= 112.05 | S=  73.83
+ S05  118.1- 178.1s | P= 111.68 | S=  74.36
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=TTTTO | Median=114.69 | Spanne=5.10 | T/H/D/O=4/0/0/1
+PERCIVAL: STABIL ANDERES TEMPO – EINZELNE ABWEICHUNG | Folge=TOOOO | Median=83.35 | Spanne=42.31 | T/H/D/O=1/0/0/4
+
+[056/122] LEA/2024 - Von der Schönheit und Zerbrechlichkeit der Dinge/12 - Edvard Munch.m4a
+Tag=162.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 107.69 | S=  95.70
+ S02   30.0-  90.0s | P= 163.20 | S=  83.35
+ S03   60.0- 120.0s | P=  80.99 | S=  81.39
+ S04   90.0- 150.0s | P= 161.94 | S=  81.39
+ S05  120.0- 180.0s | P= 162.14 | S=  80.75
+ S06  134.8- 194.8s | P=  80.46 | S=  80.75
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OTHTTH | Median=134.82 | Spanne=82.74 | T/H/D/O=3/2/0/1
+PERCIVAL: STABIL HALBTEMPO – EINZELNE ABWEICHUNG | Folge=OHHHHH | Median=81.39 | Spanne=14.95 | T/H/D/O=0/5/0/1
+
+[057/122] Levin Liam/2022 - vergiss mich nicht zu schnell/01 - intro (vergiss mich nicht zu schnell).m4a
+Tag=124.0 | Segmente=3
+Segmentfolge:
+ S01    0.0-  60.0s | P= 123.32 | S=  87.59
+ S02   30.0-  90.0s | P= 126.64 | S=  84.03
+ S03   34.8-  94.8s | P= 124.22 | S=  88.34
+Segmentnummern: [1, 2, 3] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTT | Median=124.22 | Spanne=3.31 | T/H/D/O=3/0/0/0
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOO | Median=87.59 | Spanne=4.31 | T/H/D/O=0/0/0/3
+
+[058/122] Levin Liam/2022 - vergiss mich nicht zu schnell/02 - umentschieden skit.m4a
+Tag=129.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 109.97 | S=  89.88
+ S02   30.0-  90.0s | P= 147.70 | S=  92.29
+ S03   60.0- 120.0s | P= 126.80 | S=  93.12
+ S04   90.0- 150.0s | P= 123.09 | S=  91.47
+ S05   94.3- 154.3s | P= 136.61 | S=  90.67
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL ANDERES TEMPO – EINZELNE ABWEICHUNG | Folge=OOTOO | Median=126.80 | Spanne=37.74 | T/H/D/O=1/0/0/4
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOO | Median=91.47 | Spanne=3.24 | T/H/D/O=0/0/0/5
+
+[059/122] Levin Liam/2022 - vergiss mich nicht zu schnell/04 - witz.m4a
+Tag=117.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P=  87.55 | S=  87.59
+ S02   30.0-  90.0s | P= 172.27 | S=  86.86
+ S03   60.0- 120.0s | P= 172.27 | S=  87.59
+ S04   90.0- 150.0s | P= 117.01 | S=  86.86
+ S05  120.0- 180.0s | P= 117.23 | S=  86.13
+ S06  124.1- 184.1s | P= 172.27 | S=  86.13
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OOOTTO | Median=144.75 | Spanne=84.72 | T/H/D/O=2/0/0/4
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOOO | Median=86.86 | Spanne=1.46 | T/H/D/O=0/0/0/6
+
+[060/122] Levin Liam/2022 - vergiss mich nicht zu schnell/05 - finde mich.m4a
+Tag=143.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P=  98.65 | S=  93.96
+ S02   30.0-  90.0s | P=  93.67 | S=  72.28
+ S03   60.0- 120.0s | P=  94.42 | S=  72.28
+ S04   78.6- 138.6s | P= 135.54 | S=  89.88
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: STABIL ANDERES TEMPO | Folge=OOOO | Median=96.54 | Spanne=41.88 | T/H/D/O=0/0/0/4
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OHHO | Median=81.08 | Spanne=21.68 | T/H/D/O=0/2/0/2
+
+[061/122] Levin Liam/2022 - vergiss mich nicht zu schnell/06 - schwierige situation skit.m4a
+Tag=84.0 | Segmente=1
+Segmentfolge:
+ S01    0.0-  57.9s | P=  84.01 | S=  89.10
+Segmentnummern: [1] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[062/122] Levin Liam/2022 - vergiss mich nicht zu schnell/08 - lange nicht mehr hier.m4a
+Tag=151.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 151.11 | S=  93.96
+ S02   30.0-  90.0s | P= 148.30 | S=  93.96
+ S03   60.0- 120.0s | P= 151.74 | S=  76.56
+ S04   90.0- 150.0s | P= 151.91 | S=  76.56
+ S05  115.4- 175.4s | P= 151.77 | S=  76.00
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=151.74 | Spanne=3.61 | T/H/D/O=5/0/0/0
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OOHHH | Median=76.56 | Spanne=17.96 | T/H/D/O=0/3/0/2
+
+[063/122] Levin Liam/2022 - vergiss mich nicht zu schnell/09 - gleich.m4a
+Tag=123.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 123.39 | S=  82.69
+ S02   30.0-  90.0s | P= 123.02 | S=  78.90
+ S03   60.0- 120.0s | P= 123.25 | S=  61.89
+ S04   90.0- 150.0s | P= 122.81 | S=  62.26
+ S05  120.0- 180.0s | P= 123.07 | S=  91.47
+ S06  127.2- 187.2s | P= 123.07 | S=  94.83
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTTT | Median=123.07 | Spanne=0.58 | T/H/D/O=6/0/0/0
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OOHHOO | Median=80.79 | Spanne=32.93 | T/H/D/O=0/2/0/4
+
+[064/122] Levin Liam/2023 - neue Ufer/01 - neue Ufer.m4a
+Tag=94.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P=  93.41 | S=  93.96
+ S02   30.0-  90.0s | P= 121.02 | S=  95.70
+ S03   60.0- 120.0s | P=  92.84 | S=  96.60
+ S04   87.8- 147.8s | P=  91.88 | S=  97.51
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: INKONSISTENT / UNKLAR | Folge=TOTT | Median=93.13 | Spanne=29.14 | T/H/D/O=3/0/0/1
+PERCIVAL: INKONSISTENT / UNKLAR | Folge=TTTO | Median=96.15 | Spanne=3.55 | T/H/D/O=3/0/0/1
+
+[065/122] Levin Liam/2023 - neue Ufer/02 - wieder hier.m4a
+Tag=105.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 104.10 | S= 100.35
+ S02   30.0-  90.0s | P= 104.62 | S= 100.35
+ S03   60.0- 120.0s | P= 105.06 | S= 102.34
+ S04   90.0- 150.0s | P= 105.01 | S= 102.34
+ S05  116.8- 176.8s | P= 104.50 | S= 101.33
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=104.62 | Spanne=0.95 | T/H/D/O=5/0/0/0
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OOTTO | Median=101.33 | Spanne=1.99 | T/H/D/O=2/0/0/3
+
+[066/122] Levin Liam/2023 - neue Ufer/04 - halt mich.m4a
+Tag=146.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 136.69 | S=  85.42
+ S02   30.0-  90.0s | P= 143.98 | S=  75.44
+ S03   60.0- 120.0s | P= 144.06 | S=  73.83
+ S04   90.0- 150.0s | P= 146.02 | S=  73.83
+ S05  102.0- 162.0s | P= 145.33 | S=  73.83
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=OTTTT | Median=144.06 | Spanne=9.32 | T/H/D/O=4/0/0/1
+PERCIVAL: STABIL HALBTEMPO – EINZELNE ABWEICHUNG | Folge=OHHHH | Median=73.83 | Spanne=11.59 | T/H/D/O=0/4/0/1
+
+[067/122] Levin Liam/2024 - gesicht verlieren/01 - verseucht.m4a
+Tag=151.0 | Segmente=3
+Segmentfolge:
+ S01    0.0-  60.0s | P= 147.90 | S=  72.79
+ S02   30.0-  90.0s | P= 150.81 | S=  95.70
+ S03   48.6- 108.6s | P= 102.55 | S=  98.44
+Segmentnummern: [1, 2, 3] | Fehlende Nummern: -
+PRIMARY: INKONSISTENT / UNKLAR | Folge=TTO | Median=147.90 | Spanne=48.27 | T/H/D/O=2/0/0/1
+PERCIVAL: INKONSISTENT / UNKLAR | Folge=HOO | Median=95.70 | Spanne=25.65 | T/H/D/O=0/1/0/2
+
+[068/122] Levin Liam/2024 - gesicht verlieren/02 - nicht mehr.m4a
+Tag=166.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P= 172.27 | S=  92.29
+ S02   30.0-  90.0s | P= 165.78 | S=  93.96
+ S03   60.0- 120.0s | P= 165.56 | S=  88.34
+ S04   90.0- 150.0s | P=  84.17 | S=  92.29
+ S05  120.0- 180.0s | P= 165.46 | S=  93.96
+ S06  150.0- 210.0s | P= 165.88 | S=  89.88
+ S07  168.5- 228.5s | P=  83.81 | S=  87.59
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OTTHTTH | Median=165.56 | Spanne=88.45 | T/H/D/O=4/2/0/1
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOOOO | Median=92.29 | Spanne=6.37 | T/H/D/O=0/0/0/7
+
+[069/122] Levin Liam/2024 - gesicht verlieren/04 - leben lang.m4a
+Tag=120.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P=  79.30 | S=  96.60
+ S02   30.0-  90.0s | P= 117.17 | S=  90.67
+ S03   60.0- 120.0s | P= 120.46 | S=  95.70
+ S04   90.0- 150.0s | P= 117.89 | S=  96.60
+ S05  120.0- 180.0s | P= 117.82 | S=  93.96
+ S06  150.0- 210.0s | P=  99.91 | S=  98.44
+ S07  155.8- 215.8s | P=  99.76 | S=  99.38
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OTTTTOO | Median=117.17 | Spanne=41.16 | T/H/D/O=4/0/0/3
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOOOO | Median=96.60 | Spanne=8.72 | T/H/D/O=0/0/0/7
+
+[070/122] Levin Liam/2024 - gesicht verlieren/05 - trauen.m4a
+Tag=84.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 108.98 | S=  86.13
+ S02   30.0-  90.0s | P=  83.40 | S=  83.35
+ S03   60.0- 120.0s | P=  83.72 | S=  82.69
+ S04   90.0- 150.0s | P=  83.53 | S=  84.03
+ S05  104.0- 164.0s | P=  83.41 | S=  83.35
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=OTTTT | Median=83.53 | Spanne=25.58 | T/H/D/O=4/0/0/1
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTT | Median=83.35 | Spanne=3.45 | T/H/D/O=5/0/0/0
+
+[071/122] Levin Liam/2024 - gesicht verlieren/08 - nicht alles.m4a
+Tag=86.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P=  86.52 | S=  90.67
+ S02   30.0-  90.0s | P=  85.42 | S=  90.67
+ S03   60.0- 120.0s | P=  85.23 | S=  88.34
+ S04   90.0- 150.0s | P=  85.92 | S=  91.47
+ S05  101.5- 161.5s | P=  86.11 | S=  88.34
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=85.92 | Spanne=1.28 | T/H/D/O=5/0/0/0
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OOTOT | Median=90.67 | Spanne=3.13 | T/H/D/O=2/0/0/3
+
+[072/122] Levin Liam/2024 - gesicht verlieren/09 - als wär alles normal.m4a
+Tag=110.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 109.24 | S=  85.42
+ S02   30.0-  90.0s | P= 109.77 | S=  83.35
+ S03   60.0- 120.0s | P= 110.05 | S=  85.42
+ S04   90.0- 150.0s | P= 109.95 | S=  85.42
+ S05   94.7- 154.7s | P= 110.81 | S=  84.72
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=109.95 | Spanne=1.57 | T/H/D/O=5/0/0/0
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOO | Median=85.42 | Spanne=2.07 | T/H/D/O=0/0/0/5
+
+[073/122] Levin Liam/Singles/2026 - Ausgedacht.m4a
+Tag=118.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 117.85 | S=  95.70
+ S02   30.0-  90.0s | P= 117.98 | S= 118.80
+ S03   60.0- 120.0s | P= 119.31 | S= 118.80
+ S04   90.0- 150.0s | P= 117.86 | S= 118.80
+ S05  120.0- 180.0s | P= 118.21 | S= 101.33
+ S06  134.0- 194.0s | P= 117.65 | S=  98.44
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTTT | Median=117.92 | Spanne=1.65 | T/H/D/O=6/0/0/0
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OTTTOO | Median=110.07 | Spanne=23.10 | T/H/D/O=3/0/0/3
+
+[074/122] Max Giesinger/Singles/2026 - Irgendwer Anders.m4a
+Tag=117.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 117.10 | S=  93.96
+ S02   30.0-  90.0s | P= 117.20 | S=  96.60
+ S03   60.0- 120.0s | P= 116.92 | S=  97.51
+ S04   90.0- 150.0s | P= 116.71 | S=  95.70
+ S05  100.1- 160.1s | P= 116.76 | S=  93.96
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=116.92 | Spanne=0.49 | T/H/D/O=5/0/0/0
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOO | Median=95.70 | Spanne=3.55 | T/H/D/O=0/0/0/5
+
+[075/122] Miksu & Macloud/Singles/2026 - Abschied nehmen.m4a
+Tag=152.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 152.87 | S=  76.56
+ S02   30.0-  90.0s | P= 152.96 | S=  76.56
+ S03   60.0- 120.0s | P= 152.70 | S=  76.56
+ S04   90.0- 150.0s | P=  76.38 | S=  76.56
+ S05  105.0- 165.0s | P= 152.38 | S=  77.13
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=TTTHT | Median=152.70 | Spanne=76.58 | T/H/D/O=4/1/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHH | Median=76.56 | Spanne=0.57 | T/H/D/O=0/5/0/0
+
+[076/122] Moonkid/2026 - MISCHKONSUM/03 - LEBENSLAUF.m4a
+Tag=84.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 166.11 | S=  84.03
+ S02   30.0-  90.0s | P=  84.11 | S=  84.03
+ S03   60.0- 120.0s | P=  84.02 | S=  84.03
+ S04   90.0- 150.0s | P=  83.97 | S=  84.03
+ S05  120.0- 180.0s | P=  83.97 | S=  84.03
+ S06  123.0- 183.0s | P= 166.61 | S=  84.03
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=DTTTTD | Median=84.07 | Spanne=82.64 | T/H/D/O=4/0/2/0
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTTT | Median=84.03 | Spanne=0.00 | T/H/D/O=6/0/0/0
+
+[077/122] Moonkid/2026 - MISCHKONSUM/04 - AUSSENSEITER.m4a
+Tag=151.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 144.15 | S=  97.51
+ S02   30.0-  90.0s | P= 151.21 | S=  99.38
+ S03   60.0- 120.0s | P= 148.58 | S=  74.90
+ S04   90.0- 150.0s | P= 152.00 | S=  74.90
+ S05  114.2- 174.2s | P=  99.66 | S=  74.90
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OTTTO | Median=148.58 | Spanne=52.34 | T/H/D/O=3/0/0/2
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OOHHH | Median=74.90 | Spanne=24.49 | T/H/D/O=0/3/0/2
+
+[078/122] Nina Chuba/2024 - Farbenblind EP/06 - Zeit.m4a
+Tag=79.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P=  78.54 | S=  78.30
+ S02   30.0-  90.0s | P=  78.50 | S=  78.90
+ S03   60.0- 120.0s | P=  78.12 | S=  78.90
+ S04   90.0- 150.0s | P=  78.44 | S=  80.12
+ S05  120.0- 180.0s | P=  78.46 | S=  79.51
+ S06  150.0- 210.0s | P= 161.87 | S=  78.30
+ S07  162.0- 222.0s | P=  78.48 | S=  79.51
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=TTTTTOT | Median=78.48 | Spanne=83.75 | T/H/D/O=6/0/0/1
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTTTT | Median=78.90 | Spanne=1.82 | T/H/D/O=7/0/0/0
+
+[079/122] OVE/2025 - QUE TU AIMES/02 - UMARMUNG.m4a
+Tag=151.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P=  75.02 | S= 149.80
+ S02   30.0-  90.0s | P= 150.34 | S= 149.80
+ S03   60.0- 120.0s | P= 150.50 | S=  74.90
+ S04   90.0- 150.0s | P= 150.28 | S=  74.90
+ S05  120.0- 180.0s | P= 151.05 | S=  74.90
+ S06  150.0- 210.0s | P= 150.33 | S= 149.80
+ S07  159.3- 219.3s | P= 151.61 | S=  74.90
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=HTTTTTT | Median=150.34 | Spanne=76.58 | T/H/D/O=6/1/0/0
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=TTHHHTH | Median=74.90 | Spanne=74.90 | T/H/D/O=3/4/0/0
+
+[080/122] OVE/2025 - QUE TU AIMES/06 - EINE STIMME.m4a
+Tag=92.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P=  96.36 | S= 100.35
+ S02   30.0-  90.0s | P=  91.55 | S=  97.51
+ S03   60.0- 120.0s | P=  91.99 | S=  98.44
+ S04   90.0- 150.0s | P=  91.48 | S=  98.44
+ S05  120.0- 180.0s | P=  91.69 | S=  96.60
+ S06  125.9- 185.9s | P=  91.88 | S=  97.51
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=OTTTTT | Median=91.78 | Spanne=4.88 | T/H/D/O=5/0/0/1
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOOO | Median=97.97 | Spanne=3.75 | T/H/D/O=0/0/0/6
+
+[081/122] OVE/2025 - QUE TU AIMES/08 - WIESO GLAUBST DU AN MICH.m4a
+Tag=120.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 117.63 | S=  98.44
+ S02   30.0-  90.0s | P= 113.82 | S=  96.60
+ S03   60.0- 120.0s | P= 119.87 | S=  97.51
+ S04   90.0- 150.0s | P= 119.96 | S=  80.75
+ S05  120.0- 180.0s | P= 119.31 | S=  80.75
+ S06  130.5- 190.5s | P= 120.31 | S=  80.12
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=TOTTTT | Median=119.59 | Spanne=6.49 | T/H/D/O=5/0/0/1
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOOO | Median=88.67 | Spanne=18.31 | T/H/D/O=0/0/0/6
+
+[082/122] Oasis/Singles/2008 - Wonderwall.m4a
+Tag=172.0 | Segmente=9
+Segmentfolge:
+ S01    0.0-  60.0s | P=  86.87 | S=  86.86
+ S02   30.0-  90.0s | P= 172.27 | S=  87.59
+ S03   60.0- 120.0s | P= 172.27 | S=  87.59
+ S04   90.0- 150.0s | P= 172.27 | S=  87.59
+ S05  120.0- 180.0s | P= 172.27 | S=  87.59
+ S06  150.0- 210.0s | P= 172.27 | S=  86.86
+ S07  180.0- 240.0s | P= 172.27 | S=  87.59
+ S08  210.0- 270.0s | P= 172.27 | S=  87.59
+ S09  219.5- 279.5s | P= 172.27 | S=  87.59
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7, 8, 9] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=HTTTTTTTT | Median=172.27 | Spanne=85.40 | T/H/D/O=8/1/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHHHHHH | Median=87.59 | Spanne=0.74 | T/H/D/O=0/9/0/0
+
+[083/122] Paula Hartmann/2022 - Nie verliebt/08 - Kugeln im Lauf.m4a
+Tag=80.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 161.97 | S=  80.75
+ S02   30.0-  90.0s | P=  79.86 | S=  80.12
+ S03   60.0- 120.0s | P=  79.95 | S=  80.12
+ S04   90.0- 150.0s | P=  79.76 | S=  80.12
+ S05  120.0- 180.0s | P=  79.83 | S=  80.12
+ S06  144.5- 204.5s | P= 162.50 | S=  80.12
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=DTTTTD | Median=79.90 | Spanne=82.74 | T/H/D/O=4/0/2/0
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTTT | Median=80.12 | Spanne=0.63 | T/H/D/O=6/0/0/0
+
+[084/122] Paula Hartmann/2024 - kleine Feuer/03 - Crossfades.m4a
+Tag=100.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P=  99.77 | S=  96.60
+ S02   30.0-  90.0s | P= 100.02 | S=  99.86
+ S03   60.0- 120.0s | P=  99.70 | S=  99.86
+ S04   90.0- 150.0s | P= 100.07 | S=  99.86
+ S05  106.2- 166.2s | P=  99.84 | S=  99.86
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=99.84 | Spanne=0.37 | T/H/D/O=5/0/0/0
+PERCIVAL: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=OTTTT | Median=99.86 | Spanne=3.27 | T/H/D/O=4/0/0/1
+
+[085/122] Paula Hartmann/2024 - kleine Feuer/05 - Disney.m4a
+Tag=78.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P= 153.04 | S=  78.30
+ S02   30.0-  90.0s | P= 154.42 | S=  77.71
+ S03   60.0- 120.0s | P= 154.46 | S=  77.71
+ S04   90.0- 150.0s | P= 154.85 | S=  77.71
+ S05  120.0- 180.0s | P= 154.83 | S=  77.71
+ S06  150.0- 210.0s | P= 154.48 | S=  77.71
+ S07  158.7- 218.7s | P= 154.45 | S=  77.71
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: STABIL DOPPELTEMPO | Folge=DDDDDDD | Median=154.46 | Spanne=1.81 | T/H/D/O=0/0/7/0
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTTTT | Median=77.71 | Spanne=0.59 | T/H/D/O=7/0/0/0
+
+[086/122] Paula Hartmann/2024 - kleine Feuer/06 - zwischen 2 und 5.m4a
+Tag=141.0 | Segmente=3
+Segmentfolge:
+ S01    0.0-  60.0s | P= 143.28 | S=  71.78
+ S02   30.0-  90.0s | P= 140.67 | S=  72.28
+ S03   59.0- 119.0s | P= 143.22 | S=  73.83
+Segmentnummern: [1, 2, 3] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTT | Median=143.22 | Spanne=2.61 | T/H/D/O=3/0/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHH | Median=72.28 | Spanne=2.05 | T/H/D/O=0/3/0/0
+
+[087/122] Paula Hartmann/2024 - kleine Feuer/13 - Snoopy.m4a
+Tag=151.0 | Segmente=9
+Segmentfolge:
+ S01    0.0-  60.0s | P= 121.15 | S=  94.83
+ S02   30.0-  90.0s | P= 148.43 | S=  76.56
+ S03   60.0- 120.0s | P= 150.89 | S=  75.44
+ S04   90.0- 150.0s | P= 151.19 | S= 149.80
+ S05  120.0- 180.0s | P=  74.61 | S= 149.80
+ S06  150.0- 210.0s | P= 149.96 | S=  74.90
+ S07  180.0- 240.0s | P= 151.80 | S=  96.60
+ S08  210.0- 270.0s | P= 151.61 | S=  97.51
+ S09  214.4- 274.4s | P= 152.83 | S=  98.44
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7, 8, 9] | Fehlende Nummern: -
+PRIMARY: INKONSISTENT / UNKLAR | Folge=OTTTHTTTT | Median=150.89 | Spanne=78.22 | T/H/D/O=7/1/0/1
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OHHTTHOOO | Median=96.60 | Spanne=74.90 | T/H/D/O=2/3/0/4
+
+[088/122] Paula Hartmann/2026 - Kinder mit Kippen/01 - Kinder mit Kippen.m4a
+Tag=163.0 | Segmente=8
+Segmentfolge:
+ S01    0.0-  60.0s | P= 162.58 | S=  84.72
+ S02   30.0-  90.0s | P= 163.48 | S=  96.60
+ S03   60.0- 120.0s | P= 107.49 | S=  82.03
+ S04   90.0- 150.0s | P= 163.24 | S=  80.75
+ S05  120.0- 180.0s | P= 163.08 | S=  82.03
+ S06  150.0- 210.0s | P= 135.76 | S= 110.54
+ S07  180.0- 240.0s | P=  81.02 | S=  92.29
+ S08  183.4- 243.4s | P= 162.10 | S=  92.29
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7, 8] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=TTOTTOHT | Median=162.34 | Spanne=82.46 | T/H/D/O=5/1/0/2
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=HOHHHOOO | Median=88.50 | Spanne=29.80 | T/H/D/O=0/4/0/4
+
+[089/122] Paula Hartmann/Singles/2025 - Gegenteil von Glück.m4a
+Tag=129.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 124.08 | S=  98.44
+ S02   30.0-  90.0s | P= 129.65 | S=  99.38
+ S03   60.0- 120.0s | P= 129.59 | S= 130.83
+ S04   90.0- 150.0s | P= 129.89 | S= 130.01
+ S05  120.0- 180.0s | P= 129.96 | S=  65.01
+ S06  125.6- 185.6s | P= 130.01 | S=  95.70
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=OTTTTT | Median=129.77 | Spanne=5.93 | T/H/D/O=5/0/0/1
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OOTTHO | Median=98.91 | Spanne=65.83 | T/H/D/O=2/1/0/3
+
+[090/122] Ritter Lean/2025 - Stell dir vor/08 - Garten Eden Interlude.m4a
+Tag=94.0 | Segmente=2
+Segmentfolge:
+ S01    0.0-  60.0s | P=  94.52 | S=  99.38
+ S02    4.7-  64.7s | P=  94.40 | S=  99.38
+Segmentnummern: [1, 2] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[091/122] Ritter Lean/2025 - Stell dir vor/09 - Bienenstich.m4a
+Tag=158.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 162.10 | S=  80.12
+ S02   30.0-  90.0s | P= 162.21 | S=  79.51
+ S03   60.0- 120.0s | P= 162.10 | S=  79.51
+ S04   90.0- 150.0s | P= 161.63 | S=  79.51
+ S05  120.0- 180.0s | P=  79.82 | S=  79.51
+ S06  121.8- 181.8s | P=  79.41 | S=  79.51
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OOOTHH | Median=161.86 | Spanne=82.79 | T/H/D/O=1/2/0/3
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHHH | Median=79.51 | Spanne=0.62 | T/H/D/O=0/6/0/0
+
+[092/122] Romy Wave/Singles/2016 - Rockabye.m4a
+Tag=136.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 135.35 | S=  91.47
+ S02   30.0-  90.0s | P= 135.52 | S=  90.67
+ S03   60.0- 120.0s | P= 135.58 | S=  89.10
+ S04   90.0- 150.0s | P= 135.61 | S=  88.34
+ S05   97.0- 157.0s | P= 132.79 | S=  89.10
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=135.52 | Spanne=2.82 | T/H/D/O=5/0/0/0
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOO | Median=89.10 | Spanne=3.13 | T/H/D/O=0/0/0/5
+
+[093/122] Romy Wave/Singles/2017 - Something Just Like This.m4a
+Tag=95.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P=  94.15 | S=  93.96
+ S02   30.0-  90.0s | P=  95.25 | S=  94.83
+ S03   60.0- 120.0s | P=  95.30 | S=  89.10
+ S04   85.3- 145.3s | P=  94.79 | S=  90.67
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTT | Median=95.02 | Spanne=1.14 | T/H/D/O=4/0/0/0
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=TTOO | Median=92.31 | Spanne=5.72 | T/H/D/O=2/0/0/2
+
+[094/122] Savvy/2025 - Keine Angst, ich pass auf mich auf/04 - Sommerlieder.m4a
+Tag=89.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P=  88.84 | S=  90.67
+ S02   30.0-  90.0s | P=  89.09 | S=  89.10
+ S03   60.0- 120.0s | P=  88.92 | S=  89.10
+ S04   70.7- 130.7s | P=  89.49 | S=  88.72
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTT | Median=89.01 | Spanne=0.65 | T/H/D/O=4/0/0/0
+PERCIVAL: STABIL BEIM TAG | Folge=TTTT | Median=89.10 | Spanne=1.95 | T/H/D/O=4/0/0/0
+
+[095/122] Savvy/2025 - Keine Angst, ich pass auf mich auf/08 - Erzfeind.m4a
+Tag=118.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P= 117.97 | S=  84.72
+ S02   30.0-  90.0s | P= 120.19 | S=  93.96
+ S03   60.0- 120.0s | P= 120.12 | S=  96.60
+ S04   87.6- 147.6s | P= 118.20 | S=  98.44
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTT | Median=119.16 | Spanne=2.22 | T/H/D/O=4/0/0/0
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOO | Median=95.28 | Spanne=13.72 | T/H/D/O=0/0/0/4
+
+[096/122] Savvy/2025 - Keine Angst, ich pass auf mich auf/12 - Halt mich fest.m4a
+Tag=85.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P=  84.93 | S=  89.88
+ S02   30.0-  90.0s | P=  85.02 | S=  87.59
+ S03   60.0- 120.0s | P=  85.21 | S=  87.59
+ S04   90.0- 150.0s | P=  85.30 | S=  93.12
+ S05   99.4- 159.4s | P=  85.43 | S=  92.29
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=85.21 | Spanne=0.50 | T/H/D/O=5/0/0/0
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OTTOO | Median=89.88 | Spanne=5.52 | T/H/D/O=2/0/0/3
+
+[097/122] Savvy/2025 - Keine Angst, ich pass auf mich auf/13 - Hör dir das an.m4a
+Tag=143.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P= 105.82 | S=  89.10
+ S02   30.0-  90.0s | P= 143.78 | S=  89.88
+ S03   60.0- 120.0s | P=  91.24 | S=  95.70
+ S04   90.0- 150.0s | P=  90.72 | S=  96.60
+ S05  120.0- 180.0s | P= 143.87 | S=  87.59
+ S06  150.0- 210.0s | P= 142.84 | S= 141.59
+ S07  172.1- 232.1s | P= 141.88 | S= 141.59
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OTOOTTT | Median=141.88 | Spanne=53.15 | T/H/D/O=4/0/0/3
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OOOOOTT | Median=95.70 | Spanne=54.00 | T/H/D/O=2/0/0/5
+
+[098/122] Savvy/Singles/2025 - So ist das Leben.m4a
+Tag=100.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P=  99.82 | S= 100.35
+ S02   30.0-  90.0s | P=  99.79 | S= 100.35
+ S03   60.0- 120.0s | P=  99.90 | S=  99.38
+ S04   90.0- 150.0s | P=  99.47 | S=  99.38
+ S05   98.5- 158.5s | P=  99.14 | S=  98.44
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=99.79 | Spanne=0.76 | T/H/D/O=5/0/0/0
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTT | Median=99.38 | Spanne=1.91 | T/H/D/O=5/0/0/0
+
+[099/122] Sido/2016 - Das goldene Album/03 - Hamdullah.m4a
+Tag=86.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P=  85.84 | S=  86.13
+ S02   30.0-  90.0s | P=  85.97 | S=  86.13
+ S03   60.0- 120.0s | P=  85.95 | S=  86.13
+ S04   90.0- 150.0s | P=  85.97 | S=  86.13
+ S05  120.0- 180.0s | P=  85.95 | S=  86.13
+ S06  150.0- 210.0s | P=  85.71 | S=  86.13
+ S07  158.2- 218.2s | P=  85.78 | S=  86.13
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTTTT | Median=85.95 | Spanne=0.25 | T/H/D/O=7/0/0/0
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTTTT | Median=86.13 | Spanne=0.00 | T/H/D/O=7/0/0/0
+
+[100/122] Sido/2016 - Das goldene Album/09 - Dachboden Skit.m4a
+Tag=101.0 | Segmente=2
+Segmentfolge:
+ S01    0.0-  60.0s | P= 114.22 | S=  88.34
+ S02   22.4-  82.4s | P= 113.85 | S=  86.86
+Segmentnummern: [1, 2] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[101/122] Sido/2026 - FRIEDEN/01 - FLÜGEL.m4a
+Tag=172.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 113.54 | S=  86.86
+ S02   30.0-  90.0s | P= 113.06 | S=  85.42
+ S03   60.0- 120.0s | P= 172.27 | S=  85.42
+ S04   90.0- 150.0s | P= 113.10 | S=  85.42
+ S05  120.0- 180.0s | P= 112.31 | S=  86.13
+ S06  136.8- 196.8s | P= 113.10 | S=  85.42
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL ANDERES TEMPO – EINZELNE ABWEICHUNG | Folge=OOTOOO | Median=113.10 | Spanne=59.96 | T/H/D/O=1/0/0/5
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHHH | Median=85.42 | Spanne=1.44 | T/H/D/O=0/6/0/0
+
+[102/122] Ski Aggu/2023 - denk mal drüber nach.../12 - KAPPIES IM SLIP.m4a
+Tag=158.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 161.77 | S=  78.90
+ S02   30.0-  90.0s | P= 155.63 | S=  78.90
+ S03   60.0- 120.0s | P= 161.63 | S=  78.90
+ S04   90.0- 150.0s | P= 156.21 | S=  78.90
+ S05  105.6- 165.6s | P= 156.19 | S=  78.90
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG | Folge=TTTTT | Median=156.21 | Spanne=6.14 | T/H/D/O=5/0/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHH | Median=78.90 | Spanne=0.00 | T/H/D/O=0/5/0/0
+
+[103/122] Tim Bendzko/Singles/2026 - Immer.m4a
+Tag=144.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P= 138.78 | S=  94.83
+ S02   30.0-  90.0s | P= 142.98 | S=  97.51
+ S03   60.0- 120.0s | P=  72.41 | S=  76.56
+ S04   90.0- 150.0s | P=  71.94 | S=  99.38
+ S05  120.0- 180.0s | P=  71.79 | S=  99.38
+ S06  150.0- 210.0s | P= 143.74 | S=  93.96
+ S07  177.4- 237.4s | P= 143.59 | S=  95.70
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OTHHHTT | Median=138.78 | Spanne=71.95 | T/H/D/O=3/3/0/1
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOOOO | Median=95.70 | Spanne=22.82 | T/H/D/O=0/0/0/7
+
+[104/122] Tom Odell/2024 - Black Friday/04 - The Orchestra Tunes Up.m4a
+Tag=136.0 | Segmente=1
+Segmentfolge:
+ S01    0.0-  49.9s | P= 136.05 | S=  98.44
+Segmentnummern: [1] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[105/122] Tom Odell/2024 - Black Friday/05 - Spinning.m4a
+Tag=144.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P= 139.86 | S= 141.59
+ S02   30.0-  90.0s | P= 138.27 | S= 139.67
+ S03   60.0- 120.0s | P= 136.73 | S=  69.84
+ S04   71.5- 131.5s | P= 136.54 | S=  91.88
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: STABIL ANDERES TEMPO | Folge=OOOO | Median=137.50 | Spanne=3.32 | T/H/D/O=0/0/0/4
+PERCIVAL: INKONSISTENT / UNKLAR | Folge=TOHO | Median=115.77 | Spanne=71.75 | T/H/D/O=1/1/0/2
+
+[106/122] Tom Odell/2024 - Black Friday/07 - The Orchestra Takes Flight.m4a
+Tag=112.0 | Segmente=1
+Segmentfolge:
+ S01    0.0-  45.2s | P= 111.80 | S=  98.44
+Segmentnummern: [1] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[107/122] Tom Odell/2024 - Black Friday/13 - The End.m4a
+Tag=116.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 114.04 | S=  96.60
+ S02   30.0-  90.0s | P= 110.65 | S=  94.83
+ S03   60.0- 120.0s | P= 111.56 | S=  96.60
+ S04   90.0- 150.0s | P= 111.15 | S=  97.51
+ S05  120.0- 180.0s | P= 112.42 | S=  97.51
+ S06  145.9- 205.9s | P=  91.12 | S=  91.47
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: STABIL ANDERES TEMPO – EINZELNE ABWEICHUNG | Folge=TOOOOO | Median=111.35 | Spanne=22.92 | T/H/D/O=1/0/0/5
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOOO | Median=96.60 | Spanne=6.04 | T/H/D/O=0/0/0/6
+
+[108/122] Toobrokeforfiji/2021 - Efeu/06 - Kein Raster.m4a
+Tag=140.0 | Segmente=8
+Segmentfolge:
+ S01    0.0-  60.0s | P= 143.21 | S=  71.28
+ S02   30.0-  90.0s | P=  93.05 | S=  93.96
+ S03   60.0- 120.0s | P= 137.17 | S=  69.84
+ S04   90.0- 150.0s | P= 139.95 | S=  69.84
+ S05  120.0- 180.0s | P=  93.04 | S=  70.31
+ S06  150.0- 210.0s | P= 139.55 | S=  69.84
+ S07  180.0- 240.0s | P=  92.54 | S=  96.60
+ S08  180.3- 240.3s | P=  93.23 | S=  96.60
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7, 8] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=TOTTOTOO | Median=115.20 | Spanne=50.67 | T/H/D/O=4/0/0/4
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=HOHHHHOO | Median=70.80 | Spanne=26.76 | T/H/D/O=0/5/0/3
+
+[109/122] Toobrokeforfiji/2023 - Schwarzgeld EP 2/03 - 50 Bier.m4a
+Tag=152.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P=  76.02 | S=  76.00
+ S02   30.0-  90.0s | P= 152.08 | S= 152.00
+ S03   60.0- 120.0s | P= 151.93 | S= 152.00
+ S04   90.0- 150.0s | P= 151.98 | S= 152.00
+ S05   90.8- 150.8s | P= 151.99 | S= 152.00
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=HTTTT | Median=151.98 | Spanne=76.06 | T/H/D/O=4/1/0/0
+PERCIVAL: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=HTTTT | Median=152.00 | Spanne=76.00 | T/H/D/O=4/1/0/0
+
+[110/122] Toobrokeforfiji/2023 - Schwarzgeld EP 2/06 - Skit.m4a
+Tag=129.0 | Segmente=2
+Segmentfolge:
+ S01    0.0-  60.0s | P= 129.25 | S=  82.69
+ S02    6.7-  66.7s | P= 129.55 | S=  84.03
+Segmentnummern: [1, 2] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[111/122] Trettmann/2024 - Your Love Is King 3/12 - Nach Hause komm.m4a
+Tag=82.0 | Segmente=8
+Segmentfolge:
+ S01    0.0-  60.0s | P=  82.97 | S=  83.35
+ S02   30.0-  90.0s | P= 110.33 | S=  83.35
+ S03   60.0- 120.0s | P=  83.21 | S=  84.03
+ S04   90.0- 150.0s | P=  83.11 | S=  84.03
+ S05  120.0- 180.0s | P=  82.66 | S=  82.69
+ S06  150.0- 210.0s | P=  80.91 | S=  80.75
+ S07  180.0- 240.0s | P=  80.81 | S=  80.75
+ S08  187.8- 247.8s | P=  82.58 | S=  80.75
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7, 8] | Fehlende Nummern: -
+PRIMARY: STABIL BEIM TAG – EINZELNE ABWEICHUNG | Folge=TOTTTTTT | Median=82.82 | Spanne=29.52 | T/H/D/O=7/0/0/1
+PERCIVAL: STABIL BEIM TAG | Folge=TTTTTTTT | Median=83.02 | Spanne=3.28 | T/H/D/O=8/0/0/0
+
+[112/122] Trettmann/2026 - Smile/01 - Smile.m4a
+Tag=162.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P=  80.56 | S=  53.69
+ S02   30.0-  90.0s | P= 161.95 | S= 107.39
+ S03   60.0- 120.0s | P= 163.24 | S=  53.69
+ S04   69.8- 129.8s | P= 162.78 | S=  53.69
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: INKONSISTENT / UNKLAR | Folge=HTTT | Median=162.37 | Spanne=82.67 | T/H/D/O=3/1/0/0
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOO | Median=53.69 | Spanne=53.69 | T/H/D/O=0/0/0/4
+
+[113/122] Zartmann/2022 - 11 bis 2/06 - Outro.m4a
+Tag=90.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P=  84.88 | S=  87.59
+ S02   30.0-  90.0s | P=  89.43 | S=  92.29
+ S03   60.0- 120.0s | P=  90.24 | S=  92.29
+ S04   86.5- 146.5s | P= 134.70 | S=  96.60
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OTTO | Median=89.83 | Spanne=49.82 | T/H/D/O=2/0/0/2
+PERCIVAL: INKONSISTENT / UNKLAR | Folge=TTTO | Median=92.29 | Spanne=9.00 | T/H/D/O=3/0/0/1
+
+[114/122] Zartmann/2024 - dafür bin ich frei EP/07 - Fuß baumeln.m4a
+Tag=80.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P=  79.95 | S=  84.03
+ S02   30.0-  90.0s | P=  80.12 | S=  79.51
+ S03   60.0- 120.0s | P=  79.96 | S=  80.75
+ S04   90.0- 150.0s | P=  79.58 | S=  80.12
+ S05  120.0- 180.0s | P= 114.32 | S=  83.35
+ S06  125.1- 185.1s | P= 114.63 | S=  86.86
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=TTTTOO | Median=80.04 | Spanne=35.05 | T/H/D/O=4/0/0/2
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OTTTOO | Median=82.05 | Spanne=7.35 | T/H/D/O=3/0/0/3
+
+[115/122] Zartmann/2024 - wir haben's überlebt/02 - wir haben's überlebt skit.m4a
+Tag=110.0 | Segmente=1
+Segmentfolge:
+ S01    0.0-  44.0s | P= 110.01 | S=  80.75
+Segmentnummern: [1] | Fehlende Nummern: -
+PRIMARY: ZU WENIG SEGMENTE
+PERCIVAL: ZU WENIG SEGMENTE
+
+[116/122] Zartmann/2025 - schönhauser EP/04 - schönhauser skit.m4a
+Tag=162.0 | Segmente=3
+Segmentfolge:
+ S01    0.0-  60.0s | P= 107.84 | S=  81.39
+ S02   30.0-  90.0s | P= 154.36 | S= 101.33
+ S03   55.8- 115.8s | P= 152.34 | S= 100.35
+Segmentnummern: [1, 2, 3] | Fehlende Nummern: -
+PRIMARY: STABIL ANDERES TEMPO | Folge=OOO | Median=152.34 | Spanne=46.51 | T/H/D/O=0/0/0/3
+PERCIVAL: INKONSISTENT / UNKLAR | Folge=HOO | Median=100.35 | Spanne=19.95 | T/H/D/O=0/1/0/2
+
+[117/122] Zartmann/2025 - schönhauser EP/08 - dein dudenkstsoschön.m4a
+Tag=144.0 | Segmente=5
+Segmentfolge:
+ S01    0.0-  60.0s | P= 122.48 | S=  84.72
+ S02   30.0-  90.0s | P= 123.08 | S=  86.86
+ S03   60.0- 120.0s | P= 142.76 | S=  93.12
+ S04   90.0- 150.0s | P= 136.15 | S=  93.12
+ S05   95.5- 155.5s | P= 123.69 | S=  95.70
+Segmentnummern: [1, 2, 3, 4, 5] | Fehlende Nummern: -
+PRIMARY: STABIL ANDERES TEMPO – EINZELNE ABWEICHUNG | Folge=OOTOO | Median=123.69 | Spanne=20.28 | T/H/D/O=1/0/0/4
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOOO | Median=93.12 | Spanne=10.98 | T/H/D/O=0/0/0/5
+
+[118/122] makko/2021 - Leb es oder lass es 2/01 - „Intro Leb es oder lass es 2”.m4a
+Tag=172.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P= 172.27 | S=  84.72
+ S02   30.0-  90.0s | P= 172.27 | S=  84.72
+ S03   60.0- 120.0s | P=  84.84 | S=  84.72
+ S04   90.0- 150.0s | P=  85.09 | S=  84.72
+ S05  120.0- 180.0s | P=  84.80 | S=  84.72
+ S06  150.0- 210.0s | P=  85.03 | S=  84.72
+ S07  170.9- 230.9s | P=  84.84 | S=  85.42
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=TTHHHHH | Median=85.03 | Spanne=87.46 | T/H/D/O=2/5/0/0
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHHHH | Median=84.72 | Spanne=0.70 | T/H/D/O=0/7/0/0
+
+[119/122] makko/2022 - Pass dich nie an, Pass auf dich auf/01 - Leben ist zu kurz um Angst zu haben.m4a
+Tag=106.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P=  79.68 | S=  80.12
+ S02   30.0-  90.0s | P=  79.92 | S=  80.12
+ S03   60.0- 120.0s | P= 106.27 | S=  80.12
+ S04   87.2- 147.2s | P= 106.60 | S=  80.12
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OOTT | Median=93.09 | Spanne=26.92 | T/H/D/O=2/0/0/2
+PERCIVAL: STABIL ANDERES TEMPO | Folge=OOOO | Median=80.12 | Spanne=0.00 | T/H/D/O=0/0/0/4
+
+[120/122] souly/2023 - Ich wünschte, es würd' mich kümmern/05 - Bunte Bündel.m4a
+Tag=162.0 | Segmente=6
+Segmentfolge:
+ S01    0.0-  60.0s | P= 106.82 | S=  80.12
+ S02   30.0-  90.0s | P= 162.14 | S=  80.12
+ S03   60.0- 120.0s | P= 161.55 | S=  80.12
+ S04   90.0- 150.0s | P= 106.91 | S=  80.12
+ S05  120.0- 180.0s | P=  80.01 | S=  80.12
+ S06  128.0- 188.0s | P=  80.08 | S=  80.12
+Segmentnummern: [1, 2, 3, 4, 5, 6] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OTTOHH | Median=106.86 | Spanne=82.13 | T/H/D/O=2/2/0/2
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHHHH | Median=80.12 | Spanne=0.00 | T/H/D/O=0/6/0/0
+
+[121/122] souly/2023 - Ich wünschte, es würd' mich kümmern/06 - CHRYSANTHEMEN OK OK.m4a
+Tag=140.0 | Segmente=7
+Segmentfolge:
+ S01    0.0-  60.0s | P= 152.45 | S=  96.60
+ S02   30.0-  90.0s | P= 151.05 | S=  74.90
+ S03   60.0- 120.0s | P= 148.81 | S=  74.90
+ S04   90.0- 150.0s | P= 142.17 | S=  71.78
+ S05  120.0- 180.0s | P= 142.10 | S= 139.67
+ S06  150.0- 210.0s | P= 140.06 | S= 139.67
+ S07  150.1- 210.1s | P= 140.08 | S= 139.67
+Segmentnummern: [1, 2, 3, 4, 5, 6, 7] | Fehlende Nummern: -
+PRIMARY: MEHRERE MESSWERTNIVEAUS | Folge=OOOTTTT | Median=142.17 | Spanne=12.39 | T/H/D/O=4/0/0/3
+PERCIVAL: MEHRERE MESSWERTNIVEAUS | Folge=OOOHTTT | Median=96.60 | Spanne=67.90 | T/H/D/O=3/1/0/3
+
+[122/122] souly/2023 - Ich wünschte, es würd' mich kümmern/16 - FÜR IMMER.m4a
+Tag=162.0 | Segmente=4
+Segmentfolge:
+ S01    0.0-  60.0s | P= 155.05 | S=  82.69
+ S02   30.0-  90.0s | P= 155.63 | S=  82.69
+ S03   60.0- 120.0s | P= 106.52 | S=  80.12
+ S04   89.0- 149.0s | P= 106.72 | S=  80.75
+Segmentnummern: [1, 2, 3, 4] | Fehlende Nummern: -
+PRIMARY: STABIL ANDERES TEMPO | Folge=OOOO | Median=130.88 | Spanne=49.10 | T/H/D/O=0/0/0/4
+PERCIVAL: STABIL HALBTEMPO | Folge=HHHH | Median=81.72 | Spanne=2.56 | T/H/D/O=0/4/0/0
+
+==============================================================================================================
+ZUSAMMENFASSUNG
+==============================================================================================================
+Datensätze: 122
+Auswertbar: 122
+Segmente insgesamt: 633
+
+PRIMARY:
+  37 | STABIL BEIM TAG
+  31 | MEHRERE MESSWERTNIVEAUS
+  20 | STABIL BEIM TAG – EINZELNE ABWEICHUNG
+   7 | INKONSISTENT / UNKLAR
+   6 | STABIL ANDERES TEMPO
+   4 | STABIL ANDERES TEMPO – EINZELNE ABWEICHUNG
+   1 | STABIL HALBTEMPO – EINZELNE ABWEICHUNG
+   1 | STABIL DOPPELTEMPO
+
+PERCIVAL:
+  27 | STABIL ANDERES TEMPO
+  25 | MEHRERE MESSWERTNIVEAUS
+  21 | STABIL HALBTEMPO
+  17 | STABIL BEIM TAG
+   8 | INKONSISTENT / UNKLAR
+   4 | STABIL ANDERES TEMPO – EINZELNE ABWEICHUNG
+   3 | STABIL HALBTEMPO – EINZELNE ABWEICHUNG
+   2 | STABIL BEIM TAG – EINZELNE ABWEICHUNG
+
+ENDE – KEINE DATEIEN VERÄNDERT
+/mnt/1/musicbot main *3 ❯                              🐍 python robin@server 03:43:07
