@@ -60,6 +60,9 @@ from services.library_repair.run_tracking import (
 
 MAX_ITEMS = 500
 REFERENCE_SOURCE = "reference_match"
+TAG_AUDIT_SOURCE = "tag_audit"
+TAG_AUDIT_BULK_SOURCE = "tag_audit_bulk"
+_TAG_AUDIT_SOURCES = (TAG_AUDIT_SOURCE, TAG_AUDIT_BULK_SOURCE)
 LEVEL = "BPM"
 
 APPLY_NOTE = (
@@ -126,7 +129,10 @@ def validate_request(items: list) -> None:
             raise BpmApplyError(
                 f"Ungueltiger BPM-Wert {i.new_bpm!r} (erlaubt: ganze Zahl {bpm.BPM_MIN}-{bpm.BPM_MAX})."
             )
-    if len(items) > 1 and any(i.overwrite_confirmed for i in items):
+    # Einzige Ausnahme: die Sammeluebernahme der klaren Faelle aus der Tag-Pruefung,
+    # deren Werte der Server je Track selbst nachrechnet.
+    bulk_audit = all(i.source == TAG_AUDIT_BULK_SOURCE for i in items)
+    if len(items) > 1 and not bulk_audit and any(i.overwrite_confirmed for i in items):
         raise BpmApplyError(
             "Das Ueberschreiben eines vorhandenen BPM-Werts ist nur einzeln moeglich "
             "(keine Sammelfreigabe)."
@@ -199,6 +205,20 @@ def _check_reference_item(item: ApplyItem, row: dict, track: dict, cache_entry: 
     return None
 
 
+def _check_tag_audit_item(item: ApplyItem, row: dict, track: dict, cache_entry: Optional[dict], checker) -> Optional[str]:
+    """Einzelkorrektur eines gueltigen, aber unsicheren Tags aus der Tag-Pruefung. Erlaubt ist nur ein Wert, den
+    der Server selbst fuer diesen Track anbietet (Tempoebene oder verwendbare Referenz)."""
+    if row["cache_state"] != bsvc.CACHE_CURRENT:
+        return "Analyse fehlt oder ist veraltet - bitte neu analysieren"
+    bulk = item.source == TAG_AUDIT_BULK_SOURCE
+    if not (item.overwrite_confirmed and (bulk or item.individually_confirmed)):
+        return "Vorhandener gueltiger Wert: ausdrueckliche Ueberschreib-Bestaetigung erforderlich"
+    allowed = checker(track, cache_entry, bulk)
+    if item.new_bpm not in allowed:
+        return f"Wert {item.new_bpm} gehoert nicht zu den angebotenen Werten {allowed}"
+    return None
+
+
 def _refresh_cache_after_write(cache: dict, root: Path, changed: list, accepted: list) -> None:
     """Stellt die Analyse-Eintraege geschriebener Tracks auf die neue Datei um,
     damit sie nach dem eigenen Schreiben nicht als veraltet erscheinen. Ein
@@ -245,7 +265,7 @@ async def execute_bpm_apply(
         by_id = {t["id"]: t for t in scan["tracks"]}
 
         accepted, rejected = [], []
-        reference_checker = None
+        reference_checker = audit_checker = None
         for item in items:
             track = by_id.get(item.track_id)
             if track is None:
@@ -260,16 +280,27 @@ async def execute_bpm_apply(
                     reference_checker = rsvc.reference_write_checker()
                 reason = _live_file_changed(root, track) or _check_reference_item(
                     item, row, track, cache.get(track["rel"]), reference_checker)
+            elif item.source in _TAG_AUDIT_SOURCES:
+                if audit_checker is None:
+                    from services.bpm import tag_audit
+
+                    audit_checker = tag_audit.correction_checker()
+                reason = _live_file_changed(root, track) or _check_tag_audit_item(
+                    item, row, track, cache.get(track["rel"]), audit_checker)
             else:
                 reason = _live_file_changed(root, track) or _check_item(item, row)
             if reason:
                 rejected.append({"track_id": item.track_id, "rel": track["rel"], "reason": reason})
                 continue
+            # Der Executor ueberschreibt nur mit Abweichungs-Code und Bestaetigung.
+            audit_item = item.source in _TAG_AUDIT_SOURCES
             accepted.append({
                 "rel": track["rel"], "analysis_sha256": row["analysis"]["sha256"],
                 "expected_existing": {"state": track["existing_state"], "value": track.get("existing_bpm")},
-                "new_bpm": item.new_bpm, "issue_code": row["issue_code"],
-                "overwrite_confirmed": bool(item.overwrite_confirmed and row["action"] == bpm.ACTION_OVERRIDE_REVIEW),
+                "new_bpm": item.new_bpm,
+                "issue_code": bpm.CODE_DISAGREEMENT if audit_item else row["issue_code"],
+                "overwrite_confirmed": bool(item.overwrite_confirmed
+                                            and (audit_item or row["action"] == bpm.ACTION_OVERRIDE_REVIEW)),
                 "decision": _decision(triggered_by, scan_id, item, track, row),
             })
 

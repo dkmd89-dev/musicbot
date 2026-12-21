@@ -145,6 +145,12 @@ class BpmSegmentStartRequest(BaseModel):
     confirmed: bool = False
 
 
+class BpmTagReviewRequest(BaseModel):
+    scan_id: str
+    track_id: str
+    reviewed: bool = True
+
+
 class BpmApplyItemRequest(BaseModel):
     track_id: str = Field(min_length=1, max_length=64)
     # bewusst ungetypt: der Service lehnt Nicht-Ganzzahlen mit eigener Meldung ab
@@ -152,7 +158,7 @@ class BpmApplyItemRequest(BaseModel):
     individually_confirmed: bool = False
     overwrite_confirmed: bool = False
     # Herkunftsmarke fuer das Journal; nur dieser eine Wert ist zulaessig
-    source: Optional[Literal["reference_match"]] = None
+    source: Optional[Literal["reference_match", "tag_audit", "tag_audit_bulk"]] = None
 
 
 class BpmApplyRequest(BaseModel):

@@ -10,7 +10,7 @@
 const _BAUD_API = "/api/v1/music-intelligence/bpm/tag-audit";
 const _BAUD_PAGE_SIZE = 25;
 
-const _baud = { loaded: false, data: null, filter: "all", segment: "all", query: "", page: 0, open: new Set() };
+const _baud = { loaded: false, data: null, filter: "all", segment: "all", review: "open", query: "", page: 0, open: new Set() };
 
 // Schätzer-Konsistenz (Verhältnis PRIMARY/PERCIVAL) und Tempo-Stabilität (BPM über die
 // Laufzeit) sind zwei getrennte Aussagen und werden nie zusammengefasst.
@@ -70,6 +70,7 @@ function _baudFiltered() {
   const rows = (_baud.data && _baud.data.rows) || [];
   const q = _baud.query.trim().toLowerCase();
   return rows.filter((r) => (_baud.filter === "all" || r.audit_level === _baud.filter)
+    && (_baud.review === "all" || (_baud.review === "reviewed") === Boolean(r.reviewed))
     && (_baud.segment === "all" || (r.segments ? r.segments.status : "NONE") === _baud.segment)
     && (!q || `${r.artist || ""} ${r.title || ""} ${r.album || ""} ${r.rel}`.toLowerCase().includes(q)));
 }
@@ -103,6 +104,8 @@ function _baudReferenceCell(r) {
 function _baudOriginCell(r) {
   const [kind, label] = _BAUD_ORIGIN[r.origin.state] || ["neutral", r.origin.state];
   const how = r.origin.source === "reference_match" ? "über bestätigte Referenz"
+    : r.origin.source === "tag_audit" ? "in der Tag-Prüfung korrigiert"
+    : r.origin.source === "tag_audit_bulk" ? "gesammelt in der Tag-Prüfung korrigiert"
     : r.origin.individually_confirmed ? "einzeln bestätigt" : r.origin.state === "UNJOURNALED" ? "" : "Sammelfreigabe";
   return ccStatusBadge(kind, label) + (how ? `<div class="small text-secondary">${_escapeHtml(how)}</div>` : "");
 }
@@ -112,6 +115,19 @@ function _baudClock(s) {
   if (s == null) return "fehlt";
   const sec = Math.round(Number(s));
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
+
+const _BAUD_KIND = { LEVEL_HIGH: "hohe Ebene", LEVEL_LOW: "tiefe Ebene", REFERENCE: "Referenz" };
+
+// Die Knöpfe bedient bpm_tag_correct.js; diese Datei bleibt ohne Schreibzugriff.
+function _baudActions(r) {
+  const apply = (r.options || []).map((o) => `<button type="button" class="btn btn-sm btn-outline-primary baud-apply"
+      data-id="${_escapeHtml(r.track_id)}" data-bpm="${_escapeHtml(String(o.bpm))}">${_escapeHtml(String(o.bpm))} BPM übernehmen
+      <span class="text-secondary ms-1">(${_escapeHtml(o.kinds.map((k) => _BAUD_KIND[k] || k).join(", "))})</span></button>`).join("");
+  const done = r.reviewed ? ccStatusBadge("ok", "Geprüft") : "";
+  const review = `<button type="button" class="btn btn-sm baud-review" data-id="${_escapeHtml(r.track_id)}"
+      data-reviewed="${r.reviewed ? "false" : "true"}">${r.reviewed ? "Markierung entfernen" : "Tag ist richtig"}</button>`;
+  return `<div class="d-flex flex-wrap gap-1 mt-1">${done}${apply}${review}</div>`;
 }
 
 function _baudSegmentCell(r) {
@@ -173,6 +189,8 @@ function _baudRenderSummary() {
 }
 
 function _baudRenderRows() {
+  // Der Kasten für die Sammelübernahme gehört zu bpm_tag_correct.js.
+  if (typeof _bcorRenderBulk === "function") _bcorRenderBulk();
   const el = _baudEl("bpm-audit-content");
   const d = _baud.data;
   if (!d.scanned) { ccState.empty(el, "Noch kein Scan", "Scannen Sie zuerst die Bibliothek."); return; }
@@ -187,7 +205,7 @@ function _baudRenderRows() {
   const body = slice.map((r) => `<tr>
       <td><div>${_escapeHtml(r.artist || "–")} – ${_escapeHtml(r.title || "–")}</div>
         <div class="text-secondary small text-truncate" title="${_escapeHtml(r.rel)}">${_escapeHtml(r.album || "–")} · ${_escapeHtml(r.rel)}</div></td>
-      <td>${_baudTagCell(r)}</td>
+      <td>${_baudTagCell(r)}${_baudActions(r)}</td>
       <td>${_baudAnalysisCell(r)}</td>
       <td>${_baudSegmentCell(r)}</td>
       <td class="d-none d-lg-table-cell">${_baudReferenceCell(r)}</td>
@@ -232,6 +250,10 @@ function _baudBind() {
   });
   _baudEl("bpm-audit-segment-filter").addEventListener("change", (ev) => {
     _baud.segment = ev.target.value; _baud.page = 0;
+    if (_baud.loaded) _baudRenderRows();
+  });
+  _baudEl("bpm-audit-review-filter").addEventListener("change", (ev) => {
+    _baud.review = ev.target.value; _baud.page = 0;
     if (_baud.loaded) _baudRenderRows();
   });
   _baudEl("bpm-audit-content").addEventListener("click", (ev) => {

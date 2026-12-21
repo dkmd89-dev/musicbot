@@ -30,6 +30,7 @@ from services.bpm import reference_provider as rprov
 from services.bpm import reference_service as rsvc
 from services.bpm import reference_store as rstore
 from services.bpm import service as bsvc
+from services.bpm import tag_reviews
 from services.bpm import tempo_stability as tempo
 from services.library_repair import bpm_repairs as bpm
 from services.library_repair.run_tracking import journal_path
@@ -57,6 +58,10 @@ ORIGIN_JOURNAL_CHANGED = "JOURNAL_CHANGED"  # Eintrag vorhanden, Tag wurde danac
 ORIGIN_UNJOURNALED = "UNJOURNALED"          # kein Schreibvorgang protokolliert
 
 TAG_LEVEL_HIGH, TAG_LEVEL_LOW = "HIGH", "LOW"
+# Herkunft eines Schreibauftrags aus der Einzelkorrektur dieser Pruefung (steht im Journal).
+CORRECTION_SOURCE = "tag_audit"
+# Sammeluebernahme der klaren Faelle (siehe _bulk_value).
+BULK_CORRECTION_SOURCE = "tag_audit_bulk"
 _UNCERTAIN = (bpm.STATUS_LOW_CONFIDENCE, bpm.STATUS_HALF_DOUBLE, bpm.STATUS_IMPLAUSIBLE)
 _MATCHING = (rcmp.REL_MATCH, rcmp.REL_SMALL)
 _REFERENCE_USED = (rmatch.S_CONFIRMED, rmatch.S_UNIQUE)
@@ -113,7 +118,44 @@ def _tag_level(tag: float, analysis: dict, status: str) -> Optional[str]:
     return None
 
 
-def _audit_row(track: dict, row: dict, ref_row: dict, journaled: Optional[dict]) -> dict:
+def _correction_options(tag: int, analysis: dict, ref: Optional[dict]) -> list:
+    """Werte, die fuer diesen Tag einzeln uebernommen werden duerfen: die beiden
+    Tempoebenen und eine verwendbare ganzzahlige Referenz, ohne den jetzigen Wert."""
+    candidates = []
+    levels = analysis.get("levels")
+    if levels:
+        candidates += [("LEVEL_HIGH", levels["high"]["bpm"]), ("LEVEL_LOW", levels["low"]["bpm"])]
+    if ref is not None and abs(ref["bpm"] - round(ref["bpm"])) < 0.01:
+        candidates.append(("REFERENCE", ref["bpm"]))
+    options: dict = {}
+    for kind, value in candidates:
+        value = int(round(value))
+        if value != tag and bpm.BPM_MIN <= value <= bpm.BPM_MAX:
+            options.setdefault(value, []).append(kind)
+    return [{"bpm": value, "kinds": kinds} for value, kinds in sorted(options.items())]
+
+
+def _bulk_value(tag: int, analysis: dict, ref: Optional[dict]) -> Optional[int]:
+    """Wert fuer die Sammeluebernahme, nur im klaren Fall: der Tag steht auf dem
+    doppelten Tempo der Referenz UND Percival bestaetigt die Referenz. Sonst None."""
+    if ref is None or abs(ref["bpm"] - round(ref["bpm"])) >= 0.01 or tag <= ref["bpm"]:
+        return None
+    value = int(round(ref["bpm"]))
+    if (rcmp.pair_relation(ref["bpm"], tag) != rcmp.REL_HALF_DOUBLE
+            or rcmp.pair_relation(ref["bpm"], analysis.get("secondary_bpm")) not in _MATCHING
+            or not bpm.BPM_MIN <= value <= bpm.BPM_MAX):
+        return None
+    return value
+
+
+def _is_reviewed(tag: int, review: Optional[dict], origin: dict) -> bool:
+    if review and review.get("bpm") == tag:
+        return True
+    return origin["state"] == ORIGIN_JOURNAL and origin["source"] in (CORRECTION_SOURCE, BULK_CORRECTION_SOURCE)
+
+
+def _audit_row(track: dict, row: dict, ref_row: dict, journaled: Optional[dict],
+               review: Optional[dict] = None) -> dict:
     tag = track["existing_bpm"]
     a = row["analysis"]
     to_primary = rcmp.pair_relation(tag, a.get("raw_bpm"))
@@ -133,7 +175,10 @@ def _audit_row(track: dict, row: dict, ref_row: dict, journaled: Optional[dict])
     else:
         level = LEVEL_WEAK_QUALITY
 
+    origin = _origin(tag, journaled)
     return {
+        "options": _correction_options(tag, a, ref), "reviewed": _is_reviewed(tag, review, origin),
+        "bulk_value": _bulk_value(tag, a, ref),
         "track_id": track["id"], "rel": track["rel"], "artist": track.get("artist"),
         "title": track.get("title"), "album": track.get("album"), "tag_bpm": tag,
         "analysis": {
@@ -149,19 +194,20 @@ def _audit_row(track: dict, row: dict, ref_row: dict, journaled: Optional[dict])
             "quality": assignment.get("quality"), "tag_relation": tag_to_ref,
             "rejected": assignment.get("rejected", 0),
         },
-        "origin": _origin(tag, journaled),
+        "origin": origin,
         "segments": tempo.segment_view(a.get("segment_quality")),
         "audit_level": level, "priority": _PRIORITY[level],
     }
 
 
-def build_tag_audit(scan: Optional[dict], cache: dict, store: dict, journal: Optional[dict] = None) -> dict:
+def build_tag_audit(scan: Optional[dict], cache: dict, store: dict, journal: Optional[dict] = None,
+                    reviews: Optional[dict] = None) -> dict:
     """Alle Tracks mit gueltigem Tag und aktueller, unsicherer Analyse samt Pruefstufe."""
     empty_groups = {level: 0 for level in LEVELS}
     if scan is None:
         return {"scanned": False, "scan_id": None, "scanned_at": None, "rows": [], "groups": empty_groups,
                 "origins": {}, "totals": {"tracks": 0, "valid_tags": 0, "audited": 0, "analysis_ok": 0}}
-    journal = journal or {}
+    journal, reviews = journal or {}, reviews or {}
     entries = rprov.active_entries(store)
     index = rmatch.ReferenceIndex(entries)
     second_methods = rsvc.load_second_methods()
@@ -183,7 +229,7 @@ def build_tag_audit(scan: Optional[dict], cache: dict, store: dict, journal: Opt
         if analysis["status"] not in _UNCERTAIN:
             continue
         ref_row = rsvc.reference_row(track, entry, store, index, entries, second_methods.get(track["rel"]))
-        audited = _audit_row(track, row, ref_row, journal.get(track["rel"]))
+        audited = _audit_row(track, row, ref_row, journal.get(track["rel"]), reviews.get(track["rel"]))
         groups[audited["audit_level"]] += 1
         origins[audited["origin"]["state"]] += 1
         rows.append(audited)
@@ -193,10 +239,37 @@ def build_tag_audit(scan: Optional[dict], cache: dict, store: dict, journal: Opt
             "rows": rows, "groups": groups, "origins": origins, "totals": totals}
 
 
+def correction_checker():
+    """Liefert `check(track, cache_entry, bulk=False) -> list[int]`: die Werte, die fuer diesen Track
+    jetzt uebernommen werden duerfen. Der Schreibpfad prueft damit unabhaengig vom Client. Im
+    Sammelfall ist das hoechstens der Wert des klaren Falls, nie fuer als richtig vermerkte Tags."""
+    store = rstore.load_store()
+    entries = rprov.active_entries(store)
+    index = rmatch.ReferenceIndex(entries)
+    second_methods = rsvc.load_second_methods()
+    reviews = tag_reviews.load_reviews()
+
+    def check(track: dict, cache_entry: Optional[dict], bulk: bool = False) -> list:
+        row = bsvc.build_row(track, cache_entry)
+        if (track["existing_state"] != bpm.EXISTING_VALID or row["analysis"] is None
+                or row["analysis"]["status"] not in _UNCERTAIN):
+            return []
+        ref_row = rsvc.reference_row(track, cache_entry, store, index, entries, second_methods.get(track["rel"]))
+        audited = _audit_row(track, row, ref_row, None, reviews.get(track["rel"]))
+        if not bulk:
+            return [o["bpm"] for o in audited["options"]]
+        if audited["reviewed"] or audited["bulk_value"] is None:
+            return []
+        return [audited["bulk_value"]]
+
+    return check
+
+
 def current_tag_audit() -> dict:
     """Pruefung auf Basis des gespeicherten Scans, Analyse-Caches, Referenzspeichers und Journals."""
     from services.bpm import cache as bcache
     from services.bpm import scanner
 
     scan = scanner.load_scan(bsvc.scan_path())
-    return build_tag_audit(scan, bcache.load_cache(bsvc.cache_path()), rstore.load_store(), load_journal_index())
+    return build_tag_audit(scan, bcache.load_cache(bsvc.cache_path()), rstore.load_store(), load_journal_index(),
+                           tag_reviews.load_reviews())

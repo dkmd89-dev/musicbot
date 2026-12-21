@@ -496,3 +496,24 @@ kalibriert; die Status sind reine Diagnose.
 Tempowechsel gehen im Fenster unter; ausgewertet werden höchstens die ersten 6 Minuten. Gruppen oder Schwankungen können
 auch von Sprüngen eines Schätzers zwischen halbem und doppeltem Tempo stammen. Keiner der Status ändert Verdikt, Vorschau,
 Freigabe oder Tags.
+
+### 13.3 Einzelkorrektur und Prüfvermerk
+
+Je Zeile der Tag-Prüfung (`bpm_tag_correct.js`); die Angaben in 13 zum rein lesenden Verhalten gelten seither für die
+Prüfansicht und ihren GET-Endpunkt, nicht für diese beiden Aktionen.
+
+| Aktion | Wirkung |
+|---|---|
+| „N BPM übernehmen“ | `POST /apply` mit `source: "tag_audit"`, genau ein Track, nach Bestätigung. Schreibt `tmpo` über den Executor (Repair-Lock, Backup, Journal, SHA-256, Audio-Essence). |
+| „Tag ist richtig“ / „Markierung entfernen“ | `POST /tag-review`; schreibt nur `data/bpm_tag_reviews.json`. Gilt, solange der Tag diesen Wert trägt. |
+
+Angeboten werden nur die hohe und tiefe Tempoebene (bei Halb-/Doppeltempo) und eine eindeutige oder bestätigte
+ganzzahlige Referenz, jeweils ohne den jetzigen Wert. Der Server berechnet die Werte beim Schreiben selbst neu; andere
+Werte lehnt er ab. Im Journal steht der Befund `BPM_DISAGREEMENT` mit der Herkunft
+`tag_audit`; korrigierte Tracks gelten als geprüft. Während Scan oder Analyse ist das Schreiben gesperrt.
+
+**Sammelübernahme der klaren Fälle** (`source: "tag_audit_bulk"`): die einzige Ausnahme von der Regel, dass vorhandene
+Werte nur einzeln überschrieben werden. Ein klarer Fall ist: der Tag steht auf dem doppelten Tempo der verwendbaren
+ganzzahligen Referenz **und** Percival bestätigt die Referenz. Als richtig vermerkte Tags zählen nie dazu. Die Liste
+alt → neu ist abwählbar und wird einmal bestätigt; der Server rechnet je Track nach, der Executor legt je Datei Backup
+und Journal-Eintrag an. Referenz und Percival sind keine Ground Truth, vorher Stichproben anhören.
