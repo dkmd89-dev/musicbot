@@ -9,6 +9,8 @@ bpm_*). Strikte Trennung:
     Scan (POST /scan)       liest tmpo-Werte, schreibt nichts
     Analyse (POST /analyze) Subprozess, read-only, Ergebnisse im Cache
     Vorschau (GET /preview) read-only
+    Segmente (POST /segment-check) Analyse nur fuer gueltige, aber unsichere Tags;
+                            Auswahl serverseitig, ergaenzt nur den Analyse-Cache
     Apply (POST /apply)     einzige schreibende Operation, nur mit
                             confirmed=true und serverseitig validierten Freigaben
 
@@ -48,6 +50,8 @@ from ..schemas.bpm import (
     BpmHistoryResponse,
     BpmOverviewResponse,
     BpmPreviewResponse,
+    BpmSegmentCheckResponse,
+    BpmSegmentStartRequest,
 )
 from ..schemas.errors import ErrorDetail
 from ..schemas.jobs import JobSchema, job_to_schema
@@ -197,6 +201,59 @@ async def start_analyze(
     if not tracks:
         raise _err(422, "BPM_NO_TRACKS", "Keine geeigneten Tracks gefunden.")
     job = registry.create(kind=KIND_ANALYZE, initiator=str(user_id), context={"tracks": len(tracks), "scope": payload.scope})
+    asyncio.create_task(_run_analyze_job(registry, job.job_id, tracks))
+    return job_to_schema(job)
+
+
+# ── Segmentlauf fuer gueltige, aber unsichere Tags ──────────────────────
+
+
+def _ensure_segment_idle(registry: JobRegistry) -> None:
+    if _running(registry, KIND_SCAN, KIND_ANALYZE, KIND_APPLY) or is_repair_running():
+        raise _err(409, "BPM_JOB_RUNNING", "Es läuft bereits ein Scan, eine Analyse oder eine Reparatur.")
+
+
+@router.get("/segment-check", response_model=BpmSegmentCheckResponse)
+def get_segment_check() -> BpmSegmentCheckResponse:
+    scan = scanner.load_scan(bsvc.scan_path())
+    if scan is None:
+        return BpmSegmentCheckResponse(scanned=False)
+    sel = bsvc.select_segment_tracks(scan, bcache.load_cache(bsvc.cache_path()))
+    selected = len(sel["tracks"])
+    return BpmSegmentCheckResponse(
+        scanned=True, scan_id=scan.get("scan_id"), selected=selected,
+        startable=selected > 0, by_status=sel["by_status"], excluded=sel["excluded"],
+        segments=sel["segments"],
+    )
+
+
+@router.post("/segment-check", response_model=JobSchema, dependencies=[Depends(verify_same_origin)])
+async def start_segment_check(
+    payload: BpmSegmentStartRequest,
+    user_id: int = Depends(get_current_user_id),
+    registry: JobRegistry = Depends(get_job_registry),
+) -> JobSchema:
+    if not payload.confirmed:
+        raise _err(422, "CONFIRMATION_REQUIRED", "Der Segmentlauf wurde nicht ausdrücklich bestätigt.")
+    if not engine.engine_available():
+        raise _err(503, "BPM_ENGINE_UNAVAILABLE", "Die BPM-Engine (Essentia) ist nicht installiert.")
+    scan = scanner.load_scan(bsvc.scan_path())
+    if scan is None or scan.get("scan_id") != payload.scan_id:
+        raise _err(409, "BPM_SCAN_CHANGED", "Der Scan hat sich geändert. Bitte die Ansicht neu laden.")
+    _ensure_segment_idle(registry)
+    cache = bcache.load_cache(bsvc.cache_path())
+    # SHA-256 ueber hunderte Dateien: nicht im Event-Loop.
+    sel = await asyncio.to_thread(bsvc.select_segment_tracks, scan, cache, _library_root())
+    tracks = sel["tracks"]
+    if len(tracks) != payload.expected_count:
+        detail = ", ".join(f"{k}: {v}" for k, v in {**sel["by_status"], **sel["excluded"]}.items() if v)
+        raise _err(409, "BPM_SEGMENT_SELECTION_CHANGED",
+                   f"Bestätigt waren {payload.expected_count} Titel, gefunden {len(tracks)} ({detail}). Nichts gestartet. "
+                   "Bitte die Ansicht neu laden; veraltete Analysen erneuert eine normale Analyse.")
+    # Nach dem await erneut pruefen; zwischen Pruefung und create liegt kein await.
+    _ensure_segment_idle(registry)
+    job = registry.create(kind=KIND_ANALYZE, initiator=str(user_id),
+                          context={"tracks": len(tracks), "scope": "segment_check"})
     asyncio.create_task(_run_analyze_job(registry, job.job_id, tracks))
     return job_to_schema(job)
 

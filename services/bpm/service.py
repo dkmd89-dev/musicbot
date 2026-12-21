@@ -181,3 +181,43 @@ def select_tracks(scan: dict, scope: str, track_ids: Optional[list], include_val
     if include_valid:
         allowed.add(bpm.EXISTING_VALID)
     return [t for t in tracks if t["existing_state"] in allowed]
+
+
+_SEGMENT_VERDICTS = (bpm.STATUS_LOW_CONFIDENCE, bpm.STATUS_HALF_DOUBLE)
+
+
+def select_segment_tracks(scan: dict, cache: dict, library_root: Optional[Path] = None) -> dict:
+    """Gueltige, aber unsichere Tags ohne aktuelle Segmentbewertung.
+
+    Ohne `library_root` genuegt der Schnellcheck (Anzeige); mit `library_root`
+    wird jeder Kandidat zusaetzlich per SHA-256 geprueft (Startpfad). Rein lesend.
+    """
+    tracks, by_status, segments = [], {}, {}
+    excluded = {"ok": 0, "implausible": 0, "failed": 0, "cache_missing": 0, "cache_stale": 0, "done": 0}
+    for track in scan["tracks"]:
+        if track["existing_state"] != bpm.EXISTING_VALID:
+            continue
+        entry = cache.get(track["rel"])
+        state = _cache_state(track, entry)
+        if state != CACHE_CURRENT:
+            excluded["cache_missing" if state == CACHE_NONE else "cache_stale"] += 1
+            continue
+        verdict = verdict_for_entry(entry)
+        status = verdict.status if verdict else bpm.STATUS_FAILED
+        if status not in _SEGMENT_VERDICTS:
+            key = {bpm.STATUS_OK: "ok", bpm.STATUS_IMPLAUSIBLE: "implausible"}.get(status, "failed")
+            excluded[key] += 1
+            continue
+        quality = entry.get("segment_quality") or {}
+        # Ergebnisse ohne Einzelwerte ("segments") gelten als nachzuholen.
+        if (quality.get("revision") == engine.SEGMENT_ANALYSIS_REVISION and quality.get("status") != "FAILED"
+                and "segments" in quality):
+            excluded["done"] += 1
+            segments[quality.get("status")] = segments.get(quality.get("status"), 0) + 1
+            continue
+        if library_root is not None and not bcache.entry_hash_matches(entry, Path(library_root) / track["rel"]):
+            excluded["cache_stale"] += 1
+            continue
+        by_status[status] = by_status.get(status, 0) + 1
+        tracks.append(track)
+    return {"tracks": tracks, "by_status": by_status, "excluded": excluded, "segments": segments}

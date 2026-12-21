@@ -10,7 +10,23 @@
 const _BAUD_API = "/api/v1/music-intelligence/bpm/tag-audit";
 const _BAUD_PAGE_SIZE = 25;
 
-const _baud = { loaded: false, data: null, filter: "all", query: "", page: 0 };
+const _baud = { loaded: false, data: null, filter: "all", segment: "all", query: "", page: 0, open: new Set() };
+
+// Schätzer-Konsistenz (Verhältnis PRIMARY/PERCIVAL) und Tempo-Stabilität (BPM über die
+// Laufzeit) sind zwei getrennte Aussagen und werden nie zusammengefasst.
+const _BAUD_SEGMENT = {
+  STABLE: ["ok", "Verhältnis stabil"], STABLE_WITH_OUTLIERS: ["neutral", "Verhältnis stabil, Ausreißer"],
+  MULTI_CLUSTER: ["warn", "Verhältnis in Gruppen"], UNSTABLE: ["warn", "Verhältnis instabil"],
+  INSUFFICIENT: ["neutral", "Zu wenige Segmente"], FAILED: ["error", "Fehlgeschlagen"],
+};
+const _BAUD_TEMPO = {
+  TEMPO_STABLE: ["ok", "Tempo stabil"], TEMPO_STABLE_WITH_OUTLIERS: ["neutral", "Tempo stabil, Ausreißer"],
+  TEMPO_VARIABLE: ["warn", "Tempo schwankt"], TEMPO_MULTI_CLUSTER: ["warn", "Mehrere Tempogruppen"],
+  TEMPO_INSUFFICIENT: ["neutral", "Tempo nicht belegbar"], TEMPO_FAILED: ["error", "Tempo: fehlgeschlagen"],
+};
+const _BAUD_SEGMENT_STATE = {
+  VALID: "gültig", OUT_OF_RANGE: "außerhalb 40–250 BPM", ERROR: "Fehler", TOO_SHORT: "zu kurz",
+};
 
 const _BAUD_LEVEL = {
   REFERENCE_CONFLICT: ["error", "Widerspruch zur Referenz", "Die eindeutige oder bestätigte Referenz passt nicht zum Tag."],
@@ -54,6 +70,7 @@ function _baudFiltered() {
   const rows = (_baud.data && _baud.data.rows) || [];
   const q = _baud.query.trim().toLowerCase();
   return rows.filter((r) => (_baud.filter === "all" || r.audit_level === _baud.filter)
+    && (_baud.segment === "all" || (r.segments ? r.segments.status : "NONE") === _baud.segment)
     && (!q || `${r.artist || ""} ${r.title || ""} ${r.album || ""} ${r.rel}`.toLowerCase().includes(q)));
 }
 
@@ -90,6 +107,60 @@ function _baudOriginCell(r) {
   return ccStatusBadge(kind, label) + (how ? `<div class="small text-secondary">${_escapeHtml(how)}</div>` : "");
 }
 
+function _baudValue(v, digits) { return v == null ? "fehlt" : Number(v).toFixed(digits); }
+function _baudClock(s) {
+  if (s == null) return "fehlt";
+  const sec = Math.round(Number(s));
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
+
+function _baudSegmentCell(r) {
+  const s = r.segments;
+  if (!s) return '<span class="text-secondary small">keine Segmentdaten</span>';
+  const [kind, label] = _BAUD_SEGMENT[s.status] || ["neutral", s.status];
+  const [tKind, tLabel] = _BAUD_TEMPO[s.tempo.status] || ["neutral", s.tempo.status];
+  const median = (e) => _baudValue(e ? e.median : null, 1);
+  const open = _baud.open.has(r.track_id);
+  const values = s.details_available
+    ? `<div class="small">PRIMARY ${_escapeHtml(median(s.tempo.primary))} · PERCIVAL ${_escapeHtml(median(s.tempo.percival))}</div>`
+    : '<div class="small text-secondary">Einzelwerte noch nicht gespeichert</div>';
+  return `${values}<div>${ccStatusBadge(kind, label)} ${ccStatusBadge(tKind, tLabel)}</div>
+    <button type="button" class="btn btn-sm btn-ghost-secondary mt-1 baud-toggle" data-id="${_escapeHtml(r.track_id)}"
+      aria-expanded="${open ? "true" : "false"}">${open ? "Segmente ausblenden" : "Segmente anzeigen"}</button>`;
+}
+
+function _baudSpread(label, e) {
+  if (!e || e.median == null) return "";
+  const groups = e.groups.map((g) => `${g.count}× ${Number(g.bpm).toFixed(1)}`).join(", ");
+  return `<div>${_escapeHtml(label)}: Median ${_escapeHtml(_baudValue(e.median, 1))} BPM, Spanne ${_escapeHtml(_baudValue(e.min, 1))}–${_escapeHtml(_baudValue(e.max, 1))}
+    (${_escapeHtml(_baudValue(e.spread_pct, 1))} %), Gruppen: ${_escapeHtml(groups)}</div>`;
+}
+
+function _baudSegmentDetails(r) {
+  const s = r.segments;
+  if (!s || !_baud.open.has(r.track_id)) return "";
+  let body;
+  if (!s.details_available) {
+    body = `<div class="text-secondary">Für diese Analyse sind keine Einzelwerte gespeichert. Ein neuer Segmentlauf ergänzt sie.
+      Schätzerverhältnis (Median): ${_escapeHtml(_baudValue(s.median_ratio, 4))} aus ${_escapeHtml(String(s.segment_count))} Segmenten.</div>`;
+  } else if (!s.items.length) {
+    body = '<div class="text-secondary">Keine Segmente: Der Track ist kürzer als ein Analysefenster.</div>';
+  } else {
+    const rows = s.items.map((i) => `<tr><td>${_escapeHtml(String(i.index))}</td>
+        <td class="text-nowrap">${_escapeHtml(_baudClock(i.start))}–${_escapeHtml(_baudClock(i.end))}</td>
+        <td>${_escapeHtml(_baudValue(i.primary, 1))}</td><td>${_escapeHtml(_baudValue(i.percival, 1))}</td>
+        <td>${_escapeHtml(_baudValue(i.ratio, 3))}</td><td>${_escapeHtml(_baudValue(i.confidence, 2))}</td>
+        <td>${_escapeHtml(_baudValue(i.beat_cv, 3))}</td>
+        <td>${ccStatusBadge(i.status === "VALID" ? "ok" : "warn", _BAUD_SEGMENT_STATE[i.status] || i.status)}</td></tr>`).join("");
+    body = `<div class="mb-2">Schätzerverhältnis (Median): ${_escapeHtml(_baudValue(s.median_ratio, 4))}
+        · gültige Segmente: ${_escapeHtml(String(s.tempo.valid_segments))} von ${_escapeHtml(String(s.tempo.total_segments))}
+        ${_baudSpread("PRIMARY", s.tempo.primary)}${_baudSpread("PERCIVAL", s.tempo.percival)}</div>
+      <div class="table-responsive"><table class="table table-sm table-vcenter mb-0"><thead><tr><th>Nr.</th><th>Zeit</th><th>PRIMARY</th>
+        <th>PERCIVAL</th><th>Verhältnis</th><th>Confidence</th><th>Beat-CV</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  return `<tr><td colspan="7" class="small">${body}</td></tr>`;
+}
+
 function _baudRenderSummary() {
   const el = _baudEl("bpm-audit-summary");
   const d = _baud.data;
@@ -107,7 +178,7 @@ function _baudRenderRows() {
   if (!d.scanned) { ccState.empty(el, "Noch kein Scan", "Scannen Sie zuerst die Bibliothek."); return; }
   const rows = _baudFiltered();
   if (!rows.length) {
-    ccState.empty(el, "Keine Tracks", d.rows.length ? "Kein Track passt zu Filter und Suche." : "Kein gültiger Tag hat eine unsichere Analyse.");
+    ccState.empty(el, "Keine Tracks", d.rows.length ? "0 Treffer: Kein Track passt zu Filter und Suche." : "Kein gültiger Tag hat eine unsichere Analyse.");
     return;
   }
   const pages = Math.max(1, Math.ceil(rows.length / _BAUD_PAGE_SIZE));
@@ -118,15 +189,16 @@ function _baudRenderRows() {
         <div class="text-secondary small text-truncate" title="${_escapeHtml(r.rel)}">${_escapeHtml(r.album || "–")} · ${_escapeHtml(r.rel)}</div></td>
       <td>${_baudTagCell(r)}</td>
       <td>${_baudAnalysisCell(r)}</td>
+      <td>${_baudSegmentCell(r)}</td>
       <td class="d-none d-lg-table-cell">${_baudReferenceCell(r)}</td>
       <td class="d-none d-md-table-cell">${_baudOriginCell(r)}</td>
-      <td>${_baudLevelBadge(r.audit_level)}<div class="small text-secondary">Priorität: ${_escapeHtml(_BAUD_PRIORITY[r.priority] || r.priority)}</div></td></tr>`).join("");
+      <td>${_baudLevelBadge(r.audit_level)}<div class="small text-secondary">Priorität: ${_escapeHtml(_BAUD_PRIORITY[r.priority] || r.priority)}</div></td></tr>${_baudSegmentDetails(r)}`).join("");
   const pager = pages > 1 ? `<div class="d-flex align-items-center gap-2 p-2">
       <button type="button" class="btn btn-sm baud-page" data-dir="-1" ${_baud.page === 0 ? "disabled" : ""}>Zurück</button>
       <span class="small text-secondary">Seite ${_baud.page + 1} von ${pages} · ${rows.length} Tracks</span>
       <button type="button" class="btn btn-sm baud-page" data-dir="1" ${_baud.page >= pages - 1 ? "disabled" : ""}>Weiter</button></div>` : "";
-  el.innerHTML = `<div class="card"><div class="table-responsive"><table class="table card-table table-vcenter">
-    <thead><tr><th>Track</th><th>Tag</th><th>Analyse (A Essentia, B Percival)</th><th class="d-none d-lg-table-cell">Referenz</th><th class="d-none d-md-table-cell">Herkunft</th><th>Prüfstufe</th></tr></thead>
+  el.innerHTML = `<div class="small text-secondary mb-2">${rows.length} Treffer</div><div class="card"><div class="table-responsive"><table class="table card-table table-vcenter">
+    <thead><tr><th>Track</th><th>Tag</th><th>Analyse (A Essentia, B Percival)</th><th>Segmente</th><th class="d-none d-lg-table-cell">Referenz</th><th class="d-none d-md-table-cell">Herkunft</th><th>Prüfstufe</th></tr></thead>
     <tbody>${body}</tbody></table></div>${pager}</div>`;
 }
 
@@ -158,9 +230,20 @@ function _baudBind() {
     _baud.filter = ev.target.value; _baud.page = 0;
     if (_baud.loaded) _baudRenderRows();
   });
+  _baudEl("bpm-audit-segment-filter").addEventListener("change", (ev) => {
+    _baud.segment = ev.target.value; _baud.page = 0;
+    if (_baud.loaded) _baudRenderRows();
+  });
   _baudEl("bpm-audit-content").addEventListener("click", (ev) => {
     const btn = ev.target.closest(".baud-page");
-    if (!btn) return;
+    if (!btn) {
+      const toggle = ev.target.closest(".baud-toggle");
+      if (!toggle) return;
+      const id = toggle.dataset.id;
+      _baud.open.has(id) ? _baud.open.delete(id) : _baud.open.add(id);
+      _baudRenderRows();
+      return;
+    }
     _baud.page = Math.max(0, _baud.page + Number(btn.dataset.dir));
     _baudRenderRows();
   });

@@ -129,6 +129,22 @@ class BpmAnalyzeRequest(BaseModel):
     include_valid: bool = False
 
 
+class BpmSegmentCheckResponse(BaseModel):
+    scanned: bool
+    scan_id: Optional[str] = None
+    selected: int = 0
+    startable: bool = False
+    by_status: dict[str, int] = Field(default_factory=dict)
+    excluded: dict[str, int] = Field(default_factory=dict)
+    segments: dict[str, int] = Field(default_factory=dict)
+
+
+class BpmSegmentStartRequest(BaseModel):
+    scan_id: str
+    expected_count: int = Field(ge=1)  # die im Dialog bestaetigte Anzahl
+    confirmed: bool = False
+
+
 class BpmApplyItemRequest(BaseModel):
     track_id: str = Field(min_length=1, max_length=64)
     # bewusst ungetypt: der Service lehnt Nicht-Ganzzahlen mit eigener Meldung ab

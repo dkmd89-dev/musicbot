@@ -80,6 +80,23 @@ def engine_id() -> str:
 
 
 
+def _beat_cv(ticks) -> Optional[float]:
+    """Variationskoeffizient der Beat-Abstaende (None bei zu wenigen Beats)."""
+    if len(ticks) < 5:
+        return None
+    gaps = [b - a for a, b in zip(ticks[:-1], ticks[1:])]
+    mean = sum(gaps) / len(gaps)
+    if mean <= 0:
+        return None
+    return float((sum((g - mean) ** 2 for g in gaps) / len(gaps)) ** 0.5 / mean)
+
+
+def _finite(value) -> Optional[float]:
+    """Gerundeter Zahlenwert oder None; NaN/inf gehoeren nicht in den JSON-Cache."""
+    number = float(value)
+    return round(number, 4) if number == number and abs(number) != float("inf") else None
+
+
 def analyze_file(path: Path) -> RawAnalysis:
     """Analysiert EINE Datei rein lesend und liefert Rohwerte."""
     try:
@@ -110,12 +127,7 @@ def analyze_file(path: Path) -> RawAnalysis:
     except Exception as e:  # noqa: BLE001
         raise AnalysisError(f"{path.name}: Analyse fehlgeschlagen ({str(e)[:120]})") from e
 
-    cv = None
-    if len(ticks) >= 5:
-        gaps = [b - a for a, b in zip(ticks[:-1], ticks[1:])]
-        mean = sum(gaps) / len(gaps)
-        if mean > 0:
-            cv = (sum((g - mean) ** 2 for g in gaps) / len(gaps)) ** 0.5 / mean
+    cv = _beat_cv(ticks)
     return RawAnalysis(
         primary=float(bpm), confidence=float(confidence), secondary=secondary,
         beat_cv=None if cv is None else float(cv), duration=len(audio) / SAMPLE_RATE,
@@ -128,15 +140,21 @@ SEGMENT_HOP_SECONDS = 30
 SEGMENT_RATIO_TOLERANCE = 0.03
 
 
-def classify_segment_ratios(ratios: list[float]) -> dict:
-    values = sorted(float(x) for x in ratios if x is not None and 0 < float(x) < float("inf"))
-    n = len(values)
-    clusters = []
+def cluster_values(values: list[float], tolerance: float) -> list[list[float]]:
+    """Gruppiert aufsteigend sortierte Werte; Bezug ist der kleinste Wert der Gruppe."""
+    clusters: list[list[float]] = []
     for value in values:
-        if not clusters or value / clusters[-1][0] > 1.0 + SEGMENT_RATIO_TOLERANCE:
+        if not clusters or value / clusters[-1][0] > 1.0 + tolerance:
             clusters.append([value])
         else:
             clusters[-1].append(value)
+    return clusters
+
+
+def classify_segment_ratios(ratios: list[float]) -> dict:
+    values = sorted(float(x) for x in ratios if x is not None and 0 < float(x) < float("inf"))
+    n = len(values)
+    clusters = cluster_values(values, SEGMENT_RATIO_TOLERANCE)
     largest = max((len(c) for c in clusters), default=0)
     if n < 3:
         status = "INSUFFICIENT"
@@ -184,25 +202,34 @@ def analyze_segments(path: Path) -> dict:
     audio = audio[:SAMPLE_RATE * MAX_ANALYSIS_SECONDS]
     duration = len(audio) / SAMPLE_RATE
     if duration < SEGMENT_WINDOW_SECONDS:
-        return {**classify_segment_ratios([]), "duration": round(duration, 3),
+        return {**classify_segment_ratios([]), "segments": [], "duration": round(duration, 3),
                 "window_seconds": SEGMENT_WINDOW_SECONDS, "hop_seconds": SEGMENT_HOP_SECONDS}
     last = duration - SEGMENT_WINDOW_SECONDS
     starts = list(range(0, int(last) + 1, SEGMENT_HOP_SECONDS))
     if not starts or last - starts[-1] > 1.0:
         starts.append(last)
-    ratios = []
-    for start in starts:
+    ratios, segments = [], []
+    for number, start in enumerate(starts, 1):
         lo = int(round(start * SAMPLE_RATE))
         segment = audio[lo:min(len(audio), lo + SEGMENT_WINDOW_SECONDS * SAMPLE_RATE)]
+        record = {"index": number, "start": round(float(start), 1),
+                  "end": round(float(start) + len(segment) / SAMPLE_RATE, 1),
+                  "primary": None, "percival": None, "ratio": None, "confidence": None, "beat_cv": None,
+                  "status": "TOO_SHORT"}
+        segments.append(record)
         if len(segment) < SEGMENT_WINDOW_SECONDS * SAMPLE_RATE * 0.98:
             continue
         try:
-            p, _ticks, _conf, _est, _iv = es.RhythmExtractor2013(method="multifeature")(segment)
+            p, ticks, confidence, _est, _iv = es.RhythmExtractor2013(method="multifeature")(segment)
             s = es.PercivalBpmEstimator()(segment)
             p, s = float(p), float(s)
-            if 40.0 <= p <= 250.0 and 40.0 <= s <= 250.0:
-                ratios.append(p / s)
-        except Exception:
+        except Exception:  # noqa: BLE001 - ein defektes Fenster verwirft nicht den Track
+            record["status"] = "ERROR"
             continue
-    return {**classify_segment_ratios(ratios), "duration": round(duration, 3),
+        record.update(primary=_finite(p), percival=_finite(s), confidence=_finite(confidence),
+                      beat_cv=_beat_cv(ticks), status="OUT_OF_RANGE")
+        if 40.0 <= p <= 250.0 and 40.0 <= s <= 250.0:
+            ratios.append(p / s)
+            record.update(ratio=_finite(p / s), status="VALID")
+    return {**classify_segment_ratios(ratios), "segments": segments, "duration": round(duration, 3),
             "window_seconds": SEGMENT_WINDOW_SECONDS, "hop_seconds": SEGMENT_HOP_SECONDS}

@@ -154,8 +154,10 @@ def _needs_segment_quality(entry: dict, track: dict) -> bool:
     if not _wants_segment_quality(track.get("existing_state"), verdict.status):
         return False
     q = entry.get("segment_quality") or {}
-    # Retry FAILED on later runs; also process missing or obsolete segment revisions.
-    return q.get("revision") != engine.SEGMENT_ANALYSIS_REVISION or q.get("status") == "FAILED"
+    # Retry FAILED on later runs; also process missing or obsolete segment revisions
+    # and results that were stored without the per-segment values.
+    return (q.get("revision") != engine.SEGMENT_ANALYSIS_REVISION or q.get("status") == "FAILED"
+            or "segments" not in q)
 
 
 class _Run:

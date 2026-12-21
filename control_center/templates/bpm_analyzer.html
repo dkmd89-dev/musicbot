@@ -150,9 +150,10 @@
         <h3 class="text-uppercase text-secondary fs-5 mb-2">Tag-Prüfung</h3>
         <p class="text-secondary">
           Zeigt Tracks mit gültigem BPM-Tag, deren Analyse unsicher ist, mit Referenz und Herkunft laut Journal.
-          Die Prüfstufe hilft bei der Reihenfolge einer manuellen Prüfung. Diese Ansicht ist rein lesend: sie ändert
-          keinen Tag, gibt nichts frei und verändert weder Analyse noch Schwellenwerte.
+          Die Prüfstufe hilft bei der Reihenfolge einer manuellen Prüfung. Die Ansicht ändert keinen Tag, gibt
+          nichts frei und verändert keine Schwellenwerte. Der Segmentlauf ergänzt nur den Analyse-Cache.
         </p>
+        <div id="bpm-segment-start" class="mb-3"></div>
         <div id="bpm-audit-summary" class="mb-3"></div>
         <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
           <div class="input-icon flex-grow-1">
@@ -166,6 +167,16 @@
             <option value="LEVEL_UNCLEAR">Tempoebene offen</option>
             <option value="REFERENCE_SUPPORTED">Referenz stützt den Tag</option>
             <option value="WEAK_QUALITY">Schwache Analysequalität</option>
+          </select>
+          <select id="bpm-audit-segment-filter" class="form-select w-auto" aria-label="Filter nach Segmentstatus">
+            <option value="all">Segmentstatus: Alle</option>
+            <option value="STABLE">STABLE</option>
+            <option value="STABLE_WITH_OUTLIERS">STABLE_WITH_OUTLIERS</option>
+            <option value="MULTI_CLUSTER">MULTI_CLUSTER</option>
+            <option value="UNSTABLE">UNSTABLE</option>
+            <option value="INSUFFICIENT">INSUFFICIENT</option>
+            <option value="FAILED">FAILED</option>
+            <option value="NONE">Keine Segmentdaten</option>
           </select>
         </div>
         <div id="bpm-audit-content"></div>
@@ -226,4 +237,5 @@
 <script src="{{ base_path }}/static/pages/bpm_analyzer.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_reference.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_tag_audit.js"></script>
+<script src="{{ base_path }}/static/pages/bpm_segment_start.js"></script>
 {% endblock %}

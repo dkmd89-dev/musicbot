@@ -45,7 +45,7 @@ def sha_of(path):
 
 def seg(status="STABLE", revision=None):
     return {"revision": engine.SEGMENT_ANALYSIS_REVISION if revision is None else revision,
-            "status": status, "segment_count": 4, "ratios": [], "clusters": []}
+            "status": status, "segment_count": 4, "ratios": [], "clusters": [], "segments": []}
 
 
 @pytest.fixture
