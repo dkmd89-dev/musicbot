@@ -11,6 +11,7 @@ bpm_*). Strikte Trennung:
     Vorschau (GET /preview) read-only
     Segmente (POST /segment-check) Analyse nur fuer gueltige, aber unsichere Tags;
                             Auswahl serverseitig, ergaenzt nur den Analyse-Cache
+    Bestaetigen (POST /tag-review) merkt "Tag ist richtig", aendert keine Datei
     Apply (POST /apply)     einzige schreibende Operation, nur mit
                             confirmed=true und serverseitig validierten Freigaben
 
@@ -33,6 +34,7 @@ from services.access_control import AccessLevel
 from services.bpm import engine, runner, scanner
 from services.bpm import cache as bcache
 from services.bpm import service as bsvc
+from services.bpm import tag_reviews
 from services.jobs.job_registry import JobRegistry
 from services.jobs.models import JobStatus
 from services.library_repair import bpm_service
@@ -52,6 +54,7 @@ from ..schemas.bpm import (
     BpmPreviewResponse,
     BpmSegmentCheckResponse,
     BpmSegmentStartRequest,
+    BpmTagReviewRequest,
 )
 from ..schemas.errors import ErrorDetail
 from ..schemas.jobs import JobSchema, job_to_schema
@@ -258,6 +261,18 @@ async def start_segment_check(
     return job_to_schema(job)
 
 
+@router.post("/tag-review", dependencies=[Depends(verify_same_origin)])
+async def review_tag(payload: BpmTagReviewRequest, user_id: int = Depends(get_current_user_id)) -> dict:
+    scan = scanner.load_scan(bsvc.scan_path())
+    if scan is None or scan.get("scan_id") != payload.scan_id:
+        raise _err(409, "BPM_SCAN_CHANGED", "Der Scan hat sich geändert. Bitte die Ansicht neu laden.")
+    track = next((t for t in scan["tracks"] if t["id"] == payload.track_id), None)
+    if track is None or track["existing_state"] != "VALID":
+        raise _err(422, "BPM_NO_TRACKS", "Kein Track mit gültigem BPM-Tag.")
+    tag_reviews.set_review(track["rel"], track["existing_bpm"], f"control_center:{user_id}", payload.reviewed)
+    return {"track_id": payload.track_id, "reviewed": payload.reviewed}
+
+
 # ── Apply (einzige schreibende Operation) ───────────────────────────────
 
 
@@ -316,6 +331,11 @@ async def start_apply(
     scan = scanner.load_scan(bsvc.scan_path())
     if scan is None or scan.get("scan_id") != payload.scan_id:
         raise _err(409, "BPM_SCAN_CHANGED", "Der Scan hat sich seit der Vorschau geändert. Bitte Vorschau neu laden.")
+    # Ein laufender Analyse-Job wuerde den nachgefuehrten Cache-Eintrag ueberschreiben.
+    audit_sources = (bpm_service.TAG_AUDIT_SOURCE, bpm_service.TAG_AUDIT_BULK_SOURCE)
+    if (any(i.source in audit_sources for i in items)
+            and _running(registry, KIND_SCAN, KIND_ANALYZE)):
+        raise _err(409, "BPM_JOB_RUNNING", "Es läuft gerade ein Scan oder eine Analyse - bitte warten.")
     if is_repair_running() or _running(registry, KIND_APPLY):
         raise _err(409, "REPAIR_ALREADY_RUNNING", "Es läuft bereits eine Reparatur - bitte warten.")
     job = registry.create(

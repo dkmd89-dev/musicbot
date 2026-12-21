@@ -150,11 +150,13 @@
         <h3 class="text-uppercase text-secondary fs-5 mb-2">Tag-Prüfung</h3>
         <p class="text-secondary">
           Zeigt Tracks mit gültigem BPM-Tag, deren Analyse unsicher ist, mit Referenz und Herkunft laut Journal.
-          Die Prüfstufe hilft bei der Reihenfolge einer manuellen Prüfung. Die Ansicht ändert keinen Tag, gibt
-          nichts frei und verändert keine Schwellenwerte. Der Segmentlauf ergänzt nur den Analyse-Cache.
+          Die Prüfstufe hilft bei der Reihenfolge einer manuellen Prüfung. Je Track können Sie einen angebotenen
+          Wert einzeln übernehmen (schreibt nach Bestätigung, mit Backup) oder den vorhandenen Tag als richtig vermerken.
+          Der Segmentlauf ergänzt nur den Analyse-Cache.
         </p>
         <div id="bpm-segment-start" class="mb-3"></div>
         <div id="bpm-audit-summary" class="mb-3"></div>
+        <div id="bpm-audit-bulk" class="mb-3"></div>
         <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
           <div class="input-icon flex-grow-1">
             <span class="input-icon-addon"><svg class="icon"><use href="#i-search"/></svg></span>
@@ -177,6 +179,11 @@
             <option value="INSUFFICIENT">INSUFFICIENT</option>
             <option value="FAILED">FAILED</option>
             <option value="NONE">Keine Segmentdaten</option>
+          </select>
+          <select id="bpm-audit-review-filter" class="form-select w-auto" aria-label="Filter nach Prüfvermerk">
+            <option value="open">Noch offen</option>
+            <option value="reviewed">Geprüft</option>
+            <option value="all">Offene und geprüfte</option>
           </select>
         </div>
         <div id="bpm-audit-content"></div>
@@ -238,4 +245,5 @@
 <script src="{{ base_path }}/static/pages/bpm_reference.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_tag_audit.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_segment_start.js"></script>
+<script src="{{ base_path }}/static/pages/bpm_tag_correct.js"></script>
 {% endblock %}

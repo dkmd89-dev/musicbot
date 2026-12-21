@@ -82,6 +82,11 @@ class TagAuditSegmentsSchema(BaseModel):
     items: list[TagAuditSegmentSchema] = []
 
 
+class TagAuditOptionSchema(BaseModel):
+    bpm: int
+    kinds: list[str]
+
+
 class TagAuditRowSchema(BaseModel):
     track_id: str
     rel: str
@@ -98,6 +103,9 @@ class TagAuditRowSchema(BaseModel):
     segments: Optional[TagAuditSegmentsSchema] = None
     audit_level: str
     priority: str
+    options: list[TagAuditOptionSchema] = []
+    reviewed: bool = False
+    bulk_value: Optional[int] = None
 
 
 class TagAuditTotalsSchema(BaseModel):
