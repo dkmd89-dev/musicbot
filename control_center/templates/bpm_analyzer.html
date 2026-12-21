@@ -47,6 +47,9 @@
         <a href="#bpm-tab-reference" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false" tabindex="-1">Referenz-Abgleich</a>
       </li>
       <li class="nav-item" role="presentation">
+        <a href="#bpm-tab-audit" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false" tabindex="-1">Tag-Prüfung</a>
+      </li>
+      <li class="nav-item" role="presentation">
         <a href="#bpm-tab-history" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false" tabindex="-1">Verlauf</a>
       </li>
     </ul>
@@ -143,6 +146,31 @@
         <div id="bpm-ref-content"></div>
       </div>
 
+      <div class="tab-pane" id="bpm-tab-audit" role="tabpanel">
+        <h3 class="text-uppercase text-secondary fs-5 mb-2">Tag-Prüfung</h3>
+        <p class="text-secondary">
+          Zeigt Tracks mit gültigem BPM-Tag, deren Analyse unsicher ist, mit Referenz und Herkunft laut Journal.
+          Die Prüfstufe hilft bei der Reihenfolge einer manuellen Prüfung. Diese Ansicht ist rein lesend: sie ändert
+          keinen Tag, gibt nichts frei und verändert weder Analyse noch Schwellenwerte.
+        </p>
+        <div id="bpm-audit-summary" class="mb-3"></div>
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+          <div class="input-icon flex-grow-1">
+            <span class="input-icon-addon"><svg class="icon"><use href="#i-search"/></svg></span>
+            <input id="bpm-audit-search" type="search" class="form-control" placeholder="Künstler, Titel oder Album suchen" aria-label="Suche in der Tag-Prüfung">
+          </div>
+          <select id="bpm-audit-filter" class="form-select w-auto" aria-label="Filter nach Prüfstufe">
+            <option value="all">Alle Prüfstufen</option>
+            <option value="REFERENCE_CONFLICT">Widerspruch zur Referenz</option>
+            <option value="TAG_OFF_ANALYSIS">Tag passt zu keinem Schätzer</option>
+            <option value="LEVEL_UNCLEAR">Tempoebene offen</option>
+            <option value="REFERENCE_SUPPORTED">Referenz stützt den Tag</option>
+            <option value="WEAK_QUALITY">Schwache Analysequalität</option>
+          </select>
+        </div>
+        <div id="bpm-audit-content"></div>
+      </div>
+
       <div class="tab-pane" id="bpm-tab-history" role="tabpanel">
         <h3 class="text-uppercase text-secondary fs-5 mb-2">Schreibläufe</h3>
         <div id="bpm-history-content"></div>
@@ -197,4 +225,5 @@
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/bpm_analyzer.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_reference.js"></script>
+<script src="{{ base_path }}/static/pages/bpm_tag_audit.js"></script>
 {% endblock %}

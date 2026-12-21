@@ -383,3 +383,40 @@ Schreiben in mehreren Durchgängen.
 
 Hinweis zur Genauigkeit: Referenzwerte (insbesondere Beatport) sind ganzzahlig und können selbst von der tatsächlichen
 Geschwindigkeit abweichen. Der geschriebene Wert ist die Referenz, nicht die Messung.
+
+## 13. Tag-Prüfung (gültige, aber unsichere BPM-Tags; rein lesend)
+
+Die Vorschau (Abschnitt 6) zeigt nur, was sich jetzt ändern lässt. Ein gültiger Tag mit unsicherer Analyse erzeugt dort
+bewusst keinen Vorschlag („vorhandener Wert bleibt unverändert“); die Vorschau ist deshalb leer, sobald jeder Track einen
+gültigen Tag hat. Der Reiter **Tag-Prüfung** beantwortet die andere Frage: Wie belastbar ist ein solcher Tag?
+
+`GET /api/v1/music-intelligence/bpm/tag-audit` (ADMIN, **nur GET**; `services/bpm/tag_audit.py`). Geprüft werden alle Tracks mit
+gültigem Tag und **aktueller**, unsicherer Analyse (`LOW_CONFIDENCE`, `HALF_DOUBLE_AMBIGUOUS`, `IMPLAUSIBLE`). Sichere
+Analysen, fehlgeschlagene und veraltete Analysen sowie Tracks ohne gültigen Tag gehören nicht dazu.
+
+| Information je Track | Quelle |
+|---|---|
+| Tag gegen Essentia und Percival (`MATCH`, `SMALL_DEVIATION`, `HALF_DOUBLE`, `OTHER_DEVIATION`) | Scan, Analyse-Cache, `reference_compare.pair_relation` |
+| Gründe, Schätzer-Einigkeit, Tempoebenen | `bpm_repairs.explain_analysis` (Abschnitt 6.1) |
+| Referenz und Beziehung des Tags zu ihr | Referenzspeicher, dieselbe Zuordnungsregel wie im Referenz-Abgleich (`reference_service.reference_row`) |
+| Herkunft des Tags | Repair-Journal: `JOURNAL` (Tag entspricht dem protokollierten Schreibvorgang, mit Quelle `reference_match` und Einzelbestätigung), `JOURNAL_CHANGED`, `UNJOURNALED` (kein Schreibvorgang protokolliert) |
+
+**Prüfstufen** (Reihenfolge der Auswertung; sie dient der Reihenfolge einer manuellen Prüfung und ist **kein Urteil** über
+den richtigen Wert):
+
+| Stufe | Priorität | Bedingung |
+|---|---|---|
+| `REFERENCE_CONFLICT` | hoch | eindeutige oder bestätigte Referenz, Tag steht dazu im Halb-/Doppeltempo oder weicht anders ab |
+| `TAG_OFF_ANALYSIS` | mittel | keine stützende Referenz, Tag liegt bei keinem der beiden Schätzer |
+| `LEVEL_UNCLEAR` | mittel | Schätzer im Verhältnis 2:1, keine stützende Referenz; `tag_level` nennt die Ebene des Tags (`HIGH`/`LOW`) |
+| `REFERENCE_SUPPORTED` | niedrig | eindeutige oder bestätigte Referenz stimmt mit dem Tag überein |
+| `WEAK_QUALITY` | niedrig | mindestens ein Schätzer stützt den Tag, die Analyse selbst ist aber unsicher |
+
+Regeln: Eine **abgelehnte**, **mehrdeutige** oder nur vorgeschlagene Referenz wird nie verwendet (die Zahl abgelehnter Treffer
+wird je Zeile angezeigt). Eine Referenz mit anderer Version passt nicht. Referenzwerte sind keine Ground Truth; sie können
+selbst auf einer anderen metrischen Ebene liegen.
+
+**Was dieser Reiter nicht tut:** keine Freigabe, keine Korrektur, kein Schreiben von Tags, Cache, Referenzdaten oder Journal, keine
+Änderung von Analyse oder Schwellenwerten, keine neue Aktion im Schreibpfad. Die UI ruft ausschließlich diesen GET-Endpunkt auf.
+Eine spätere Korrekturfunktion (Einzelbestätigung über den Executor mit Backup und Journal) wäre eine eigene, ausdrücklich
+freigegebene Erweiterung.

@@ -54,6 +54,7 @@ from .routers import (
     auto_learn,
     bpm,
     bpm_reference,
+    bpm_tag_audit,
     metadata,
     metadata_actions,
     navidrome,
@@ -124,6 +125,7 @@ def create_app() -> FastAPI:
     app.include_router(repair.router)
     app.include_router(bpm.router)
     app.include_router(bpm_reference.router)
+    app.include_router(bpm_tag_audit.router)
     app.include_router(metadata.router)
     app.include_router(metadata_actions.router)
     app.include_router(library_overview.router)

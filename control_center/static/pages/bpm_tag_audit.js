@@ -1,0 +1,169 @@
+// Music Intelligence › BPM Analyzer › Tag-Prüfung
+//
+// Zeigt gültige BPM-Tags, deren Analyse unsicher ist (Confidence, Beat-Puls, Schätzer-Einigkeit
+// oder Halb-/Doppeltempo), mit Prüfstufe, Referenz und Herkunft laut Journal.
+//   Laden  GET /tag-audit   read-only
+// Diese Seite ist rein lesend: sie bietet keine Freigabe, keine Korrektur und keinen Schreibzugriff
+// und ruft keinen anderen Endpunkt auf. Eine Prüfstufe ist eine Information zur Reihenfolge einer
+// manuellen Prüfung, kein Urteil über den richtigen Wert (siehe docs/BPM_ANALYZER.md, Abschnitt 13).
+
+const _BAUD_API = "/api/v1/music-intelligence/bpm/tag-audit";
+const _BAUD_PAGE_SIZE = 25;
+
+const _baud = { loaded: false, data: null, filter: "all", query: "", page: 0 };
+
+const _BAUD_LEVEL = {
+  REFERENCE_CONFLICT: ["error", "Widerspruch zur Referenz", "Die eindeutige oder bestätigte Referenz passt nicht zum Tag."],
+  TAG_OFF_ANALYSIS: ["warn", "Tag passt zu keinem Schätzer", "Weder Essentia noch Percival liegen in der Nähe des Tags."],
+  LEVEL_UNCLEAR: ["warn", "Tempoebene offen", "Die Schätzer liegen im Verhältnis 2:1; ohne Referenz ist die Ebene nicht belegt."],
+  REFERENCE_SUPPORTED: ["ok", "Referenz stützt den Tag", "Die eindeutige oder bestätigte Referenz stimmt mit dem Tag überein."],
+  WEAK_QUALITY: ["neutral", "Schwache Analysequalität", "Die Schätzer stützen den Tag, die Analyse selbst ist aber nicht zuverlässig."],
+};
+const _BAUD_PRIORITY = { HIGH: "Hoch", MEDIUM: "Mittel", LOW: "Niedrig" };
+const _BAUD_ORIGIN = {
+  JOURNAL: ["ok", "Protokolliert"],
+  JOURNAL_CHANGED: ["warn", "Protokolliert, später geändert"],
+  UNJOURNALED: ["warn", "Nicht protokolliert"],
+};
+const _BAUD_RELATION = {
+  MATCH: "stimmt überein", SMALL_DEVIATION: "geringe Abweichung", HALF_DOUBLE: "Halb-/Doppeltempo",
+  OTHER_DEVIATION: "andere Abweichung",
+};
+const _BAUD_REF_STATUS = { CONFIRMED: "bestätigt", UNIQUE: "eindeutig, unbestätigt" };
+
+function _baudEl(id) { return document.getElementById(id); }
+function _baudNum(v, d) { return v == null ? "–" : Number(v).toFixed(d == null ? 1 : d); }
+
+function _baudLevelBadge(level) {
+  const [kind, label] = _BAUD_LEVEL[level] || ["neutral", level];
+  return ccStatusBadge(kind, label);
+}
+
+function _baudReasonText(r) {
+  switch (r.code) {
+    case "IMPLAUSIBLE_VALUE": return "Wert außerhalb des plausiblen Bereichs";
+    case "HALF_DOUBLE": return "Schätzer im Verhältnis 2:1";
+    case "ESTIMATORS_DISAGREE": return `Schätzer uneinig (${_baudNum(r.value, 1)} %)`;
+    case "LOW_CONFIDENCE": return `Confidence ${_baudNum(r.value, 2)} < ${_baudNum(r.limit, 1)}`;
+    case "UNSTABLE_PULSE": return `Beat-CV ${_baudNum(r.value, 3)} > ${_baudNum(r.limit, 2)}`;
+    default: return String(r.code);
+  }
+}
+
+function _baudFiltered() {
+  const rows = (_baud.data && _baud.data.rows) || [];
+  const q = _baud.query.trim().toLowerCase();
+  return rows.filter((r) => (_baud.filter === "all" || r.audit_level === _baud.filter)
+    && (!q || `${r.artist || ""} ${r.title || ""} ${r.album || ""} ${r.rel}`.toLowerCase().includes(q)));
+}
+
+function _baudTagCell(r) {
+  const to = (rel) => (rel ? _BAUD_RELATION[rel] || rel : "nicht vergleichbar");
+  const level = r.tag_level ? `<div class="small text-secondary">Tag auf der ${r.tag_level === "HIGH" ? "hohen" : "tiefen"} Ebene</div>` : "";
+  return `<div><strong>${_escapeHtml(String(r.tag_bpm))}</strong> BPM</div>
+    <div class="small text-secondary">Essentia: ${_escapeHtml(to(r.tag_vs_primary))}</div>
+    <div class="small text-secondary">Percival: ${_escapeHtml(to(r.tag_vs_secondary))}</div>${level}`;
+}
+
+function _baudAnalysisCell(r) {
+  const a = r.analysis;
+  const reasons = a.reasons.length ? `<ul class="small mb-0 ps-3">${a.reasons.map((x) => `<li>${_escapeHtml(_baudReasonText(x))}</li>`).join("")}</ul>` : "";
+  const levels = a.levels ? `<div class="small">Ebenen: ${_escapeHtml(String(a.levels.high.bpm))} / ${_escapeHtml(String(a.levels.low.bpm))} BPM</div>` : "";
+  return `<div class="small">A ${_escapeHtml(_baudNum(a.raw_bpm))} · B ${_escapeHtml(_baudNum(a.secondary_bpm))}</div>${levels}${reasons}`;
+}
+
+function _baudReferenceCell(r) {
+  const ref = r.reference;
+  const rejected = ref.rejected ? `<div class="small text-secondary">${_escapeHtml(String(ref.rejected))} Treffer von Ihnen abgelehnt</div>` : "";
+  if (ref.bpm == null) {
+    return `<span class="text-secondary">${ref.status === "AMBIGUOUS" ? "mehrere mögliche Treffer" : "keine verwendbare Referenz"}</span>${rejected}`;
+  }
+  const rel = ref.tag_relation ? `<div class="small text-secondary">Tag: ${_escapeHtml(_BAUD_RELATION[ref.tag_relation] || ref.tag_relation)}</div>` : "";
+  return `<div><strong>${_escapeHtml(_baudNum(ref.bpm))}</strong> BPM</div>
+    <div class="small text-secondary">${_escapeHtml(_BAUD_REF_STATUS[ref.status] || ref.status)}</div>${rel}${rejected}`;
+}
+
+function _baudOriginCell(r) {
+  const [kind, label] = _BAUD_ORIGIN[r.origin.state] || ["neutral", r.origin.state];
+  const how = r.origin.source === "reference_match" ? "über bestätigte Referenz"
+    : r.origin.individually_confirmed ? "einzeln bestätigt" : r.origin.state === "UNJOURNALED" ? "" : "Sammelfreigabe";
+  return ccStatusBadge(kind, label) + (how ? `<div class="small text-secondary">${_escapeHtml(how)}</div>` : "");
+}
+
+function _baudRenderSummary() {
+  const el = _baudEl("bpm-audit-summary");
+  const d = _baud.data;
+  if (!d.scanned) { el.innerHTML = ""; return; }
+  const t = d.totals;
+  const item = (title, value) => `<div class="datagrid-item"><div class="datagrid-title">${_escapeHtml(title)}</div><div class="datagrid-content">${_escapeHtml(String(value))}</div></div>`;
+  const levels = Object.entries(_BAUD_LEVEL).map(([key, [, label]]) => item(label, d.groups[key] || 0)).join("");
+  el.innerHTML = `<div class="datagrid mb-2">${item("Gültige Tags", t.valid_tags)}${item("Davon sichere Analyse", t.analysis_ok)}${item("Geprüft (unsicher)", t.audited)}
+    ${item("Nicht protokolliert", d.origins.UNJOURNALED || 0)}</div><div class="datagrid">${levels}</div>`;
+}
+
+function _baudRenderRows() {
+  const el = _baudEl("bpm-audit-content");
+  const d = _baud.data;
+  if (!d.scanned) { ccState.empty(el, "Noch kein Scan", "Scannen Sie zuerst die Bibliothek."); return; }
+  const rows = _baudFiltered();
+  if (!rows.length) {
+    ccState.empty(el, "Keine Tracks", d.rows.length ? "Kein Track passt zu Filter und Suche." : "Kein gültiger Tag hat eine unsichere Analyse.");
+    return;
+  }
+  const pages = Math.max(1, Math.ceil(rows.length / _BAUD_PAGE_SIZE));
+  if (_baud.page >= pages) _baud.page = pages - 1;
+  const slice = rows.slice(_baud.page * _BAUD_PAGE_SIZE, (_baud.page + 1) * _BAUD_PAGE_SIZE);
+  const body = slice.map((r) => `<tr>
+      <td><div>${_escapeHtml(r.artist || "–")} – ${_escapeHtml(r.title || "–")}</div>
+        <div class="text-secondary small text-truncate" title="${_escapeHtml(r.rel)}">${_escapeHtml(r.album || "–")} · ${_escapeHtml(r.rel)}</div></td>
+      <td>${_baudTagCell(r)}</td>
+      <td>${_baudAnalysisCell(r)}</td>
+      <td class="d-none d-lg-table-cell">${_baudReferenceCell(r)}</td>
+      <td class="d-none d-md-table-cell">${_baudOriginCell(r)}</td>
+      <td>${_baudLevelBadge(r.audit_level)}<div class="small text-secondary">Priorität: ${_escapeHtml(_BAUD_PRIORITY[r.priority] || r.priority)}</div></td></tr>`).join("");
+  const pager = pages > 1 ? `<div class="d-flex align-items-center gap-2 p-2">
+      <button type="button" class="btn btn-sm baud-page" data-dir="-1" ${_baud.page === 0 ? "disabled" : ""}>Zurück</button>
+      <span class="small text-secondary">Seite ${_baud.page + 1} von ${pages} · ${rows.length} Tracks</span>
+      <button type="button" class="btn btn-sm baud-page" data-dir="1" ${_baud.page >= pages - 1 ? "disabled" : ""}>Weiter</button></div>` : "";
+  el.innerHTML = `<div class="card"><div class="table-responsive"><table class="table card-table table-vcenter">
+    <thead><tr><th>Track</th><th>Tag</th><th>Analyse (A Essentia, B Percival)</th><th class="d-none d-lg-table-cell">Referenz</th><th class="d-none d-md-table-cell">Herkunft</th><th>Prüfstufe</th></tr></thead>
+    <tbody>${body}</tbody></table></div>${pager}</div>`;
+}
+
+async function _baudLoad() {
+  const sm = _baudEl("bpm-audit-summary");
+  const ct = _baudEl("bpm-audit-content");
+  if (!_baud.loaded) { ccState.loading(ct); }
+  try {
+    _baud.data = await ccApi("GET", _BAUD_API);
+    _baud.loaded = true;
+    _baudRenderSummary();
+    _baudRenderRows();
+  } catch (e) {
+    sm.innerHTML = "";
+    if (e.status === 403) { ccState.denied(ct); return; }
+    ccState.error(ct, e.message, _baudLoad);
+  }
+}
+
+function _baudBind() {
+  const tab = document.querySelector('a[href="#bpm-tab-audit"]');
+  if (tab) tab.addEventListener("shown.bs.tab", () => { if (!_baud.loaded) _baudLoad(); });
+  _baudEl("bpm-reload-btn").addEventListener("click", () => { if (_baud.loaded) _baudLoad(); });
+  _baudEl("bpm-audit-search").addEventListener("input", (ev) => {
+    _baud.query = ev.target.value; _baud.page = 0;
+    if (_baud.loaded) _baudRenderRows();
+  });
+  _baudEl("bpm-audit-filter").addEventListener("change", (ev) => {
+    _baud.filter = ev.target.value; _baud.page = 0;
+    if (_baud.loaded) _baudRenderRows();
+  });
+  _baudEl("bpm-audit-content").addEventListener("click", (ev) => {
+    const btn = ev.target.closest(".baud-page");
+    if (!btn) return;
+    _baud.page = Math.max(0, _baud.page + Number(btn.dataset.dir));
+    _baudRenderRows();
+  });
+}
+
+_baudBind();
