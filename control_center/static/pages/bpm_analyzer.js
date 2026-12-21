@@ -92,7 +92,7 @@ function _bpmDetails(a) {
   const sq = a.segment_quality;
   const segment = sq ? `<div class="mt-1">Segmentprüfung: <strong>${_escapeHtml(sq.status || "unbekannt")}</strong>
     · ${_escapeHtml(String(sq.segment_count || 0))} Segmente
-    · Median PRIMARY/PERCIVAL: ${_escapeHtml(_bpmNum(sq.median_ratio, 4))}
+    · Schätzerverhältnis (Median PRIMARY/PERCIVAL): ${_escapeHtml(_bpmNum(sq.median_ratio, 4))}
     · größte Gruppe: ${_escapeHtml(String(Math.round((sq.largest_cluster_share || 0) * 100)))} %</div>` : "";
   return `<div class="small mt-1 bpm-details">${reasons}${levels}${quality}${segment}</div>`;
 }
@@ -463,10 +463,16 @@ function _bpmJobHtml(job) {
   return `<div class="card"><div class="card-body">${body}</div></div>`;
 }
 
+// Andere Reiter-Skripte erfahren so, dass ein Job begonnen oder geendet hat.
+function _bpmAnnounce(name) {
+  if (typeof document.dispatchEvent === "function") document.dispatchEvent(new CustomEvent(name));
+}
+
 function _bpmTrackJob(jobId) {
   _bpm.jobId = jobId;
   _bpm.busy = true;
   _bpmApplyBusy();
+  _bpmAnnounce("bpm:job-state");
   if (_bpm.jobTimer) clearInterval(_bpm.jobTimer);
   const tick = async () => {
     try {
@@ -481,9 +487,8 @@ function _bpmTrackJob(jobId) {
         else if (job.status === "FAILED") ccToast("error", `${_BPM_JOB_LABEL[job.kind] || "Job"} fehlgeschlagen`, job.error || "");
         await _bpmLoadAll();
         _bpmLoadHistory();
-        if (job.kind === "bpm_apply" && typeof document.dispatchEvent === "function") {
-          document.dispatchEvent(new CustomEvent("bpm:apply-finished"));
-        }
+        if (job.kind === "bpm_apply") _bpmAnnounce("bpm:apply-finished");
+        _bpmAnnounce("bpm:job-state");
       } else if (job.kind === "bpm_analyze") {
         _bpm.overview = { ..._bpm.overview, analysis_running: true };
       }
@@ -492,6 +497,7 @@ function _bpmTrackJob(jobId) {
       _bpm.jobTimer = null;
       _bpm.busy = false;
       _bpmApplyBusy();
+      _bpmAnnounce("bpm:job-state");
       ccState.error(_bpmEl("bpm-job-content"), e.message);
     }
   };

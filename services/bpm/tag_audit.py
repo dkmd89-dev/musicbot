@@ -30,6 +30,7 @@ from services.bpm import reference_provider as rprov
 from services.bpm import reference_service as rsvc
 from services.bpm import reference_store as rstore
 from services.bpm import service as bsvc
+from services.bpm import tempo_stability as tempo
 from services.library_repair import bpm_repairs as bpm
 from services.library_repair.run_tracking import journal_path
 
@@ -149,6 +150,7 @@ def _audit_row(track: dict, row: dict, ref_row: dict, journaled: Optional[dict])
             "rejected": assignment.get("rejected", 0),
         },
         "origin": _origin(tag, journaled),
+        "segments": tempo.segment_view(a.get("segment_quality")),
         "audit_level": level, "priority": _PRIORITY[level],
     }
 

@@ -38,6 +38,50 @@ class TagAuditOriginSchema(BaseModel):
     individually_confirmed: bool = False
 
 
+class TagAuditSegmentSchema(BaseModel):
+    index: int
+    start: Optional[float] = None
+    end: Optional[float] = None
+    primary: Optional[float] = None
+    percival: Optional[float] = None
+    ratio: Optional[float] = None
+    confidence: Optional[float] = None
+    beat_cv: Optional[float] = None
+    status: str
+
+
+class TagAuditTempoGroupSchema(BaseModel):
+    count: int
+    bpm: float
+
+
+class TagAuditTempoEstimatorSchema(BaseModel):
+    status: str
+    median: Optional[float] = None
+    min: Optional[float] = None
+    max: Optional[float] = None
+    spread_pct: Optional[float] = None
+    groups: list[TagAuditTempoGroupSchema] = []
+
+
+class TagAuditTempoSchema(BaseModel):
+    status: str
+    reason: Optional[str] = None
+    valid_segments: int = 0
+    total_segments: int = 0
+    primary: Optional[TagAuditTempoEstimatorSchema] = None
+    percival: Optional[TagAuditTempoEstimatorSchema] = None
+
+
+class TagAuditSegmentsSchema(BaseModel):
+    status: str
+    segment_count: int = 0
+    median_ratio: Optional[float] = None
+    details_available: bool
+    tempo: TagAuditTempoSchema
+    items: list[TagAuditSegmentSchema] = []
+
+
 class TagAuditRowSchema(BaseModel):
     track_id: str
     rel: str
@@ -51,6 +95,7 @@ class TagAuditRowSchema(BaseModel):
     tag_level: Optional[str] = None
     reference: TagAuditReferenceSchema
     origin: TagAuditOriginSchema
+    segments: Optional[TagAuditSegmentsSchema] = None
     audit_level: str
     priority: str
 

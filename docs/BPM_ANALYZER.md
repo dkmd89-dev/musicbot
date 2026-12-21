@@ -441,6 +441,58 @@ wird je Zeile angezeigt). Eine Referenz mit anderer Version passt nicht. Referen
 selbst auf einer anderen metrischen Ebene liegen.
 
 **Was dieser Reiter nicht tut:** keine Freigabe, keine Korrektur, kein Schreiben von Tags, Cache, Referenzdaten oder Journal, keine
-Änderung von Analyse oder Schwellenwerten, keine neue Aktion im Schreibpfad. Die UI ruft ausschließlich diesen GET-Endpunkt auf.
+Änderung von Analyse oder Schwellenwerten, keine neue Aktion im Schreibpfad. Die Prüfansicht ruft ausschließlich diesen GET-Endpunkt auf;
+die einzige Ausnahme im Reiter ist der Segmentlauf (13.1), der nur den Analyse-Cache ergänzt.
 Eine spätere Korrekturfunktion (Einzelbestätigung über den Executor mit Backup und Journal) wäre eine eigene, ausdrücklich
 freigegebene Erweiterung.
+
+### 13.1 Segmentlauf für unsichere, gültige Tags
+
+Der Button „Unsichere BPM-Tags segmentweise prüfen“ im Reiter Tag-Prüfung (`bpm_segment_start.js`) startet die
+Segmentanalyse. Er ist die einzige Aktion dieses Reiters und ergänzt ausschließlich den Analyse-Cache; Tags und
+Audiodateien bleiben unverändert, eine Apply-Freigabe entsteht daraus nicht.
+
+- `GET /api/v1/music-intelligence/bpm/segment-check`: Anzahl und Statusverteilung (Schnellcheck, rein lesend).
+- `POST /api/v1/music-intelligence/bpm/segment-check` (`scan_id`, `expected_count`, `confirmed`): wählt serverseitig gültige Tags mit
+  aktuellem Cache (inklusive SHA-256), Verdikt `LOW_CONFIDENCE` oder `HALF_DOUBLE_AMBIGUOUS` und ohne aktuelle,
+  erfolgreiche Segmentbewertung. Läuft als normaler Analyse-Job (`bpm_analyze`), abbrechbar.
+- `409`, wenn Scan, Analyse, Schreib-Job oder Repair-Lock aktiv ist, die Scan-ID nicht passt oder die Auswahl des
+  Servers nicht der im Dialog bestätigten Anzahl (`expected_count`) entspricht. Nach einem abgebrochenen oder teilweise
+  fehlgeschlagenen Lauf zeigt der Button den Rest an und holt ihn nach. Tracks mit veraltetem, fehlendem oder
+  fehlgeschlagenem Cache-Eintrag werden ausgeschlossen und mit Anzahl angezeigt.
+
+### 13.2 Segmentdetails, Schätzer-Konsistenz und Tempo-Stabilität
+
+Zwei getrennte Aussagen, die nie zusammengefasst werden:
+
+| Aussage | Frage | Grundlage | Ort |
+|---|---|---|---|
+| **Schätzer-Konsistenz** (`STABLE` … `FAILED`) | Bleibt das Verhältnis PRIMARY/PERCIVAL über die Segmente gleich? | Verhältnisse, `engine.classify_segment_ratios` (unverändert) | im Cache |
+| **Tempo-Stabilität** (`TEMPO_*`) | Schwankt das Tempo selbst über die Laufzeit? | BPM-Werte je Segment, `services/bpm/tempo_stability.py` | beim Lesen berechnet |
+
+`STABLE` heißt also **nicht**, dass das Tempo konstant ist: Verdoppeln beide Schätzer gemeinsam, bleibt das Verhältnis gleich.
+
+**Gespeicherte Einzelwerte** (`segment_quality.segments`): Nummer, Start/Ende, PRIMARY, PERCIVAL, Verhältnis, Confidence,
+Beat-CV, Status (`VALID`, `OUT_OF_RANGE`, `ERROR`, `TOO_SHORT`). Gültig ist ein Segment, wenn beide Werte in 40–250 BPM
+liegen. Ergebnisse ohne `segments` (frühere Läufe) behalten ihren Status, gelten für den Segmentlauf aber als nachzuholen.
+
+**Tempo-Status**, je Schätzer berechnet; der Track erhält den schlechteren der beiden. Es wird nichts halbiert oder verdoppelt.
+
+| Status | Bedingung |
+|---|---|
+| `TEMPO_STABLE` | alle gültigen Segmente in einer Gruppe |
+| `TEMPO_STABLE_WITH_OUTLIERS` | eine Hauptgruppe mit mindestens 80 %, keine zweite Gruppe mit 2 oder mehr Segmenten |
+| `TEMPO_MULTI_CLUSTER` | mindestens zwei Gruppen mit je 2 oder mehr Segmenten |
+| `TEMPO_VARIABLE` | sonst |
+| `TEMPO_INSUFFICIENT` | keine Einzelwerte, weniger als 3 gültige Segmente oder unter 80 % der Segmente gültig |
+| `TEMPO_FAILED` | Segmentanalyse fehlgeschlagen oder jedes Segment mit Fehler |
+
+**Schwellen und ihre Herkunft.** Gruppentoleranz 4 % (`AGREE_TOLERANCE`: so weit dürfen zwei Schätzungen abweichen, um
+als dasselbe Tempo zu gelten); Gruppenbezug ist ihr kleinster Wert. Mindestens 3 Segmente und 80 % Hauptgruppe wie bei der
+Verhältnis-Klassifizierung. Diese Werte sind aus vorhandenen Regeln übernommen und **nicht** an einem Referenzbestand
+kalibriert; die Status sind reine Diagnose.
+
+**Grenzen.** Die Fenster (60 s, Schritt 30 s) überlappen zur Hälfte, benachbarte Werte sind also nicht unabhängig. Kurze
+Tempowechsel gehen im Fenster unter; ausgewertet werden höchstens die ersten 6 Minuten. Gruppen oder Schwankungen können
+auch von Sprüngen eines Schätzers zwischen halbem und doppeltem Tempo stammen. Keiner der Status ändert Verdikt, Vorschau,
+Freigabe oder Tags.
