@@ -1,0 +1,1138 @@
+❯ cd ================
+PATCH21 – MEDIAN-NÄHE & GEMEINSAME BEWERTUNG
+READ ONLY | Quelle: patch20.txt
+====================================================================================================
+Datensätze erkannt: 122
+
+[001] 01099/2019 - Skyr/03 - vor der Polizei.m4a
+Tag=107.0
+PRIMARY:
+  Median=79.90 | n=1 | Bereich=79.90-79.90 | ursprüngliche Mediane=[79.9]
+  Median=106.60 | n=3 | Bereich=106.44-106.91 | ursprüngliche Mediane=[106.6]
+  Median=161.94 | n=2 | Bereich=161.55-162.33 | ursprüngliche Mediane=[161.94]
+PERCIVAL:
+  Median=80.12 | n=6 | Bereich=79.51-80.12 | ursprüngliche Mediane=[80.12]
+Vergleich: P=79.90 | S=80.12 | Abstand=0.22 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[002] 01099/2020 - Morgensonne/04 - NOUGAT.m4a
+Tag=82.0
+PRIMARY:
+  Median=82.43 | n=4 | Bereich=82.40-82.54 | ursprüngliche Mediane=[82.43]
+  Median=124.80 | n=1 | Bereich=124.80-124.80 | ursprüngliche Mediane=[124.8]
+  Median=164.29 | n=2 | Bereich=164.28-164.29 | ursprüngliche Mediane=[164.29]
+PERCIVAL:
+  Median=82.69 | n=7 | Bereich=82.69-84.72 | ursprüngliche Mediane=[82.69]
+Vergleich: P=82.43 | S=82.69 | Abstand=0.26 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[003] 01099/2023 - Blaue Stunden/11 - Unsinn.m4a
+Tag=78.0
+PRIMARY:
+  Median=78.00 | n=6 | Bereich=77.62-78.15 | ursprüngliche Mediane=[78.0]
+PERCIVAL:
+  Median=78.01 | n=6 | Bereich=76.56-78.01 | ursprüngliche Mediane=[78.01]
+Vergleich: P=78.00 | S=78.01 | Abstand=0.01 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[004] 01099/2023 - Blaue Stunden/13 - August.m4a
+Tag=160.0
+PRIMARY:
+  Median=161.88 | n=4 | Bereich=161.50-162.12 | ursprüngliche Mediane=[161.88]
+PERCIVAL:
+  Median=80.12 | n=4 | Bereich=80.12-80.12 | ursprüngliche Mediane=[80.12]
+Vergleich: P=161.88 | S=80.12 | Abstand=81.76 | DOPPELT | OKTAVBEZIEHUNG
+
+[005] 01099/2024 - Kinder der Nacht/07 - Angekommen Interlude.m4a
+Tag=96.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[006] 01099/2026 - Panzerglas Pop/05 - Илья Ilya.m4a
+Tag=122.0
+PRIMARY:
+  Median=120.59 | n=4 | Bereich=120.28-123.08 | ursprüngliche Mediane=[120.59]
+  Median=127.25 | n=2 | Bereich=126.66-127.83 | ursprüngliche Mediane=[127.25]
+PERCIVAL:
+  Median=84.72 | n=1 | Bereich=84.72-84.72 | ursprüngliche Mediane=[84.72]
+  Median=89.88 | n=1 | Bereich=89.88-89.88 | ursprüngliche Mediane=[89.88]
+  Median=93.12 | n=1 | Bereich=93.12-93.12 | ursprüngliche Mediane=[93.12]
+  Median=97.51 | n=3 | Bereich=95.70-97.51 | ursprüngliche Mediane=[97.51]
+Vergleich: P=120.59 | S=97.51 | Abstand=23.08 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[007] 01099/2026 - Panzerglas Pop/06 - Hallo Hallo.m4a
+Tag=159.0
+PRIMARY:
+  Median=156.22 | n=3 | Bereich=155.74-156.32 | ursprüngliche Mediane=[156.22]
+  Median=161.50 | n=1 | Bereich=161.50-161.50 | ursprüngliche Mediane=[161.5]
+PERCIVAL:
+  Median=79.51 | n=4 | Bereich=79.51-79.51 | ursprüngliche Mediane=[79.51]
+Vergleich: P=156.22 | S=79.51 | Abstand=76.71 | DOPPELT | OKTAVBEZIEHUNG
+
+[008] 1986zig/2022 - Zweite Chance/01 - Einer von Euch.m4a
+Tag=123.0
+PRIMARY:
+  Median=123.31 | n=5 | Bereich=123.11-123.66 | ursprüngliche Mediane=[123.31]
+PERCIVAL:
+  Median=123.78 | n=5 | Bereich=123.78-123.78 | ursprüngliche Mediane=[123.78]
+Vergleich: P=123.31 | S=123.78 | Abstand=0.47 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[009] 1986zig/2022 - Zweite Chance/08 - Keine Pause.m4a
+Tag=135.0
+PRIMARY:
+  Median=132.81 | n=5 | Bereich=132.70-134.77 | ursprüngliche Mediane=[132.81]
+PERCIVAL:
+  Median=99.38 | n=5 | Bereich=98.44-100.35 | ursprüngliche Mediane=[99.38]
+Vergleich: P=132.81 | S=99.38 | Abstand=33.43 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[010] 1986zig/2022 - Zweite Chance/15 - Danke.m4a
+Tag=144.0
+PRIMARY:
+  Median=72.90 | n=2 | Bereich=72.82-72.99 | ursprüngliche Mediane=[72.9]
+  Median=117.70 | n=1 | Bereich=117.70-117.70 | ursprüngliche Mediane=[117.7]
+  Median=143.96 | n=2 | Bereich=143.67-144.25 | ursprüngliche Mediane=[143.96]
+PERCIVAL:
+  Median=87.24 | n=2 | Bereich=86.13-88.34 | ursprüngliche Mediane=[87.24]
+  Median=92.29 | n=1 | Bereich=92.29-92.29 | ursprüngliche Mediane=[92.29]
+  Median=96.61 | n=2 | Bereich=95.70-97.51 | ursprüngliche Mediane=[96.61]
+Vergleich: P=72.90 | S=87.24 | Abstand=14.34 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[011] 1986zig/2024 - Einer von Euch/11 - Freunde sein.m4a
+Tag=152.0
+PRIMARY:
+  Median=77.73 | n=5 | Bereich=77.52-78.34 | ursprüngliche Mediane=[77.73]
+  Median=152.08 | n=1 | Bereich=152.08-152.08 | ursprüngliche Mediane=[152.08]
+PERCIVAL:
+  Median=78.90 | n=1 | Bereich=78.90-78.90 | ursprüngliche Mediane=[78.9]
+  Median=85.78 | n=5 | Bereich=85.42-90.67 | ursprüngliche Mediane=[85.78, 88.34]
+Vergleich: P=77.73 | S=78.90 | Abstand=1.17 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[012] 1986zig/2024 - Einer von Euch/21 - Froh, dass Du da bist.m4a
+Tag=100.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[013] ABSENT/Singles/2025 - PAYPAL.m4a
+Tag=162.0
+PRIMARY:
+  Median=80.81 | n=2 | Bereich=80.71-80.90 | ursprüngliche Mediane=[80.81]
+  Median=162.26 | n=4 | Bereich=162.15-163.05 | ursprüngliche Mediane=[162.26]
+PERCIVAL:
+  Median=81.71 | n=6 | Bereich=80.75-82.69 | ursprüngliche Mediane=[81.71]
+Vergleich: P=80.81 | S=81.71 | Abstand=0.90 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[014] Ariana Grande/Singles/2019 - 7 rings.m4a
+Tag=70.0
+PRIMARY:
+  Median=70.07 | n=3 | Bereich=69.85-70.08 | ursprüngliche Mediane=[70.07]
+  Median=140.06 | n=3 | Bereich=139.92-140.15 | ursprüngliche Mediane=[140.06]
+PERCIVAL:
+  Median=69.84 | n=3 | Bereich=69.84-69.84 | ursprüngliche Mediane=[69.84]
+  Median=139.67 | n=3 | Bereich=139.67-139.67 | ursprüngliche Mediane=[139.67]
+Vergleich: P=70.07 | S=69.84 | Abstand=0.23 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[015] Badchieff/2022 - I SEE YOU WHEN I SEE YOU/04 - PARKHAUS.m4a
+Tag=172.0
+PRIMARY:
+  Median=172.27 | n=4 | Bereich=172.27-172.27 | ursprüngliche Mediane=[172.27]
+PERCIVAL:
+  Median=84.72 | n=4 | Bereich=84.72-85.42 | ursprüngliche Mediane=[84.72]
+Vergleich: P=172.27 | S=84.72 | Abstand=87.55 | DOPPELT | OKTAVBEZIEHUNG
+
+[016] Badchieff/2025 - HEUTE ODER GESTERN/06 - MAMAS HAUS.m4a
+Tag=81.0
+PRIMARY:
+  Median=80.01 | n=3 | Bereich=78.56-80.22 | ursprüngliche Mediane=[80.01]
+  Median=162.56 | n=1 | Bereich=162.56-162.56 | ursprüngliche Mediane=[162.56]
+PERCIVAL:
+  Median=80.44 | n=2 | Bereich=80.12-80.75 | ursprüngliche Mediane=[80.44]
+  Median=123.78 | n=1 | Bereich=123.78-123.78 | ursprüngliche Mediane=[123.78]
+  Median=130.83 | n=1 | Bereich=130.83-130.83 | ursprüngliche Mediane=[130.83]
+Vergleich: P=80.01 | S=80.44 | Abstand=0.43 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[017] Boloboys/Singles/2025 - Intro.m4a
+Tag=94.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[018] Boloboys/Singles/2025 - Vibecheck.m4a
+Tag=152.0
+PRIMARY:
+  Median=151.83 | n=5 | Bereich=151.69-152.03 | ursprüngliche Mediane=[151.83]
+PERCIVAL:
+  Median=76.00 | n=5 | Bereich=76.00-76.56 | ursprüngliche Mediane=[76.0]
+Vergleich: P=151.83 | S=76.00 | Abstand=75.83 | DOPPELT | OKTAVBEZIEHUNG
+
+[019] CHAPO102/2019 - MISCHKONSUM EP/09 - DANKE.m4a
+Tag=160.0
+PRIMARY:
+  Median=80.02 | n=1 | Bereich=80.02-80.02 | ursprüngliche Mediane=[80.02]
+  Median=161.55 | n=3 | Bereich=161.50-162.01 | ursprüngliche Mediane=[161.55]
+PERCIVAL:
+  Median=80.12 | n=4 | Bereich=79.51-80.12 | ursprüngliche Mediane=[80.12]
+Vergleich: P=80.02 | S=80.12 | Abstand=0.10 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[020] CHAPO102/2024 - Helldunkel/05 - Randali (Behind The Scenes).m4a
+Tag=158.0
+PRIMARY:
+  Median=96.92 | n=1 | Bereich=96.92-96.92 | ursprüngliche Mediane=[96.92]
+  Median=113.45 | n=1 | Bereich=113.45-113.45 | ursprüngliche Mediane=[113.45]
+  Median=155.55 | n=7 | Bereich=155.13-156.10 | ursprüngliche Mediane=[155.55]
+  Median=161.50 | n=1 | Bereich=161.50-161.50 | ursprüngliche Mediane=[161.5]
+PERCIVAL:
+  Median=78.90 | n=7 | Bereich=78.30-81.39 | ursprüngliche Mediane=[78.9]
+  Median=92.29 | n=2 | Bereich=91.47-93.12 | ursprüngliche Mediane=[92.29]
+  Median=96.60 | n=1 | Bereich=96.60-96.60 | ursprüngliche Mediane=[96.6]
+Vergleich: P=96.92 | S=96.60 | Abstand=0.32 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[021] CHAPO102/2024 - Helldunkel/12 - Letzter Tanz.m4a
+Tag=158.0
+PRIMARY:
+  Median=162.27 | n=8 | Bereich=162.00-162.77 | ursprüngliche Mediane=[162.27]
+PERCIVAL:
+  Median=80.12 | n=7 | Bereich=80.12-81.39 | ursprüngliche Mediane=[80.12]
+  Median=84.72 | n=1 | Bereich=84.72-84.72 | ursprüngliche Mediane=[84.72]
+Vergleich: P=162.27 | S=84.72 | Abstand=77.55 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[022] CHAPO102/2026 - Ruhe vor dem Sturm/01 - RUHE VOR DEM STURM.m4a
+Tag=162.0
+PRIMARY:
+  Median=80.91 | n=3 | Bereich=80.78-81.01 | ursprüngliche Mediane=[80.91]
+  Median=162.24 | n=4 | Bereich=162.05-162.50 | ursprüngliche Mediane=[162.24]
+PERCIVAL:
+  Median=81.07 | n=7 | Bereich=80.12-81.07 | ursprüngliche Mediane=[81.07]
+Vergleich: P=80.91 | S=81.07 | Abstand=0.16 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[023] Clueso/2014 - Stadtrandlichter/08 - Okay.m4a
+Tag=153.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[024] Clueso/2014 - Stadtrandlichter/16 - Interlude III.m4a
+Tag=120.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[025] Clueso/2016 - Neuanfang/09 - Jeder lebt für sich allein.m4a
+Tag=81.0
+PRIMARY:
+  Median=80.99 | n=6 | Bereich=80.84-81.06 | ursprüngliche Mediane=[80.99]
+  Median=162.27 | n=1 | Bereich=162.27-162.27 | ursprüngliche Mediane=[162.27]
+PERCIVAL:
+  Median=82.03 | n=6 | Bereich=81.39-86.13 | ursprüngliche Mediane=[82.03, 86.13]
+  Median=94.83 | n=1 | Bereich=94.83-94.83 | ursprüngliche Mediane=[94.83]
+Vergleich: P=80.99 | S=82.03 | Abstand=1.04 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[026] Clueso/2016 - Neuanfang/28 - Jeder lebt für sich allein (Instrumental).m4a
+Tag=81.0
+PRIMARY:
+  Median=80.93 | n=6 | Bereich=80.80-81.19 | ursprüngliche Mediane=[80.93]
+  Median=161.78 | n=1 | Bereich=161.78-161.78 | ursprüngliche Mediane=[161.78]
+PERCIVAL:
+  Median=81.39 | n=7 | Bereich=80.75-81.39 | ursprüngliche Mediane=[81.39]
+Vergleich: P=80.93 | S=81.39 | Abstand=0.46 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[027] Clueso/2018 - Handgepäck I/01 - Aufbruch.m4a
+Tag=123.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[028] Clueso/2018 - Handgepäck I/05 - Stein.m4a
+Tag=108.0
+PRIMARY:
+  Median=107.60 | n=5 | Bereich=107.19-108.20 | ursprüngliche Mediane=[107.6]
+PERCIVAL:
+  Median=94.83 | n=1 | Bereich=94.83-94.83 | ursprüngliche Mediane=[94.83]
+  Median=100.36 | n=4 | Bereich=98.44-101.33 | ursprüngliche Mediane=[100.36]
+Vergleich: P=107.60 | S=100.36 | Abstand=7.24 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[029] Clueso/2018 - Handgepäck I/09 - Wenn ein Mensch lebt.m4a
+Tag=112.0
+PRIMARY:
+  Median=111.50 | n=6 | Bereich=111.11-112.82 | ursprüngliche Mediane=[111.5]
+PERCIVAL:
+  Median=86.13 | n=1 | Bereich=86.13-86.13 | ursprüngliche Mediane=[86.13]
+  Median=89.88 | n=2 | Bereich=89.10-90.67 | ursprüngliche Mediane=[89.88]
+  Median=94.83 | n=2 | Bereich=94.83-94.83 | ursprüngliche Mediane=[94.83]
+  Median=112.96 | n=1 | Bereich=112.96-112.96 | ursprüngliche Mediane=[112.96]
+Vergleich: P=111.50 | S=112.96 | Abstand=1.46 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[030] Clueso/2018 - Handgepäck I/14 - Auf Kredit.m4a
+Tag=97.0
+PRIMARY:
+  Median=96.94 | n=8 | Bereich=95.74-97.14 | ursprüngliche Mediane=[96.94]
+PERCIVAL:
+  Median=97.51 | n=8 | Bereich=96.60-97.51 | ursprüngliche Mediane=[97.51]
+Vergleich: P=96.94 | S=97.51 | Abstand=0.57 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[031] Clueso/2018 - Handgepäck I/17 - Morgen ist der Winter vorbei.m4a
+Tag=117.0
+PRIMARY:
+  Median=116.92 | n=6 | Bereich=115.38-117.12 | ursprüngliche Mediane=[116.92]
+PERCIVAL:
+  Median=88.35 | n=6 | Bereich=87.59-94.83 | ursprüngliche Mediane=[88.35, 91.47, 94.83]
+Vergleich: P=116.92 | S=88.35 | Abstand=28.57 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[032] Clueso/2020 - 37 Grad im Paradies/04 - Du warst immer dabei.m4a
+Tag=104.0
+PRIMARY:
+  Median=103.86 | n=6 | Bereich=103.42-104.00 | ursprüngliche Mediane=[103.86]
+PERCIVAL:
+  Median=77.13 | n=6 | Bereich=76.56-78.30 | ursprüngliche Mediane=[77.13]
+Vergleich: P=103.86 | S=77.13 | Abstand=26.73 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[033] Clueso/2021 - ALBUM/10 - Alles Zu Seiner Zeit.m4a
+Tag=99.0
+PRIMARY:
+  Median=99.29 | n=5 | Bereich=98.65-100.40 | ursprüngliche Mediane=[99.29]
+  Median=129.59 | n=1 | Bereich=129.59-129.59 | ursprüngliche Mediane=[129.59]
+PERCIVAL:
+  Median=97.97 | n=6 | Bereich=97.51-101.33 | ursprüngliche Mediane=[97.97, 100.35]
+Vergleich: P=99.29 | S=97.97 | Abstand=1.32 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[034] Clueso/2021 - ALBUM/15 - Interlude Bozza.m4a
+Tag=132.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[035] Eli Preiss/2023 - b.a.d./01 - bewusstseinsaufbauende downs.m4a
+Tag=69.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[036] Eli Preiss/2023 - b.a.d./02 - was ist der prei$$.m4a
+Tag=117.0
+PRIMARY:
+  Median=116.63 | n=5 | Bereich=114.98-116.85 | ursprüngliche Mediane=[116.63]
+PERCIVAL:
+  Median=87.59 | n=5 | Bereich=87.59-87.59 | ursprüngliche Mediane=[87.59]
+Vergleich: P=116.63 | S=87.59 | Abstand=29.04 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[037] Eli Preiss/2024 - fuck (ich liebe dich)/01 - (Nicht) Perfekt.m4a
+Tag=93.0
+PRIMARY:
+  Median=92.61 | n=4 | Bereich=92.20-93.12 | ursprüngliche Mediane=[92.61]
+PERCIVAL:
+  Median=93.12 | n=3 | Bereich=93.12-93.12 | ursprüngliche Mediane=[93.12]
+  Median=123.78 | n=1 | Bereich=123.78-123.78 | ursprüngliche Mediane=[123.78]
+Vergleich: P=92.61 | S=93.12 | Abstand=0.51 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[038] Eli Preiss/2024 - fuck (ich liebe dich)/09 - Alles (und nichts).m4a
+Tag=144.0
+PRIMARY:
+  Median=99.03 | n=1 | Bereich=99.03-99.03 | ursprüngliche Mediane=[99.03]
+  Median=144.13 | n=5 | Bereich=143.90-145.24 | ursprüngliche Mediane=[144.13]
+PERCIVAL:
+  Median=72.28 | n=4 | Bereich=71.78-72.28 | ursprüngliche Mediane=[72.28]
+  Median=99.38 | n=1 | Bereich=99.38-99.38 | ursprüngliche Mediane=[99.38]
+  Median=144.56 | n=1 | Bereich=144.56-144.56 | ursprüngliche Mediane=[144.56]
+Vergleich: P=99.03 | S=99.38 | Abstand=0.35 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[039] Eli Preiss/Singles/2024 - Alles (und nichts) A COLORS SHOW.m4a
+Tag=144.0
+PRIMARY:
+  Median=144.34 | n=6 | Bereich=143.35-145.02 | ursprüngliche Mediane=[144.34]
+PERCIVAL:
+  Median=72.03 | n=4 | Bereich=71.78-72.28 | ursprüngliche Mediane=[72.03]
+  Median=94.83 | n=1 | Bereich=94.83-94.83 | ursprüngliche Mediane=[94.83]
+  Median=144.56 | n=1 | Bereich=144.56-144.56 | ursprüngliche Mediane=[144.56]
+Vergleich: P=144.34 | S=144.56 | Abstand=0.22 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[040] Esther Graf/Singles/2022 - Nie begegnet.m4a
+Tag=90.0
+PRIMARY:
+  Median=89.98 | n=4 | Bereich=89.85-90.10 | ursprüngliche Mediane=[89.98]
+  Median=178.21 | n=1 | Bereich=178.21-178.21 | ursprüngliche Mediane=[178.21]
+PERCIVAL:
+  Median=89.88 | n=5 | Bereich=89.88-90.67 | ursprüngliche Mediane=[89.88]
+Vergleich: P=89.98 | S=89.88 | Abstand=0.10 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[041] Julia Engelmann/Singles/2017 - Grapefruit.m4a
+Tag=116.0
+PRIMARY:
+  Median=112.34 | n=10 | Bereich=111.14-112.74 | ursprüngliche Mediane=[112.34]
+PERCIVAL:
+  Median=57.10 | n=2 | Bereich=57.10-57.10 | ursprüngliche Mediane=[57.1]
+  Median=78.90 | n=3 | Bereich=77.13-79.51 | ursprüngliche Mediane=[78.9]
+  Median=84.03 | n=1 | Bereich=84.03-84.03 | ursprüngliche Mediane=[84.03]
+  Median=97.51 | n=3 | Bereich=96.60-98.44 | ursprüngliche Mediane=[97.51]
+  Median=114.84 | n=1 | Bereich=114.84-114.84 | ursprüngliche Mediane=[114.84]
+Vergleich: P=112.34 | S=114.84 | Abstand=2.50 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[042] Kraftklub/2025 - Sterben in Karl-Marx-Stadt/01 - Unsterblich sein.m4a
+Tag=80.0
+PRIMARY:
+  Median=79.89 | n=5 | Bereich=79.64-80.18 | ursprüngliche Mediane=[79.89]
+  Median=106.69 | n=1 | Bereich=106.69-106.69 | ursprüngliche Mediane=[106.69]
+  Median=161.76 | n=5 | Bereich=161.55-163.00 | ursprüngliche Mediane=[161.76]
+PERCIVAL:
+  Median=80.12 | n=8 | Bereich=80.12-84.03 | ursprüngliche Mediane=[80.12, 83.69]
+  Median=97.07 | n=2 | Bereich=95.70-98.44 | ursprüngliche Mediane=[97.07]
+  Median=102.34 | n=1 | Bereich=102.34-102.34 | ursprüngliche Mediane=[102.34]
+Vergleich: P=79.89 | S=80.12 | Abstand=0.23 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[043] Kraftklub/2025 - Sterben in Karl-Marx-Stadt/02 - Marlboro Mann.m4a
+Tag=165.0
+PRIMARY:
+  Median=163.66 | n=5 | Bereich=162.42-164.67 | ursprüngliche Mediane=[163.66]
+PERCIVAL:
+  Median=82.69 | n=5 | Bereich=82.69-84.03 | ursprüngliche Mediane=[82.69]
+Vergleich: P=163.66 | S=82.69 | Abstand=80.97 | DOPPELT | OKTAVBEZIEHUNG
+
+[044] Kraftklub/2025 - Sterben in Karl-Marx-Stadt/03 - All die schönen Worte.m4a
+Tag=172.0
+PRIMARY:
+  Median=87.00 | n=1 | Bereich=87.00-87.00 | ursprüngliche Mediane=[87.0]
+  Median=116.71 | n=1 | Bereich=116.71-116.71 | ursprüngliche Mediane=[116.71]
+  Median=172.27 | n=5 | Bereich=172.27-172.27 | ursprüngliche Mediane=[172.27]
+PERCIVAL:
+  Median=86.86 | n=7 | Bereich=86.86-88.34 | ursprüngliche Mediane=[86.86]
+Vergleich: P=87.00 | S=86.86 | Abstand=0.14 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[045] Kraftklub/2025 - Sterben in Karl-Marx-Stadt/11 - Ein letztes Mal.m4a
+Tag=83.0
+PRIMARY:
+  Median=82.50 | n=4 | Bereich=82.20-82.58 | ursprüngliche Mediane=[82.5]
+  Median=164.08 | n=1 | Bereich=164.08-164.08 | ursprüngliche Mediane=[164.08]
+PERCIVAL:
+  Median=82.69 | n=5 | Bereich=82.69-82.69 | ursprüngliche Mediane=[82.69]
+Vergleich: P=82.50 | S=82.69 | Abstand=0.19 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[046] LEA/2020 - Treppenhaus/01 - Wenn nur Liebe hilft.m4a
+Tag=74.0
+PRIMARY:
+  Median=73.82 | n=2 | Bereich=73.75-73.90 | ursprüngliche Mediane=[73.82]
+  Median=147.95 | n=4 | Bereich=147.61-150.20 | ursprüngliche Mediane=[147.95]
+PERCIVAL:
+  Median=73.83 | n=3 | Bereich=73.83-74.36 | ursprüngliche Mediane=[73.83]
+  Median=147.66 | n=3 | Bereich=147.66-147.66 | ursprüngliche Mediane=[147.66]
+Vergleich: P=73.82 | S=73.83 | Abstand=0.01 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[047] LEA/2020 - Treppenhaus/08 - Staub.m4a
+Tag=123.0
+PRIMARY:
+  Median=122.97 | n=7 | Bereich=122.60-123.30 | ursprüngliche Mediane=[122.97]
+PERCIVAL:
+  Median=95.70 | n=3 | Bereich=93.96-95.70 | ursprüngliche Mediane=[95.7]
+  Median=99.38 | n=4 | Bereich=97.51-100.35 | ursprüngliche Mediane=[99.38]
+Vergleich: P=122.97 | S=99.38 | Abstand=23.59 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[048] LEA/2020 - Treppenhaus/10 - 7 Stunden.m4a
+Tag=165.0
+PRIMARY:
+  Median=83.03 | n=2 | Bereich=82.95-83.11 | ursprüngliche Mediane=[83.03]
+  Median=165.64 | n=3 | Bereich=165.41-165.64 | ursprüngliche Mediane=[165.64]
+PERCIVAL:
+  Median=83.35 | n=5 | Bereich=82.69-84.03 | ursprüngliche Mediane=[83.35]
+Vergleich: P=83.03 | S=83.35 | Abstand=0.32 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[049] LEA/2021 - Fluss/01 - Fluss.m4a
+Tag=77.0
+PRIMARY:
+  Median=76.81 | n=4 | Bereich=76.44-77.23 | ursprüngliche Mediane=[76.81]
+  Median=123.39 | n=1 | Bereich=123.39-123.39 | ursprüngliche Mediane=[123.39]
+  Median=147.89 | n=1 | Bereich=147.89-147.89 | ursprüngliche Mediane=[147.89]
+PERCIVAL:
+  Median=77.71 | n=1 | Bereich=77.71-77.71 | ursprüngliche Mediane=[77.71]
+  Median=86.86 | n=1 | Bereich=86.86-86.86 | ursprüngliche Mediane=[86.86]
+  Median=92.29 | n=1 | Bereich=92.29-92.29 | ursprüngliche Mediane=[92.29]
+  Median=100.35 | n=3 | Bereich=99.38-101.33 | ursprüngliche Mediane=[100.35]
+Vergleich: P=76.81 | S=77.71 | Abstand=0.90 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[050] LEA/2021 - Fluss/04 - Küsse wie Gift.m4a
+Tag=162.0
+PRIMARY:
+  Median=79.29 | n=1 | Bereich=79.29-79.29 | ursprüngliche Mediane=[79.29]
+  Median=161.92 | n=4 | Bereich=161.77-162.14 | ursprüngliche Mediane=[161.92]
+PERCIVAL:
+  Median=80.12 | n=5 | Bereich=80.12-80.75 | ursprüngliche Mediane=[80.12]
+Vergleich: P=79.29 | S=80.12 | Abstand=0.83 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[051] LEA/2021 - Fluss/05 - Sommer.m4a
+Tag=152.0
+PRIMARY:
+  Median=75.95 | n=2 | Bereich=75.89-76.01 | ursprüngliche Mediane=[75.95]
+  Median=152.27 | n=4 | Bereich=151.90-152.41 | ursprüngliche Mediane=[152.27]
+PERCIVAL:
+  Median=80.12 | n=5 | Bereich=78.90-82.03 | ursprüngliche Mediane=[80.12]
+  Median=100.35 | n=1 | Bereich=100.35-100.35 | ursprüngliche Mediane=[100.35]
+Vergleich: P=75.95 | S=80.12 | Abstand=4.17 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[052] LEA/2021 - Fluss/08 - Wenn Du Mich Lässt.m4a
+Tag=135.0
+PRIMARY:
+  Median=135.36 | n=6 | Bereich=135.22-135.49 | ursprüngliche Mediane=[135.36]
+PERCIVAL:
+  Median=89.49 | n=6 | Bereich=88.34-91.47 | ursprüngliche Mediane=[89.49]
+Vergleich: P=135.36 | S=89.49 | Abstand=45.87 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[053] LEA/2021 - Fluss/14 - Schwarz.m4a
+Tag=157.0
+PRIMARY:
+  Median=155.69 | n=5 | Bereich=154.54-156.38 | ursprüngliche Mediane=[155.69]
+PERCIVAL:
+  Median=78.90 | n=5 | Bereich=78.90-79.51 | ursprüngliche Mediane=[78.9]
+Vergleich: P=155.69 | S=78.90 | Abstand=76.79 | DOPPELT | OKTAVBEZIEHUNG
+
+[054] LEA/2024 - Von der Schönheit und Zerbrechlichkeit der Dinge/03 - Welt.m4a
+Tag=122.0
+PRIMARY:
+  Median=117.63 | n=2 | Bereich=117.54-117.71 | ursprüngliche Mediane=[117.63]
+  Median=120.72 | n=3 | Bereich=120.53-121.86 | ursprüngliche Mediane=[120.72]
+PERCIVAL:
+  Median=81.39 | n=3 | Bereich=80.75-84.03 | ursprüngliche Mediane=[81.39, 84.03]
+  Median=87.59 | n=1 | Bereich=87.59-87.59 | ursprüngliche Mediane=[87.59]
+  Median=93.96 | n=1 | Bereich=93.96-93.96 | ursprüngliche Mediane=[93.96]
+Vergleich: P=117.63 | S=93.96 | Abstand=23.67 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[055] LEA/2024 - Von der Schönheit und Zerbrechlichkeit der Dinge/06 - Danke dass es dich gibt.m4a
+Tag=115.0
+PRIMARY:
+  Median=111.87 | n=2 | Bereich=111.68-112.05 | ursprüngliche Mediane=[111.87]
+  Median=116.76 | n=3 | Bereich=114.69-116.78 | ursprüngliche Mediane=[116.76]
+PERCIVAL:
+  Median=74.09 | n=2 | Bereich=73.83-74.36 | ursprüngliche Mediane=[74.09]
+  Median=83.35 | n=1 | Bereich=83.35-83.35 | ursprüngliche Mediane=[83.35]
+  Median=92.29 | n=1 | Bereich=92.29-92.29 | ursprüngliche Mediane=[92.29]
+  Median=116.13 | n=1 | Bereich=116.13-116.13 | ursprüngliche Mediane=[116.13]
+Vergleich: P=116.76 | S=116.13 | Abstand=0.63 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[056] LEA/2024 - Von der Schönheit und Zerbrechlichkeit der Dinge/12 - Edvard Munch.m4a
+Tag=162.0
+PRIMARY:
+  Median=80.72 | n=2 | Bereich=80.46-80.99 | ursprüngliche Mediane=[80.72]
+  Median=107.69 | n=1 | Bereich=107.69-107.69 | ursprüngliche Mediane=[107.69]
+  Median=162.14 | n=3 | Bereich=161.94-163.20 | ursprüngliche Mediane=[162.14]
+PERCIVAL:
+  Median=81.39 | n=5 | Bereich=80.75-83.35 | ursprüngliche Mediane=[81.39]
+  Median=95.70 | n=1 | Bereich=95.70-95.70 | ursprüngliche Mediane=[95.7]
+Vergleich: P=80.72 | S=81.39 | Abstand=0.67 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[057] Levin Liam/2022 - vergiss mich nicht zu schnell/01 - intro (vergiss mich nicht zu schnell).m4a
+Tag=124.0
+PRIMARY:
+  Median=123.77 | n=3 | Bereich=123.32-126.64 | ursprüngliche Mediane=[123.77, 126.64]
+PERCIVAL:
+  Median=84.03 | n=1 | Bereich=84.03-84.03 | ursprüngliche Mediane=[84.03]
+  Median=87.97 | n=2 | Bereich=87.59-88.34 | ursprüngliche Mediane=[87.97]
+Vergleich: P=123.77 | S=87.97 | Abstand=35.80 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[058] Levin Liam/2022 - vergiss mich nicht zu schnell/02 - umentschieden skit.m4a
+Tag=129.0
+PRIMARY:
+  Median=109.97 | n=1 | Bereich=109.97-109.97 | ursprüngliche Mediane=[109.97]
+  Median=123.09 | n=1 | Bereich=123.09-123.09 | ursprüngliche Mediane=[123.09]
+  Median=126.80 | n=1 | Bereich=126.80-126.80 | ursprüngliche Mediane=[126.8]
+  Median=136.61 | n=1 | Bereich=136.61-136.61 | ursprüngliche Mediane=[136.61]
+  Median=147.70 | n=1 | Bereich=147.70-147.70 | ursprüngliche Mediane=[147.7]
+PERCIVAL:
+  Median=90.27 | n=5 | Bereich=89.88-93.12 | ursprüngliche Mediane=[90.27, 92.29]
+Vergleich: P=109.97 | S=90.27 | Abstand=19.70 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[059] Levin Liam/2022 - vergiss mich nicht zu schnell/04 - witz.m4a
+Tag=117.0
+PRIMARY:
+  Median=87.55 | n=1 | Bereich=87.55-87.55 | ursprüngliche Mediane=[87.55]
+  Median=117.12 | n=2 | Bereich=117.01-117.23 | ursprüngliche Mediane=[117.12]
+  Median=172.27 | n=3 | Bereich=172.27-172.27 | ursprüngliche Mediane=[172.27]
+PERCIVAL:
+  Median=86.86 | n=6 | Bereich=86.13-87.59 | ursprüngliche Mediane=[86.86]
+Vergleich: P=87.55 | S=86.86 | Abstand=0.69 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[060] Levin Liam/2022 - vergiss mich nicht zu schnell/05 - finde mich.m4a
+Tag=143.0
+PRIMARY:
+  Median=94.04 | n=2 | Bereich=93.67-94.42 | ursprüngliche Mediane=[94.04]
+  Median=98.65 | n=1 | Bereich=98.65-98.65 | ursprüngliche Mediane=[98.65]
+  Median=135.54 | n=1 | Bereich=135.54-135.54 | ursprüngliche Mediane=[135.54]
+PERCIVAL:
+  Median=72.28 | n=2 | Bereich=72.28-72.28 | ursprüngliche Mediane=[72.28]
+  Median=89.88 | n=1 | Bereich=89.88-89.88 | ursprüngliche Mediane=[89.88]
+  Median=93.96 | n=1 | Bereich=93.96-93.96 | ursprüngliche Mediane=[93.96]
+Vergleich: P=94.04 | S=93.96 | Abstand=0.08 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[061] Levin Liam/2022 - vergiss mich nicht zu schnell/06 - schwierige situation skit.m4a
+Tag=84.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[062] Levin Liam/2022 - vergiss mich nicht zu schnell/08 - lange nicht mehr hier.m4a
+Tag=151.0
+PRIMARY:
+  Median=151.74 | n=5 | Bereich=148.30-151.91 | ursprüngliche Mediane=[151.74]
+PERCIVAL:
+  Median=76.56 | n=3 | Bereich=76.00-76.56 | ursprüngliche Mediane=[76.56]
+  Median=93.96 | n=2 | Bereich=93.96-93.96 | ursprüngliche Mediane=[93.96]
+Vergleich: P=151.74 | S=93.96 | Abstand=57.78 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[063] Levin Liam/2022 - vergiss mich nicht zu schnell/09 - gleich.m4a
+Tag=123.0
+PRIMARY:
+  Median=123.07 | n=6 | Bereich=122.81-123.39 | ursprüngliche Mediane=[123.07]
+PERCIVAL:
+  Median=62.08 | n=2 | Bereich=61.89-62.26 | ursprüngliche Mediane=[62.08]
+  Median=78.90 | n=1 | Bereich=78.90-78.90 | ursprüngliche Mediane=[78.9]
+  Median=82.69 | n=1 | Bereich=82.69-82.69 | ursprüngliche Mediane=[82.69]
+  Median=91.47 | n=1 | Bereich=91.47-91.47 | ursprüngliche Mediane=[91.47]
+  Median=94.83 | n=1 | Bereich=94.83-94.83 | ursprüngliche Mediane=[94.83]
+Vergleich: P=123.07 | S=94.83 | Abstand=28.24 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[064] Levin Liam/2023 - neue Ufer/01 - neue Ufer.m4a
+Tag=94.0
+PRIMARY:
+  Median=92.84 | n=3 | Bereich=91.88-93.41 | ursprüngliche Mediane=[92.84]
+  Median=121.02 | n=1 | Bereich=121.02-121.02 | ursprüngliche Mediane=[121.02]
+PERCIVAL:
+  Median=93.96 | n=4 | Bereich=93.96-97.51 | ursprüngliche Mediane=[93.96, 96.6]
+Vergleich: P=92.84 | S=93.96 | Abstand=1.12 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[065] Levin Liam/2023 - neue Ufer/02 - wieder hier.m4a
+Tag=105.0
+PRIMARY:
+  Median=104.62 | n=5 | Bereich=104.10-105.06 | ursprüngliche Mediane=[104.62]
+PERCIVAL:
+  Median=101.33 | n=5 | Bereich=100.35-102.34 | ursprüngliche Mediane=[101.33]
+Vergleich: P=104.62 | S=101.33 | Abstand=3.29 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[066] Levin Liam/2023 - neue Ufer/04 - halt mich.m4a
+Tag=146.0
+PRIMARY:
+  Median=136.69 | n=1 | Bereich=136.69-136.69 | ursprüngliche Mediane=[136.69]
+  Median=144.69 | n=4 | Bereich=143.98-146.02 | ursprüngliche Mediane=[144.69]
+PERCIVAL:
+  Median=73.83 | n=4 | Bereich=73.83-75.44 | ursprüngliche Mediane=[73.83]
+  Median=85.42 | n=1 | Bereich=85.42-85.42 | ursprüngliche Mediane=[85.42]
+Vergleich: P=136.69 | S=85.42 | Abstand=51.27 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[067] Levin Liam/2024 - gesicht verlieren/01 - verseucht.m4a
+Tag=151.0
+PRIMARY:
+  Median=102.55 | n=1 | Bereich=102.55-102.55 | ursprüngliche Mediane=[102.55]
+  Median=149.36 | n=2 | Bereich=147.90-150.81 | ursprüngliche Mediane=[149.36]
+PERCIVAL:
+  Median=72.79 | n=1 | Bereich=72.79-72.79 | ursprüngliche Mediane=[72.79]
+  Median=97.07 | n=2 | Bereich=95.70-98.44 | ursprüngliche Mediane=[97.07]
+Vergleich: P=102.55 | S=97.07 | Abstand=5.48 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[068] Levin Liam/2024 - gesicht verlieren/02 - nicht mehr.m4a
+Tag=166.0
+PRIMARY:
+  Median=83.99 | n=2 | Bereich=83.81-84.17 | ursprüngliche Mediane=[83.99]
+  Median=165.67 | n=4 | Bereich=165.46-165.88 | ursprüngliche Mediane=[165.67]
+  Median=172.27 | n=1 | Bereich=172.27-172.27 | ursprüngliche Mediane=[172.27]
+PERCIVAL:
+  Median=88.34 | n=3 | Bereich=87.59-89.88 | ursprüngliche Mediane=[88.34]
+  Median=93.12 | n=4 | Bereich=92.29-93.96 | ursprüngliche Mediane=[93.12]
+Vergleich: P=83.99 | S=88.34 | Abstand=4.35 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[069] Levin Liam/2024 - gesicht verlieren/04 - leben lang.m4a
+Tag=120.0
+PRIMARY:
+  Median=79.30 | n=1 | Bereich=79.30-79.30 | ursprüngliche Mediane=[79.3]
+  Median=99.84 | n=2 | Bereich=99.76-99.91 | ursprüngliche Mediane=[99.84]
+  Median=117.82 | n=4 | Bereich=117.17-120.46 | ursprüngliche Mediane=[117.82, 120.46]
+PERCIVAL:
+  Median=90.67 | n=1 | Bereich=90.67-90.67 | ursprüngliche Mediane=[90.67]
+  Median=96.15 | n=6 | Bereich=93.96-99.38 | ursprüngliche Mediane=[96.15, 98.91]
+Vergleich: P=99.84 | S=96.15 | Abstand=3.69 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[070] Levin Liam/2024 - gesicht verlieren/05 - trauen.m4a
+Tag=84.0
+PRIMARY:
+  Median=83.47 | n=4 | Bereich=83.40-83.72 | ursprüngliche Mediane=[83.47]
+  Median=108.98 | n=1 | Bereich=108.98-108.98 | ursprüngliche Mediane=[108.98]
+PERCIVAL:
+  Median=83.35 | n=5 | Bereich=82.69-86.13 | ursprüngliche Mediane=[83.35, 86.13]
+Vergleich: P=83.47 | S=83.35 | Abstand=0.12 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[071] Levin Liam/2024 - gesicht verlieren/08 - nicht alles.m4a
+Tag=86.0
+PRIMARY:
+  Median=85.92 | n=5 | Bereich=85.23-86.52 | ursprüngliche Mediane=[85.92]
+PERCIVAL:
+  Median=88.34 | n=5 | Bereich=88.34-91.47 | ursprüngliche Mediane=[88.34, 90.67]
+Vergleich: P=85.92 | S=88.34 | Abstand=2.42 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[072] Levin Liam/2024 - gesicht verlieren/09 - als wär alles normal.m4a
+Tag=110.0
+PRIMARY:
+  Median=109.95 | n=5 | Bereich=109.24-110.81 | ursprüngliche Mediane=[109.95]
+PERCIVAL:
+  Median=85.42 | n=5 | Bereich=83.35-85.42 | ursprüngliche Mediane=[85.42]
+Vergleich: P=109.95 | S=85.42 | Abstand=24.53 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[073] Levin Liam/Singles/2026 - Ausgedacht.m4a
+Tag=118.0
+PRIMARY:
+  Median=117.92 | n=6 | Bereich=117.65-119.31 | ursprüngliche Mediane=[117.92]
+PERCIVAL:
+  Median=97.07 | n=3 | Bereich=95.70-101.33 | ursprüngliche Mediane=[97.07, 101.33]
+  Median=118.80 | n=3 | Bereich=118.80-118.80 | ursprüngliche Mediane=[118.8]
+Vergleich: P=117.92 | S=118.80 | Abstand=0.88 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[074] Max Giesinger/Singles/2026 - Irgendwer Anders.m4a
+Tag=117.0
+PRIMARY:
+  Median=116.92 | n=5 | Bereich=116.71-117.20 | ursprüngliche Mediane=[116.92]
+PERCIVAL:
+  Median=93.96 | n=5 | Bereich=93.96-97.51 | ursprüngliche Mediane=[93.96, 96.6]
+Vergleich: P=116.92 | S=93.96 | Abstand=22.96 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[075] Miksu & Macloud/Singles/2026 - Abschied nehmen.m4a
+Tag=152.0
+PRIMARY:
+  Median=76.38 | n=1 | Bereich=76.38-76.38 | ursprüngliche Mediane=[76.38]
+  Median=152.79 | n=4 | Bereich=152.38-152.96 | ursprüngliche Mediane=[152.79]
+PERCIVAL:
+  Median=76.56 | n=5 | Bereich=76.56-77.13 | ursprüngliche Mediane=[76.56]
+Vergleich: P=76.38 | S=76.56 | Abstand=0.18 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[076] Moonkid/2026 - MISCHKONSUM/03 - LEBENSLAUF.m4a
+Tag=84.0
+PRIMARY:
+  Median=84.00 | n=4 | Bereich=83.97-84.11 | ursprüngliche Mediane=[84.0]
+  Median=166.36 | n=2 | Bereich=166.11-166.61 | ursprüngliche Mediane=[166.36]
+PERCIVAL:
+  Median=84.03 | n=6 | Bereich=84.03-84.03 | ursprüngliche Mediane=[84.03]
+Vergleich: P=84.00 | S=84.03 | Abstand=0.03 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[077] Moonkid/2026 - MISCHKONSUM/04 - AUSSENSEITER.m4a
+Tag=151.0
+PRIMARY:
+  Median=99.66 | n=1 | Bereich=99.66-99.66 | ursprüngliche Mediane=[99.66]
+  Median=144.15 | n=1 | Bereich=144.15-144.15 | ursprüngliche Mediane=[144.15]
+  Median=151.21 | n=3 | Bereich=148.58-152.00 | ursprüngliche Mediane=[151.21]
+PERCIVAL:
+  Median=74.90 | n=3 | Bereich=74.90-74.90 | ursprüngliche Mediane=[74.9]
+  Median=98.45 | n=2 | Bereich=97.51-99.38 | ursprüngliche Mediane=[98.45]
+Vergleich: P=99.66 | S=98.45 | Abstand=1.21 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[078] Nina Chuba/2024 - Farbenblind EP/06 - Zeit.m4a
+Tag=79.0
+PRIMARY:
+  Median=78.47 | n=6 | Bereich=78.12-78.54 | ursprüngliche Mediane=[78.47]
+  Median=161.87 | n=1 | Bereich=161.87-161.87 | ursprüngliche Mediane=[161.87]
+PERCIVAL:
+  Median=78.90 | n=7 | Bereich=78.30-80.12 | ursprüngliche Mediane=[78.9]
+Vergleich: P=78.47 | S=78.90 | Abstand=0.43 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[079] OVE/2025 - QUE TU AIMES/02 - UMARMUNG.m4a
+Tag=151.0
+PRIMARY:
+  Median=75.02 | n=1 | Bereich=75.02-75.02 | ursprüngliche Mediane=[75.02]
+  Median=150.42 | n=6 | Bereich=150.28-151.61 | ursprüngliche Mediane=[150.42]
+PERCIVAL:
+  Median=74.90 | n=4 | Bereich=74.90-74.90 | ursprüngliche Mediane=[74.9]
+  Median=149.80 | n=3 | Bereich=149.80-149.80 | ursprüngliche Mediane=[149.8]
+Vergleich: P=75.02 | S=74.90 | Abstand=0.12 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[080] OVE/2025 - QUE TU AIMES/06 - EINE STIMME.m4a
+Tag=92.0
+PRIMARY:
+  Median=91.69 | n=5 | Bereich=91.48-91.99 | ursprüngliche Mediane=[91.69]
+  Median=96.36 | n=1 | Bereich=96.36-96.36 | ursprüngliche Mediane=[96.36]
+PERCIVAL:
+  Median=97.51 | n=6 | Bereich=96.60-100.35 | ursprüngliche Mediane=[97.51, 100.35]
+Vergleich: P=96.36 | S=97.51 | Abstand=1.15 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[081] OVE/2025 - QUE TU AIMES/08 - WIESO GLAUBST DU AN MICH.m4a
+Tag=120.0
+PRIMARY:
+  Median=113.82 | n=1 | Bereich=113.82-113.82 | ursprüngliche Mediane=[113.82]
+  Median=119.87 | n=5 | Bereich=117.63-120.31 | ursprüngliche Mediane=[119.87]
+PERCIVAL:
+  Median=80.75 | n=3 | Bereich=80.12-80.75 | ursprüngliche Mediane=[80.75]
+  Median=97.51 | n=3 | Bereich=96.60-98.44 | ursprüngliche Mediane=[97.51]
+Vergleich: P=113.82 | S=97.51 | Abstand=16.31 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[082] Oasis/Singles/2008 - Wonderwall.m4a
+Tag=172.0
+PRIMARY:
+  Median=86.87 | n=1 | Bereich=86.87-86.87 | ursprüngliche Mediane=[86.87]
+  Median=172.27 | n=8 | Bereich=172.27-172.27 | ursprüngliche Mediane=[172.27]
+PERCIVAL:
+  Median=87.59 | n=9 | Bereich=86.86-87.59 | ursprüngliche Mediane=[87.59]
+Vergleich: P=86.87 | S=87.59 | Abstand=0.72 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[083] Paula Hartmann/2022 - Nie verliebt/08 - Kugeln im Lauf.m4a
+Tag=80.0
+PRIMARY:
+  Median=79.84 | n=4 | Bereich=79.76-79.95 | ursprüngliche Mediane=[79.84]
+  Median=162.23 | n=2 | Bereich=161.97-162.50 | ursprüngliche Mediane=[162.23]
+PERCIVAL:
+  Median=80.12 | n=6 | Bereich=80.12-80.75 | ursprüngliche Mediane=[80.12]
+Vergleich: P=79.84 | S=80.12 | Abstand=0.28 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[084] Paula Hartmann/2024 - kleine Feuer/03 - Crossfades.m4a
+Tag=100.0
+PRIMARY:
+  Median=99.84 | n=5 | Bereich=99.70-100.07 | ursprüngliche Mediane=[99.84]
+PERCIVAL:
+  Median=96.60 | n=1 | Bereich=96.60-96.60 | ursprüngliche Mediane=[96.6]
+  Median=99.86 | n=4 | Bereich=99.86-99.86 | ursprüngliche Mediane=[99.86]
+Vergleich: P=99.84 | S=99.86 | Abstand=0.02 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[085] Paula Hartmann/2024 - kleine Feuer/05 - Disney.m4a
+Tag=78.0
+PRIMARY:
+  Median=154.46 | n=7 | Bereich=153.04-154.85 | ursprüngliche Mediane=[154.46]
+PERCIVAL:
+  Median=77.71 | n=7 | Bereich=77.71-78.30 | ursprüngliche Mediane=[77.71]
+Vergleich: P=154.46 | S=77.71 | Abstand=76.75 | DOPPELT | OKTAVBEZIEHUNG
+
+[086] Paula Hartmann/2024 - kleine Feuer/06 - zwischen 2 und 5.m4a
+Tag=141.0
+PRIMARY:
+  Median=143.22 | n=3 | Bereich=140.67-143.28 | ursprüngliche Mediane=[143.22]
+PERCIVAL:
+  Median=72.28 | n=3 | Bereich=71.78-73.83 | ursprüngliche Mediane=[72.28]
+Vergleich: P=143.22 | S=72.28 | Abstand=70.94 | DOPPELT | OKTAVBEZIEHUNG
+
+[087] Paula Hartmann/2024 - kleine Feuer/13 - Snoopy.m4a
+Tag=151.0
+PRIMARY:
+  Median=74.61 | n=1 | Bereich=74.61-74.61 | ursprüngliche Mediane=[74.61]
+  Median=121.15 | n=1 | Bereich=121.15-121.15 | ursprüngliche Mediane=[121.15]
+  Median=149.20 | n=7 | Bereich=148.43-152.83 | ursprüngliche Mediane=[149.2, 151.61]
+PERCIVAL:
+  Median=75.44 | n=3 | Bereich=74.90-76.56 | ursprüngliche Mediane=[75.44]
+  Median=97.05 | n=4 | Bereich=94.83-98.44 | ursprüngliche Mediane=[97.05]
+  Median=149.80 | n=2 | Bereich=149.80-149.80 | ursprüngliche Mediane=[149.8]
+Vergleich: P=149.20 | S=149.80 | Abstand=0.60 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[088] Paula Hartmann/2026 - Kinder mit Kippen/01 - Kinder mit Kippen.m4a
+Tag=163.0
+PRIMARY:
+  Median=81.02 | n=1 | Bereich=81.02-81.02 | ursprüngliche Mediane=[81.02]
+  Median=107.49 | n=1 | Bereich=107.49-107.49 | ursprüngliche Mediane=[107.49]
+  Median=135.76 | n=1 | Bereich=135.76-135.76 | ursprüngliche Mediane=[135.76]
+  Median=163.08 | n=5 | Bereich=162.10-163.48 | ursprüngliche Mediane=[163.08]
+PERCIVAL:
+  Median=82.03 | n=4 | Bereich=80.75-84.72 | ursprüngliche Mediane=[82.03]
+  Median=92.29 | n=2 | Bereich=92.29-92.29 | ursprüngliche Mediane=[92.29]
+  Median=96.60 | n=1 | Bereich=96.60-96.60 | ursprüngliche Mediane=[96.6]
+  Median=110.54 | n=1 | Bereich=110.54-110.54 | ursprüngliche Mediane=[110.54]
+Vergleich: P=81.02 | S=82.03 | Abstand=1.01 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[089] Paula Hartmann/Singles/2025 - Gegenteil von Glück.m4a
+Tag=129.0
+PRIMARY:
+  Median=124.08 | n=1 | Bereich=124.08-124.08 | ursprüngliche Mediane=[124.08]
+  Median=129.89 | n=5 | Bereich=129.59-130.01 | ursprüngliche Mediane=[129.89]
+PERCIVAL:
+  Median=65.01 | n=1 | Bereich=65.01-65.01 | ursprüngliche Mediane=[65.01]
+  Median=95.70 | n=1 | Bereich=95.70-95.70 | ursprüngliche Mediane=[95.7]
+  Median=98.91 | n=2 | Bereich=98.44-99.38 | ursprüngliche Mediane=[98.91]
+  Median=130.42 | n=2 | Bereich=130.01-130.83 | ursprüngliche Mediane=[130.42]
+Vergleich: P=129.89 | S=130.42 | Abstand=0.53 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[090] Ritter Lean/2025 - Stell dir vor/08 - Garten Eden Interlude.m4a
+Tag=94.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[091] Ritter Lean/2025 - Stell dir vor/09 - Bienenstich.m4a
+Tag=158.0
+PRIMARY:
+  Median=79.62 | n=2 | Bereich=79.41-79.82 | ursprüngliche Mediane=[79.62]
+  Median=162.10 | n=4 | Bereich=161.63-162.21 | ursprüngliche Mediane=[162.1]
+PERCIVAL:
+  Median=79.51 | n=6 | Bereich=79.51-80.12 | ursprüngliche Mediane=[79.51]
+Vergleich: P=79.62 | S=79.51 | Abstand=0.11 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[092] Romy Wave/Singles/2016 - Rockabye.m4a
+Tag=136.0
+PRIMARY:
+  Median=135.52 | n=5 | Bereich=132.79-135.61 | ursprüngliche Mediane=[135.52]
+PERCIVAL:
+  Median=89.10 | n=5 | Bereich=88.34-91.47 | ursprüngliche Mediane=[89.1]
+Vergleich: P=135.52 | S=89.10 | Abstand=46.42 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[093] Romy Wave/Singles/2017 - Something Just Like This.m4a
+Tag=95.0
+PRIMARY:
+  Median=95.02 | n=4 | Bereich=94.15-95.30 | ursprüngliche Mediane=[95.02]
+PERCIVAL:
+  Median=89.88 | n=2 | Bereich=89.10-90.67 | ursprüngliche Mediane=[89.88]
+  Median=94.39 | n=2 | Bereich=93.96-94.83 | ursprüngliche Mediane=[94.39]
+Vergleich: P=95.02 | S=94.39 | Abstand=0.63 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[094] Savvy/2025 - Keine Angst, ich pass auf mich auf/04 - Sommerlieder.m4a
+Tag=89.0
+PRIMARY:
+  Median=89.01 | n=4 | Bereich=88.84-89.49 | ursprüngliche Mediane=[89.01]
+PERCIVAL:
+  Median=89.10 | n=4 | Bereich=88.72-90.67 | ursprüngliche Mediane=[89.1]
+Vergleich: P=89.01 | S=89.10 | Abstand=0.09 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[095] Savvy/2025 - Keine Angst, ich pass auf mich auf/08 - Erzfeind.m4a
+Tag=118.0
+PRIMARY:
+  Median=119.16 | n=4 | Bereich=117.97-120.19 | ursprüngliche Mediane=[119.16]
+PERCIVAL:
+  Median=84.72 | n=1 | Bereich=84.72-84.72 | ursprüngliche Mediane=[84.72]
+  Median=93.96 | n=1 | Bereich=93.96-93.96 | ursprüngliche Mediane=[93.96]
+  Median=97.52 | n=2 | Bereich=96.60-98.44 | ursprüngliche Mediane=[97.52]
+Vergleich: P=119.16 | S=97.52 | Abstand=21.64 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[096] Savvy/2025 - Keine Angst, ich pass auf mich auf/12 - Halt mich fest.m4a
+Tag=85.0
+PRIMARY:
+  Median=85.21 | n=5 | Bereich=84.93-85.43 | ursprüngliche Mediane=[85.21]
+PERCIVAL:
+  Median=87.59 | n=5 | Bereich=87.59-93.12 | ursprüngliche Mediane=[87.59, 92.7]
+Vergleich: P=85.21 | S=87.59 | Abstand=2.38 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[097] Savvy/2025 - Keine Angst, ich pass auf mich auf/13 - Hör dir das an.m4a
+Tag=143.0
+PRIMARY:
+  Median=90.98 | n=2 | Bereich=90.72-91.24 | ursprüngliche Mediane=[90.98]
+  Median=105.82 | n=1 | Bereich=105.82-105.82 | ursprüngliche Mediane=[105.82]
+  Median=143.31 | n=4 | Bereich=141.88-143.87 | ursprüngliche Mediane=[143.31]
+PERCIVAL:
+  Median=89.10 | n=3 | Bereich=87.59-89.88 | ursprüngliche Mediane=[89.1]
+  Median=96.15 | n=2 | Bereich=95.70-96.60 | ursprüngliche Mediane=[96.15]
+  Median=141.59 | n=2 | Bereich=141.59-141.59 | ursprüngliche Mediane=[141.59]
+Vergleich: P=143.31 | S=141.59 | Abstand=1.72 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[098] Savvy/Singles/2025 - So ist das Leben.m4a
+Tag=100.0
+PRIMARY:
+  Median=99.79 | n=5 | Bereich=99.14-99.90 | ursprüngliche Mediane=[99.79]
+PERCIVAL:
+  Median=99.38 | n=5 | Bereich=98.44-100.35 | ursprüngliche Mediane=[99.38]
+Vergleich: P=99.79 | S=99.38 | Abstand=0.41 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[099] Sido/2016 - Das goldene Album/03 - Hamdullah.m4a
+Tag=86.0
+PRIMARY:
+  Median=85.95 | n=7 | Bereich=85.71-85.97 | ursprüngliche Mediane=[85.95]
+PERCIVAL:
+  Median=86.13 | n=7 | Bereich=86.13-86.13 | ursprüngliche Mediane=[86.13]
+Vergleich: P=85.95 | S=86.13 | Abstand=0.18 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[100] Sido/2016 - Das goldene Album/09 - Dachboden Skit.m4a
+Tag=101.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[101] Sido/2026 - FRIEDEN/01 - FLÜGEL.m4a
+Tag=172.0
+PRIMARY:
+  Median=113.10 | n=5 | Bereich=112.31-113.54 | ursprüngliche Mediane=[113.1]
+  Median=172.27 | n=1 | Bereich=172.27-172.27 | ursprüngliche Mediane=[172.27]
+PERCIVAL:
+  Median=85.42 | n=6 | Bereich=85.42-86.86 | ursprüngliche Mediane=[85.42]
+Vergleich: P=113.10 | S=85.42 | Abstand=27.68 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[102] Ski Aggu/2023 - denk mal drüber nach.../12 - KAPPIES IM SLIP.m4a
+Tag=158.0
+PRIMARY:
+  Median=156.19 | n=3 | Bereich=155.63-156.21 | ursprüngliche Mediane=[156.19]
+  Median=161.70 | n=2 | Bereich=161.63-161.77 | ursprüngliche Mediane=[161.7]
+PERCIVAL:
+  Median=78.90 | n=5 | Bereich=78.90-78.90 | ursprüngliche Mediane=[78.9]
+Vergleich: P=156.19 | S=78.90 | Abstand=77.29 | DOPPELT | OKTAVBEZIEHUNG
+
+[103] Tim Bendzko/Singles/2026 - Immer.m4a
+Tag=144.0
+PRIMARY:
+  Median=71.94 | n=3 | Bereich=71.79-72.41 | ursprüngliche Mediane=[71.94]
+  Median=138.78 | n=1 | Bereich=138.78-138.78 | ursprüngliche Mediane=[138.78]
+  Median=143.59 | n=3 | Bereich=142.98-143.74 | ursprüngliche Mediane=[143.59]
+PERCIVAL:
+  Median=76.56 | n=1 | Bereich=76.56-76.56 | ursprüngliche Mediane=[76.56]
+  Median=94.83 | n=3 | Bereich=93.96-95.70 | ursprüngliche Mediane=[94.83]
+  Median=99.38 | n=3 | Bereich=97.51-99.38 | ursprüngliche Mediane=[99.38]
+Vergleich: P=71.94 | S=76.56 | Abstand=4.62 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[104] Tom Odell/2024 - Black Friday/04 - The Orchestra Tunes Up.m4a
+Tag=136.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[105] Tom Odell/2024 - Black Friday/05 - Spinning.m4a
+Tag=144.0
+PRIMARY:
+  Median=137.50 | n=4 | Bereich=136.54-139.86 | ursprüngliche Mediane=[137.5]
+PERCIVAL:
+  Median=69.84 | n=1 | Bereich=69.84-69.84 | ursprüngliche Mediane=[69.84]
+  Median=91.88 | n=1 | Bereich=91.88-91.88 | ursprüngliche Mediane=[91.88]
+  Median=140.63 | n=2 | Bereich=139.67-141.59 | ursprüngliche Mediane=[140.63]
+Vergleich: P=137.50 | S=140.63 | Abstand=3.13 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[106] Tom Odell/2024 - Black Friday/07 - The Orchestra Takes Flight.m4a
+Tag=112.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[107] Tom Odell/2024 - Black Friday/13 - The End.m4a
+Tag=116.0
+PRIMARY:
+  Median=91.12 | n=1 | Bereich=91.12-91.12 | ursprüngliche Mediane=[91.12]
+  Median=111.35 | n=5 | Bereich=110.65-114.04 | ursprüngliche Mediane=[111.35, 114.04]
+PERCIVAL:
+  Median=91.47 | n=1 | Bereich=91.47-91.47 | ursprüngliche Mediane=[91.47]
+  Median=96.60 | n=5 | Bereich=94.83-97.51 | ursprüngliche Mediane=[96.6]
+Vergleich: P=91.12 | S=91.47 | Abstand=0.35 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[108] Toobrokeforfiji/2021 - Efeu/06 - Kein Raster.m4a
+Tag=140.0
+PRIMARY:
+  Median=93.05 | n=4 | Bereich=92.54-93.23 | ursprüngliche Mediane=[93.05]
+  Median=139.55 | n=3 | Bereich=137.17-139.95 | ursprüngliche Mediane=[139.55]
+  Median=143.21 | n=1 | Bereich=143.21-143.21 | ursprüngliche Mediane=[143.21]
+PERCIVAL:
+  Median=69.84 | n=5 | Bereich=69.84-71.28 | ursprüngliche Mediane=[69.84]
+  Median=96.60 | n=3 | Bereich=93.96-96.60 | ursprüngliche Mediane=[96.6]
+Vergleich: P=93.05 | S=96.60 | Abstand=3.55 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[109] Toobrokeforfiji/2023 - Schwarzgeld EP 2/03 - 50 Bier.m4a
+Tag=152.0
+PRIMARY:
+  Median=76.02 | n=1 | Bereich=76.02-76.02 | ursprüngliche Mediane=[76.02]
+  Median=151.99 | n=4 | Bereich=151.93-152.08 | ursprüngliche Mediane=[151.99]
+PERCIVAL:
+  Median=76.00 | n=1 | Bereich=76.00-76.00 | ursprüngliche Mediane=[76.0]
+  Median=152.00 | n=4 | Bereich=152.00-152.00 | ursprüngliche Mediane=[152.0]
+Vergleich: P=151.99 | S=152.00 | Abstand=0.01 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[110] Toobrokeforfiji/2023 - Schwarzgeld EP 2/06 - Skit.m4a
+Tag=129.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[111] Trettmann/2024 - Your Love Is King 3/12 - Nach Hause komm.m4a
+Tag=82.0
+PRIMARY:
+  Median=82.66 | n=7 | Bereich=80.81-83.21 | ursprüngliche Mediane=[82.66]
+  Median=110.33 | n=1 | Bereich=110.33-110.33 | ursprüngliche Mediane=[110.33]
+PERCIVAL:
+  Median=80.75 | n=8 | Bereich=80.75-84.03 | ursprüngliche Mediane=[80.75, 83.35]
+Vergleich: P=82.66 | S=80.75 | Abstand=1.91 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[112] Trettmann/2026 - Smile/01 - Smile.m4a
+Tag=162.0
+PRIMARY:
+  Median=80.56 | n=1 | Bereich=80.56-80.56 | ursprüngliche Mediane=[80.56]
+  Median=162.78 | n=3 | Bereich=161.95-163.24 | ursprüngliche Mediane=[162.78]
+PERCIVAL:
+  Median=53.69 | n=3 | Bereich=53.69-53.69 | ursprüngliche Mediane=[53.69]
+  Median=107.39 | n=1 | Bereich=107.39-107.39 | ursprüngliche Mediane=[107.39]
+Vergleich: P=80.56 | S=107.39 | Abstand=26.83 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[113] Zartmann/2022 - 11 bis 2/06 - Outro.m4a
+Tag=90.0
+PRIMARY:
+  Median=84.88 | n=1 | Bereich=84.88-84.88 | ursprüngliche Mediane=[84.88]
+  Median=89.83 | n=2 | Bereich=89.43-90.24 | ursprüngliche Mediane=[89.83]
+  Median=134.70 | n=1 | Bereich=134.70-134.70 | ursprüngliche Mediane=[134.7]
+PERCIVAL:
+  Median=87.59 | n=1 | Bereich=87.59-87.59 | ursprüngliche Mediane=[87.59]
+  Median=92.29 | n=2 | Bereich=92.29-92.29 | ursprüngliche Mediane=[92.29]
+  Median=96.60 | n=1 | Bereich=96.60-96.60 | ursprüngliche Mediane=[96.6]
+Vergleich: P=89.83 | S=87.59 | Abstand=2.24 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[114] Zartmann/2024 - dafür bin ich frei EP/07 - Fuß baumeln.m4a
+Tag=80.0
+PRIMARY:
+  Median=79.96 | n=4 | Bereich=79.58-80.12 | ursprüngliche Mediane=[79.96]
+  Median=114.47 | n=2 | Bereich=114.32-114.63 | ursprüngliche Mediane=[114.47]
+PERCIVAL:
+  Median=80.12 | n=6 | Bereich=79.51-86.86 | ursprüngliche Mediane=[80.12, 83.69, 86.86]
+Vergleich: P=79.96 | S=80.12 | Abstand=0.16 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[115] Zartmann/2024 - wir haben's überlebt/02 - wir haben's überlebt skit.m4a
+Tag=110.0
+PRIMARY:
+PERCIVAL:
+Vergleich: KEINE GRUPPEN
+
+[116] Zartmann/2025 - schönhauser EP/04 - schönhauser skit.m4a
+Tag=162.0
+PRIMARY:
+  Median=107.84 | n=1 | Bereich=107.84-107.84 | ursprüngliche Mediane=[107.84]
+  Median=153.35 | n=2 | Bereich=152.34-154.36 | ursprüngliche Mediane=[153.35]
+PERCIVAL:
+  Median=81.39 | n=1 | Bereich=81.39-81.39 | ursprüngliche Mediane=[81.39]
+  Median=100.84 | n=2 | Bereich=100.35-101.33 | ursprüngliche Mediane=[100.84]
+Vergleich: P=107.84 | S=100.84 | Abstand=7.00 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[117] Zartmann/2025 - schönhauser EP/08 - dein dudenkstsoschön.m4a
+Tag=144.0
+PRIMARY:
+  Median=123.08 | n=3 | Bereich=122.48-123.69 | ursprüngliche Mediane=[123.08]
+  Median=136.15 | n=1 | Bereich=136.15-136.15 | ursprüngliche Mediane=[136.15]
+  Median=142.76 | n=1 | Bereich=142.76-142.76 | ursprüngliche Mediane=[142.76]
+PERCIVAL:
+  Median=85.79 | n=2 | Bereich=84.72-86.86 | ursprüngliche Mediane=[85.79]
+  Median=93.12 | n=3 | Bereich=93.12-95.70 | ursprüngliche Mediane=[93.12]
+Vergleich: P=123.08 | S=93.12 | Abstand=29.96 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+[118] makko/2021 - Leb es oder lass es 2/01 - „Intro Leb es oder lass es 2”.m4a
+Tag=172.0
+PRIMARY:
+  Median=84.84 | n=5 | Bereich=84.80-85.09 | ursprüngliche Mediane=[84.84]
+  Median=172.27 | n=2 | Bereich=172.27-172.27 | ursprüngliche Mediane=[172.27]
+PERCIVAL:
+  Median=84.72 | n=7 | Bereich=84.72-85.42 | ursprüngliche Mediane=[84.72]
+Vergleich: P=84.84 | S=84.72 | Abstand=0.12 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[119] makko/2022 - Pass dich nie an, Pass auf dich auf/01 - Leben ist zu kurz um Angst zu haben.m4a
+Tag=106.0
+PRIMARY:
+  Median=79.80 | n=2 | Bereich=79.68-79.92 | ursprüngliche Mediane=[79.8]
+  Median=106.43 | n=2 | Bereich=106.27-106.60 | ursprüngliche Mediane=[106.43]
+PERCIVAL:
+  Median=80.12 | n=4 | Bereich=80.12-80.12 | ursprüngliche Mediane=[80.12]
+Vergleich: P=79.80 | S=80.12 | Abstand=0.32 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[120] souly/2023 - Ich wünschte, es würd' mich kümmern/05 - Bunte Bündel.m4a
+Tag=162.0
+PRIMARY:
+  Median=80.05 | n=2 | Bereich=80.01-80.08 | ursprüngliche Mediane=[80.05]
+  Median=106.86 | n=2 | Bereich=106.82-106.91 | ursprüngliche Mediane=[106.86]
+  Median=161.84 | n=2 | Bereich=161.55-162.14 | ursprüngliche Mediane=[161.84]
+PERCIVAL:
+  Median=80.12 | n=6 | Bereich=80.12-80.12 | ursprüngliche Mediane=[80.12]
+Vergleich: P=80.05 | S=80.12 | Abstand=0.07 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[121] souly/2023 - Ich wünschte, es würd' mich kümmern/06 - CHRYSANTHEMEN OK OK.m4a
+Tag=140.0
+PRIMARY:
+  Median=141.09 | n=4 | Bereich=140.06-142.17 | ursprüngliche Mediane=[141.09]
+  Median=148.81 | n=3 | Bereich=148.81-152.45 | ursprüngliche Mediane=[148.81, 151.75]
+PERCIVAL:
+  Median=74.90 | n=3 | Bereich=71.78-74.90 | ursprüngliche Mediane=[74.9]
+  Median=96.60 | n=1 | Bereich=96.60-96.60 | ursprüngliche Mediane=[96.6]
+  Median=139.67 | n=3 | Bereich=139.67-139.67 | ursprüngliche Mediane=[139.67]
+Vergleich: P=141.09 | S=139.67 | Abstand=1.42 | GLEICH | BEIDE VERFAHREN ÄHNLICH
+
+[122] souly/2023 - Ich wünschte, es würd' mich kümmern/16 - FÜR IMMER.m4a
+Tag=162.0
+PRIMARY:
+  Median=106.62 | n=2 | Bereich=106.52-106.72 | ursprüngliche Mediane=[106.62]
+  Median=155.34 | n=2 | Bereich=155.05-155.63 | ursprüngliche Mediane=[155.34]
+PERCIVAL:
+  Median=81.72 | n=4 | Bereich=80.12-82.69 | ursprüngliche Mediane=[81.72]
+Vergleich: P=106.62 | S=81.72 | Abstand=24.90 | ABWEICHEND | VERFAHREN WIDERSPRECHEN
+
+====================================================================================================
+ZUSAMMENFASSUNG
+ 64 | BEIDE VERFAHREN ÄHNLICH
+ 34 | VERFAHREN WIDERSPRECHEN
+ 15 | KEINE GRUPPEN
+  9 | OKTAVBEZIEHUNG
+ENDE – KEINE DATEIEN VERÄNDERT
+/mnt/1/musicbot main *3 ❯                              🐍 python robin@server 03:56:09
