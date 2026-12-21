@@ -80,12 +80,44 @@ def _safe_config_defaults(tmp_path_factory):
     mp.setattr(Config, "LIBRARY_DIR", safe_library_dir)
     mp.setattr(Config, "ARTIST_OVERRIDE_FILE", safe_mapping_dir / "artist_overrides.json")
     mp.setattr(Config, "GENRE_MAPPING_DIR", safe_mapping_dir)
+    # Basisschicht fuer Code, der ausserhalb eines Funktions-Fixtures laeuft
+    # (Collection, modul-/klassenweite Fixtures). Pro Test uebernimmt
+    # _isolated_data_dir ein eigenes Verzeichnis.
+    mp.setattr(Config, "DATA_DIR", safe_data_dir)
     mp.setattr(
         download_quality_guard, "QUALITY_OBSERVATIONS_PATH",
         safe_data_dir / "quality_observations.jsonl",
     )
     yield
     mp.undo()
+
+
+@pytest.fixture(autouse=True)
+def _isolated_data_dir(tmp_path_factory, monkeypatch):
+    """
+    Setzt Config.DATA_DIR fuer jeden Test auf ein eigenes tmp-Verzeichnis.
+
+    Hintergrund: Produktionscode loest data/-Dateien zur LAUFZEIT ueber
+    Config.DATA_DIR auf (z.B. scripts/library_repair.py -> Journal,
+    services/library_repair/run_tracking.py -> Journal und Run-Index,
+    control_center -> user_data.json). Ohne Umleitung schrieb ein Test, der
+    das nicht selbst patchte, in die ECHTEN Dateien unter data/ (belegt:
+    tests/test_library_repair_navidrome_automation.py haengte pro Lauf drei
+    Journal-Eintraege fuer eine synthetische Datei an).
+
+    Tests mit eigenem monkeypatch auf Config.DATA_DIR bleiben unveraendert
+    wirksam: ihr Patch wird nach diesem Fixture gesetzt und vor ihm
+    zurueckgenommen.
+
+    NICHT abgedeckt (bewusst, nicht pauschal ueberschrieben): Pfade, die beim
+    IMPORT aus Config.DATA_DIR berechnet werden, behalten den Wert zum
+    Importzeitpunkt und brauchen einen eigenen Patch der Modulkonstante:
+      - services/downloader/download_quality_guard.py::QUALITY_OBSERVATIONS_PATH
+        (wird in _safe_config_defaults umgeleitet).
+    Eigene Projekt-Skripte mit fest verdrahtetem data/ (scripts/check_*_consistency.py)
+    sind keine Testziele dieses Fixtures.
+    """
+    monkeypatch.setattr(Config, "DATA_DIR", tmp_path_factory.mktemp("isolated_data"))
 
 
 @pytest.fixture(autouse=True)
