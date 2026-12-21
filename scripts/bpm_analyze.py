@@ -80,6 +80,25 @@ def _failed_entry(track: dict, error: str) -> dict:
             "analysed_at": _now(), "ok": False, "raw": None, "error": error}
 
 
+# Verdikte, bei denen ein bereits gueltiger BPM-Tag eine Segmentanalyse bekommt.
+# OK, IMPLAUSIBLE und FAILED bleiben bewusst ausgeschlossen.
+_SEGMENT_VERDICTS_FOR_VALID_TAG = (bpm.STATUS_LOW_CONFIDENCE, bpm.STATUS_HALF_DOUBLE)
+
+
+def _wants_segment_quality(existing_state, verdict_status: str) -> bool:
+    """Gemeinsame Entscheidung fuer Worker und Cache-Vorpruefung.
+
+    Fehlender/ungueltiger Tag: Segmentanalyse bei sicherem Verdikt (OK).
+    Gueltiger Tag: nur bei LOW_CONFIDENCE oder HALF_DOUBLE_AMBIGUOUS.
+    Das Ergebnis ist reine Diagnose und schreibt nie einen Tag.
+    """
+    if existing_state in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID):
+        return verdict_status == bpm.STATUS_OK
+    if existing_state == bpm.EXISTING_VALID:
+        return verdict_status in _SEGMENT_VERDICTS_FOR_VALID_TAG
+    return False
+
+
 def _analyze_task(root: str, track: dict) -> dict:
     """Laeuft im Worker-Prozess. Wirft nie: jeder Fehler wird ein Cache-Eintrag."""
     rel = track["rel"]
@@ -94,23 +113,23 @@ def _analyze_task(root: str, track: dict) -> dict:
         digest = _sha256(path)
         cached = track.get("_cached_entry")
         # Reuse a current full-track result; only redo it if its content hash differs.
-        if cached and cached.get("raw") and cached.get("sha256") == digest:
+        reused = bool(cached and cached.get("raw") and cached.get("sha256") == digest)
+        if reused:
             raw = engine.RawAnalysis(**cached["raw"])
         else:
             raw = engine.analyze_file(path)
 
         segment_quality = None
-        if track.get("existing_state") in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID):
-            verdict = bpm.classify_analysis(raw.primary, raw.confidence, raw.secondary, raw.beat_cv)
-            if verdict.status == bpm.STATUS_OK:
-                try:
-                    segment_quality = engine.analyze_segments(path)
-                except Exception as e:
-                    segment_quality = {
-                        "revision": engine.SEGMENT_ANALYSIS_REVISION, "status": "FAILED",
-                        "segment_count": 0, "ratios": [], "clusters": [],
-                        "reason": f"Segmentanalyse fehlgeschlagen: {str(e)[:160]}",
-                    }
+        verdict = bpm.classify_analysis(raw.primary, raw.confidence, raw.secondary, raw.beat_cv)
+        if _wants_segment_quality(track.get("existing_state"), verdict.status):
+            try:
+                segment_quality = engine.analyze_segments(path)
+            except Exception as e:
+                segment_quality = {
+                    "revision": engine.SEGMENT_ANALYSIS_REVISION, "status": "FAILED",
+                    "segment_count": 0, "ratios": [], "clusters": [],
+                    "reason": f"Segmentanalyse fehlgeschlagen: {str(e)[:160]}",
+                }
         st2 = path.stat()
         # Nach der Analyse Inhalt erneut pruefen: mtime allein erkennt kein
         # Ueberschreiben mit zurueckgesetztem Zeitstempel. Bei Abweichung wird das
@@ -119,7 +138,8 @@ def _analyze_task(root: str, track: dict) -> dict:
             return _failed_entry(track, "Datei waehrend der Analyse veraendert")
         return {"rel": rel, "size": st.st_size, "mtime_ns": st.st_mtime_ns, "sha256": digest,
                 "engine": engine.engine_id(), "revision": engine.ANALYSIS_REVISION,
-                "analysed_at": _now(), "ok": True, "raw": raw.to_dict(),
+                "analysed_at": cached["analysed_at"] if reused and cached.get("analysed_at") else _now(),
+                "ok": True, "raw": raw.to_dict(),
                 "segment_quality": segment_quality, "error": None}
     except engine.AnalysisError as e:
         return _failed_entry(track, str(e))
@@ -128,12 +148,10 @@ def _analyze_task(root: str, track: dict) -> dict:
 
 
 def _needs_segment_quality(entry: dict, track: dict) -> bool:
-    if track.get("existing_state") not in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID):
-        return False
     raw = entry.get("raw") or {}
     verdict = bpm.classify_analysis(raw.get("primary"), raw.get("confidence"),
                                     raw.get("secondary"), raw.get("beat_cv"))
-    if verdict.status != bpm.STATUS_OK:
+    if not _wants_segment_quality(track.get("existing_state"), verdict.status):
         return False
     q = entry.get("segment_quality") or {}
     # Retry FAILED on later runs; also process missing or obsolete segment revisions.
