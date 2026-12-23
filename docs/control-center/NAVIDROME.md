@@ -1,0 +1,30 @@
+# Control Center — Navidrome
+
+[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](../API_REFERENCE.md) · [Index](../INDEX.md)
+
+## Zweck
+`/navidrome`: Musik-Bereich mit Regalen, Suche, Detailseiten (Hash-Routing),
+Favoriten, Playlists und Player.
+
+## Implementierung
+| Teil | Datei |
+|---|---|
+| Seite | `templates/navidrome.html`, `static/pages/navidrome.js`, `navidrome_player.js` |
+| Router | `routers/navidrome.py` |
+| Client | `services/clients/navidrome_api.py` |
+
+## Funktionsumfang
+Status und Scan (Scan nur ADMIN); Artists, Alben, Genres, Songs; Suche, Zufall,
+Neuzugänge; Favoriten; Scrobble; Playlists anlegen, umbenennen, löschen, Songs
+hinzufügen; Cover und Audio-Stream (Range-fähig) als Proxy. Vollständige Routen:
+[API-Referenz](../API_REFERENCE.md).
+
+## Sicherheit
+Die Navidrome-Zugangsdaten bleiben serverseitig. Alle Nutzer arbeiten mit dem einen
+konfigurierten Navidrome-Konto (`NAVIDROME_USER`) — Favoriten und Playlists sind
+damit gemeinsam. Mindestrolle: USER.
+
+## Tests
+`tests/test_control_center_navidrome_*.py`
+
+Telegram-Gegenstück: [Navidrome-Menü](../MusicBot_NAVIDROME_MENU_ARCHITECTURE.md).

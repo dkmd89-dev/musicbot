@@ -1,0 +1,61 @@
+# Music Pipeline — Metadaten-Verarbeitung
+
+[Hauptdokumentation](../MUSIC_PIPELINE.md) · [Index](../INDEX.md)
+
+## Komponente
+`services/metadata/enhanced_metadata_processor.py::EnhancedMetadataProcessor.process_single_track`
+ist die Fassade über die Unterprozessoren.
+
+## Schritte
+Die Nummern entsprechen den Logzeilen.
+
+| Schritt | Inhalt | Modul |
+|---|---|---|
+| 1–2 | Start, Cache-Prüfung | `cache.py` |
+| 3–5 | Basisdaten, Titel parsen, Artist-Map-Fallback | `utils/youtube_parser.py`, `utils/artist_map.py` |
+| 5.5–5.6 | Spezialkanal-Vorprüfung, Roh-Artist bereinigen | |
+| 6 | Artist bestimmen (inkl. „Titel - Artist“-Tausch, Kollaborationen) | [Artist & Titel](ARTIST_TITLE.md) |
+| 7 | Titel bereinigen | `title_cleaner.py` |
+| 8 | Duplikat-Hinweis | |
+| 9 | Genre | [Genre-System](../GENRE_SYSTEM.md) |
+| 10 | Lyrics | `lyrics_processor.py` |
+| 11a/11b | MusicBrainz-IDs, Cover | `cover_processor.py` |
+| 12–13 | Album, Jahr, Tracknummer | `album_processor.py` |
+| 14–15 | Quelldatei prüfen, Spezialkanal-Regeln | |
+| 15b | ReplayGain-Tag (kein Re-Encode) | `loudness_replaygain.py` |
+| 16 | Verschieben in die Library | `utils/filenamefixer.py` |
+| 17 | Tags schreiben | `tag_writer.py` |
+| 18 | Ergebnis (`MetadataResult`), Abbruch bei Dateikonflikt | `models.py` |
+| 19–19d | Cache, Auto-Learn, Feature-Artists, Identity-Index auffrischen | `cache.py`, `auto_learn.py` |
+| 20 | Erfolgsmeldung | |
+
+Die Reihenfolge ist fachlich relevant und darf nicht ohne Tests geändert werden.
+
+## Cache
+- Lookup über die **YouTube-Video-ID**, weil Artist und Titel erst später bereinigt
+  werden. Ein Eintrag zählt nicht, wenn seine Library-Datei fehlt.
+- Ablage `cache/metadata_cache/`, Gültigkeit 30 Tage (`utils/metadata_cache.py`).
+
+## Ablage in der Library
+`FilenameFixerTool.build_final_path`:
+
+| Fall | Pfad |
+|---|---|
+| Single | `<library>/<Hauptartist>/Singles/<Jahr> - <Titel>.<ext>` |
+| Album/Playlist | `<library>/<Hauptartist>/<Jahr> - <Album>/<NN> - <Titel>.<ext>` |
+| Spezialkanal (Compilation u. a.) | `<library>/<Kategorie>/<Kanal>/<Artist> - <Titel>.<ext>` |
+| Podcast | `<PODCAST_DIR>/<Kanal>/[<Playlist>/]<Titel>.<ext>` |
+
+Fehlt das Jahr, steht `####`. Pfade außerhalb der Wurzeln werden abgewiesen
+(`_ensure_within_roots`). Spezialkanäle stehen in `mapping/special_channel.yaml`
+(Fallback `Config.SPECIAL_CHANNELS`).
+
+## Fehlerverhalten
+Externe Dienste dürfen ausfallen: Lyrics, Cover, ReplayGain und Discogs sind nicht
+kritisch. Ergebnis ist immer ein `MetadataResult` mit `success` und ggf. `error`.
+
+## Tests
+`tests/test_enhanced_metadata_processor*.py`, `tests/test_album_processor.py`,
+`tests/test_tag_writer*.py`
+
+Hintergrund: [Characterization von `process_single_track`](../audits/ENHANCED_METADATA_PROCESSOR_PROCESS_SINGLE_TRACK_2026-09-01.md).
