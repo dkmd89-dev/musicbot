@@ -98,13 +98,13 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | Methode & Route | Zweck / Funktion | Auth | Origin | Parameter | Response | Fehler |
 |---|---|---|---|---|---|---|
 | `GET /api/v1/admin/runtime-snapshot` | `get_runtime_snapshot()` | ADMIN | — | — | `RuntimeSnapshotResponse` | — |
-| `POST /api/v1/admin/debug-log` | Empfängt Frontend-Logs (ccDebug) und schreibt sie ins Server-Log. — `frontend_debug_log()` | ADMIN | nein | body (JSON): `msg`, `data` | `—` | — |
+| `POST /api/v1/admin/debug-log` | Empfängt Frontend-Logs (ccDebug) und schreibt sie ins Server-Log. — `frontend_debug_log()` | ADMIN | nein | body (JSON-Objekt): `msg` (optional, Default: `"No message"`)<br>`data` (optional) | `{"status": "ok"}` | — |
 
 ## `control_center/routers/artist_mapping.py`
 
 | Methode & Route | Zweck / Funktion | Auth | Origin | Parameter | Response | Fehler |
 |---|---|---|---|---|---|---|
-| `GET /api/v1/admin/artist-mapping/{area}` | `get_area()` | ADMIN | — | path `area: str` | `—` | 400 ARTIST_MAPPING_INVALID<br>404 ARTIST_MAPPING_NOT_FOUND<br>409 ARTIST_MAPPING_CONFLICT<br>500 ARTIST_MAPPING_WRITE_FAILED |
+| `GET /api/v1/admin/artist-mapping/{area}` | `get_area()` | ADMIN | — | path `area: str` | `—` | 404 ARTIST_MAPPING_NOT_FOUND<br>500 ARTIST_MAPPING_WRITE_FAILED |
 | `POST /api/v1/admin/artist-mapping/{area}` | `post_entry()` | ADMIN | ja | path `area: str`<br>body `body: CreateBody` | `—` | 400 ARTIST_MAPPING_INVALID<br>404 ARTIST_MAPPING_NOT_FOUND<br>409 ARTIST_MAPPING_CONFLICT<br>500 ARTIST_MAPPING_WRITE_FAILED |
 | `PUT /api/v1/admin/artist-mapping/{area}` | `put_entry()` | ADMIN | ja | path `area: str`<br>body `body: UpdateBody`<br>query `name: str` | `—` | 400 ARTIST_MAPPING_INVALID<br>404 ARTIST_MAPPING_NOT_FOUND<br>409 ARTIST_MAPPING_CONFLICT<br>500 ARTIST_MAPPING_WRITE_FAILED |
 | `DELETE /api/v1/admin/artist-mapping/{area}` | `delete_one()` | ADMIN | ja | path `area: str`<br>query `name: str`<br>query `expected_etag: str` | `—` | 400 ARTIST_MAPPING_INVALID<br>404 ARTIST_MAPPING_NOT_FOUND<br>409 ARTIST_MAPPING_CONFLICT<br>500 ARTIST_MAPPING_WRITE_FAILED |

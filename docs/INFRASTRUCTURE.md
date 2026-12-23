@@ -50,7 +50,9 @@ nie geloggt werden (`CLAUDE.md` §12). Ansicht: [Logs](control-center/LOGS.md).
 | Gegenstand | Mechanismus |
 |---|---|
 | Bot-Verzeichnis, Library | `services/backup_admin.py` (Telegram und Web), Ziel `BACKUP_DEST_DIR`, höchstens `BACKUP_MAX_KEEP` |
-| Mapping-Dateien | Kopie vor jedem Web-Schreibvorgang in `data/mapping_backups/`; Restore im Control Center |
+| Mapping-Editor (Kanal-Genres, Genre-Aliase, Genre-Filter, Spezialkanäle, Genre-Hierarchie) | Kopie vor dem Schreiben in `data/mapping_backups/` (20 Versionen); Restore im Control Center |
+| Artist-Mappings, Auto-Learn-Aliase und -Featured, Artist-Genres, Discogs-IDs | Kopie in `data/mapping_backups/`; **kein** Restore im Control Center |
+| Learn Genre | Kopie in `mapping/backups/`; **kein** Restore im Control Center |
 | Reparaturen | Datei-Backup und Journal je Lauf ([Library Repair](LIBRARY_REPAIR.md)) |
 
 Für Bot-/Library-Archive gibt es **keine** Restore-Funktion; die Wiederherstellung

@@ -49,7 +49,8 @@ den laufenden Eingabe-Dialog (`text_workflow_dispatcher.py`).
 | Statistiken | Rückblicke, Rankings, Timeline, Music DNA, Library | USER |
 | Familie | Familien-Statistik, Chat, tägliche Challenge | konfigurierte Mitglieder |
 | Navidrome Mediathek | Durchsuchen, Suchen, Playlists, Favoriten | USER |
-| Administration | Bibliothek & Navidrome, Bot & Betrieb, Diagnose, Benutzer, Test-System | ADMIN |
+| Administration | Bibliothek & Navidrome, Bot & Betrieb, Diagnose & Monitoring, Duplikat-Verwaltung, Benutzerverwaltung | ADMIN |
+| Test-System | Testläufe (Unit, Integration, Performance) | ADMIN |
 
 Der vollständige Menübaum steht in [Menü-System](MusicBot_TELEGRAM_MENU_SYSTEM.md).
 

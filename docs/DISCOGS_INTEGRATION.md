@@ -314,7 +314,7 @@ Bestätigt Discogs einen Hauptkünstler (`status=confirmed`, `credit_role=main`)
    - Ohne manuelle Override-Liste bleiben die Ergänzungen bei jeder neuen Beobachtung erhalten: `_apply_manual_genre_controls` hängt die Historie an das abgeleitete Secondary an (Dry-Run und Schreibpfad identisch).
    - Mit manueller Override-Secondary-Liste wird das Genre in diese Liste geschrieben. Die Liste bleibt maßgeblich: Entfernt der Nutzer ein Genre, kommt es nicht zurück, weil es in der Historie steht.
 
-**Wirksamkeit:** `artist_genre.yaml` wird vom Bot beim Start gelesen; eine Ergänzung wirkt im laufenden Bot erst nach einem Neustart (siehe `CONTROL_CENTER_MAPPING_MANAGEMENT.md`, Abschnitt 7). Bereits getaggte Dateien werden nicht neu geschrieben. Die Genre-Evidenz ist eine Stichprobe (bis zu 25 Releases des ersten Treffer-Tracks).
+**Wirksamkeit:** `artist_genre.yaml` wird vom Bot beim Start gelesen; eine Ergänzung wirkt im laufenden Bot erst nach einem Neustart (siehe `control-center/MAPPINGS.md`, Abschnitt 7). Bereits getaggte Dateien werden nicht neu geschrieben. Die Genre-Evidenz ist eine Stichprobe (bis zu 25 Releases des ersten Treffer-Tracks).
 
 **Ausnahme von der Invariante „Automatisches Lernen ändert keine manuellen Vorgaben":** Diese Funktion darf in `artist_genre.yaml` ausschließlich Secondary-Genres anhängen (siehe oben). Jede Ergänzung ist über das Backup und die Logzeile `[DISCOGS-GENRE]` nachvollziehbar.
 

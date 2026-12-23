@@ -16,6 +16,7 @@ Die Nummern entsprechen den Logzeilen.
 | 5.5–5.6 | Spezialkanal-Vorprüfung, Roh-Artist bereinigen | |
 | 6 | Artist bestimmen (inkl. „Titel - Artist“-Tausch, Kollaborationen) | [Artist & Titel](ARTIST_TITLE.md) |
 | 7 | Titel bereinigen | `title_cleaner.py` |
+| nach 7 | [Discogs](../DISCOGS_INTEGRATION.md): Artist-IDs für Haupt- und Featured-Artists auflösen; für den Hauptartist ggf. Secondary-Genres ins Mapping schreiben. Läuft auch bei Cache-Treffern. | `discogs_artist_id_resolver.py`, `discogs_genre_secondary.py` |
 | 8 | Duplikat-Hinweis | |
 | 9 | Genre | [Genre-System](../GENRE_SYSTEM.md) |
 | 10 | Lyrics | `lyrics_processor.py` |
@@ -34,7 +35,13 @@ Die Reihenfolge ist fachlich relevant und darf nicht ohne Tests geändert werden
 ## Cache
 - Lookup über die **YouTube-Video-ID**, weil Artist und Titel erst später bereinigt
   werden. Ein Eintrag zählt nicht, wenn seine Library-Datei fehlt.
-- Ablage `cache/metadata_cache/`, Gültigkeit 30 Tage (`utils/metadata_cache.py`).
+- Ablage `cache/metadata_cache/` (`utils/metadata_cache.py`). Einträge haben **kein
+  Ablaufdatum**, es gibt keine Obergrenze. `METADATA_CACHE_TTL` und
+  `METADATA_CACHE_MAX_ENTRIES` aus `config.py` werden nicht gelesen.
+- Leere und korrupte Dateien werden beim Lesen gelöscht. `MetadataCache.cleanup()`
+  entfernt zusätzlich Einträge ohne Library-Datei; ein automatischer Aufruf im
+  laufenden Bot wurde nicht gefunden.
+- Einzelne Titel entfernt das interaktive `scripts/cleanup_track_cache.py`.
 
 ## Ablage in der Library
 `FilenameFixerTool.build_final_path`:

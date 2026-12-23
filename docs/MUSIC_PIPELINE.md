@@ -16,6 +16,7 @@ URL
  ↓ yt-dlp-Download (Single oder Playlist) → music-pipeline/DOWNLOAD.md
  ↓ EnhancedMetadataProcessor              → music-pipeline/METADATA.md
  ↓   Artist und Titel                     → music-pipeline/ARTIST_TITLE.md
+ ↓   Discogs-IDs und Secondary-Genres     → DISCOGS_INTEGRATION.md
  ↓   Genre                                → GENRE_SYSTEM.md
  ↓   Lyrics, Cover, Lautheit              → music-pipeline/COVER_LYRICS_AUDIO.md
  ↓   Ablage und Tags                      → music-pipeline/METADATA.md
