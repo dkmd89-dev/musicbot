@@ -1,12 +1,13 @@
 # MusicBot Engineering Baseline v14
 
-> **Status: 🟡 DRAFT (angelegt 2026-12-18) — nicht eingefroren.**
+> **Status: 🟢 FROZEN (2026-12-23) — Freeze-Gate APPROVED.**
 >
-> Zwischenstand nach dem v13-Freeze (2026-09-30, `main` = `8d5e75d`).
-> Erfasst die 50 Commits bis `af52feb` (2026-12-18). Die eingefrorene
-> `docs/MusicBot_ENGINEERING_BASELINE_v13.md` bleibt unverändert.
-> Der laufende Stand aller offenen/zurückgestellten Punkte bleibt
-> `docs/FINDINGS_INDEX.md`.
+> Eingefrorener technischer Referenzpunkt nach dem v13-Freeze
+> (2026-09-30, `main` = `8d5e75d`). Erfasst die 127 Commits bis `7555674`
+> (2026-12-23). Die Vorgängerin `docs/archive/MusicBot_ENGINEERING_BASELINE_v13.md`
+> bleibt unverändert. Der laufende Stand aller offenen/zurückgestellten
+> Punkte bleibt `docs/FINDINGS_INDEX.md`; Nachträge gehören in
+> `docs/MusicBot_ENGINEERING_BASELINE_v15.md` (DRAFT).
 
 ---
 
@@ -14,9 +15,9 @@
 
 | Feld | Wert |
 |---|---|
-| Baseline | v14 (DRAFT, 2026-12-18) |
-| Vorgänger | `docs/MusicBot_ENGINEERING_BASELINE_v13.md` (FROZEN 2026-09-30, 7217 passed / 1 skipped / 11 subtests passed / 0 failed) |
-| Stand `main` | `af52feb` (2026-12-18); 50 Commits seit `8d5e75d` |
+| Baseline | v14 (FROZEN, 2026-12-23) |
+| Vorgänger | `docs/archive/MusicBot_ENGINEERING_BASELINE_v13.md` (FROZEN 2026-09-30, 7217 passed / 1 skipped / 11 subtests passed / 0 failed) |
+| Stand `main` | `7555674` (2026-12-23); 127 Commits seit `8d5e75d` |
 | Letzte Full-Suite-Zahl | **8930 passed, 0 failed, 1 skipped, 11 subtests passed** (2026-12-23, 20:21 min, nach Entfernung der Genre-Override-Schicht; Lauf mit ausdrücklicher Freigabe des Nutzers). Zuvor am selben Tag 8943 passed (nach #431–#433): 26 reine Override-Tests entfallen, 12 neue Tests kommen hinzu. Vorgänger v13: 7217 passed |
 | Geänderte Testdateien seit v13 | 20 Dateien bis 2026-12-18; seit 2026-12-19 zusätzlich neu `test_discogs_resolver_logging.py`, `test_discogs_master_search.py`, `test_discogs_genre_secondary.py`, `test_discogs_ids_admin_service.py`, `test_lastfm_pro_block.py`, `test_musicbrainz_retry_policy.py`; erweitert `test_discogs_artist_id_resolver.py`, `test_control_center_auto_learn_api.py`, `test_control_center_auto_learn_ui.py`. Alt: 20 Dateien unter `tests/` (u. a. `test_play_history_poller.py`, `test_musicbrainz_client.py`, neu `test_statistics_runtime_diagnosis.py`); gezielte Läufe pro Änderung, keine Full-Suite durch Claude |
 | ARCH-Phasen | keine eigene ARCH-Nummer; Feature- und Fix-Arbeit im Rahmen des Control Centers und der Metadata-Pipeline |
@@ -87,11 +88,56 @@ Die drei Absicherungstests laufen grün (23 passed zusammen mit den Genius-Tests
 
 ---
 
-## 5. Offen vor einem Freeze
+## 5. Freeze-Voraussetzungen (erfüllt)
 
-- [x] Vollsuite `python3 -m pytest tests/ -q`: 8943 passed / 0 failed (2026-12-23), Zahlen in Abschnitt 1 eingetragen
-- [x] Genre-Override-Schicht entfernt (2026-12-23, siehe `docs/FINDINGS_INDEX.md`; Vollsuite danach: 8930 passed, 0 failed)
-- [ ] Uncommittete BPM-Arbeiten des Nutzers abschließen (liegen im Arbeitsverzeichnis, nicht in v14)
+- [x] Vollsuite `python3 -m pytest tests/ -q`: 8930 passed / 0 failed (2026-12-23), Zahlen in Abschnitt 1 eingetragen
+- [x] Genre-Override-Schicht entfernt (2026-12-23, siehe `docs/FINDINGS_INDEX.md`)
+- [x] BPM-Arbeit des Nutzers abgeschlossen (Arbeitsverzeichnis sauber, PR #429/#430 und #436 gemergt)
 - [x] Log-Secret-Check für Genius-/Cover-/Last.fm-Pfade (2026-12-23, kein Fund, siehe Abschnitt 4; Discogs-Pfad ebenfalls erledigt)
-- [ ] Freeze-Gate-Audit (Abschnitt 6 nach v13-Vorbild) und Statuswechsel auf FROZEN
-- [ ] Referenzen in `README.md`, `docs/INDEX.md`, `CLAUDE.md` §30 auf v14 umstellen, v13 nach `docs/archive/`
+- [x] Konsistenz-Skript `scripts/check_genre_consistency.py`: Offen 0 (zwei Alias-Hierarchie-Meldungen vom Nutzer bestätigt)
+- [x] Freeze-Gate-Audit (Abschnitt 6) → 🟢 APPROVED
+- [x] Referenzen in `README.md`, `docs/INDEX.md`, `CLAUDE.md` §30, `docs/FINDINGS_INDEX.md` auf v14 umgestellt, v13 nach `docs/archive/`
+
+---
+
+## 6. Architecture Freeze
+
+```
+🟢 ARCHITECTURE FREEZE — APPROVED (2026-12-23)
+```
+
+**Freeze-Gate-Audit (2026-12-23, Stand `main` = `7555674`):**
+
+| Kriterium | Ergebnis |
+|---|---|
+| Offene P0/P1-Findings | **0** (maschinell gegen `docs/FINDINGS_INDEX.md` geprüft: 265 Tabellenzeilen, keine mit Status OPEN/IN_PROGRESS und Priorität P0/P1) |
+| Vollständige Testsuite | **8930 passed, 1 skipped, 11 subtests passed, 0 failed** (20:21 min), von Claude mit ausdrücklicher Nutzerfreigabe auf dem Baum von `7555674` ausgeführt. Danach nur noch: `mapping/genre_aliases.yaml` (git-ignoriert, Nutzerentscheidung) `party schlager` → `Party-Schlager` und die zwei dadurch betroffenen Characterization-Tests (Paarzahl 170 → 171, Regel-Abdeckung 16 → 15); Nachlauf Mapping-/Genre-Tests 349 passed. Diese Nachläufe sind kein Volllauf |
+| Bekannte Regressionen | keine — die 35 roten Mapping-/Genre-Tests des Laufs vom 2026-12-23 (Vorlauf 8914 passed) lagen an geänderten Live-Dateien unter `mapping/`, nicht an Code; die Tests sind angepasst |
+| Schichtgrenzen-Verletzungen | keine — `tests/test_services_layer_boundary.py` im grünen Volllauf enthalten |
+| Produktions-Datensicherheit | **PASS** — ein Fund seit v13 (Discogs: `requests`-HTTPError trug Key/Secret in Log und Rückgabewert, 2026-12-19), noch am selben Tag mit Maskierung und Regressionstest behoben; Log-Secret-Check Genius/Cover/Last.fm ohne Fund; keine Mapping-Datei durch Claude ohne Nutzerfreigabe geändert |
+
+**Bewusst offen (kein Freeze-Blocker):** `Afro-Hip` (kanonischer Wert ohne Self-Alias,
+normalisiert zu `Afro-hip`, durch Characterization-Tests festgehalten, P3);
+AR-4 (`known_artists.yaml` Hybrid), AR-5 (`GenreMapper.reload()`), AR-6 (Candidate/Accept/Reject)
+sind DEFER; P3: `div#md-editor` in `library_artist_detail.html` nicht geschlossen;
+Last.fm-Scraping bewusst nicht gebaut; `createPlaylist` gegen das echte Navidrome nur
+mit Fake getestet, Live-Speichern vom Nutzer am 2026-12-23 bestätigt (38 Songs).
+
+---
+
+## Freeze-Checkliste (v14-Freeze, 2026-12-23)
+
+- [x] Freeze-Gate-Audit → 🟢 APPROVED (alle Kriterien PASS)
+- [x] Abschnitte 1–6 als Schnappschuss befüllt
+- [x] „Baseline Frozen (2026-12-23)"-Footer gesetzt, DRAFT-Kopf entfernt
+- [x] Referenzen umgestellt: `README.md`, `docs/INDEX.md`, `docs/FINDINGS_INDEX.md`, `CLAUDE.md`
+- [x] `docs/MusicBot_ENGINEERING_BASELINE_v13.md` → `docs/archive/`
+- [x] `docs/MusicBot_ENGINEERING_BASELINE_v15.md` als DRAFT angelegt
+
+---
+
+## Baseline Frozen (2026-12-23)
+
+**Diese Datei ist damit abgeschlossen.** Neue Findings, Nachträge oder
+technische Schulden gehören ab jetzt in `MusicBot_ENGINEERING_BASELINE_v15.md`.
+Der laufende Finding-Stand steht ausschließlich in `docs/FINDINGS_INDEX.md`.
