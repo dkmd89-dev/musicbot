@@ -24,7 +24,7 @@ Library Health (read-only Report) → Findings → Repair-Plan → Ausführung �
 |---|---|
 | [Library Health](LIBRARY_HEALTH.md) | Scanner, Issue-Codes, Score, Findings |
 | [Library Repair](LIBRARY_REPAIR.md) | Executoren, Backup/Rollback, Maintenance, Metadaten-Editor |
-| [Duplikat-Bereinigung](MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md) | Entscheidungsregeln |
+| [Duplikat-Bereinigung](MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md) | Entscheidungsregeln (Audit mit historischem Codestand) |
 | [Metadata Reprocessing](METADATA_REPROCESSING.md) | **entfernt**, nur Historie |
 | [BPM Analyzer](BPM_ANALYZER.md) | BPM-Tags analysieren und schreiben |
 

@@ -166,7 +166,9 @@ Die Datenquelle ist:
 
 `auto_learned_genre.json`
 
-Die manuelle Datei `artist_genre.yaml` wird durch Learn Genre nicht bearbeitet.
+Beim Bearbeiten und Hochstufen wird die manuelle Datei `artist_genre.yaml` nicht verändert.
+Einzige Ausnahme ist die ausdrückliche Aktion **„Übernehmen“** (Abschnitt 3.8): Sie legt dort
+einen neuen Eintrag an.
 
 Diese Trennung ist eine zentrale Datenintegritätsregel.
 
@@ -255,6 +257,17 @@ Zusätzlich werden folgende Schutzmechanismen verwendet:
 - Kontrollierte Fehlerbehandlung
 
 Damit wird verhindert, dass parallele Änderungen unbemerkt überschrieben werden.
+
+## 3.8 In Artist-Genres übernehmen
+
+Ein OBSERVED- oder LEARNED-Eintrag kann nach Bestätigung in `artist_genre.yaml` übernommen
+werden (`POST …/learn-genre/{artist}/transfer`, ADMIN, Same-Origin, ETag).
+
+- **Nur Anlegen:** Existiert der Artist dort schon, wird nichts geändert (`409 ARTIST_ALREADY_EXISTS`).
+- Übernommen werden Primary und Secondary; die Beschreibung lautet „Übernommen aus Learn Genre (<Status>)“.
+- `auto_learned_genre.json` wird nur gelesen; Eintrag und Historie bleiben erhalten.
+- Vor dem Schreiben entsteht eine Kopie unter `mapping/backups/`; ohne Backup wird nichts geschrieben.
+- Die Datei wird per `yaml.safe_dump` neu geschrieben; Kommentarzeilen bleiben dabei nicht erhalten.
 
 ---
 
@@ -389,6 +402,7 @@ Die zentrale Mapping-Prüfungs-API verwendet den Prefix:
 | GET | `/learn-genre` | OBSERVED- und LEARNED-Einträge laden |
 | PUT | `/learn-genre/{artist}` | Genre eines OBSERVED- oder LEARNED-Eintrags bearbeiten |
 | POST | `/learn-genre/{artist}/promote` | OBSERVED auf LEARNED hochstufen |
+| POST | `/learn-genre/{artist}/transfer` | Neuen Eintrag in `artist_genre.yaml` anlegen (3.8) |
 | POST | `/consistency/confirm` | Konsistenzbefund bestätigen |
 | POST | `/consistency/unconfirm` | Bestätigung zurücknehmen |
 
@@ -429,7 +443,7 @@ Die beiden Verwaltungsbereiche schreiben unterschiedliche Dateien. Die Trennung 
 
 | Datei | Verantwortlicher Bereich | Schreibverhalten |
 |---|---|---|
-| `artist_genre.yaml` | Artist-Genres | Manuelle Verwaltung |
+| `artist_genre.yaml` | Artist-Genres | Manuelle Verwaltung; Learn Genre legt nur auf ausdrückliche Übernahme neue Einträge an |
 | `auto_learned_genre.json` | Learn Genre / Auto-Learn | Automatische Beobachtung und kontrollierte Bearbeitung |
 | `consistency_whitelist.json` | Mapping Checks | Bestätigungen von Konsistenzbefunden |
 
@@ -473,7 +487,7 @@ Eine zentrale Invariante lautet:
 
 **Automatisches Lernen darf manuelle Genre-Vorgaben nicht überschreiben.**
 
-Learn Genre bearbeitet ausschließlich `auto_learned_genre.json`.
+Learn Genre bearbeitet `auto_learned_genre.json`; in `artist_genre.yaml` legt nur die ausdrückliche Übernahme (3.8) neue Einträge an.
 
 Artist-Genres bearbeitet ausschließlich die manuelle `artist_genre.yaml`.
 
@@ -521,7 +535,7 @@ Die Tests decken unter anderem ab:
 - Backup- und Sperrverhalten
 - Frontend- und API-Verhalten
 
-Die Learn-Genre-Erweiterung wurde mit 88 gezielten Tests validiert. Ein manueller Test im laufenden Control Center war ebenfalls erfolgreich.
+Die Learn-Genre-Erweiterung wurde bei ihrer Einführung (2026-12-18) mit 88 gezielten Tests validiert. Ein manueller Test im laufenden Control Center war ebenfalls erfolgreich.
 
 ## 8.2 Artist-Genres
 
@@ -539,7 +553,7 @@ Die Tests decken unter anderem ab:
 - Same-Origin- und Authentifizierungsschutz
 - Subpath-Kompatibilität der neuen UI-Seite
 
-Die gezielte Genre-Regression wurde mit **78 bestandenen Tests und 0 Fehlern** abgeschlossen.
+Bei der Einführung wurde die gezielte Genre-Regression mit **78 bestandenen Tests und 0 Fehlern** abgeschlossen.
 
 Zusätzlich wurden JavaScript- und Python-Syntaxprüfungen sowie `git diff --check` erfolgreich ausgeführt.
 
@@ -601,7 +615,7 @@ Die folgenden Regeln gelten für weitere Arbeiten an diesen Bereichen:
 
 1. `artist_genre.yaml` bleibt die manuell gepflegte Genre-Quelle.
 2. `auto_learned_genre.json` bleibt von manuellen Artist-Genre-Vorgaben getrennt.
-3. Learn Genre darf keine Einträge in `artist_genre.yaml` verändern.
+3. Learn Genre darf keine bestehenden Einträge in `artist_genre.yaml` verändern (Neuanlage nur über die Übernahme, 3.8).
 4. Mapping-Prüfungen bleiben grundsätzlich lesend.
 5. Bestätigungen von Konsistenzbefunden verändern ausschließlich die Whitelist.
 6. Schreiboperationen müssen ETag- und Konfliktschutz verwenden.

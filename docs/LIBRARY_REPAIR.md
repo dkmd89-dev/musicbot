@@ -81,7 +81,9 @@ python scripts/library_repair.py --level LYRICS --artist 01099 --apply
 python scripts/library_repair.py --issue LYRICS_MISSING --apply
 ```
 
-**DRY-RUN ist Standard.** Ohne `--apply` erzeugt das Script nur einen Plan —
+**DRY-RUN ist Standard** – mit **einer Ausnahme**: `--allow-delete` (§6d)
+löscht ohne `--dry-run` wirklich. Sonst gilt: ohne `--apply` erzeugt das Script
+nur einen Plan —
 es verändert nichts, verschiebt nichts, löscht nichts, ruft keinen externen
 Dienst. Der Health-Scan (`--report` weggelassen) ist selbst vollständig
 read-only.
@@ -91,7 +93,8 @@ Mit `--apply` führt der **Level-1-Executor** die deterministischen Tag-Fixes
 `FILENAME_TITLE_MISMATCH`, `FILENAME_SUSPICIOUS`) aus — alle anderen
 Kandidaten werden übersprungen. `--apply --dry-run` zeigt die konkreten
 Before/After-Werte, ohne zu schreiben. `--allow-delete --artist <X>` ist ein
-eigener, von `--apply` unabhängiger Pfad für Duplicate-Auflösung (§6d).
+eigener, von `--apply` unabhängiger Pfad für Duplicate-Auflösung (§6d); dort
+entscheidet allein `--dry-run`, ob gelöscht wird.
 
 Ein `--apply`-Lauf mit mindestens einem echten `SUCCESS`-Outcome löst danach
 automatisch einen Navidrome-Scan aus (`--no-navidrome-scan` unterdrückt das,
@@ -104,27 +107,17 @@ siehe §8).
 `services/library_repair/` (Muster wie `services/library_health/` /
 `services/duplicate/`):
 
-```text
-models.py      RepairLevel / RepairAction / RepairSpec / RepairCandidate / RepairPlan
-planner.py     plan_repairs(report_dict) -> RepairPlan  (reine Funktion, kein I/O)
-               + REGISTRY: genau ein Repair-Mapping pro Health-Issue-Code
-               + filter_plan(plan, artist=/issue_code=/severity=/level=)
-report.py      render_plan_text(plan)
-tag_repairs.py    Level-1-Tag-Reparatur-Funktionen (pure): (alte Werte) -> (neue) | None
-rename_repairs.py Level-1-Dateinamen-Funktionen (pure): (Name + Kontext) -> neuer Name | None
-lyrics_repairs.py Level-LYRICS-Domain (rein): plan_lyrics_write() —
-                 Platzhalter-Erkennung, Titel-Match, Duration-Plausibilitaet,
-                 only-if-better; nutzt title_is_trustworthy() aus
-                 external_metadata wieder
-journal.py       RepairJournal — Append-Only JSONL, Before/After + Rollback-Info
-executor.py      apply_level1() / apply_level1_rename() / apply_cover_repairs() /
-                 apply_replaygain() / apply_set_genre() /
-                 apply_external_metadata() / apply_fetch_lyrics(lyrics_lookup)
-                 -> [ExecOutcome]
-                 safety_check(path, library_root) -> Ablehnungsgrund | None
-                 (Duplicate-Auflösung läuft NICHT über executor.py, sondern über
-                 den eigenständigen Andock-Pfad `--allow-delete` → §6d)
-```
+| Modul | Aufgabe |
+|---|---|
+| `models.py`, `planner.py`, `report.py` | Datentypen; `plan_repairs()` (reine Funktion, genau ein Mapping je Issue-Code), `filter_plan()`; Textausgabe |
+| `executor.py` | alle Datei-Mutationen: Level 1 (Tags, Renames), Cover und Album-Cover, Release-ID, externe IDs, ReplayGain, Maintenance- und Metadaten-Edits, `safety_check()` |
+| `tag_repairs.py`, `rename_repairs.py`, `cover_repairs.py`, `replaygain_repairs.py`, `external_metadata.py`, `lyrics_repairs.py`, `artist.py`, `genre.py` | fachliche Entscheidungen je Bereich |
+| `repair_service.py`, `maintenance_service.py`, `album_consistency.py`, `cover_embed.py`, `genre_revalidation.py`, `bpm_service.py` | Orchestrierung für Telegram und Control Center (`bpm_repairs.py`/`bpm_executor.py`: BPM) |
+| `doctor_runner.py`, `duplicate_runner.py`, `genre_revalidation_runner.py` | Subprozess-Aufrufe der CLI-Skripte |
+| `journal.py`, `run_tracking.py`, `library_artists.py` | Journal, Lock/Historie, Artist- und Album-Auswahl |
+
+Duplicate-Auflösung läuft nicht über `executor.py`, sondern über den Andock-Pfad
+`--allow-delete` (§6d).
 
 `scripts/library_repair.py` — dünner CLI-Wrapper (CLI → Health-Report →
 Plan → Ausgabe), keine Fachlogik.
@@ -582,9 +575,11 @@ Duplicate-Erkennung (normalisierter Artist+Titel, Album-vs-Single-Priorität
 - **Erfordert `--artist`** — nie der gesamte Library-Root (spiegelt
   `resolve_duplicates.py`s eigene `--confirm-production-execute`-Zusatzsperre,
   die zwingend einen konkreten Unterordner verlangt).
-- `--dry-run` (Default) → reiner Scan-Subprozess (`resolve_duplicates.py
-  --path <root>/<Artist>`, read-only, kein `--execute`).
-- Ohne `--dry-run` → `--execute --confirm-production-execute`: **echte
+- ⚠️ **`--dry-run` ist hier nicht der Default.** Mit `--dry-run` läuft ein reiner
+  Scan-Subprozess (`resolve_duplicates.py --path <root>/<Artist>`, read-only,
+  kein `--execute`).
+- Ohne `--dry-run` (auch ohne `--apply`, ohne Rückfrage) →
+  `--execute --confirm-production-execute`: **echte
   Löschung** der revalidierten REMOVE-Kandidaten (Fingerprint-/TOCTOU-
   Pre-Delete-Revalidierung, Gruppen-Atomarität — siehe Architektur-Dokument).
 
@@ -1147,7 +1142,7 @@ niemals automatisch eine Reparatur. Berechtigung (Admin) wird am
 tatsächlichen Ausführungs-Handler erneut geprüft.
 
 **COVER/LOUDNESS/DUPLICATE sind nicht Teil dieses Telegram-Flows** (COVER
-läuft separat im Control Center, §5a; LOUDNESS/DUPLICATE bleiben CLI-only) — ARCH-033 deckt
+läuft separat im Control Center, §5a; LOUDNESS und das Löschen von Duplikaten bleiben CLI-only) — ARCH-033 deckt
 ausdrücklich nur L2/L3 ab (Scope-Option A), L2 ist seit CC-LIB-FINAL
 entfernt. Ein Erweiterungspunkt für künftige, eigene ARCH-Phasen
 (ARCH-034/035) ist in `handlers/repair_musicbot_handler.py` neben den
@@ -1155,9 +1150,8 @@ entfernt. Ein Erweiterungspunkt für künftige, eigene ARCH-Phasen
 aktiver Code).
 
 Level `LYRICS` (§6e) ist bewusst **nicht** Teil dieses Telegram-Flows —
-es bleibt CLI-only, bis eine eigene Entscheidung über einen Pro-Artist-
-Lyrics-Schritt getroffen wird (kein automatischer Trigger, kein globaler
-Batch). Die `l23rep:`-Callbacks decken weiterhin ausschließlich L3 ab.
+verfügbar per CLI und pro Artist im Control Center (§6e); es gibt keinen
+automatischen Trigger. Die `l23rep:`-Callbacks decken weiterhin ausschließlich L3 ab.
 
 **Ergebnis-Zusammenfassung (`_format_l23_result()`, Fix ARCH-033-F1,
 2026-09-21):** `LevelRepairResult` trägt neben `affected_files` (ALLE
@@ -1262,10 +1256,14 @@ kein `--execute`). Zeigt pro gefundener Duplikat-Gruppe: welche Version
 behalten werden sollte (`keep`) und welche als Lösch-Vorschlag markiert
 ist (`remove_proposal`), inkl. Bitrate-Vergleich — oder bei
 `MANUAL_REVIEW`/`KEEP_BOTH` den Grund. **Kein Execute/Delete über
-Telegram** — das tatsächliche Löschen bleibt CLI-only:
+Telegram** — das tatsächliche Löschen bleibt CLI-only (das Control Center bietet
+ebenfalls nur den lesenden Scan, `POST /api/v1/jobs/duplicate-check`):
 
 ```bash
-scripts/library_repair.py --allow-delete --artist <Name> --apply
+# zuerst immer die Vorschau
+scripts/library_repair.py --allow-delete --artist <Name> --dry-run
+# löscht wirklich (--apply ist hierfür weder nötig noch wirksam)
+scripts/library_repair.py --allow-delete --artist <Name>
 ```
 
 (dockt bereits an dasselbe `resolve_duplicates.py` an, siehe §6d.)
@@ -1289,8 +1287,8 @@ Scan-Roots:
 `--path <Config.LIBRARY_DIR>/<Artist>`, nie `--artist` — ein leicht zu
 übersehender Stolperstein für jeden künftigen Aufrufer dieses Skripts.
 
-**Zusätzlich entdeckter Dokumentations-Widerspruch (noch offen, nicht
-Teil dieser Phase):** der Datei-Kopf-Kommentar von
+**Damals entdeckter Widerspruch (inzwischen behoben: der Kommentar
+beschreibt den Execute-Pilot heute korrekt):** der Datei-Kopf-Kommentar von
 `scripts/resolve_duplicates.py` (`ALLOWED_READONLY_ROOTS`-Definition)
 behauptet „es gibt keinen Codepfad, der Mutation gegen einen
 ALLOWED_READONLY_ROOTS-Eintrag zulässt" — `validate_scan_root()` selbst
@@ -1408,9 +1406,9 @@ alphabetisch sortiert) und zeigt eine index-basierte Artist-Liste. Die
 Auswahl eines Artists führt direkt in §14.1s `gs:*`-Flow, mit
 „🆕 Nur wenn Genre fehlt" dort als **empfohlener** (nicht erzwungener)
 Default markiert. Der Planner selbst — inkl. der Entscheidung, dass
-diese beiden Issue-Codes weiterhin nach `RepairLevel.METADATA_
-REPROCESSING` routen — bleibt bewusst unverändert; dieser Flow ist ein
-**zusätzlicher**, leichterer Einstiegspunkt, kein Ersatz.
+diese beiden Issue-Codes seit CC-LIB-FINAL als `MANUAL_REVIEW` führen (damals
+`METADATA_REPROCESSING`) — bleibt unverändert; dieser Flow ist der
+Telegram-Weg, solche Befunde zu beheben.
 
 ### 14.3 🔄 Genre revalidieren
 
@@ -1705,6 +1703,13 @@ explizite Bestätigung (libmaint:meta:albumartist:confirm)
    ↓
 Execute (execute_album_artist_edit()) → Ergebnis
 ```
+
+**Nur im Control Center** kamen später drei weitere Bearbeitungen dazu, mit
+demselben Preview→Execute-Muster (`control_center/routers/admin_maintenance.py`,
+ADMIN, Same-Origin beim Schreiben): Jahr (`year-edit`, `apply_year_edit()`, `©day`),
+Tracknummer (`track-number-edit`, `apply_track_number_edit()`, `trkn`) und
+Feature-Artists (`feature-artists-edit`, `apply_feature_artists_edit()`; der
+Haupt-Artist bleibt unverändert).
 
 ### 16.3 State Cleanup (Review-Fund aus v1)
 

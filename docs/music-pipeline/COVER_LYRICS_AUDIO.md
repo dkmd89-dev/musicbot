@@ -3,8 +3,8 @@
 [Hauptdokumentation](../MUSIC_PIPELINE.md) · [Index](../INDEX.md)
 
 ## Cover
-`services/metadata/cover_processor.py::CoverProcessor.get_cover_art` fragt mehrere
-Quellen parallel ab, bewertet Auflösung und Bildqualität und nimmt den besten
+`services/metadata/cover_processor.py::CoverProcessor.get_cover_art` fragt die
+Quellen mit Priorität ab 80 parallel ab (das YouTube-Thumbnail nur danach als Rückfall), bewertet Auflösung und Bildqualität und nimmt den besten
 Kandidaten (vorzeitiger Abbruch bei ausreichend hohem Score).
 
 | Priorität | Quelle | Voraussetzung |

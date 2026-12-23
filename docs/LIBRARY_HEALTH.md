@@ -63,6 +63,9 @@ Zahl/jeder Name kommt ausschließlich aus dem übergebenen Report, daher bei
 jeder Library automatisch korrekt (siehe `tests/test_library_health_report.py`,
 Testklassen `TestRenderSummaryMarkdown*`).
 
+`--max-issues` begrenzt die Zahl der Issues im Text-Report (Standard 200; das
+JSON enthält immer alle).
+
 Es gibt **keine** Mutations-Optionen. `--fix` / `--repair` / `--delete` /
 `--execute` / `--apply` werden mit Fehler und Exit-Code 2 abgelehnt.
 
@@ -366,8 +369,8 @@ externe MusicBrainz-Zuordnung (`META_MB_*`). Erkannt **read-only** über
 dieselbe Funktion, die die Pipeline nutzt (`utils/title_cleanup.py::
 light_title_cleanup`, ausgelagert aus `TitleCleaner`, damit der Scanner
 `services/metadata/` nicht in den Import-Graph zieht) — weicht das Ergebnis
-vom Ist-Titel ab, ist der Ist-Titel „nicht sauber". Verlustfrei per L2
-(`METADATA_REPROCESSING`) behebbar. Realer Bestand 2026-09-04: 19 Fälle
+vom Ist-Titel ab, ist der Ist-Titel „nicht sauber". Behebung manuell über
+„Titel bearbeiten“ (Level 2 `METADATA_REPROCESSING` wurde am 2026-09-27 entfernt). Realer Bestand 2026-09-04: 19 Fälle
 (alle echt), Score-Effekt 98,0 → 97,8 — proportional, nicht dominierend.
 
 ---
@@ -561,7 +564,7 @@ gegenüber dem jeweils vorherigen Scan sowie die Gesamtveränderung seit
 dem ältesten angezeigten Scan.
 
 **Bewusste Grenze:** da es aktuell keinen periodischen/automatischen
-Health-Scan gibt (nur manuell über Telegram/CLI ausgelöst), hat der
+Health-Scan gibt (nur manuell über Telegram, Control Center oder CLI ausgelöst), hat der
 Verlauf nur so viele Punkte, wie tatsächlich gescannt wurde — kein
 festes Zeitintervall. Ein periodischer Auto-Scan wäre eine eigene,
 spätere Entscheidung.

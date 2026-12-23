@@ -6,7 +6,9 @@ Einstiegspunkt für die Dokumentation. Drei Ebenen:
 - **`docs/MusicBot_ENGINEERING_BASELINE_v14.md`** – Wie war der eingefrorene technische Zustand? (für Wartung/Entwicklung)
 - **`docs/FINDINGS_INDEX.md`** – Was ist gerade offen, was ist geschlossen? (lebendes Register)
 
-**Regel:** Im direkten `docs/`-Root liegen ausschließlich **CURRENT**, **LIVING** oder **BASELINE**-Dokumente. Historische Dokumente (Baselines, ARCH-Protokolle, abgeschlossene Phasen, archivierte Audits) liegen unter `docs/archive/`, `docs/archive/arch/` oder `docs/archive/post-arch/`.
+**Regel:** Im direkten `docs/`-Root liegen **CURRENT**-, **LIVING**- und **BASELINE**-Dokumente. Historische Dokumente (Baselines, ARCH-Protokolle, abgeschlossene Phasen) liegen unter `docs/archive/`, `docs/archive/arch/` oder `docs/archive/post-arch/`.
+
+**Begründete Ausnahmen im Root:** [METADATA_REPROCESSING.md](METADATA_REPROCESSING.md) (**REMOVED**) und [MusicBot_ARCHITECTURE_EVOLUTION.md](MusicBot_ARCHITECTURE_EVOLUTION.md) (**HISTORICAL**) bleiben dort, weil Code-Kommentare, Tests, Baselines und Audits ihre Pfade nennen. Beide tragen die Kennzeichnung im Dokument selbst.
 
 **Status-Legende:** **CURRENT** = aktuell gültig, statischer Inhalt · **LIVING** = aktuell gültig, fortlaufend aktualisiert · **BASELINE** = bewusst eingefrorener technischer Referenzpunkt zu einem Freeze-Zeitpunkt · **HISTORICAL** = abgeschlossenes Entscheidungs-/Analyseprotokoll, nicht mehr verändert · **SUPERSEDED** = durch neuere Version abgelöst · **REMOVED** = Funktion entfernt, Dokument als historische Referenz erhalten.
 
@@ -21,17 +23,17 @@ Status: CURRENT, soweit nicht anders vermerkt. **H** = Hauptdokumentation.
 | Kategorie | Dokumente |
 |---|---|
 | 1. Projektgrundlagen | [README](../README.md) · [CLAUDE.md](../CLAUDE.md) (Arbeitsregeln, Schichtgrenzen) |
-| 2. Architektur und Standards | [UI-Standard](CONTROL_CENTER_UI_STANDARD.md) (normativ) · [Architektur-Evolution](MusicBot_ARCHITECTURE_EVOLUTION.md) (historisch) · [Doku-Template](control-center/_TEMPLATE.md) |
+| 2. Architektur und Standards | [UI-Standard](CONTROL_CENTER_UI_STANDARD.md) (normativ) · [Architektur-Evolution](MusicBot_ARCHITECTURE_EVOLUTION.md) (HISTORICAL) · [Doku-Template](control-center/_TEMPLATE.md) |
 | 3. Control Center | **H** [Control Center](CONTROL_CENTER.md) · [Overview](control-center/OVERVIEW.md) · [Downloads](control-center/DOWNLOADS.md) · [Library](control-center/LIBRARY.md) · [Artist-Detail](control-center/LIBRARY_ARTIST.md) · [Navidrome](control-center/NAVIDROME.md) · [Statistics](control-center/STATISTICS.md) · [Health & Repair](control-center/HEALTH_REPAIR.md) · [Mappings](control-center/MAPPINGS.md) · [Auto Learn](control-center/AUTO_LEARN.md) · [Logs](control-center/LOGS.md) · [Administration](control-center/ADMINISTRATION.md) · [Reverse Proxy](CONTROL_CENTER_REVERSE_PROXY.md) |
-| 4. Telegram-Bot | **H** [Telegram-Bot](TELEGRAM_BOT.md) · [Menü-System](MusicBot_TELEGRAM_MENU_SYSTEM.md) · [Navidrome-Menü](MusicBot_NAVIDROME_MENU_ARCHITECTURE.md) · [Status-Menü](MusicBot_STATUS_MENU_CLOSURE.md) |
+| 4. Telegram-Bot | **H** [Telegram-Bot](TELEGRAM_BOT.md) · [Menü-System](MusicBot_TELEGRAM_MENU_SYSTEM.md) · [Navidrome-Menü](MusicBot_NAVIDROME_MENU_ARCHITECTURE.md) · [Status-Menü](MusicBot_STATUS_MENU_CLOSURE.md) · [Fehlerbehandlung & Test-System](telegram/ERROR_HANDLING_AND_TEST_MENU.md) |
 | 5. Music Pipeline | **H** [Music Pipeline](MUSIC_PIPELINE.md) · [Download](music-pipeline/DOWNLOAD.md) · [Metadaten](music-pipeline/METADATA.md) · [Artist & Titel](music-pipeline/ARTIST_TITLE.md) · [Duplikate](music-pipeline/DUPLICATE_DETECTION.md) · [Cover, Lyrics, Audio](music-pipeline/COVER_LYRICS_AUDIO.md) |
-| 5a. Library-Pflege | **H** [Library-Pflege](LIBRARY_MANAGEMENT.md) · [Health](LIBRARY_HEALTH.md) · [Repair](LIBRARY_REPAIR.md) · [Duplikat-Bereinigung](MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md) · [Metadata Reprocessing](METADATA_REPROCESSING.md) (entfernt) |
+| 5a. Library-Pflege | **H** [Library-Pflege](LIBRARY_MANAGEMENT.md) · [Health](LIBRARY_HEALTH.md) · [Repair](LIBRARY_REPAIR.md) · [Duplikat-Bereinigung](MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md) (Audit 2026-09-01, historischer Stand mit Nachträgen) · [Metadata Reprocessing](METADATA_REPROCESSING.md) (REMOVED) |
 | 6. Genre-System | **H** [Genre-System](GENRE_SYSTEM.md) · [Discogs](DISCOGS_INTEGRATION.md) |
 | 7. Music Intelligence | **H** [Music Intelligence](MUSIC_INTELLIGENCE.md) · [BPM Analyzer](BPM_ANALYZER.md) · [BPM-Konsistenztest](BPM_CONSISTENCY_CHECK.md) |
 | 8. Infrastruktur und Deployment | **H** [Infrastruktur](INFRASTRUCTURE.md) |
 | 9. API und Konfiguration | [API-Referenz](API_REFERENCE.md) · [API-Antworten](API_RESPONSES.md) · [Konfiguration](CONFIGURATION.md) |
 | 10. Testing | [Testen](TESTING.md) |
-| 11. Findings | [FINDINGS_INDEX](FINDINGS_INDEX.md) (LIVING) |
+| 11. Findings | [FINDINGS_INDEX](FINDINGS_INDEX.md) (LIVING) · [Detailbegründungen](audits/FINDINGS_DETAILS_2026-12-23.md) |
 
 **Umzüge 2026-12-23** (ältere Baselines und Audits nennen noch die alten Pfade):
 `docs/CONTROL_CENTER_AUTO_LEARN.md` → [control-center/AUTO_LEARN.md](control-center/AUTO_LEARN.md),
@@ -43,7 +45,7 @@ Status: CURRENT, soweit nicht anders vermerkt. **H** = Hauptdokumentation.
 
 | Datei | Status | Kurzthema |
 |---|---|---|
-| [MusicBot_ENGINEERING_BASELINE_v15.md](MusicBot_ENGINEERING_BASELINE_v15.md) | **BASELINE — DRAFT 2026-12-23** | Zwischenstand nach dem v14-Freeze; noch keine Einträge. |
+| [MusicBot_ENGINEERING_BASELINE_v15.md](MusicBot_ENGINEERING_BASELINE_v15.md) | **BASELINE — DRAFT 2026-12-23** | Zwischenstand nach dem v14-Freeze: bisher nur Dokumentationsänderungen. Nicht eingefroren. |
 | [MusicBot_ENGINEERING_BASELINE_v14.md](MusicBot_ENGINEERING_BASELINE_v14.md) | **BASELINE — FROZEN 2026-12-23, Freeze-Gate APPROVED** | Eingefrorener technischer Referenzpunkt nach v14-Freeze (127 Commits seit v13): Statistik-Poller, Lyrics-/Cover-Repair, Artist-Identität, Mapping-Werkzeuge (Auto Learn, Verwaltung), Discogs-Integration, Music Intelligence (Smart Playlists, Discovery, Artist-Profil, Rückblick), BPM Analyzer, Entfernung der Genre-Override-Schicht. Vollsuite: 8930 passed / 1 skipped / 11 subtests passed / 0 failed. |
 | [archive/MusicBot_ENGINEERING_BASELINE_v13.md](archive/MusicBot_ENGINEERING_BASELINE_v13.md) | **BASELINE — FROZEN 2026-09-30, Freeze-Gate APPROVED** | Eingefrorener technischer Referenzpunkt nach v13-Freeze. Umfasst: Mapping-Administration im Control Center (M1–M7, UI 5.0–5.4, Backup/Restore, Runtime-Status, YAML-Editor, Genre-Hierarchie-Editor), Artist Resolution Phase A/B (AR-1/AR-2/AR-3 CLOSED, AR-5/AR-6 DEFER, AR-4 offene Architekturentscheidung), HIER-1. Vollsuite: 7217 passed / 1 skipped / 11 subtests passed / 0 failed. Der laufende Finding-Stand steht ausschließlich in `FINDINGS_INDEX.md`. |
 | [archive/MusicBot_ENGINEERING_BASELINE_v12.md](archive/MusicBot_ENGINEERING_BASELINE_v12.md) | BASELINE — FROZEN 2026-09-29 (archiviert) | Vorgänger von v13. Vollsuite (Freeze-Stand): 6576 passed / 1 skipped / 11 subtests passed / 0 failed. |
@@ -98,6 +100,7 @@ Audits dokumentieren den Zustand zu ihrem Erstellungszeitpunkt. Für den laufend
 
 ### Weitere Audits
 
+- [audits/DOCUMENTATION_FINAL_VERIFICATION_2026-12-23.md](audits/DOCUMENTATION_FINAL_VERIFICATION_2026-12-23.md) — Abschlussprüfung der Dokumentation (PARTIALLY COMPLETED, DOC-10 offen)
 - [audits/DOCUMENTATION_MODERNIZATION_REPORT_2026-12-23.md](audits/DOCUMENTATION_MODERNIZATION_REPORT_2026-12-23.md) — Abschlussbericht der Doku-Neuordnung
 - [audits/ARTIST_RESOLUTION_ARCHITECTURE_GATE_2026-09-30.md](audits/ARTIST_RESOLUTION_ARCHITECTURE_GATE_2026-09-30.md)
 - [audits/CC-AC-10A_ADMIN_INVENTORY_ARCHITECTURE_CONTRACT_2026-09-22.md](audits/CC-AC-10A_ADMIN_INVENTORY_ARCHITECTURE_CONTRACT_2026-09-22.md)
@@ -122,6 +125,8 @@ Audits dokumentieren den Zustand zu ihrem Erstellungszeitpunkt. Für den laufend
 - [audits/WEB_PARITY_TELEGRAM_CLIENT_AUDIT_2026-09-27.md](audits/WEB_PARITY_TELEGRAM_CLIENT_AUDIT_2026-09-27.md)
 
 ### Entwürfe und Diagramme
+
+Der Telegram-Repair-Entwurf (SUPERSEDED) und die vier PlantUML-Diagramme zeigen den **Planungsstand** vom September 2026, nicht den heutigen Code.
 
 - [designs/library-repair-telegram-integration-overview.md](designs/library-repair-telegram-integration-overview.md)
 - [designs/control-center-ui/README.md](designs/control-center-ui/README.md)
@@ -177,6 +182,8 @@ Begleitende historische Analyseartefakte:
 ---
 
 ## Historische Phasen (in `docs/archive/`)
+
+- [archive/MusicBot_TELEGRAM_MENU_SYSTEM_PHASE_HISTORY.md](archive/MusicBot_TELEGRAM_MENU_SYSTEM_PHASE_HISTORY.md) — Phasenprotokolle des Menü-Systems (Download-Center, Family Hub, Statistik-UX, Reprocessing).
 
 - `docs/archive/MusicBot_DOWNLOAD_PIPELINE_STABILITY_PHASE.md` — Umbrella-Phase (Download-Pipeline- und Duplicate-Detection-Stabilität). Der einzige dort noch als akzeptiertes Risiko offene Punkt (Hard-Cancel während FFmpeg-Postprocessing, P3) steht in [FINDINGS_INDEX.md](FINDINGS_INDEX.md).
 - `docs/archive/MusicBot_PHASE3_MUSIC_QUALITY_LIBRARY_INTELLIGENCE.md` — Phase 3 (Library Statistics, Navidrome-Scan-Automation, MusicBot Doctor, Import-History-Checkliste, Bad-Download-Detector Stufe A; Abgleich gegen externen „Musicbot.md"-Ideenkatalog).

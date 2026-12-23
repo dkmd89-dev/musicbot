@@ -38,8 +38,9 @@ Unterseiten; jede lädt ihr eigenes Modul. Die Unterpunkte sind aus jeder Seite 
 | Artist Aliases | `auto_learned_artist_aliases.json` | `auto_learn_admin.py` | `/api/v1/admin/auto-learn/artist-aliases` |
 | Discogs Artist | `discogs_artist_ids.json` | `discogs_ids_admin.py` (über `DiscogsArtistIdStore`) | `/api/v1/admin/auto-learn/discogs-artists` |
 
-Die drei Dateien bleiben getrennt und werden nie zusammengeführt. Es wird nichts nach `artist_genre.yaml`
-übernommen.
+Die drei Dateien bleiben getrennt und werden nie zusammengeführt. Nach `artist_genre.yaml` gelangt nur
+etwas durch eine ausdrückliche Aktion: „Übernehmen“ bei Learn Genre (neuer Eintrag, siehe
+[Mappings](MAPPINGS.md), 3.8) oder die Secondary-Übernahme bei Discogs Artist (4a).
 
 ### Schemas (aus den echten Dateien)
 
@@ -81,7 +82,7 @@ Zeigt `discogs_artist_ids.json` (vom `DiscogsArtistIdResolver` befüllt, siehe `
 Status (bestätigt, ungeklärt, mehrdeutig), Rolle (Main/Featured), Discogs-ID mit Link, Suchweg (Release/Master),
 Ablehnungsgrund und die Genre-Evidenz (Genres/Styles mit Release-Anzahl). Filter nach Status und Rolle, Suche nach Namen.
 
-- **Einzige Schreiboperation:** Eintrag verwerfen (`DELETE …/discogs-artists?key=…&expected_etag=…`). Der Künstler wird
+- **Schreiboperation auf der Discogs-Datei:** Eintrag verwerfen (`DELETE …/discogs-artists?key=…&expected_etag=…`). Der Künstler wird
   beim nächsten Download neu aufgelöst; ungeklärte Einträge würden sonst 24 Stunden Cooldown abwarten.
 - Gelesen und geschrieben wird über `DiscogsArtistIdStore` (dieselbe Sperre und dasselbe Format wie im Bot);
   Backup unter `…/discogs-artist-ids/`. Rohdaten der Discogs-Antworten (`evidence`, `candidates`) werden nicht ausgeliefert.
@@ -93,7 +94,7 @@ Ablehnungsgrund und die Genre-Evidenz (Genres/Styles mit Release-Anzahl). Filter
   (Etag, Sperre, Backup `…/artist-genre/`): nur Secondary wird angehängt, Primary und Beschreibung bleiben, es wird nie ein
   neuer Eintrag angelegt. Es sind nur Genres zulässig, die in der Evidenz dieses Künstlers stehen (serverseitig geprüft).
   Wirkt im Bot erst nach einem Neustart (Control Center und Bot sind getrennte Prozesse).
-- Keine Wirkung auf `artist_genre.yaml` oder `auto_learned_genre.json`; die Ergänzung von Secondary-Genres macht der Bot
+- Anzeige und Verwerfen wirken nicht auf `artist_genre.yaml` oder `auto_learned_genre.json`; die automatische Ergänzung von Secondary-Genres macht der Bot
   beim Download (`DISCOGS_INTEGRATION.md`, 9.4).
 
 ## 5. Schutzmechanismen
@@ -109,7 +110,7 @@ Ablehnungsgrund und die Genre-Evidenz (Genres/Styles mit Release-Anzahl). Filter
 - **Atomar:** `utils.atomic_file.atomic_write_text` (tmp, fsync, replace).
 - **Namen als Query-Parameter** (`?name=`), da Artist-Namen `/` enthalten können.
 - **Unveränderte Dateien:** `artist_genre.yaml`, `artist_overrides.json`, `known_artists.yaml`, `special_channel.yaml`
-  werden von der Auto-Learn-Verwaltung nie geschrieben (Tests prüfen den Hash). Die manuelle Pflege von `artist_overrides.json`, `known_artists.yaml` und `case_preserve.yaml` liegt unter Mapping Checks (`docs/control-center/MAPPINGS.md`, Abschnitt 12).
+  werden von den Featured-Artist- und Alias-Funktionen (`auto_learn_admin.py`) nie geschrieben (Tests prüfen den Hash); für `artist_genre.yaml` gelten die beiden Ausnahmen aus Abschnitt 2. Die manuelle Pflege von `artist_overrides.json`, `known_artists.yaml` und `case_preserve.yaml` liegt unter Mapping Checks (`docs/control-center/MAPPINGS.md`, Abschnitt 12).
 
 ## 6. Tests
 

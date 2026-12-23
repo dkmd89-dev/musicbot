@@ -2,7 +2,7 @@
 
 **Dokumentstatus:** CURRENT  
 **Implementierungsstand:** Artist-ID-Auflösung (Release- und Master-Suche), Genre-Evidenz, automatische und manuelle Secondary-Genres, Control-Center-Verwaltung implementiert  
-**Zugehöriger Commit:** `5363619` (Grundlage); die Erweiterungen 9.2–9.6 stehen im Pull Request „Discogs: Master-Suche, Genre-Evidenz, Secondary-Genres, Control-Center-Verwaltung“
+**Zugehörige Stände:** `5363619` (Grundlage); die Erweiterungen 9.2–9.6 kamen mit PR #415 und sind auf `main`
 
 ## 1. Zweck
 
@@ -243,7 +243,7 @@ Folgende Punkte sind noch nicht umgesetzt:
 4. Verwendung bestätigter Discogs-Artist-IDs für eine vollständige Discogs-Diskografie-Auswertung (statt Stichprobe aus dem ersten Treffer-Track).
 5. ~~Integration der Discogs-Genre-Evidenz~~ — teilweise erledigt: Secondary-Genres werden ergänzt (siehe 9.4). Primary und Genre-Fallback-Kette bleiben unberührt.
 
-6. Der Discogs-Aufruf im Download blockiert synchron (bei Master-Weg etwa 7 bis 15 s, höchstens 31 API-Aufrufe); eine Auslagerung in einen Hintergrund-Task ist nicht umgesetzt.
+6. Der Download wartet auf den Discogs-Aufruf (er läuft per `asyncio.to_thread`, blockiert also nicht den Event-Loop; bei Master-Weg etwa 7 bis 15 s, höchstens 31 API-Aufrufe); eine Auslagerung in einen Hintergrund-Task ist nicht umgesetzt.
 7. Auto-Learn-Einträge (`auto_learned_genre.json`) lassen sich im Control Center nicht über die Discogs-Seite bearbeiten (9.6); das geschieht nur automatisch durch den Bot (9.4).
 
 **Wichtig:** Die Integration baut die Artist-ID-Datenbank auf und ergänzt daraus Secondary-Genres (9.4). Die Genre-Ermittlung selbst (Primary, Fallback-Kette) nutzt Discogs nicht.
@@ -290,7 +290,7 @@ Andernfalls (inkl. Fehler) gilt das bisherige Verhalten: Release-Details bis zur
  "genres": {"Pop": 1}, "styles": {"Trap": 1}}
 ```
 
-Gezählt werden Genres/Styles der geprüften Releases, auf denen der bestätigte Artist als Hauptkünstler gecreditet ist. Compilations (Format-Beschreibung „Compilation" oder Release-Artist „Various", ID 194) werden nicht gezählt. Master-Tags werden nicht verwendet, Gast-/Feature-Credits liefern keine Evidenz. Die Daten werden **nicht** von der Genre-Pipeline gelesen (9.4/9.5 weiterhin offen; manuelle Mappings haben Vorrang). Ein bestätigter Eintrag wird wiederverwendet und nicht um weitere Tracks ergänzt.
+Gezählt werden Genres/Styles der geprüften Releases, auf denen der bestätigte Artist als Hauptkünstler gecreditet ist. Compilations (Format-Beschreibung „Compilation" oder Release-Artist „Various", ID 194) werden nicht gezählt. Master-Tags werden nicht verwendet, Gast-/Feature-Credits liefern keine Evidenz. Die Daten werden **nicht** von der Genre-Pipeline gelesen (Stand dieses Abschnitts; die Secondary-Ergänzung folgte in 9.4; manuelle Mappings haben Vorrang). Ein bestätigter Eintrag wird wiederverwendet und nicht um weitere Tracks ergänzt.
 
 ### 9.4 Secondary-Genres aus Discogs-Evidenz (2026-12-19)
 
@@ -355,7 +355,7 @@ Zugehörige Tests:
 - `tests/test_discogs_ids_admin_service.py`
 - Control Center: `tests/test_control_center_auto_learn_api.py`, `tests/test_control_center_auto_learn_ui.py`
 
-Aktueller gezielter Teststand:
+Testumfang (Stand 2026-12-19; bei dieser Dokumentationsprüfung nicht ausgeführt, nur die Anzahl der Testfunktionen nachgezählt):
 
 | Testbereich | Ergebnis |
 |---|---:|

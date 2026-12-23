@@ -88,6 +88,8 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 
 | Modell | Felder |
 |---|---|
+| `BackupEntryResponse` | `name: str`, `size: int`, `created_at: str` |
+| `BackupListResponse` | `backups: list[BackupEntryResponse]`, `max_keep: int` |
 | `DeleteBackupResponse` | `name: str`, `deleted: bool` |
 | `MaintenanceStatusResponse` | `active: bool`, `changed_at: str`?, `changed_by_user_id: int`? |
 | `RestartResponse` | `message: str` |
@@ -267,6 +269,7 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 |---|---|
 | `AlbumSummarySchema` | `artist: str`, `album: str`, `file_count: int`, `health_score: float`, `issue_codes: list[str]` |
 | `AlbumsResponse` | `total: int`, `limit: int`, `offset: int`, `albums: list[AlbumSummarySchema]` |
+| `ArtistDetailResponse` | `artist: str`, `file_count: int`, `album_count: int`, `health_score: float`, `issue_codes: list[str]`, `albums: list[AlbumSummarySchema]`, `tracks: list[TrackSchema]`, `generated_at: str`?, `stale: bool` |
 | `ArtistSummarySchema` | `artist: str`, `file_count: int`, `album_count: int`, `health_score: float`, `issue_codes: list[str]` |
 | `ArtistsOverviewResponse` | `total: int`, `artists: list[ArtistSummarySchema]`, `generated_at: str`?, `stale: bool`, `stale_reason: str`? |
 | `ArtistsResponse` | `total: int`, `limit: int`, `offset: int`, `artists: list[ArtistSummarySchema]` |
