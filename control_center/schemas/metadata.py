@@ -329,7 +329,6 @@ class MappingSummaryResponse(BaseModel):
     hierarchy: int
     rules: int
     aliases: int
-    overrides: int
     unique_primary_genres: int
 
 
@@ -341,6 +340,5 @@ def mapping_statistics_to_response(stats: dict) -> MappingSummaryResponse:
         hierarchy=m["hierarchy"],
         rules=m["rules"],
         aliases=m["aliases"],
-        overrides=m["overrides"],
         unique_primary_genres=stats["unique_primary_genres"],
     )

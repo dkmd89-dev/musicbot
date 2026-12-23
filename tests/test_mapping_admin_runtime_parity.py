@@ -30,7 +30,6 @@ def mapping_dir(tmp_path):
     _write(tmp_path / "channel_genre.yaml", "CHANNEL_GENRE_MAP",
            {"16bars": {"primary": "Hip Hop", "secondary": ["Deutschrap"], "description": "German rap channel"}})
     _write(tmp_path / "genre_aliases.yaml", "GENRE_ALIASES", {"rnb": "R&B"})
-    _write(tmp_path / "genre_overrides.yaml", "GENRE_OVERRIDES", {"acid techno": "Techno"})
     _write(tmp_path / "genre_filters.yaml", "IGNORE_SECONDARY", ["seen live", "usa"])
     _write(tmp_path / "special_channel.yaml", "SPECIAL_CHANNELS",
            {"Podcast": ["Gemischtes Hack"], "Compilations": ["Deep Territory"], "Playlist": ["Workout"]})
@@ -134,24 +133,22 @@ def test_saved_special_channel_order_is_priority_order_in_runtime_loader(mapping
     assert loaded["Podcast"] == ["Gemischtes Hack", "Kaulitz Hills"]
 
 
-# ── genre-overrides -> GenreMapper.overrides (Charakterisierung) ─────────
+# ── genre_overrides.yaml ist abgeschafft ─────────────────────────────────
 
 
-def test_lowercase_override_key_is_effective_in_mapper(mapping_dir):
-    _save_entry(ma.MAPPING_ID_GENRE_OVERRIDES, "trip hop", {"override": "Downtempo"}, mapping_dir)
+def test_mapper_loads_without_a_genre_overrides_file_and_has_no_override_layer(mapping_dir):
+    # Die Fixture legt bewusst KEINE genre_overrides.yaml an: der GenreMapper
+    # laedt ohne Ausnahme, kennt keine Override-Schicht mehr und loest
+    # weiterhin ueber genre_aliases.yaml auf.
+    assert not (mapping_dir / "genre_overrides.yaml").exists()
+    mapper = _mapper(mapping_dir)
 
-    assert _mapper(mapping_dir).normalize_genre_name("Trip Hop") == "Downtempo"
+    assert not hasattr(mapper, "overrides")
+    assert "overrides" not in mapper.get_statistics()["mappings"]
+    assert mapper.normalize_genre_name("rnb") == "R&B"
 
 
-def test_non_lowercase_override_key_is_not_reachable_in_runtime_current_behavior(mapping_dir):
-    # Charakterisierung des AKTUELLEN Verhaltens: GenreMapper.normalize_genre_name()
-    # sucht mit genre_name.strip().lower() im UNVERAENDERTEN Override-Dict. Ein
-    # Key mit Grossbuchstaben (die Administration erlaubt ihn bewusst, exact-first)
-    # wird zur Laufzeit nie getroffen. In mapping/genre_overrides.yaml betrifft das
-    # heute 'Hip-Hop' und 'Hip - Hop'. Aendert sich das Runtime-Verhalten oder die
-    # Administration bewusst (Warnung/Normalisierung), muss dieser Test mitwandern.
-    _save_entry(ma.MAPPING_ID_GENRE_OVERRIDES, "Trip Hop", {"override": "Downtempo"}, mapping_dir)
+def test_a_stray_genre_overrides_file_is_ignored_by_the_mapper(mapping_dir):
+    _write(mapping_dir / "genre_overrides.yaml", "GENRE_OVERRIDES", {"rnb": "Soul"})
 
-    raw = yaml.safe_load((mapping_dir / "genre_overrides.yaml").read_text(encoding="utf-8"))["GENRE_OVERRIDES"]
-    assert raw["Trip Hop"] == "Downtempo"
-    assert _mapper(mapping_dir).normalize_genre_name("Trip Hop") != "Downtempo"
+    assert _mapper(mapping_dir).normalize_genre_name("rnb") == "R&B"

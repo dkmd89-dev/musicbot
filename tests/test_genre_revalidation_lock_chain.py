@@ -64,7 +64,7 @@ def env(tmp_path, monkeypatch):
     mapping.mkdir()
     for name, content in {
         "artist_genre.yaml": {"ARTIST_GENRE_MAP": {}}, "channel_genre.yaml": {"CHANNEL_GENRE_MAP": {}},
-        "genre_hierarchy.yaml": {"GENRE_HIERARCHY": {}}, "genre_overrides.yaml": {"GENRE_OVERRIDES": {}},
+        "genre_hierarchy.yaml": {"GENRE_HIERARCHY": {}},
         "genre_aliases.yaml": {"GENRE_ALIASES": {}}, "genre_rules.yaml": {"GENRE_RULES": []},
     }.items():
         (mapping / name).write_text(yaml.safe_dump(content), encoding="utf-8")

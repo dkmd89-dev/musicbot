@@ -5,7 +5,6 @@ Genre-YAML Konsistenz-Check.
 Prueft die Genre-Konfiguration in mapping/:
   genre_hierarchy.yaml    - Hierarchie (Genre -> Parent)
   genre_aliases.yaml      - Alias-Normalisierung
-  genre_overrides.yaml    - Override-Regeln (hoehere Prioritaet)
   genre_filters.yaml      - IGNORE_SECONDARY-Liste
   channel_genre.yaml      - Channel -> Genre-Zuordnung
   genre_rules.yaml        - Keyword/Artist/Title-Regeln
@@ -14,8 +13,7 @@ Checks:
   hierarchy_orphan_parent     - Hierarchy-Parent existiert nicht
   hierarchy_cycle             - Zyklus in Parent-Kette
   alias_orphan_target         - Alias-Target loest nicht auf
-  override_orphan_target      - Override-Target loest nicht auf
-  routing_hierarchy_conflict  - Alias/Override routet auf anderen Branch
+  routing_hierarchy_conflict  - Alias routet auf anderen Branch
   yaml_duplicate_key          - Doppelter Mapping-Key in YAML
   case_variant_conflict       - Case-Varianten mit verschiedenen Targets
   channel_orphan_genre        - Channel-Genre loest nicht auf
@@ -66,7 +64,6 @@ LOG_FILE = LOGS_DIR / "genre_consistency.log"
 
 HIERARCHY_PATH = MAPPING_DIR / "genre_hierarchy.yaml"
 ALIASES_PATH = MAPPING_DIR / "genre_aliases.yaml"
-OVERRIDES_PATH = MAPPING_DIR / "genre_overrides.yaml"
 FILTERS_PATH = MAPPING_DIR / "genre_filters.yaml"
 CHANNELS_PATH = MAPPING_DIR / "channel_genre.yaml"
 RULES_PATH = MAPPING_DIR / "genre_rules.yaml"
@@ -136,8 +133,7 @@ def _load(path, key=None):
 
 # ─── Resolver ────────────────────────────────────────────────────────
 
-def _build_resolver(hierarchy, aliases, overrides):
-    ov_lower = {str(k).lower(): str(v) for k, v in overrides.items()}
+def _build_resolver(hierarchy, aliases):
     al_lower = {str(k).lower(): str(v) for k, v in aliases.items()}
     hi_lower = {str(k).lower(): k for k in hierarchy.keys()}
 
@@ -165,17 +161,6 @@ def _build_resolver(hierarchy, aliases, overrides):
             if cl in seen:
                 return None, -1, path + ["cycle"]
             seen.add(cl)
-
-            if cl in ov_lower:
-                tgt = ov_lower[cl]
-                path.append(f"override:{cur}->{tgt}")
-                if tgt.lower() == cl:
-                    if cl in hi_lower:
-                        k = hi_lower[cl]
-                        return k, _depth(k), path
-                    return None, -1, path + ["self, not in hierarchy"]
-                cur = tgt
-                continue
 
             if cl in al_lower:
                 tgt = al_lower[cl]
@@ -239,7 +224,7 @@ def check_hierarchy_cycles(hierarchy):
             cur = hi_lower.get(str(parent).lower())
     return out
 
-def check_orphan_targets(aliases, overrides, resolve):
+def check_orphan_targets(aliases, resolve):
     out = []
     for name, target in sorted(aliases.items()):
         resolved, _, path = resolve(target)
@@ -250,27 +235,15 @@ def check_orphan_targets(aliases, overrides, resolve):
                 message=f"Alias '{name}' -> '{target}' loest nicht auf: {' | '.join(path)}",
                 file=ALIASES_PATH,
             ))
-    for name, target in sorted(overrides.items()):
-        resolved, _, path = resolve(target)
-        if resolved is None:
-            out.append(Finding(
-                check="override_orphan_target",
-                key=str(name),
-                message=f"Override '{name}' -> '{target}' loest nicht auf: {' | '.join(path)}",
-                file=OVERRIDES_PATH,
-            ))
     return out
-def check_routing_conflicts(aliases, overrides, hierarchy):
-    """Alias/Override routet auf anderen Branch als Hierarchy."""
+def check_routing_conflicts(aliases, hierarchy):
+    """Alias routet auf anderen Branch als Hierarchy."""
     out = []
     hi_lower = {str(k).lower(): (k, v) for k, v in hierarchy.items()}
 
-    # Overrides haben Vorrang vor Aliases
     effective = {}
     for k, v in aliases.items():
         effective[str(k).lower()] = (str(k), str(v), "alias")
-    for k, v in overrides.items():
-        effective[str(k).lower()] = (str(k), str(v), "override")
 
     for nl in sorted(effective):
         orig, target, source = effective[nl]
@@ -288,7 +261,7 @@ def check_routing_conflicts(aliases, overrides, hierarchy):
                     f"[{source}] '{orig}' -> '{target}' aber Hierarchy: "
                     f"'{h_key}' -> {h_parent!r}. Anderer Zweig."
                 ),
-                file=OVERRIDES_PATH if source == "override" else ALIASES_PATH,
+                file=ALIASES_PATH,
             ))
     return out
 
@@ -327,7 +300,7 @@ def _delete_yaml_line(path, key, line_num):
 
 def check_yaml_duplicates():
     out = []
-    for path in (HIERARCHY_PATH, ALIASES_PATH, OVERRIDES_PATH, CHANNELS_PATH):
+    for path in (HIERARCHY_PATH, ALIASES_PATH, CHANNELS_PATH):
         if not path.exists():
             continue
         try:
@@ -346,11 +319,10 @@ def check_yaml_duplicates():
             ))
     return out
 
-def check_case_variants(aliases, overrides):
+def check_case_variants(aliases):
     out = []
     for fname, data, fpath in [
         ("aliases", aliases, ALIASES_PATH),
-        ("overrides", overrides, OVERRIDES_PATH),
     ]:
         by_lower = {}
         for k, v in data.items():
@@ -438,8 +410,7 @@ CHECK_LABELS = {
     "hierarchy_orphan_parent":    "Hierarchy — Parent existiert nicht",
     "hierarchy_cycle":            "Hierarchy — Zyklus",
     "alias_orphan_target":        "Alias-Target loest nicht auf",
-    "override_orphan_target":     "Override-Target loest nicht auf",
-    "routing_hierarchy_conflict": "Alias/Override routet auf anderen Zweig",
+    "routing_hierarchy_conflict": "Alias routet auf anderen Zweig",
     "yaml_duplicate_key":         "YAML — doppelte Keys",
     "case_variant_conflict":      "Case-Varianten mit versch. Targets",
     "channel_orphan_genre":       "Channel-Genre loest nicht auf",
@@ -588,11 +559,10 @@ def main():
     # Load
     hierarchy = _load(HIERARCHY_PATH, "GENRE_HIERARCHY") or {}
     aliases = _load(ALIASES_PATH, "GENRE_ALIASES") or {}
-    overrides = _load(OVERRIDES_PATH, "GENRE_OVERRIDES") or {}
     channels = _load(CHANNELS_PATH, "CHANNEL_GENRE_MAP") or {}
     rules = _load(RULES_PATH) or {}
 
-    resolve = _build_resolver(hierarchy, aliases, overrides)
+    resolve = _build_resolver(hierarchy, aliases)
 
     if "--explain" in sys.argv:
         idx = sys.argv.index("--explain")
@@ -612,7 +582,6 @@ def main():
     print(f"   Directory: {MAPPING_DIR}", flush=True)
     print(f"   Hierarchie: {len(hierarchy)} Eintraege", flush=True)
     print(f"   Aliases:    {len(aliases)}", flush=True)
-    print(f"   Overrides:  {len(overrides)}", flush=True)
     print(f"   Channels:   {len(channels)}", flush=True)
     print("=" * 70, flush=True)
     print(flush=True)
@@ -621,10 +590,10 @@ def main():
     for fn in (
         lambda: check_hierarchy_parents(hierarchy),
         lambda: check_hierarchy_cycles(hierarchy),
-        lambda: check_orphan_targets(aliases, overrides, resolve),
-        lambda: check_routing_conflicts(aliases, overrides, hierarchy),
+        lambda: check_orphan_targets(aliases, resolve),
+        lambda: check_routing_conflicts(aliases, hierarchy),
         check_yaml_duplicates,
-        lambda: check_case_variants(aliases, overrides),
+        lambda: check_case_variants(aliases),
         lambda: check_channel_genres(channels, resolve),
         lambda: check_rule_genres(rules, resolve),
     ):

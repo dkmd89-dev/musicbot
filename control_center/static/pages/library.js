@@ -537,7 +537,6 @@ function renderMappingSummary(el, body) {
     + item("Hierarchy", body.hierarchy)
     + item("Rules", body.rules)
     + item("Aliases", body.aliases)
-    + item("Overrides", body.overrides)
     + item("Primäre Genres", body.unique_primary_genres)
     + "</div>";
 }

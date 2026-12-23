@@ -4,6 +4,10 @@
 ARCH-013 Phase 1 - Characterization-Tests fuer die doppelte
 Alias-Repraesentation (POST-ARCH-012-Audit, Befund E.6).
 
+(Hinweis 2026-12-23: Die hier beschriebene Override-Schicht
+(genre_overrides.yaml) wurde abgeschafft. Abschnitte, die sie erwaehnen,
+sind historische Befunde; die Tests pruefen den heutigen Stand.)
+
 `mapping/genre_aliases.yaml` wird von zwei unabhaengigen Klassen geladen
 und mit zwei unabhaengigen Algorithmen normalisiert:
 
@@ -193,11 +197,9 @@ class TestOverrideAliasConflictsResolvedInPhase4:
     geltende) Divergenz zwischen GenreMapper und GenreProcessor fuer diese
     4 Eingaben. Sie haelt jetzt das KORRIGIERTE Verhalten fest: beide
     Implementierungen liefern fuer alle 4 dasselbe Ergebnis, weil die
-    zugrunde liegenden YAML-Dateien nicht mehr widersprechen. GenreMapper
-    prueft mapping/genre_overrides.yaml weiterhin mit Vorrang vor
-    mapping/genre_aliases.yaml (Code unveraendert) - der Vorrang ist nur
-    seit Phase 4 fuer diese 4 Schluessel folgenlos, weil beide Dateien
-    denselben Wert enthalten.
+    zugrunde liegenden YAML-Dateien nicht mehr widersprechen. Stand
+    2026-12-23: die Override-Schicht (genre_overrides.yaml) ist
+    abgeschafft; es zaehlt allein mapping/genre_aliases.yaml.
     """
 
     @pytest.mark.parametrize(
@@ -219,16 +221,14 @@ class TestOverrideAliasConflictsResolvedInPhase4:
         assert gp_result == expected
         assert gm_result == gp_result
 
-    def test_genre_processor_has_no_knowledge_of_overrides_file(
-        self, genre_processor
+    def test_neither_implementation_has_an_override_layer(
+        self, genre_mapper, genre_processor
     ):
-        # Unveraendert durch Phase 4: GenreProcessor liest
-        # genre_overrides.yaml weiterhin nicht - die Uebereinstimmung
-        # oben kommt daher, dass beide YAML-Dateien jetzt denselben Wert
-        # enthalten, nicht daher, dass GenreProcessor die Override-Datei
-        # neu kennengelernt haette.
+        # Seit der Abschaffung von genre_overrides.yaml (2026-12-23) kennt
+        # weder GenreMapper noch GenreProcessor eine Override-Schicht.
         assert not hasattr(genre_processor, "overrides")
         assert "genre_overrides" not in genre_processor.__dict__
+        assert not hasattr(genre_mapper, "overrides")
 
 
 class TestSubstringMatchingOnlyInGenreProcessor:

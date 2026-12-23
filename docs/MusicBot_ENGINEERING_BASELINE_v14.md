@@ -17,7 +17,7 @@
 | Baseline | v14 (DRAFT, 2026-12-18) |
 | Vorgänger | `docs/MusicBot_ENGINEERING_BASELINE_v13.md` (FROZEN 2026-09-30, 7217 passed / 1 skipped / 11 subtests passed / 0 failed) |
 | Stand `main` | `af52feb` (2026-12-18); 50 Commits seit `8d5e75d` |
-| Letzte Full-Suite-Zahl | **8943 passed, 0 failed, 1 skipped, 11 subtests passed** (2026-12-23, 19:41 min, nach #431–#433; Lauf mit ausdrücklicher Freigabe des Nutzers). Vorgänger v13: 7217 passed |
+| Letzte Full-Suite-Zahl | **8930 passed, 0 failed, 1 skipped, 11 subtests passed** (2026-12-23, 20:21 min, nach Entfernung der Genre-Override-Schicht; Lauf mit ausdrücklicher Freigabe des Nutzers). Zuvor am selben Tag 8943 passed (nach #431–#433): 26 reine Override-Tests entfallen, 12 neue Tests kommen hinzu. Vorgänger v13: 7217 passed |
 | Geänderte Testdateien seit v13 | 20 Dateien bis 2026-12-18; seit 2026-12-19 zusätzlich neu `test_discogs_resolver_logging.py`, `test_discogs_master_search.py`, `test_discogs_genre_secondary.py`, `test_discogs_ids_admin_service.py`, `test_lastfm_pro_block.py`, `test_musicbrainz_retry_policy.py`; erweitert `test_discogs_artist_id_resolver.py`, `test_control_center_auto_learn_api.py`, `test_control_center_auto_learn_ui.py`. Alt: 20 Dateien unter `tests/` (u. a. `test_play_history_poller.py`, `test_musicbrainz_client.py`, neu `test_statistics_runtime_diagnosis.py`); gezielte Läufe pro Änderung, keine Full-Suite durch Claude |
 | ARCH-Phasen | keine eigene ARCH-Nummer; Feature- und Fix-Arbeit im Rahmen des Control Centers und der Metadata-Pipeline |
 
@@ -47,6 +47,7 @@
 | **Last.fm: Pro-Sperre** | PR 2026-12-19 | Live geprüft: `getTopTags`/`getInfo` liefern 403 „Pro Required“. Der `LastFMClient` merkt den Fehler 24 h prozessweit und fragt nicht mehr an (eine Warnung statt eine je Download). Browser-Scraping bewusst nicht gebaut (Bot-Prüfung „Client Challenge“, Nutzungsbedingungen). Doku: `docs/GENRE_SYSTEM.md` |
 | **Repository: `mapping/` nicht mehr versioniert** | `9e646f7` (2026-12-06), `.gitignore` | Die 15 Dateien unter `mapping/` sind aus dem Git-Tracking entfernt. **Entscheidung des Nutzers 2026-12-18: bleibt in `.gitignore`.** Konsequenzen siehe Abschnitt 3 |
 | **Music Intelligence** | PR 2026-12-23 | Gemeinsamer Lese-Katalog, Smart Playlists, Discovery, Artist-Profil, Library-Kennzahlen, Rückblick (`services/music_intelligence/`, `StatisticsCalculator.generate_recap`, `routers/music_intelligence.py`). UI nach `CONTROL_CENTER_UI_STANDARD.md` (`ccKpi`, `ccTags`, Chips, Deep-Links). Gespeichert und im Live-Betrieb geprüft (Smart Playlist mit 38 Songs, 2026-12-23). Doku: `docs/MUSIC_INTELLIGENCE.md`, Audit `docs/audits/MUSIC_INTELLIGENCE_AUDIT_2026-12-21.md`. |
+| **Genre-Override-Schicht abgeschafft** | PR 2026-12-23 | `genre_overrides.yaml` entfällt vollständig: `GenreMapper` lädt/wertet sie nicht mehr aus, Admin-Funktion `genre-overrides` (Service, API, Schemas, Mappings-UI, Konsistenz-Skript) entfernt, Feld `overrides` der Mapping-Zusammenfassung entfällt. Bestand: `genre_aliases.yaml`, `genre_hierarchy.yaml`, `genre_filters.yaml`; `artist_overrides.json` bleibt aktiv. Doku: `docs/GENRE_SYSTEM.md` §3 |
 
 ---
 
@@ -89,7 +90,7 @@ Die drei Absicherungstests laufen grün (23 passed zusammen mit den Genius-Tests
 ## 5. Offen vor einem Freeze
 
 - [x] Vollsuite `python3 -m pytest tests/ -q`: 8943 passed / 0 failed (2026-12-23), Zahlen in Abschnitt 1 eingetragen
-- [ ] Entscheidung zur Admin-Funktion `genre-overrides` (Option B, siehe `docs/FINDINGS_INDEX.md`)
+- [x] Genre-Override-Schicht entfernt (2026-12-23, siehe `docs/FINDINGS_INDEX.md`; Vollsuite danach: 8930 passed, 0 failed)
 - [ ] Uncommittete BPM-Arbeiten des Nutzers abschließen (liegen im Arbeitsverzeichnis, nicht in v14)
 - [x] Log-Secret-Check für Genius-/Cover-/Last.fm-Pfade (2026-12-23, kein Fund, siehe Abschnitt 4; Discogs-Pfad ebenfalls erledigt)
 - [ ] Freeze-Gate-Audit (Abschnitt 6 nach v13-Vorbild) und Statuswechsel auf FROZEN

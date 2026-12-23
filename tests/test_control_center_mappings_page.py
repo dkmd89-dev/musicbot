@@ -27,7 +27,7 @@ _NODE = shutil.which("node")
 needs_node = pytest.mark.skipif(_NODE is None, reason="node nicht verfuegbar")
 
 _EMOJI = re.compile(r"[\U0001F300-\U0001FAFF☀-➿]")
-_TYPES = ["channel-genre", "genre-aliases", "genre-overrides", "genre-filters", "special-channels", "genre-hierarchy"]
+_TYPES = ["channel-genre", "genre-aliases", "genre-filters", "special-channels", "genre-hierarchy"]
 
 _HARNESS = r"""
 const fs = require("fs");
@@ -116,10 +116,6 @@ def _lists(**overrides):
             "mapping_id": "channel-genre", "count": len(_CHANNELS), "entries": _CHANNELS}},
         "GET /api/v1/admin/mappings/genre-aliases": {"status": 200, "body": {
             "mapping_id": "genre-aliases", "count": len(_ALIASES), "entries": _ALIASES}},
-        "GET /api/v1/admin/mappings/genre-overrides": {"status": 200, "body": {
-            "mapping_id": "genre-overrides", "count": 3, "entries": [
-                {"key": "Hip-Hop", "override": "Hip Hop"}, {"key": "hip-hop", "override": "Hip Hop"},
-                {"key": "acid techno", "override": "Techno"}]}},
         "GET /api/v1/admin/mappings/genre-filters": {"status": 200, "body": {
             "mapping_id": "genre-filters", "count": 1234, "values": ["rock"] * 1200 + ["seen live"] * 34,
             "etag": "e", "warnings": ["15 casefold-Duplikate zusammengefuehrt."]}},
@@ -203,14 +199,16 @@ def test_mapping_classes_are_defined_in_common_css():
 
 
 @needs_node
-def test_six_tiles_show_live_counts_and_first_tab_is_active(tmp_path):
+def test_five_tiles_show_live_counts_and_first_tab_is_active(tmp_path):
     out = _run(tmp_path)
     tiles = _el(out, "mappings-tiles")
 
-    assert tiles.count('data-action="tab"') == 6
+    assert tiles.count('data-action="tab"') == 5
     assert "1.234" in tiles and "120" in tiles
-    for label in ("Channel-Genre", "Genre-Aliase", "Genre-Overrides", "Genre-Filter", "Spezialkanäle", "Genre-Hierarchie"):
+    for label in ("Channel-Genre", "Genre-Aliase", "Genre-Filter", "Spezialkanäle", "Genre-Hierarchie"):
         assert label in tiles
+    # Die Genre-Override-Schicht wurde abgeschafft: keine Kachel mehr.
+    assert "Genre-Overrides" not in tiles and "genre-overrides" not in tiles
     assert 'data-type="channel-genre"' in tiles.split("cc-mapping-tile active")[1][:200]
     assert tiles.count("cc-mapping-tile active") == 1
     assert "1 Hinweis" in tiles  # Filter-warnings sichtbar
@@ -242,12 +240,11 @@ def test_channel_genre_table_shows_all_columns_with_chips(tmp_path):
 
 @needs_node
 def test_switching_tab_shows_that_type(tmp_path):
-    out = _run(tmp_path, ops=[_tab("genre-overrides")])
+    out = _run(tmp_path, ops=[_tab("genre-aliases")])
     body = _el(out, "mappings-pane-body")
 
-    assert "Override" in body and "case-sensitiv" in body
-    assert "Hip-Hop" in body and "hip-hop" in body  # Case-Varianten getrennt
-    assert "Genre-Overrides" in _el(out, "mappings-pane-head")
+    assert "Zielgenre" in body and "alias 000" in body
+    assert "Genre-Aliase" in _el(out, "mappings-pane-head")
     assert _el(out, "mappings-tiles").count("cc-mapping-tile active") == 1
 
 
@@ -354,9 +351,9 @@ def test_api_texts_are_escaped_everywhere(tmp_path):
 
 @needs_node
 def test_empty_mapping_shows_empty_state(tmp_path):
-    responses = {"GET /api/v1/admin/mappings/genre-overrides": {"status": 200, "body": {
-        "mapping_id": "genre-overrides", "count": 0, "entries": []}}}
-    out = _run(tmp_path, responses=responses, ops=[_tab("genre-overrides")])
+    responses = {"GET /api/v1/admin/mappings/genre-aliases": {"status": 200, "body": {
+        "mapping_id": "genre-aliases", "count": 0, "entries": []}}}
+    out = _run(tmp_path, responses=responses, ops=[_tab("genre-aliases")])
 
     assert "Noch keine Einträge" in _el(out, "mappings-pane-body")
 
@@ -426,7 +423,7 @@ def test_new_search_returns_to_first_page_even_with_many_hits(tmp_path):
 
 @needs_node
 def test_action_buttons_only_where_backend_supports_them(tmp_path):
-    for mapping_id in ("channel-genre", "genre-aliases", "genre-overrides"):
+    for mapping_id in ("channel-genre", "genre-aliases"):
         head = _el(_run(tmp_path, ops=[_tab(mapping_id)]), "mappings-pane-head")
         assert 'data-action="new"' in head and 'data-action="versions"' in head
     for mapping_id in ("genre-filters", "special-channels"):
@@ -448,7 +445,7 @@ def test_rows_have_edit_button_but_no_delete(tmp_path):
 
 @needs_node
 def test_tiles_show_runtime_state_with_icon_and_text(tmp_path):
-    states = {"channel-genre": "applied", "genre-aliases": "pending_restart", "genre-overrides": "unknown", "genre-filters": "unavailable"}
+    states = {"channel-genre": "applied", "genre-aliases": "pending_restart", "special-channels": "unknown", "genre-filters": "unavailable"}
     tiles = _el(_run(tmp_path, responses={"GET /api/v1/admin/mappings/status": _status(states)}), "mappings-tiles")
 
     for label in ("Angewendet", "Neustart nötig", "Runtime unbekannt", "Datei fehlt"):
