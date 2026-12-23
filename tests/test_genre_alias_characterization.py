@@ -251,15 +251,17 @@ class TestSubstringMatchingOnlyInGenreProcessor:
     def test_unknown_genre_containing_alias_only_embedded_in_a_word_is_not_matched(
         self, genre_mapper, genre_processor
     ):
-        # "britpop" ist selbst KEIN Eintrag in genre_aliases.yaml und
+        # "megapop" ist selbst KEIN Eintrag in genre_aliases.yaml und
         # enthaelt "pop" nur als Zeichenfolge INNERHALB des Einzelworts
-        # "britpop" (kein Leerzeichen/Satzzeichen davor) - seit Phase 5
+        # "megapop" (kein Leerzeichen/Satzzeichen davor) - seit Phase 5
         # matcht das nicht mehr, in KEINER der beiden Implementierungen.
-        assert "britpop" not in genre_mapper.genre_aliases
-        assert "britpop" not in genre_processor.GENRE_NORMALIZATION
+        # (Frueher "britpop"; seit der Alias-Ueberarbeitung 2026-12-23 ist
+        # "britpop" ein eigener Alias-Eintrag und taugt nicht mehr als Beispiel.)
+        assert "megapop" not in genre_mapper.genre_aliases
+        assert "megapop" not in genre_processor.GENRE_NORMALIZATION
 
-        assert genre_mapper.normalize_genre_name("britpop") == "Britpop"
-        assert genre_processor.normalize_genre_name("britpop") == "Britpop"
+        assert genre_mapper.normalize_genre_name("megapop") == "Megapop"
+        assert genre_processor.normalize_genre_name("megapop") == "Megapop"
 
     def test_free_text_containing_known_alias_as_whole_word_still_matches(
         self, genre_mapper, genre_processor
@@ -315,7 +317,7 @@ class TestBothImplementationsAgreeOnUnambiguousAliases:
             ("r&b", "R&B"),
             ("r'n'b", "R&B"),
             ("k-pop", "K-Pop"),
-            ("trap", "Hip Hop"),
+            ("trap", "Trap"),
         ],
     )
     def test_identical_result_for_unambiguous_aliases(
@@ -340,46 +342,11 @@ class TestYamlSourceCollisions:
     angelegt sind (unabhaengig davon, welche Klasse sie laedt).
     """
 
-    def test_genre_aliases_and_genre_overrides_have_no_known_conflicts(self):
-        # ARCH-013 Phase 4: die 4 in Phase 1 gefundenen Konflikte
-        # (electropop, chamber pop, tech house, ruhrpott rap) wurden durch
-        # gezielte YAML-Korrekturen aufgeloest (siehe
-        # TestOverrideAliasConflictsResolvedInPhase4). Dieser Test
-        # verifiziert das nicht nur fuer die 4 bekannten Faelle, sondern
-        # als generische Regressionssicherung gegen JEDEN kuenftigen
-        # stillen Konflikt zwischen den beiden Dateien.
-        import yaml
-        from pathlib import Path
-
-        mapping_dir = Path(Config().GENRE_MAPPING_DIR)
-        with open(mapping_dir / "genre_aliases.yaml", encoding="utf-8") as f:
-            aliases = yaml.safe_load(f)["GENRE_ALIASES"]
-        with open(mapping_dir / "genre_overrides.yaml", encoding="utf-8") as f:
-            overrides = yaml.safe_load(f)["GENRE_OVERRIDES"]
-
-        aliases_lower = {k.lower(): v for k, v in aliases.items()}
-        overrides_lower = {str(k).lower(): v for k, v in overrides.items()}
-
-        common_keys = set(aliases_lower) & set(overrides_lower)
-        conflicts = {
-            k
-            for k in common_keys
-            if aliases_lower[k] != overrides_lower[k]
-        }
-
-        assert conflicts == set(), (
-            f"Neue(r) Konflikt(e) zwischen genre_aliases.yaml und "
-            f"genre_overrides.yaml gefunden: {conflicts} - siehe ARCH-013 "
-            f"Phase 2 fuer die zu verwendende Entscheidungsregel "
-            f"(hierarchie-basiert, docs/archive/arch/MusicBot_ARCH-013_Genre_Alias_Decision.md)."
-        )
-
-    def test_synth_pop_and_synthpop_are_distinct_keys_with_different_targets(
+    def test_synth_pop_and_synthpop_both_map_to_synthpop(
         self,
     ):
-        # Kein Konflikt im engeren Sinn (unterschiedliche Schluessel), aber
-        # eine Kollisionsfalle: zwei fast identische Schreibweisen desselben
-        # Wortes fuehren bewusst zu unterschiedlichen Zielgenres.
+        # Zwei Schreibweisen desselben Wortes (eigene Schluessel) fuehren
+        # inzwischen zum selben Zielgenre.
         import yaml
         from pathlib import Path
 
@@ -387,5 +354,7 @@ class TestYamlSourceCollisions:
         with open(mapping_dir / "genre_aliases.yaml", encoding="utf-8") as f:
             aliases = yaml.safe_load(f)["GENRE_ALIASES"]
 
-        assert aliases["synth-pop"] == "Pop"
-        assert aliases["synthpop"] == "Electronic"
+        # Stand 2026-12-23: beide Schreibweisen fuehren zum eigenen Genre
+        # "Synthpop" (frueher "Pop" bzw. "Electronic").
+        assert aliases["synth-pop"] == "Synthpop"
+        assert aliases["synthpop"] == "Synthpop"

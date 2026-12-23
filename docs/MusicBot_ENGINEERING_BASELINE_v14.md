@@ -52,7 +52,7 @@
 
 ### Vollsuite-Lauf 2026-12-23 (nach #431)
 
-8914 passed, 35 failed, 1 skipped, 11 subtests (20:33 min). Alle 35 Fehler liegen in Mapping-/Genre-Tests (`test_mapping_yaml_integrity`, `test_mapping_yaml_service`, `test_mapping_additions_2026_09_08`, `test_genre_*_characterization`, `test_genre_processor`, `test_artist_overrides_orphan_cleanup`, `test_control_center_mapping_hierarchy_api`). Ursache laut Befund: Die Tests lesen die nicht versionierten Live-Dateien unter `mapping/` (`genre_overrides.yaml` fehlt, `genre_aliases.yaml` am selben Tag geändert, Duplikat-Schlüssel-Prüfung schlägt an). Kein Zusammenhang mit Music Intelligence; nicht behoben, als eigener Befund offen.
+8914 passed, 35 failed, 1 skipped, 11 subtests (20:33 min). Alle 35 Fehler liegen in Mapping-/Genre-Tests (`test_mapping_yaml_integrity`, `test_mapping_yaml_service`, `test_mapping_additions_2026_09_08`, `test_genre_*_characterization`, `test_genre_processor`, `test_artist_overrides_orphan_cleanup`, `test_control_center_mapping_hierarchy_api`). Ursache laut Befund: Die Tests lesen die nicht versionierten Live-Dateien unter `mapping/` (`genre_overrides.yaml` fehlt, `genre_aliases.yaml` am selben Tag geändert, Duplikat-Schlüssel-Prüfung schlägt an). Kein Zusammenhang mit Music Intelligence; Tests danach an die neue `genre_aliases.yaml` angepasst; `dancepop`-Duplikate in der Live-Datei bereinigt, Whitelist für `artist_overrides.json` auf 60 Keys erweitert; alle 35 Fälle behoben (gezielte Läufe 339 passed, Vollsuite-Wiederholung durch den Nutzer ausstehend). Siehe `docs/FINDINGS_INDEX.md`.
 
 ---
 

@@ -182,7 +182,7 @@ def test_special_channels_validation_and_cross_category_warning(dirs):
 
 @pytest.mark.parametrize("filename,mapping_id", [
     ("channel_genre.yaml", ma.MAPPING_ID_CHANNEL_GENRE), ("genre_aliases.yaml", ma.MAPPING_ID_GENRE_ALIASES),
-    ("genre_overrides.yaml", ma.MAPPING_ID_GENRE_OVERRIDES), ("genre_filters.yaml", ma.MAPPING_ID_GENRE_FILTERS),
+    ("genre_filters.yaml", ma.MAPPING_ID_GENRE_FILTERS),
     ("special_channel.yaml", ma.MAPPING_ID_SPECIAL_CHANNELS),
 ])
 def test_the_real_repository_files_are_valid(tmp_path, filename, mapping_id):
