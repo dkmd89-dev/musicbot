@@ -3640,13 +3640,15 @@ Hilfe und Dialoge bieten `/cancel` an, der Text-Handler filtert Befehle aber aus
 
 **ID:** DOC-15
 
-**Status:** OPEN
+**Status:** CLOSED (2026-12-24, akzeptiertes Risiko)
 
 **Priorität:** P2
 
 **Kategorie:** Technische Auffälligkeit · **Bereich:** Library
 
 `scripts/library_repair.py --allow-delete` löscht ohne `--dry-run` wirklich (nach Backup), auch ohne `--apply` und ohne Rückfrage: `_run_duplicate_resolution()` ergänzt dann die Execute-Flags. Alle anderen Modi planen ohne `--apply` nur, und die Hilfe beschreibt `--dry-run` als Default. Das Verhalten ist durch `tests/test_library_repair_cli_duplicate.py::test_allow_delete_execute_passes_confirm_flag` festgeschrieben (Test gelesen, nicht ausgeführt). Kein Code geändert; die Dokumentation warnt davor.
+
+**Entscheidung 2026-12-24:** Das Verhalten bleibt so. Das Risiko ist akzeptiert, die Warnung in `LIBRARY_REPAIR.md` bleibt bestehen.
 
 **Quelle:** `scripts/library_repair.py`, `docs/LIBRARY_REPAIR.md` §6d
 
