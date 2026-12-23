@@ -73,3 +73,4 @@ monitor_repeat.py
 *.py.blak
 *.py.backup-*
 cookies.txt.disabled-test
+DOCUMENTATION_MODERNIZATION.md
