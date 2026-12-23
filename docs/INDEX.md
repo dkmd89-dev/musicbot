@@ -3,7 +3,7 @@
 Einstiegspunkt für die Dokumentation. Drei Ebenen:
 
 - **README.md** – Was ist MusicBot? (für Menschen)
-- **`docs/MusicBot_ENGINEERING_BASELINE_v13.md`** – Wie war der eingefrorene technische Zustand? (für Wartung/Entwicklung)
+- **`docs/MusicBot_ENGINEERING_BASELINE_v14.md`** – Wie war der eingefrorene technische Zustand? (für Wartung/Entwicklung)
 - **`docs/FINDINGS_INDEX.md`** – Was ist gerade offen, was ist geschlossen? (lebendes Register)
 
 **Regel:** Im direkten `docs/`-Root liegen ausschließlich **CURRENT**, **LIVING** oder **BASELINE**-Dokumente. Historische Dokumente (Baselines, ARCH-Protokolle, abgeschlossene Phasen, archivierte Audits) liegen unter `docs/archive/`, `docs/archive/arch/` oder `docs/archive/post-arch/`.
@@ -18,8 +18,9 @@ Einstiegspunkt für die Dokumentation. Drei Ebenen:
 
 | Datei | Status | Kurzthema |
 |---|---|---|
-| [MusicBot_ENGINEERING_BASELINE_v14.md](MusicBot_ENGINEERING_BASELINE_v14.md) | **BASELINE — DRAFT 2026-12-18** | Zwischenstand nach dem v13-Freeze (50 Commits): Statistik-Poller, Lyrics-/Cover-Repair, Artist-Identität, Mapping-Werkzeuge, `mapping/` nicht versioniert. Vollsuite-Zahl ausstehend. |
-| [MusicBot_ENGINEERING_BASELINE_v13.md](MusicBot_ENGINEERING_BASELINE_v13.md) | **BASELINE — FROZEN 2026-09-30, Freeze-Gate APPROVED** | Eingefrorener technischer Referenzpunkt nach v13-Freeze. Umfasst: Mapping-Administration im Control Center (M1–M7, UI 5.0–5.4, Backup/Restore, Runtime-Status, YAML-Editor, Genre-Hierarchie-Editor), Artist Resolution Phase A/B (AR-1/AR-2/AR-3 CLOSED, AR-5/AR-6 DEFER, AR-4 offene Architekturentscheidung), HIER-1. Vollsuite: 7217 passed / 1 skipped / 11 subtests passed / 0 failed. Der laufende Finding-Stand steht ausschließlich in `FINDINGS_INDEX.md`. |
+| [MusicBot_ENGINEERING_BASELINE_v15.md](MusicBot_ENGINEERING_BASELINE_v15.md) | **BASELINE — DRAFT 2026-12-23** | Zwischenstand nach dem v14-Freeze; noch keine Einträge. |
+| [MusicBot_ENGINEERING_BASELINE_v14.md](MusicBot_ENGINEERING_BASELINE_v14.md) | **BASELINE — FROZEN 2026-12-23, Freeze-Gate APPROVED** | Eingefrorener technischer Referenzpunkt nach v14-Freeze (127 Commits seit v13): Statistik-Poller, Lyrics-/Cover-Repair, Artist-Identität, Mapping-Werkzeuge (Auto Learn, Verwaltung), Discogs-Integration, Music Intelligence (Smart Playlists, Discovery, Artist-Profil, Rückblick), BPM Analyzer, Entfernung der Genre-Override-Schicht. Vollsuite: 8930 passed / 1 skipped / 11 subtests passed / 0 failed. |
+| [archive/MusicBot_ENGINEERING_BASELINE_v13.md](archive/MusicBot_ENGINEERING_BASELINE_v13.md) | **BASELINE — FROZEN 2026-09-30, Freeze-Gate APPROVED** | Eingefrorener technischer Referenzpunkt nach v13-Freeze. Umfasst: Mapping-Administration im Control Center (M1–M7, UI 5.0–5.4, Backup/Restore, Runtime-Status, YAML-Editor, Genre-Hierarchie-Editor), Artist Resolution Phase A/B (AR-1/AR-2/AR-3 CLOSED, AR-5/AR-6 DEFER, AR-4 offene Architekturentscheidung), HIER-1. Vollsuite: 7217 passed / 1 skipped / 11 subtests passed / 0 failed. Der laufende Finding-Stand steht ausschließlich in `FINDINGS_INDEX.md`. |
 | [archive/MusicBot_ENGINEERING_BASELINE_v12.md](archive/MusicBot_ENGINEERING_BASELINE_v12.md) | BASELINE — FROZEN 2026-09-29 (archiviert) | Vorgänger von v13. Vollsuite (Freeze-Stand): 6576 passed / 1 skipped / 11 subtests passed / 0 failed. |
 
 ---
@@ -100,7 +101,7 @@ Audits dokumentieren den Zustand zu ihrem Erstellungszeitpunkt. Für den laufend
 
 ## Historische Baselines (ausschließlich in `docs/archive/`)
 
-Alle vor-v13-Baselines sind eingefroren und abgelöst. Sie liegen unter `docs/archive/` und sind **nicht** als aktueller Zustandsbericht zu lesen — maßgeblich sind `MusicBot_ENGINEERING_BASELINE_v13.md` und für Findings `FINDINGS_INDEX.md`.
+Alle vor-v14-Baselines sind eingefroren und abgelöst. Sie liegen unter `docs/archive/` und sind **nicht** als aktueller Zustandsbericht zu lesen — maßgeblich sind `MusicBot_ENGINEERING_BASELINE_v14.md` und für Findings `FINDINGS_INDEX.md`.
 
 - `docs/archive/MusicBot_ENGINEERING_BASELINE_v12.md` — Freeze 2026-09-29, 6576 passed.
 - `docs/archive/MusicBot_ENGINEERING_BASELINE_v11.md` — Freeze 2026-09-28, 6160 passed.

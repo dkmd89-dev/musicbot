@@ -1117,16 +1117,16 @@ Nicht jede einzelne triviale Funktion braucht eine seitenlange Beschreibung.
 
 ## Baseline-Pflege
 
-Aktuelle **eingefrorene** Baseline: `docs/MusicBot_ENGINEERING_BASELINE_v13.md`
-(Freeze 2026-09-30, 7217 passed / 0 failed, 1 umgebungsbedingt skipped,
-11 subtests passed; Freeze-Gate APPROVED, kein neuer Datensicherheits-
-Vorfall seit v12). Referenziert von
+Aktuelle **eingefrorene** Baseline: `docs/MusicBot_ENGINEERING_BASELINE_v14.md`
+(Freeze 2026-12-23, 8930 passed / 0 failed, 1 umgebungsbedingt skipped,
+11 subtests passed; Freeze-Gate APPROVED, kein offener Datensicherheits-
+Befund). Referenziert von
 `README.md` und `docs/INDEX.md`. Vorgänger
-`docs/archive/MusicBot_ENGINEERING_BASELINE_v12.md` (Freeze 2026-09-29, 6576
+`docs/archive/MusicBot_ENGINEERING_BASELINE_v13.md` (Freeze 2026-09-30, 7217
 passed) liegt unverändert unter `docs/archive/`.
 
-Eine DRAFT-`docs/MusicBot_ENGINEERING_BASELINE_v14.md` existiert seit
-2026-12-18 (Zwischenstand nach dem v13-Freeze, Vollsuite-Zahl ausstehend).
+Eine DRAFT-`docs/MusicBot_ENGINEERING_BASELINE_v15.md` existiert seit
+2026-12-23 (Zwischenstand nach dem v14-Freeze, noch ohne Einträge).
 `docs/FINDINGS_INDEX.md` bleibt die lebende Findings-Quelle.
 
 Der aktuelle Stand aller offenen/zurückgestellten Punkte steht ab sofort
@@ -1145,8 +1145,8 @@ Testzahlen — die Testzahl stammt aus dem zuletzt vom Nutzer gemeldeten
 Full-Suite-Lauf, siehe §8.A; der Implementierungsprozess führt die volle
 Suite nicht selbst aus). Solange eine DRAFT-vN+1 existiert, geht der Zwischenstand
 dorthin — die eingefrorene vN wird nicht mehr angefasst. Aktuell ist
-das der Fall: v13 ist seit 2026-09-30 eingefroren, der Zwischenstand
-geht in die DRAFT-v14. Existiert
+das der Fall: v14 ist seit 2026-12-23 eingefroren, der Zwischenstand
+geht in die DRAFT-v15. Existiert
 keine DRAFT-vN+1 (Normalfall direkt nach einem Freeze), wird sie beim
 nächsten solchen Abschluss angelegt. Bei größerer Drift (>3 ARCH-Phasen
 seit letztem Sync) ohne DRAFT-vN+1 wird eine neue vN+1 statt eines

@@ -351,12 +351,13 @@ class TestSpecificityPairCountRegressionGuard:
     """
 
     def test_known_pair_count(self, genre_processor):
-        # Stand 2026-12-23: 170 Paare nach der Ueberarbeitung von
-        # genre_aliases.yaml (vorher 93); die Aufloesung ueber die
+        # Stand 2026-12-23: 171 Paare nach der Ueberarbeitung von
+        # genre_aliases.yaml (vorher 93; +1 durch "party schlager" ->
+        # "Party-Schlager"); die Aufloesung ueber die
         # Laenge-Regel wird weiter durch still_generic == [] abgesichert.
         pairs = _all_specificity_pairs(genre_processor)
-        assert len(pairs) == 170, (
-            f"Erwartete 170 bekannte Spezifitaets-Paare (55 aus ARCH-014 + "
+        assert len(pairs) == 171, (
+            f"Erwartete 171 bekannte Spezifitaets-Paare (55 aus ARCH-014 + "
             f"2 aus ARCH-015 Phase 2 + 1 aus dem 'indie-pop'-Mapping-Update "
             f"vom 2026-09-07 + 17 aus dem GENRE_INVALID-Mapping-Update vom "
             f"2026-09-15, Commit b67b56d + 18 aus der weiteren Alias-Pflege "

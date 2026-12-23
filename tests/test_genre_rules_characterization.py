@@ -47,9 +47,11 @@ def test_genre_rules_is_not_editable_in_the_control_center():
 
 
 def test_keyword_rules_are_only_partly_covered_by_aliases():
-    """Charakterisiert den Ist-Stand (Stand 2026-12-23): 16 der 19 Keywords haben
-    einen Alias mit demselben Zielgenre, 3 nicht ('deutschrock' hat nach der
-    Alias-Ueberarbeitung keinen Alias mehr). Stand 2026-12-19 waren es 17/2. Frueher (13 Keywords) waren es
+    """Charakterisiert den Ist-Stand (Stand 2026-12-23): 15 der 19 Keywords haben
+    einen Alias mit demselben Zielgenre, 4 nicht ('deutschrock' hat nach der
+    Alias-Ueberarbeitung keinen Alias mehr; 'party schlager' fuehrt seit
+    2026-12-23 auf 'Party-Schlager', die Regel nennt 'Schlager').
+    Stand 2026-12-19 waren es 17/2. Frueher (13 Keywords) waren es
     9/4; die Regeln wurden um Underground Rap, Newschool, Rave, Spoken Word und
     Poetry Slam erweitert und 'deutschpop'/'german pop' bekamen einen Alias."""
     covered, uncovered = [], []
@@ -58,11 +60,11 @@ def test_keyword_rules_are_only_partly_covered_by_aliases():
             (covered if _ALIASES.get(keyword) == rule["genre"] else uncovered).append(keyword)
     assert sorted(covered) == sorted([
         "deutschpop", "deutschrap", "german hip hop", "german pop",
-        "german rap", "new school hip hop", "newschool", "party schlager",
+        "german rap", "new school hip hop", "newschool",
         "poetry slam", "rave", "rock", "schlager", "spoken word",
         "underground rap", "volksmusik", "volkstümlich",
     ])
-    assert sorted(uncovered) == sorted(["deutschrock", "german rock", "neue deutsche welle"])
+    assert sorted(uncovered) == sorted(["deutschrock", "german rock", "neue deutsche welle", "party schlager"])
     assert _ALIASES["deutschpop"] == "Deutscher Pop" and _ALIASES["neue deutsche welle"] == "NDW"
     assert "german rock" not in _ALIASES
 
