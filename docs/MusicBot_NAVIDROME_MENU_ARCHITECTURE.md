@@ -380,3 +380,7 @@ Priorität):
   auf `get_albums_page()`) sind IMPLEMENTED. Finale Orchestrierungs-
   Schlankung (Stufe 5) bleibt unumgesetzt — aktuell kein erkennbarer
   Zusatznutzen, `NavidromeMenuHandler` ist bereits reine Orchestrierung.
+
+## Zugehörige Dokumentationen
+
+[Telegram-Bot](TELEGRAM_BOT.md) · [Index](INDEX.md)

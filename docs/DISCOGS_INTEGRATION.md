@@ -330,7 +330,7 @@ Tests: `tests/test_discogs_genre_secondary.py`.
 
 ### 9.6 Control Center: Discogs Artist (2026-12-19)
 
-Maintenance › Auto Learn › **Discogs Artist** (`/auto-learn/discogs-artists`) zeigt `discogs_artist_ids.json` und bietet zwei Schreiboperationen. Details und API: `docs/CONTROL_CENTER_AUTO_LEARN.md`, Abschnitt 4a.
+Maintenance › Auto Learn › **Discogs Artist** (`/auto-learn/discogs-artists`) zeigt `discogs_artist_ids.json` und bietet zwei Schreiboperationen. Details und API: `docs/control-center/AUTO_LEARN.md`, Abschnitt 4a.
 
 | Funktion | Verhalten |
 |---|---|
@@ -382,3 +382,7 @@ Bei allen zukünftigen Änderungen an der Discogs-Integration gilt:
 - Bestehende Download-, Cache- und MusicBrainz-Abläufe dürfen nicht unbeabsichtigt verändert werden.
 - Änderungen müssen durch gezielte Regressionstests abgesichert werden.
 - Die Dokumentation ist bei jeder relevanten Architektur- oder Verhaltensänderung nachzuführen.
+
+## Zugehörige Dokumentationen
+
+[Genre-System](GENRE_SYSTEM.md) · [Music Pipeline](MUSIC_PIPELINE.md) · [Auto Learn](control-center/AUTO_LEARN.md) · [Index](INDEX.md)

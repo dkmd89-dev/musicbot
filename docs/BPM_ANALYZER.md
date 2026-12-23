@@ -517,3 +517,7 @@ Werte nur einzeln überschrieben werden. Ein klarer Fall ist: der Tag steht auf 
 ganzzahligen Referenz **und** Percival bestätigt die Referenz. Als richtig vermerkte Tags zählen nie dazu. Die Liste
 alt → neu ist abwählbar und wird einmal bestätigt; der Server rechnet je Track nach, der Executor legt je Datei Backup
 und Journal-Eintrag an. Referenz und Percival sind keine Ground Truth, vorher Stichproben anhören.
+
+## Zugehörige Dokumentationen
+
+[Music Intelligence](MUSIC_INTELLIGENCE.md) · [BPM-Konsistenztest](BPM_CONSISTENCY_CHECK.md) · [Index](INDEX.md)

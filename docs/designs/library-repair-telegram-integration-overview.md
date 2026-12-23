@@ -15,7 +15,7 @@ status: SUPERSEDED durch docs/MusicBot_ARCH-031_Library_Repair_Telegram_Integrat
 # Library Repair — Vollständige Telegram-Integration (Level 1–3) + Konsolidierung der drei neuen Wartungsskripte
 
 > **Hinweis:** Die verbindliche Fassung ist jetzt
-> [`docs/MusicBot_ARCH-031_Library_Repair_Telegram_Integration_Characterization.md`](../MusicBot_ARCH-031_Library_Repair_Telegram_Integration_Characterization.md)
+> [`docs/MusicBot_ARCH-031_Library_Repair_Telegram_Integration_Characterization.md`](../archive/arch/MusicBot_ARCH-031_Library_Repair_Telegram_Integration_Characterization.md)
 > (ARCH-031, Decision COMPLETE). Dieses Dokument diente ihr als
 > Ausgangspunkt (Vorphase, 2026-09-14).
 >

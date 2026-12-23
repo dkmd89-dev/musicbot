@@ -1828,3 +1828,7 @@ Titel-/Album-/Albuminterpret-Editing.
 ## 19. BPM schreiben (`--bpm-only`, Music Intelligence)
 
 Der BPM Analyzer (`BPM_ANALYZER.md`) nutzt die Repair-Infrastruktur, ohne einen weiteren Level einzuführen: `scripts/library_repair.py --bpm-only --bpm-snapshot <datei> --library <wurzel> (--apply|--dry-run) [--lock-held-by-caller]`. Der Modus verträgt keine Filter oder weiteren Modi (`parser.error`, Exit 2). Der Executor `services/library_repair/bpm_executor.py` setzt ausschließlich das Atom `tmpo` und verwendet `safety_check`, SHA-256-TOCTOU-Prüfung, Compare-and-Swap auf den Bestandswert, Backup außerhalb der Bibliothek, Audio-Essenz-/Tag-Fingerprint-Prüfung, `ffprobe`, atomaren Austausch, Rollback und das Repair-Journal (Level `BPM`, Entscheidung in `after.decision`). Der Lauf hält den gemeinsamen Repair-Lock; ein zweiter Lauf scheitert mit `RepairAlreadyRunningError` (im Control Center 409). Gültige Bestandswerte werden nur mit ausdrücklicher Einzelbestätigung überschrieben.
+
+## Zugehörige Dokumentationen
+
+[Library-Pflege](LIBRARY_MANAGEMENT.md) · [Library Health](LIBRARY_HEALTH.md) · [Index](INDEX.md)

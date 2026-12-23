@@ -463,3 +463,7 @@ Multi-Artist-Funktionen sind die echten Produktionsimplementierungen.
 ```bash
 python3 -m pytest tests/test_reprocess_artist_metadata.py -q
 ```
+
+## Zugehörige Dokumentationen
+
+[Library-Pflege](LIBRARY_MANAGEMENT.md) · [Index](INDEX.md)

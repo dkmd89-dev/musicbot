@@ -587,3 +587,7 @@ Engine aus `scripts/resolve_duplicates.py`
 Health-Scanner selbst. Der Health-Scanner meldet Duplikate weiterhin nur
 als `DUPLICATE_EXACT`/`DUPLICATE_RECORDING`/`DUPLICATE_SUSPECTED`-Issues
 (Abschnitt 5) — unverändert.
+
+## Zugehörige Dokumentationen
+
+[Library-Pflege](LIBRARY_MANAGEMENT.md) · [Library Repair](LIBRARY_REPAIR.md) · [Index](INDEX.md)
