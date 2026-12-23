@@ -3300,11 +3300,13 @@ Die manuelle Übernahme von Evidenz-Genres wirkt nur auf vorhandene `artist_genr
 
 **ID:** — (`config.py`, Konfigurationsblock für MusicBrainz mit einer personenbezogenen Angabe im Klartext)
 
-**Status:** OPEN (2026-12-19)
+**Status:** CLOSED (2026-12-24)
 
 **Priorität:** P3
 
 Der Block `MUSICBRAINZ_CONFIG` enthält eine private Adresse; der Client verwendet sie nicht (er setzt eine Platzhalter-Kennung), sie steht aber im versionierten Code. Entfernen oder über eine Umgebungsvariable setzen. Nicht ohne Freigabe geändert.
+
+**Abschluss 2026-12-24:** Block am 2026-12-24 entfernt; er hatte keinen Verbraucher. Die Angabe steht weiterhin in der Git-Historie.
 
 **Quelle:** `config.py`
 
@@ -3445,13 +3447,15 @@ Tests an die überarbeitete `mapping/genre_aliases.yaml` angepasst, `genre_overr
 
 **ID:** DOC-02
 
-**Status:** OPEN
+**Status:** CLOSED (2026-12-24)
 
 **Priorität:** P2
 
 **Kategorie:** Technische Auffälligkeit · **Bereich:** Konfiguration
 
 Eine persönliche Kontaktangabe steht fest im versionierten Code, statt aus der Umgebung zu kommen.
+
+**Abschluss 2026-12-24:** Block am 2026-12-24 entfernt; er hatte keinen Verbraucher. Die Angabe steht weiterhin in der Git-Historie.
 
 **Quelle:** `config.py`
 
