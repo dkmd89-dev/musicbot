@@ -283,3 +283,17 @@ WARNING yellow, ERROR/CRITICAL red). Inhalt weiterhin redigiert
    | Rückblick | `/statistics` (Block) | `statistics_recap.js` | `ccKpi`, neue Artists als Text; Hinweis bei < 90 Tagen Verlauf |
    | Artist Intelligence | `/library/<name>` (Karte) | `library_artist_intelligence.js` | steht vor `#md-editor`; ähnliche Artists als `list-group` |
    | Bibliothek-Kennzahlen | `/overview` (Block) | `overview_library.js` | `ccKpi`, `list-group` |
+
+## 16. Schreibende Requests und Sicherheit (Ist-Stand)
+
+- Methoden: `GET` ohne Seiteneffekte auf Nutzdaten; `POST`, `PUT`, `PATCH`,
+  `DELETE` für Änderungen.
+- CSRF-Schutz: Cookie `SameSite=strict` plus serverseitige Same-Origin-Prüfung
+  (`verify_same_origin`). Es gibt **kein** CSRF-Token.
+- Welcher Endpunkt welche Rolle und welche Origin-Prüfung verlangt, steht in der
+  [API-Referenz](API_REFERENCE.md).
+
+## Zugehörige Dokumentationen
+
+[Control Center](CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) ·
+[Index](INDEX.md)

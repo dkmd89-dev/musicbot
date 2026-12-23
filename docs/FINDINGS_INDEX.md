@@ -594,6 +594,23 @@ Library Repair Production Audit P1–P3 CLOSED, siehe
 
 ---
 
+## Dokumentations-Audit 2026-12-23
+
+Funde aus der Dokumentations-Neuordnung; Code wurde dabei nicht geändert.
+
+| ID | Status | Prio | Kategorie | Beschreibung | Bereich | Dateien |
+|---|---|---|---|---|---|---|
+| DOC-01 | OPEN | P3 | Technische Auffälligkeit | `/status` steht im Telegram-Befehlsmenü, es gibt aber keinen `CommandHandler` dafür. | Telegram | `bot.py`, `handlers/menu/rich_menu_handler.py` |
+| DOC-02 | OPEN | P2 | Technische Auffälligkeit | Eine persönliche Kontaktangabe steht fest im versionierten Code, statt aus der Umgebung zu kommen. | Konfiguration | `config.py` |
+| DOC-03 | OPEN | P3 | Technische Auffälligkeit | 14 Konfigurationsschlüssel ohne gefundenen Verbraucher außerhalb ihrer Definition (Liste in `CONFIGURATION.md`). | Konfiguration | `config.py` |
+| DOC-04 | OPEN | P3 | Technische Auffälligkeit | Kommentar nennt 10 MB Log-Rotation, konfiguriert sind 2 MB. | Logging | `logger.py` |
+| DOC-05 | OPEN | P3 | Widersprüchliche Information | Modul-Docstring nennt die Prioritätskette ohne die Stufe `case_preserve`; `resolve()` wertet sie vor `known_artist` aus. | Artist-Identität | `services/metadata/artist_identity_resolver.py` |
+| DOC-06 | OPEN | P3 | Technische Auffälligkeit | `POST /api/v1/admin/debug-log` hat als einziger angemeldeter Schreib-Endpunkt keine Same-Origin-Prüfung (ADMIN-Pflicht und `SameSite=strict` gelten). | Control Center | `control_center/routers/admin_runtime.py` |
+| DOC-07 | OPEN | P3 | Unklarer Implementierungszustand | Die Identitätsstufe `musicbrainz_mbid` ist vorgesehen, `_resolve_mbid` aber nicht implementiert. | Artist-Identität | `services/metadata/artist_identity_resolver.py` |
+| DOC-08 | OPEN | P3 | Dokumentationslücke | Keine eigene Detaildokumentation für Family Hub, Error-Handler und Test-System-Menü. | Telegram | `docs/TELEGRAM_BOT.md` |
+| DOC-09 | OPEN | P3 | Veraltete Dokumentation | Das Menü-Dokument mischt Ist-Stand und Phasenprotokolle (inkl. entferntem Reprocessing, §5); nicht zeilenweise geprüft. | Telegram | `docs/MusicBot_TELEGRAM_MENU_SYSTEM.md` |
+| DOC-10 | OPEN | P3 | Nicht verifizierbare Aussage | Die längeren Bestandsdokumente (Library, Genre, BPM, Discogs, Mappings, Auto Learn, Navidrome-Menü, Duplikat-Architektur) wurden verlinkt, aber nicht vollständig inhaltlich nachgeprüft. | Dokumentation | `docs/` |
+
 ## Format einer Zeile
 
 - **ID**: formale ID falls vorhanden (INV-xx, AE-xx, DUP-xx, DL-xx, MIG-xx, …), sonst „—" mit dem betroffenen Modul/der Methode in Klammern als informeller Bezug.
