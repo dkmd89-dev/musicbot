@@ -46,7 +46,13 @@
 | **MusicBrainz: Retry-Begrenzung** | PR 2026-12-19 | Live: MusicBrainz drosselt zeitweise mit HTTP 503; `musicbrainzngs` wiederholte bis zu 8-mal (56 s Blockade je Aufruf). Jetzt `MUSICBRAINZ_MAX_RETRIES = 4`, `MUSICBRAINZ_RETRY_DELAY = 2.0` (höchstens 12 s) über `configure_musicbrainz_retries()` (umhüllt die interne `_safe_read`) |
 | **Last.fm: Pro-Sperre** | PR 2026-12-19 | Live geprüft: `getTopTags`/`getInfo` liefern 403 „Pro Required“. Der `LastFMClient` merkt den Fehler 24 h prozessweit und fragt nicht mehr an (eine Warnung statt eine je Download). Browser-Scraping bewusst nicht gebaut (Bot-Prüfung „Client Challenge“, Nutzungsbedingungen). Doku: `docs/GENRE_SYSTEM.md` |
 | **Repository: `mapping/` nicht mehr versioniert** | `9e646f7` (2026-12-06), `.gitignore` | Die 15 Dateien unter `mapping/` sind aus dem Git-Tracking entfernt. **Entscheidung des Nutzers 2026-12-18: bleibt in `.gitignore`.** Konsequenzen siehe Abschnitt 3 |
-| **Music Intelligence** | PR 2026-12-23 | Gemeinsamer Lese-Katalog, Smart Playlists, Discovery, Artist-Profil, Library-Kennzahlen, Rückblick (`services/music_intelligence/`, `StatisticsCalculator.generate_recap`, `routers/music_intelligence.py`). UI nach `CONTROL_CENTER_UI_STANDARD.md` (`ccKpi`, `ccTags`, Chips, Deep-Links). Gezielte Tests grün (736 passed in thematischen Gruppen); Vollsuite-Zahl steht aus (Nutzer). Doku: `docs/MUSIC_INTELLIGENCE.md`, Audit `docs/audits/MUSIC_INTELLIGENCE_AUDIT_2026-12-21.md`. |
+| **Music Intelligence** | PR 2026-12-23 | Gemeinsamer Lese-Katalog, Smart Playlists, Discovery, Artist-Profil, Library-Kennzahlen, Rückblick (`services/music_intelligence/`, `StatisticsCalculator.generate_recap`, `routers/music_intelligence.py`). UI nach `CONTROL_CENTER_UI_STANDARD.md` (`ccKpi`, `ccTags`, Chips, Deep-Links). Gespeichert und im Live-Betrieb geprüft (Smart Playlist mit 38 Songs, 2026-12-23). Doku: `docs/MUSIC_INTELLIGENCE.md`, Audit `docs/audits/MUSIC_INTELLIGENCE_AUDIT_2026-12-21.md`. |
+
+---
+
+### Vollsuite-Lauf 2026-12-23 (nach #431)
+
+8914 passed, 35 failed, 1 skipped, 11 subtests (20:33 min). Alle 35 Fehler liegen in Mapping-/Genre-Tests (`test_mapping_yaml_integrity`, `test_mapping_yaml_service`, `test_mapping_additions_2026_09_08`, `test_genre_*_characterization`, `test_genre_processor`, `test_artist_overrides_orphan_cleanup`, `test_control_center_mapping_hierarchy_api`). Ursache laut Befund: Die Tests lesen die nicht versionierten Live-Dateien unter `mapping/` (`genre_overrides.yaml` fehlt, `genre_aliases.yaml` am selben Tag geändert, Duplikat-Schlüssel-Prüfung schlägt an). Kein Zusammenhang mit Music Intelligence; nicht behoben, als eigener Befund offen.
 
 ---
 
