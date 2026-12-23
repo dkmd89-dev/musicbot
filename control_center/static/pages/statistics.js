@@ -79,7 +79,7 @@ function renderMonthlyArtists(el, stats) {
     ccState.empty(el, "Keine Wiedergaben", "Für diesen Zeitraum liegen keine Wiedergabedaten vor.");
     return;
   }
-  el.innerHTML = _statsRankedList(stats.top_artists.slice(0, 5), (a) => a.count);
+  el.innerHTML = _statsRankedList(stats.top_artists.slice(0, 8), (a) => a.count);
 }
 
 function renderAllTimeGenres(el, body) {
@@ -89,7 +89,7 @@ function renderAllTimeGenres(el, body) {
     ccState.empty(el, "Keine Genre-Daten");
     return;
   }
-  el.innerHTML = _statsRankedList(body.top_genres.slice(0, 5), (g) => g.count);
+  el.innerHTML = _statsRankedList(body.top_genres.slice(0, 8), (g) => g.count);
 }
 
 function _statsFormatDuration(seconds) {
