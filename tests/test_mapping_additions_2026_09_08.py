@@ -38,19 +38,24 @@ def genre_mapper(config):
 
 
 # ─────────────────────────────────────────────────────────────────────────
-# genre_aliases.yaml — "new wave" und Schreibvarianten -> "Pop"
+# genre_aliases.yaml — "new wave" und Schreibvarianten -> "New Wave Pop"
+# (Stand 2026-12-23; frueher "Pop"). "neue welle" -> "NDW".
 # ─────────────────────────────────────────────────────────────────────────
 class TestNewWaveGenreAlias:
     @pytest.mark.parametrize(
         "raw",
-        ["new wave", "New Wave", "new-wave", "neue welle", "Neue Welle"],
+        ["new wave", "New Wave", "new-wave"],
     )
-    def test_new_wave_variants_normalize_to_pop(self, genre_mapper, raw):
-        assert genre_mapper.normalize_genre_name(raw) == "Pop"
+    def test_new_wave_variants_normalize_to_new_wave_pop(self, genre_mapper, raw):
+        assert genre_mapper.normalize_genre_name(raw) == "New Wave Pop"
+
+    @pytest.mark.parametrize("raw", ["neue welle", "Neue Welle"])
+    def test_neue_welle_variants_normalize_to_ndw(self, genre_mapper, raw):
+        assert genre_mapper.normalize_genre_name(raw) == "NDW"
 
     def test_new_wave_alias_is_idempotent(self, genre_mapper):
         once = genre_mapper.normalize_genre_name("new wave")
-        assert genre_mapper.normalize_genre_name(once) == once == "Pop"
+        assert genre_mapper.normalize_genre_name(once) == once == "New Wave Pop"
 
 
 # ─────────────────────────────────────────────────────────────────────────

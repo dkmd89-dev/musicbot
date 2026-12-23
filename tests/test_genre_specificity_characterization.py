@@ -84,12 +84,12 @@ class TestSpecificAliasNowOutranksGenericAlias:
             ("tech house mix", "Tech House", "House"),
             ("k-pop revival", "K-Pop", "Pop"),
             ("christian rock ballad", "Gospel", "Rock"),
-            ("indie rock legend", "Indie", "Rock"),
+            ("indie rock legend", "Indie Rock", "Rock"),
             ("bedroom pop vibes", "Indie", "Pop"),
             ("country pop hit", "Country Pop", "Pop"),
             ("progressive house anthem", "Progressive House", "House"),
             ("west coast hip hop classic", "West Coast Hip Hop", "Hip Hop"),
-            ("symphonic metal choir", "Metal", "Klassik"),
+            ("symphonic metal choir", "Symphonic Metal", "Klassik"),
         ],
     )
     def test_decorated_input_resolves_to_specific_alias(
@@ -113,7 +113,7 @@ class TestSpecificAliasNowOutranksGenericAlias:
         for key, expected in [
             ("tech house", "Tech House"),
             ("k-pop", "K-Pop"),
-            ("indie rock", "Indie"),
+            ("indie rock", "Indie Rock"),
         ]:
             assert genre_processor.normalize_genre_name(key) == expected
 
@@ -176,12 +176,13 @@ class TestWordBoundaryNegativeCasesStillExcluded:
     """
 
     def test_alias_only_embedded_in_a_word_is_not_matched(self, genre_processor):
-        # "pop" ist kein gueltiger Wortgrenzen-Treffer in "britpop" -
-        # unveraendert seit ARCH-013 Phase 5.
-        assert genre_processor.normalize_genre_name("britpop") == "Britpop"
+        # "pop" ist kein gueltiger Wortgrenzen-Treffer in "megapop" -
+        # unveraendert seit ARCH-013 Phase 5. (Frueher "britpop"; seit
+        # 2026-12-23 ist "britpop" ein eigener Alias und kein Beispiel mehr.)
+        assert genre_processor.normalize_genre_name("megapop") == "Megapop"
         assert (
-            genre_processor.normalize_genre_name("britpop revival")
-            == "Britpop Revival"
+            genre_processor.normalize_genre_name("megapop revival")
+            == "Megapop Revival"
         )
 
     def test_alias_embedded_between_word_boundaries_still_matches(
@@ -350,9 +351,12 @@ class TestSpecificityPairCountRegressionGuard:
     """
 
     def test_known_pair_count(self, genre_processor):
+        # Stand 2026-12-23: 170 Paare nach der Ueberarbeitung von
+        # genre_aliases.yaml (vorher 93); die Aufloesung ueber die
+        # Laenge-Regel wird weiter durch still_generic == [] abgesichert.
         pairs = _all_specificity_pairs(genre_processor)
-        assert len(pairs) == 93, (
-            f"Erwartete 93 bekannte Spezifitaets-Paare (55 aus ARCH-014 + "
+        assert len(pairs) == 170, (
+            f"Erwartete 170 bekannte Spezifitaets-Paare (55 aus ARCH-014 + "
             f"2 aus ARCH-015 Phase 2 + 1 aus dem 'indie-pop'-Mapping-Update "
             f"vom 2026-09-07 + 17 aus dem GENRE_INVALID-Mapping-Update vom "
             f"2026-09-15, Commit b67b56d + 18 aus der weiteren Alias-Pflege "

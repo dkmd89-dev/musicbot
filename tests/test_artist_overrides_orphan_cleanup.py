@@ -100,6 +100,17 @@ WHITELIST_VALUES_LOWER = {
     "miksu & macloud",
     "t-low",
     "toobrokeforfiji",
+    # 2026-12-23: vom Nutzer als echte Library-Artists bestaetigt
+    "alice stark",
+    "berq",
+    "haftbefehl",
+    "jbs",
+    "katha pauer",
+    "lilith",
+    "milleniumkid",
+    "moonkid",
+    "motte",
+    "s1rena",
 }
 
 
@@ -111,7 +122,7 @@ class TestArtistOverridesFreeOfOrphans:
         assert not orphans, f"verwaiste Overrides gefunden: {orphans}"
 
     def test_expected_key_count_after_cleanup(self):
-        """Dokumentiert den bereinigten Stand (zuletzt 2026-12-19: 50 Keys,
+        """Dokumentiert den bereinigten Stand (zuletzt 2026-12-23: 60 Keys, davor 2026-12-19: 50 Keys,
         siehe Nachtrag an der Whitelist; zuvor 2026-09-12): 30 Keys
         - 21 wie beim 2026-09-07-Stand (12 Library-Artists, davon 'makko'
         als 1, + 6 Miksu & Macloud-Varianten + 't-low' + 'toobrokeforfiji'
@@ -124,7 +135,7 @@ class TestArtistOverridesFreeOfOrphans:
         angepasst, nicht blind hochgezaehlt."""
         with open("mapping/artist_overrides.json", encoding="utf-8") as f:
             data = json.load(f)
-        assert len(data) == 50
+        assert len(data) == 60
 
     def test_no_junk_entries_like_pycache(self):
         """Regressionsschutz: der vor der Bereinigung gefundene

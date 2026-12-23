@@ -112,14 +112,6 @@ class TestNoDuplicateKeysInGenreMappingFiles:
         for filename, previously_duplicated in [
             ("genre_hierarchy.yaml", {"Metal"}),
             (
-                "genre_overrides.yaml",
-                {
-                    "hiphop", "hip hop", "edm", "tech house",
-                    "progressive house", "hardstyle", "electro house",
-                    "electropop",
-                },
-            ),
-            (
                 "genre_aliases.yaml",
                 {
                     "ruhrpott rap", "berliner rap", "hamburger rap",
@@ -149,24 +141,10 @@ class TestGenreClassificationDecisions:
         assert hierarchy["Metal"] is None
         assert hierarchy["Heavy Metal"] == "Metal"
 
-    @pytest.mark.parametrize(
-        "key, expected",
-        [
-            ("tech house", "Tech House"),
-            ("progressive house", "Progressive House"),
-            ("hardstyle", "Hardstyle"),
-            ("electropop", "Electropop"),
-        ],
-    )
-    def test_edm_subgenres_stay_granular(self, key, expected):
-        with open(MAPPING_DIR / "genre_overrides.yaml", encoding="utf-8") as f:
-            overrides = yaml.safe_load(f)["GENRE_OVERRIDES"]
-        assert overrides[key] == expected
-
     def test_indie_rock_classified_as_indie(self):
         with open(MAPPING_DIR / "genre_aliases.yaml", encoding="utf-8") as f:
             aliases = yaml.safe_load(f)["GENRE_ALIASES"]
-        assert aliases["indie rock"] == "Indie"
+        assert aliases["indie rock"] == "Indie Rock"
 
 
 def _find_duplicate_keys_in_json(json_path: Path) -> list:

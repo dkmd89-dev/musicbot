@@ -48,7 +48,8 @@ class TestNormalizeGenreName:
         assert genre_processor.normalize_genre_name("pop") == "Pop"
 
     def test_electronic(self, genre_processor):
-        assert genre_processor.normalize_genre_name("edm") == "Electronic"
+        # Stand 2026-12-23: "edm" ist ein eigener Alias-Eintrag (EDM).
+        assert genre_processor.normalize_genre_name("edm") == "EDM"
 
     def test_case_insensitive(self, genre_processor):
         assert genre_processor.normalize_genre_name("DEUTSCHRAP") == "Deutschrap"
@@ -166,7 +167,9 @@ class TestPrioritizeGenres:
         primary, secondary = genre_processor.prioritize_genres(
             ["pop", "german", "indie", "laut mitsing", "eingedeutscht", "radio"]
         )
-        assert primary == "Pop"
+        # Stand 2026-12-23: "indie" ist im Alias-Bestand ein eigener Wert
+        # (vorher gewann "pop"); entscheidend bleibt: kein User-Tag-Wert.
+        assert primary == "Indie"
         assert "Laut Mitsing" not in [primary, *secondary]
 
     def test_recognized_alias_tag_still_wins_over_user_tags(self, genre_processor):
@@ -473,7 +476,7 @@ class TestMusicBrainzGenrePrioritizationCharacterization:
 
         assert result is not None
         assert result.primary == "Ruhrpott Rap"
-        assert result.secondary == ["Hip Hop"]
+        assert result.secondary == ["Trap"]  # Stand 2026-12-23: "trap" ist eigener Alias
         assert result.source == "musicbrainz_prioritized"
         assert result.raw_tags == tags
         assert result.mb_ids["recording_id"] == "abc-123"

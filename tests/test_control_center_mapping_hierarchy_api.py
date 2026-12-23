@@ -174,7 +174,7 @@ async def test_put_unchanged_writes_nothing(client, mapping_dir):
 @pytest.mark.asyncio
 async def test_stale_etag_is_409_and_changes_nothing(client, mapping_dir):
     entries, etag = await _state(client)
-    (mapping_dir / "genre_hierarchy.yaml").write_text(_bytes(mapping_dir).decode("utf-8") + "  Ska: Rock\n", encoding="utf-8")
+    (mapping_dir / "genre_hierarchy.yaml").write_text(_bytes(mapping_dir).decode("utf-8").rstrip("\n") + "\n  Ska: Rock\n", encoding="utf-8")
     before = _bytes(mapping_dir)
 
     r = await client.put(_URL, json={"entries": _reparent(entries, "Drill", "Deutschrap"), "etag": etag}, headers=_SAME_ORIGIN)
