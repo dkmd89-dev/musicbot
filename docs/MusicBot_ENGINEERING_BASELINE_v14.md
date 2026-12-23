@@ -73,7 +73,16 @@ Unverändert aus v13: AR-4, AR-5, AR-6, `Afro-Hip` (HIER-1), Review-Punkte zu #4
 
 ## 4. Security-Hinweise
 
-**Gefunden und behoben (2026-12-19, P0):** `requests` setzt die vollständige URL samt `key`/`secret` in die Meldung eines `HTTPError`; der Discogs-Resolver hätte beides in Log und Rückgabewert geschrieben. Reproduziert per Test, behoben durch Maskierung (`_redact`), Regression `tests/test_discogs_resolver_logging.py`. Sonst kein neuer dokumentierter Datensicherheits-Vorfall in diesem Zeitraum bekannt. Ein erneuter Log-Secret-Check für die neuen Pfade (Genius-Lyrics, Cover-Suche, Last.fm-Fehlermeldung) ist **nicht** Teil dieses Nachtrags und steht aus.
+**Gefunden und behoben (2026-12-19, P0):** `requests` setzt die vollständige URL samt `key`/`secret` in die Meldung eines `HTTPError`; der Discogs-Resolver hätte beides in Log und Rückgabewert geschrieben. Reproduziert per Test, behoben durch Maskierung (`_redact`), Regression `tests/test_discogs_resolver_logging.py`. Sonst kein neuer dokumentierter Datensicherheits-Vorfall in diesem Zeitraum bekannt. **Log-Secret-Check Genius/Cover/Last.fm (2026-12-23, durch Codeprüfung, kein neuer Fund):**
+
+| Pfad | Befund | Absicherung |
+|---|---|---|
+| Cover (Fanart.tv) | Key geht als `params={"api_key": …}` in die URL; requests/urllib3 betten sie in Fehlertexte ein | `_scrub_credentials` in `services/metadata/cover_processor.py`, Test `tests/test_cover_processor_credential_scrubbing.py` |
+| Last.fm | pylast sendet `api_key` per POST-Body (nicht in der URL, `_download_response`); `NetworkError` enthält nur die httpx-Ausnahme; `__repr__` von `LastFMNetwork` legte Secrets offen | `__repr__` redigiert beim Import, Test `tests/test_lastfm_client_network_repr_scrubbing.py` |
+| Genius | Token nur im `authorization`-Header (lyricsgenius `_make_request`, `Bearer`), nie in URL oder Parametern; HTML-Scraping nutzt keinen Token; Logzeilen nennen nur den Namen `GENIUS_ACCESS_TOKEN`, nie den Wert | Codeprüfung; ein Test existiert nicht, da die Bibliothek den Token nicht in Fehlertexte schreibt |
+| Repo-weit | Suche nach `logger.*(token|api_key|secret|password)` in `services/ utils/ handlers/ klassen/ control_center/` ohne Maskierung/Hinweiswort: keine Treffer | – |
+
+Die drei Absicherungstests laufen grün (23 passed zusammen mit den Genius-Tests).
 
 ---
 
@@ -82,6 +91,6 @@ Unverändert aus v13: AR-4, AR-5, AR-6, `Afro-Hip` (HIER-1), Review-Punkte zu #4
 - [x] Vollsuite `python3 -m pytest tests/ -q`: 8943 passed / 0 failed (2026-12-23), Zahlen in Abschnitt 1 eingetragen
 - [ ] Entscheidung zur Admin-Funktion `genre-overrides` (Option B, siehe `docs/FINDINGS_INDEX.md`)
 - [ ] Uncommittete BPM-Arbeiten des Nutzers abschließen (liegen im Arbeitsverzeichnis, nicht in v14)
-- [ ] Log-Secret-Check für Genius-/Cover-/Last.fm-Pfade (Discogs-Pfad: erledigt, siehe Abschnitt 4)
+- [x] Log-Secret-Check für Genius-/Cover-/Last.fm-Pfade (2026-12-23, kein Fund, siehe Abschnitt 4; Discogs-Pfad ebenfalls erledigt)
 - [ ] Freeze-Gate-Audit (Abschnitt 6 nach v13-Vorbild) und Statuswechsel auf FROZEN
 - [ ] Referenzen in `README.md`, `docs/INDEX.md`, `CLAUDE.md` §30 auf v14 umstellen, v13 nach `docs/archive/`
