@@ -441,15 +441,6 @@ class Config:
     GENIUS_TIMEOUT = 10
     GENIUS_ENABLED = True
 
-    # MusicBrainz
-    MUSICBRAINZ_CONFIG = {
-        "user_agent": "yt_music_bot",
-        "version": "1.0",
-        "contact": "robinmarina070721@gmail.com",
-        "title_weight": 0.7,
-        "artist_weight": 0.3,
-    }
-
     MUSICBRAINZ_HOSTNAME = "dkmd"
     MUSICBRAINZ_TIMEOUT = 60
     # Versuche pro MusicBrainz-Anfrage bei 5xx/Timeout (musicbrainzngs-Standard: 8,
