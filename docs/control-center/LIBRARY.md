@@ -28,6 +28,16 @@ Health-Kennzahlen, Suche und Sprung ins [Artist-Detail](LIBRARY_ARTIST.md).
 - `tracks`, `artists` und `albums` scannen die Library neu und sind langsam;
   `library.js` ruft sie nur im Metadata-Browser der Seite auf.
 
+## Berechtigungen und Fehlerverhalten
+Übersicht, Metadata-Browser, Mapping-Kennzahlen und Report-Aktualisierung: ADMIN. Health-Score und -Verlauf: USER.
+
+- `404 LIBRARY_REPORT_MISSING`: noch kein Health-Report gespeichert.
+- `409 REPORT_REFRESH_RUNNING`: es läuft bereits eine Aktualisierung.
+- `502 REPORT_REFRESH_FAILED`: Aktualisierung fehlgeschlagen.
+
+Allgemeines Verhalten bei `401`/`403` und Netzwerkfehlern:
+[Control Center](../CONTROL_CENTER.md#fehlerverhalten).
+
 ## Tests
 `tests/test_control_center_library_page.py`, `…_library_overview.py`,
 `…_metadata_api.py`

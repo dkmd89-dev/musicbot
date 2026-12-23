@@ -6,6 +6,8 @@ Alle HTTP-Endpunkte des Web-Control-Centers, aus den Routern in
 `control_center/routers/` ausgelesen. Request- und Response-Modelle stehen in
 `control_center/schemas/`; FastAPI liefert das vollständige Schema zur Laufzeit
 unter `/openapi.json` und `/docs`.
+Die Antwortfelder stehen in [API-Antworten](API_RESPONSES.md). Erfolgsstatus ist
+`200`, sofern in der Response-Spalte nichts anderes steht.
 
 ## Konventionen
 
@@ -32,8 +34,8 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | Methode & Route | Zweck / Funktion | Auth | Origin | Parameter | Response | Fehler |
 |---|---|---|---|---|---|---|
 | `GET /api/v1/admin/users` | `get_users()` | ADMIN | — | — | `UsersResponse` | — |
-| `POST /api/v1/admin/users` | `post_create_user()` | ADMIN | ja | body `payload: CreateUserRequest` | `UserDetailResponse` | 409 USER_ALREADY_EXISTS<br>422 USER_VALIDATION_ERROR<br>500 USER_DATA_WRITE_FAILED |
-| `POST /api/v1/admin/web-users` | Backlog 9: Web-Benutzer ohne Telegram anlegen = Freischaltung für den Login mit Navidrome-Benutzer. Vergibt eine negative ID (unter dem user_data-Lock). … — `post_create_web_user()` | ADMIN | ja | body `payload: CreateWebUserRequest` | `UserDetailResponse` | 403 OWNER_PROMOTION_DENIED<br>409 USER_ALREADY_EXISTS<br>422 USER_VALIDATION_ERROR<br>500 USER_DATA_WRITE_FAILED |
+| `POST /api/v1/admin/users` | `post_create_user()` | ADMIN | ja | body `payload: CreateUserRequest` | 201 `UserDetailResponse` | 409 USER_ALREADY_EXISTS<br>422 USER_VALIDATION_ERROR<br>500 USER_DATA_WRITE_FAILED |
+| `POST /api/v1/admin/web-users` | Backlog 9: Web-Benutzer ohne Telegram anlegen = Freischaltung für den Login mit Navidrome-Benutzer. Vergibt eine negative ID (unter dem user_data-Lock). … — `post_create_web_user()` | ADMIN | ja | body `payload: CreateWebUserRequest` | 201 `UserDetailResponse` | 403 OWNER_PROMOTION_DENIED<br>409 USER_ALREADY_EXISTS<br>422 USER_VALIDATION_ERROR<br>500 USER_DATA_WRITE_FAILED |
 | `PATCH /api/v1/admin/users/{telegram_id}/navidrome` | `patch_navidrome_user()` | ADMIN | ja | path `telegram_id: str`<br>body `payload: UpdateNavidromeRequest` | `UserDetailResponse` | 404 USER_NOT_FOUND<br>422 USER_VALIDATION_ERROR<br>500 USER_DATA_WRITE_FAILED |
 | `PATCH /api/v1/admin/users/{telegram_id}/role` | `patch_user_role()` | ADMIN | ja | path `telegram_id: str`<br>body `payload: UpdateRoleRequest` | `UserDetailResponse` | 403 OWNER_PROMOTION_DENIED<br>404 USER_NOT_FOUND<br>422 USER_VALIDATION_ERROR<br>500 USER_DATA_WRITE_FAILED |
 | `PATCH /api/v1/admin/users/{telegram_id}/permissions` | `patch_user_permissions()` | ADMIN | ja | path `telegram_id: str`<br>body `payload: UpdatePermissionsRequest` | `UserDetailResponse` | 404 USER_NOT_FOUND<br>422 USER_VALIDATION_ERROR<br>500 USER_DATA_WRITE_FAILED |

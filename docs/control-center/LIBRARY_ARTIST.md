@@ -28,6 +28,17 @@ Details zu Backup, Verifikation und Journal in [Library Repair](../LIBRARY_REPAI
 `routers/admin_maintenance.py`, `admin_cover.py`, `metadata_actions.py`,
 `library_artist_lyrics.py`, `library_overview.py`.
 
+## Berechtigungen und Fehlerverhalten
+Daten und Aktionen: ADMIN. Die Karte aus Music Intelligence (`artist-profile`): USER.
+
+- `404 ARTIST_NOT_FOUND`/`LIBRARY_REPORT_MISSING`: Artist nicht im Report bzw. kein Report.
+- `409 REPAIR_ALREADY_RUNNING`: eine andere Reparatur hält den Lock.
+- `422 MAINTENANCE_VALIDATION_ERROR`: ungültige Eingabe im Editor.
+- `413`/`415`: Cover zu groß bzw. falsches Format.
+
+Allgemeines Verhalten bei `401`/`403` und Netzwerkfehlern:
+[Control Center](../CONTROL_CENTER.md#fehlerverhalten).
+
 ## Tests
 `tests/test_control_center_artist_page.py`, `…_admin_maintenance_api.py`,
 `…_genre_mapping_api.py`, `…_genre_revalidation_jobs.py`, `…_duplicate_check_job.py`

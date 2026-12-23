@@ -663,3 +663,13 @@ Siehe `docs/FINDINGS_INDEX.md`: Wirkung erst nach Neustart (P3), kein Restore-UI
 ---
 
 **Ergebnis:** Das Control Center besitzt nun eine zentrale Oberfläche zur Prüfung und kontrollierten Bearbeitung automatisch gelernter Mapping-Daten sowie eine separate, vollständige Verwaltungsoberfläche für manuelle Artist-Genre-Zuordnungen. Die Datenquellen bleiben klar getrennt und Änderungen sind durch Validierung, Backups, Sperren und ETag-Prüfungen abgesichert.
+
+## Berechtigungen und Fehlerverhalten
+Alle Mapping-Routen: ADMIN.
+
+- `404 MAPPING_UNKNOWN`/`MAPPING_NO_ENTRIES`, `422 MAPPING_INVALID_INPUT`: Editor.
+- `413 MAPPING_YAML_TOO_LARGE`: Rohtext-Editor.
+- `404`/`409`/`500 ARTIST_MAPPING_…`: Artist-Mappings.
+
+Allgemeines Verhalten bei `401`/`403` und Netzwerkfehlern:
+[Control Center](../CONTROL_CENTER.md#fehlerverhalten).

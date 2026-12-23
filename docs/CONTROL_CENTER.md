@@ -90,6 +90,19 @@ nach einem Neustart ist die Job-Liste leer.
   `utils/file_lock.py::cross_process_lock` geschützt.
 - Mapping-Änderungen wirken im Bot erst nach dessen Neustart.
 
+## Fehlerverhalten
+Gemeinsame Helfer in `control_center/static/common.js`; einzelne Seiten können
+Meldungen selbst darstellen.
+
+| Fall | Anzeige |
+|---|---|
+| `401` | Login-Ansicht |
+| `403` | „Keine Berechtigung (Rolle reicht nicht).“ im betroffenen Bereich |
+| `404` | Meldung der API im betroffenen Bereich (`_loadInto`) |
+| `5xx`, Netzwerk | Fehlermeldung, je nach Aufrufer mit „Erneut versuchen“ |
+
+Fehlercodes je Route: [API-Referenz](API_REFERENCE.md).
+
 ## Zugehörige Dokumentationen
 
 | Dokumentation | Inhalt |

@@ -24,6 +24,15 @@ Die Navidrome-Zugangsdaten bleiben serverseitig. Alle Nutzer arbeiten mit dem ei
 konfigurierten Navidrome-Konto (`NAVIDROME_USER`) — Favoriten und Playlists sind
 damit gemeinsam. Mindestrolle: USER.
 
+## Berechtigungen und Fehlerverhalten
+Lesen, Favoriten, Playlists, Stream: USER. Scan auslösen: ADMIN.
+
+- `422 NAVIDROME_SCAN_CONFIG_ERROR`, `504 NAVIDROME_SCAN_TIMEOUT`: Scan.
+- Weitere Fehler der Navidrome-Anfrage werden mit Status aus dem Router durchgereicht.
+
+Allgemeines Verhalten bei `401`/`403` und Netzwerkfehlern:
+[Control Center](../CONTROL_CENTER.md#fehlerverhalten).
+
 ## Tests
 `tests/test_control_center_navidrome_*.py`
 

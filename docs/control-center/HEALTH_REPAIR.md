@@ -27,6 +27,17 @@ Alle Aktionen: ADMIN. `GET library/health/cached` und `score-history`: USER.
 Reparaturläufe sind durch einen gemeinsamen Repair-Lock gegen Parallelität mit
 Bot und CLI geschützt (`services/library_repair/run_tracking.py`).
 
+## Berechtigungen und Fehlerverhalten
+Health-Report und Score-Verlauf: USER. Findings, Pläne und Reparaturen: ADMIN.
+
+- `404 LIBRARY_REPORT_MISSING`: noch kein Health-Report gespeichert.
+- `404 FINDING_NOT_FOUND`, `409 ALREADY_OPEN`, `422 REASON_REQUIRED`/`INVALID_REVIEW_STATUS`, `500 FINDINGS_REGISTRY_INVALID`: Findings.
+- `422 CONFIRMATION_REQUIRED`, `REPORT_SCANNED_AT_REQUIRED`, `ALBUM_FIELD_REQUIRED`: Reparatur-Job ohne nötige Angaben.
+- `500 …_PLAN_FAILED`: Reparaturplan konnte nicht erstellt werden.
+
+Allgemeines Verhalten bei `401`/`403` und Netzwerkfehlern:
+[Control Center](../CONTROL_CENTER.md#fehlerverhalten).
+
 ## Tests
 `tests/test_control_center_health_*.py`, `…_findings_api.py`, `…_repair_api.py`,
 `…_repair_history_api.py`, `…_album_page.py`

@@ -609,8 +609,9 @@ Funde aus der Dokumentations-Neuordnung; Code wurde dabei nicht geändert.
 | DOC-07 | OPEN | P3 | Unklarer Implementierungszustand | Die Identitätsstufe `musicbrainz_mbid` ist vorgesehen, `_resolve_mbid` aber nicht implementiert. | Artist-Identität | `services/metadata/artist_identity_resolver.py` |
 | DOC-08 | OPEN | P3 | Dokumentationslücke | Keine eigene Detaildokumentation für Error-Handler und Test-System-Menü (Family Hub ist in `MusicBot_TELEGRAM_MENU_SYSTEM.md` §6 beschrieben). | Telegram | `docs/TELEGRAM_BOT.md` |
 | DOC-09 | OPEN | P3 | Veraltete Dokumentation | Das Menü-Dokument mischt Ist-Stand und Phasenprotokolle (inkl. entferntem Reprocessing, §5); nicht zeilenweise geprüft. | Telegram | `docs/MusicBot_TELEGRAM_MENU_SYSTEM.md` |
-| DOC-10 | OPEN | P3 | Nicht verifizierbare Aussage | Die längeren Bestandsdokumente (Library, Genre, BPM, Discogs, Mappings, Auto Learn, Navidrome-Menü, Duplikat-Architektur) wurden verlinkt, aber nicht vollständig inhaltlich nachgeprüft. | Dokumentation | `docs/` |
+| DOC-10 | OPEN | P3 | Nicht verifizierbare Aussage | Die längeren Bestandsdokumente sind inhaltlich nicht vollständig nachgeprüft. Am 2026-12-23 wurden nur Datei- und Symbolverweise gegen den Code geprüft und dabei der veraltete Lyrics-Abschnitt (`LIBRARY_REPAIR.md` §6e) korrigiert. | Dokumentation | `docs/` |
 | DOC-11 | OPEN | P3 | Unklarer Implementierungszustand | `MetadataCache.cleanup()` hat im laufenden Bot keinen gefundenen automatischen Aufrufer; Einträge haben kein Ablaufdatum. | Metadaten-Cache | `utils/metadata_cache.py`, `services/metadata/enhanced_metadata_processor.py` |
+| DOC-12 | OPEN | P3 | UI-Standard-Abweichung | `window.confirm()` wird beim Cover- und Lyrics-Einbetten noch direkt genutzt statt `ccConfirm()`. | Control Center | `control_center/static/pages/library_artist_cover.js`, `library_artist_lyrics.js` |
 
 ## Format einer Zeile
 
