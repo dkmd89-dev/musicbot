@@ -1092,3 +1092,6 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 #av-table-overview .table td,
 #av-table-tracks .table td { font-size: 0.875rem; }
 /* Editor-Breite auf 520px gesetzt */
+
+/* Lange Ranglisten im Rückblick scrollen innerhalb ihrer Spalte. */
+.cc-recap-scroll { max-height: 24rem; overflow-y: auto; }

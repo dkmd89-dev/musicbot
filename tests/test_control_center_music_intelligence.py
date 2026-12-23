@@ -1,0 +1,145 @@
+# tests/test_control_center_music_intelligence.py
+# -*- coding: utf-8 -*-
+"""/api/v1/music-intelligence und die zugehörigen Seiten (Navidrome gemockt)."""
+
+from __future__ import annotations
+
+import httpx
+import pytest
+import pytest_asyncio
+
+from config import Config
+from services.clients.navidrome_api import NavidromeAPI
+from services.music_intelligence import catalog as cat
+
+_SAME_ORIGIN = {"Origin": "http://testserver"}
+_BASE = "/api/v1/music-intelligence"
+
+_SONGS = [
+    {"id": "1", "title": "Schnell", "artist": "A", "bpm": 140, "genres": [{"name": "Deutschrap"}]},
+    {"id": "2", "title": "Langsam", "artist": "B", "bpm": 80, "genres": [{"name": "Pop"}]},
+]
+
+
+@pytest.fixture(autouse=True)
+def _setup(monkeypatch, tmp_path):
+    monkeypatch.setattr(Config, "CONTROL_CENTER_DEV_AUTH_BYPASS", property(lambda self: True))
+    monkeypatch.setattr(Config, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(Config, "PLAY_HISTORY_FILE", tmp_path / "histories")
+    calls = []
+
+    def _fake(self, endpoint, params=None):
+        calls.append((endpoint, params))
+        if endpoint == "search3":
+            return {"subsonic-response": {"status": "ok", "searchResult3": {"song": _SONGS}}}
+        return {"subsonic-response": {"status": "ok", "playlist": {"id": "p1"}}}
+
+    monkeypatch.setattr(NavidromeAPI, "make_request", _fake)
+    cat.clear_cache()
+    yield calls
+    cat.clear_cache()
+
+
+@pytest_asyncio.fixture
+async def client():
+    from control_center.app import create_app
+
+    transport = httpx.ASGITransport(app=create_app())
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as c:
+        yield c
+
+
+@pytest.mark.asyncio
+async def test_options_and_preview(client):
+    options = (await client.get(f"{_BASE}/playlists/options")).json()
+    assert options["total_tracks"] == 2 and not options["history_available"]
+    assert {g["name"] for g in options["genres"]} == {"Deutschrap", "Pop"}
+
+    preview = await client.post(f"{_BASE}/playlists/preview", json={"bpm_min": 100}, headers=_SAME_ORIGIN)
+    assert [t["id"] for t in preview.json()["tracks"]] == ["1"]
+
+
+@pytest.mark.asyncio
+async def test_save_creates_playlist(client, _setup):
+    res = await client.post(f"{_BASE}/playlists/save", json={"track_ids": ["2"], "name": "Mix"}, headers=_SAME_ORIGIN)
+    assert res.json() == {"success": True, "playlist_id": "p1", "song_count": 1}
+    assert ("createPlaylist", {"songId": ["2"], "name": "Mix"}) in _setup
+
+
+@pytest.mark.asyncio
+async def test_write_requires_same_origin_and_known_ids(client, _setup):
+    body = {"track_ids": ["2"], "name": "Mix"}
+    assert (await client.post(f"{_BASE}/playlists/save", json=body)).status_code == 403
+    bad = {"track_ids": ["999"], "name": "Mix"}
+    assert (await client.post(f"{_BASE}/playlists/save", json=bad, headers=_SAME_ORIGIN)).status_code == 422
+    assert not [c for c in _setup if c[0] == "createPlaylist"]
+
+
+@pytest.mark.asyncio
+async def test_invalid_rules_are_rejected(client):
+    for body in ({"limit": 500}, {"sort": "kaputt"}, {"unbekannt": 1}):
+        res = await client.post(f"{_BASE}/playlists/preview", json=body, headers=_SAME_ORIGIN)
+        assert res.status_code == 422, body
+
+
+@pytest.mark.asyncio
+async def test_navidrome_failure_is_502(client, monkeypatch):
+    def _down(self, endpoint, params=None):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(NavidromeAPI, "make_request", _down)
+    assert (await client.get(f"{_BASE}/playlists/options")).status_code == 502
+
+
+@pytest.mark.asyncio
+async def test_endpoints_require_login(client, monkeypatch):
+    monkeypatch.setattr(Config, "CONTROL_CENTER_DEV_AUTH_BYPASS", property(lambda self: False))
+    assert (await client.get(f"{_BASE}/playlists/options")).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_smart_playlists_page(client):
+    page = await client.get("/smart-playlists")
+    assert page.status_code == 200 and 'href="/smart-playlists"' in page.text
+    js = (await client.get("/static/pages/smart_playlists.js")).text
+    assert f"{_BASE}/playlists/preview" in js and "ccConfirm" in js
+
+
+@pytest.mark.asyncio
+async def test_discovery_and_similar_artists(client):
+    data = (await client.get(f"{_BASE}/discovery")).json()
+    assert data["artists"] == ["A", "B"] and not data["history_available"]
+    assert (await client.get(f"{_BASE}/similar-artists?artist=A")).json()["artist"] == "A"
+    assert (await client.get(f"{_BASE}/similar-artists?artist=Z")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_discovery_page(client):
+    page = await client.get("/discovery")
+    assert page.status_code == 200 and 'href="/discovery"' in page.text
+    assert f"{_BASE}/discovery" in (await client.get("/static/pages/discovery.js")).text
+
+
+@pytest.mark.asyncio
+async def test_artist_profile_and_library_summary(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(Config, "GENRE_MAPPING_DIR", tmp_path)
+    assert (await client.get(f"{_BASE}/artist-profile?artist=A")).json()["own_tracks"] == 1
+    assert (await client.get(f"{_BASE}/artist-profile?artist=Z")).status_code == 404
+    assert (await client.get(f"{_BASE}/library-summary")).json()["tracks"] == 2
+
+
+@pytest.mark.asyncio
+async def test_artist_intelligence_card_is_not_inside_the_editor(client):
+    """Die Karte muss im Seiteninhalt liegen, nicht im Offcanvas des Editors."""
+    html = (await client.get("/library/A")).text
+    assert html.index('id="artist-content"') < html.index('id="artist-intelligence"') < html.index('id="md-editor"')
+
+
+@pytest.mark.asyncio
+async def test_pages_follow_ui_standard(client):
+    """Keine select-multiple-Felder, Schlagworte nicht als Badges."""
+    html = (await client.get("/smart-playlists")).text
+    assert " multiple" not in html and 'id="sp-presets"' in html and 'data-bs-target="#sp-more"' in html
+    for name in ("smart_playlists", "discovery", "statistics_recap", "library_artist_intelligence", "overview_library"):
+        js = (await client.get(f"/static/pages/{name}.js")).text
+        assert 'class="badge' not in js and "confirm(" not in js.replace("ccConfirm(", ""), name

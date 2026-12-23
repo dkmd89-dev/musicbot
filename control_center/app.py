@@ -57,6 +57,7 @@ from .routers import (
     bpm_tag_audit,
     metadata,
     metadata_actions,
+    music_intelligence,
     navidrome,
     repair,
     statistics,
@@ -132,6 +133,7 @@ def create_app() -> FastAPI:
     app.include_router(downloads.router)
     app.include_router(statistics.router)
     app.include_router(navidrome.router)
+    app.include_router(music_intelligence.router)
     app.include_router(admin.router)
     app.include_router(admin_maintenance.router)
     app.include_router(admin_cover.router)

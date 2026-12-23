@@ -119,6 +119,16 @@ def bpm_analyzer_page(request: Request) -> HTMLResponse:
     return _render(request, "bpm_analyzer.html", "bpm_analyzer")
 
 
+@router.get("/smart-playlists", response_class=HTMLResponse)
+def smart_playlists_page(request: Request) -> HTMLResponse:
+    return _render(request, "smart_playlists.html", "smart_playlists")
+
+
+@router.get("/discovery", response_class=HTMLResponse)
+def discovery_page(request: Request) -> HTMLResponse:
+    return _render(request, "discovery.html", "discovery")
+
+
 @router.get("/mappings", response_class=HTMLResponse)
 def mappings_page(request: Request) -> HTMLResponse:
     """Mapping-Administration (Phase 5) — UI auf den bestehenden Endpunkten

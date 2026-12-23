@@ -91,7 +91,7 @@ Feste Zuordnung (Auszug, erweiterbar im Sprite):
   bräuchten auf jeder Seite zusätzliche API-Abfragen. Eine Seite darf sie später
   nur ergänzen, wenn der Wert bereits aus einer vorhandenen API kommt.
 - **Mappings** (`/mappings`, Icon `i-tag`) ist ein eigener Eintrag in der Gruppe *Maintenance* direkt nach Health — kein Unterpunkt von Administration. Seitenkopf-Pretitle „Wartung“ (wie Health).
-- **Music Intelligence** ist eine eigene Gruppe (Überschrift wie *Maintenance*) mit **BPM Analyzer** (`/bpm-analyzer`, Icon `i-metronome`, Pretitle „Music Intelligence“). BPM ist kein Health-Reiter.
+- **Music Intelligence** ist eine eigene Gruppe (Überschrift wie *Maintenance*) mit **BPM Analyzer** (`/bpm-analyzer`, Icon `i-metronome`, Pretitle „Music Intelligence“), **Discovery** (`/discovery`, `i-shuffle`) und **Smart Playlists** (`/smart-playlists`, `i-playlist`). BPM ist kein Health-Reiter.
 - Administration unten abgesetzt (`mt-3`).
 - Header (auf dem Handy einzeilig: Menü, Theme, Abmelden; Titel und Benutzer erst ab `md`/`sm`): links Kontext „Control Center“, rechts Theme-Umschalter,
   Benutzer (Avatar + Name + Rollen-Badge `bg-purple-lt`), Abmelden
@@ -274,3 +274,12 @@ WARNING yellow, ERROR/CRITICAL red). Inhalt weiterhin redigiert
    Navidrome-Konto; Scan bleibt Admin.
 3. **Mappings** (Nutzerentscheidung 2026-09-30, Plan `docs/audits/MAPPING_COMPLETION_PLAN_2026-09-30.md`): 5.0 Seitengerüst erledigt 2026-09-30 (Route, Sidebar-Eintrag, `i-arrow-up`/`i-arrow-down`); 5.1 Karten mit Live-Anzahl erledigt 2026-09-30 (`static/pages/mappings.js`, Tests `tests/test_control_center_mappings_page.py`); 5.1b Mockup abgenommen; 5.1c Übersicht mit Tabs, Tabellen, Suche und Paging erledigt 2026-09-30; B2 Schreib-Härtung und B1 Backup/Restore (Backend) erledigt 2026-09-30; 5.2 Editor für Channel-Genre/Aliase/Overrides mit Versionen (`static/pages/mappings_editor.js`, Tests `tests/test_control_center_mappings_editor.py`) erledigt 2026-09-30; 5.3 Editoren Filter (Chip-Liste) und Spezialkanäle (Kategorien mit ↑/↓, Kanäle) erledigt 2026-09-30; B3 Runtime-Status („Angewendet“ / „Neustart nötig“ / „Runtime unbekannt“ / „Bot läuft nicht“, Statusfarben nach §2) erledigt 2026-09-30; B4 YAML-Editor (Rohtext im Offcanvas, `i-code`) erledigt 2026-09-30; Mapping Phase 2 (M6) erledigt 2026-09-30: Tab „Genre-Hierarchie“ (Baumansicht, `i-hierarchy`, `static/pages/mappings_editor_tree.js`, kein YAML-Knopf); 5.4 Abschluss erledigt 2026-09-30 (`mappings_editor.js` in Kern + drei Modus-Dateien aufgeteilt, Rollen-Test für alle 17 Routen, Doku, DRAFT-v13) — **Mappings damit bis auf die Nutzer-Gates G3/G4/G6 abgeschlossen.**
 4. Abschluss: manueller Browser-/Subpath-Durchlauf, Alt-Klassen aufräumen.
+5. **Music Intelligence** (2026-12-21, `docs/MUSIC_INTELLIGENCE.md`): Discovery, Smart Playlists, Artist-Karte, Rückblick, Library-Block auf der Overview. Gemeinsame Helfer `ccKpi()` (Kennzahl-Karte) und `ccTags()` (Schlagworte als Text — Badges bleiben Status vorbehalten). Mehrfachauswahl als „Hinzufügen …“-Liste mit entfernbaren Chips statt `select multiple`; seltene Filter hinter „Weitere Filter“.
+
+   | Seite / Block | Route | Skript | Besonderheit |
+   |---|---|---|---|
+   | Smart Playlists | `/smart-playlists` | `smart_playlists.js` | Vorlagen als Buttons (`aria-pressed`), Chips, „Weitere Filter“, Link zur gespeicherten Playlist, Deep-Links `?similar_to=` / `?artist=` |
+   | Discovery | `/discovery` | `discovery.js` | `list-group`, Aktionen „Ähnliche Playlist“ / „Artist ansehen“, `empty`-Zustand |
+   | Rückblick | `/statistics` (Block) | `statistics_recap.js` | `ccKpi`, neue Artists als Text; Hinweis bei < 90 Tagen Verlauf |
+   | Artist Intelligence | `/library/<name>` (Karte) | `library_artist_intelligence.js` | steht vor `#md-editor`; ähnliche Artists als `list-group` |
+   | Bibliothek-Kennzahlen | `/overview` (Block) | `overview_library.js` | `ccKpi`, `list-group` |

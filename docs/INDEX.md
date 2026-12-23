@@ -45,6 +45,7 @@ Alle hier gelisteten Dokumente sind heute gültig und liegen deshalb direkt unte
 | [CONTROL_CENTER_AUTO_LEARN.md](CONTROL_CENTER_AUTO_LEARN.md) | CURRENT | Maintenance › Auto Learn: Learn Genre, Featured Artists, Artist Aliases, Discogs Artist — Dateien, Schemas, Aktionen, Schutzmechanismen (Etag, Lock, Backup in `data/mapping_backups`). |
 | [BPM_ANALYZER.md](BPM_ANALYZER.md) | CURRENT | Control Center › Music Intelligence › BPM Analyzer: Essentia-Engine und Begründung, Scan/Analyse/Vorschau/Apply-Trennung, Issue-Codes, `tmpo`-Schreibverfahren und Verifikation, Sicherheitsmechanismen, API, Kalibrierung, Grenzen, manueller Navidrome-Test; Abschnitt 12: Referenz-Abgleich mit externen BPM-Werten (manueller CSV-Import, Matching, Vergleich, keine Beatport-API). |
 | [BPM_CONSISTENCY_CHECK.md](BPM_CONSISTENCY_CHECK.md) | CURRENT | Unabhängiger BPM-Konsistenztest (zweites Verfahren, Stichprobe 40 aus 185 unsicheren Tracks mit Kontrollgruppe): Auswahlverfahren, Methode, Ergebnis, Grenzen, Einzeltabelle. |
+| [MUSIC_INTELLIGENCE.md](MUSIC_INTELLIGENCE.md) | CURRENT | Smart Playlists, Discovery, Artist-Profil, Library-Kennzahlen, Rückblick: Datenbasis, API, Regeln, Grenzen. |
 | [CONTROL_CENTER_UI_STANDARD.md](CONTROL_CENTER_UI_STANDARD.md) | CURRENT | Verbindlicher UI-Standard des Control Centers (dunkel + Türkis, Tabler-Icons, Shell, Seitenaufbau, Komponenten, Zustände, Status-Farben, Modal/Toast, Jobs/Pipeline, Logs-Stil, JS-Helfer, DoD je Seiten-PR). |
 | [CONTROL_CENTER_REVERSE_PROXY.md](CONTROL_CENTER_REVERSE_PROXY.md) | CURRENT | Betrieb des Control Centers hinter nginx unter dem Subpath `/controlcenter/`. |
 | [INDEX.md](INDEX.md) | CURRENT | Diese Datei. |
@@ -63,6 +64,8 @@ Audits dokumentieren den Zustand zu ihrem Erstellungszeitpunkt. Für den laufend
 - [audits/CONTROL_CENTER_CAPABILITY_MATRIX_2026-09-15.md](audits/CONTROL_CENTER_CAPABILITY_MATRIX_2026-09-15.md) — CLI/Telegram/Service/Web-Status-Mapping.
 - [audits/CONTROL_CENTER_UI_INVENTORY_2026-09-28.md](audits/CONTROL_CENTER_UI_INVENTORY_2026-09-28.md) — CC-UI-0-Snapshot (Seiten-Matrix, U1–U18, offene Entscheidungen).
 - [designs/control-center-ui/](designs/control-center-ui/) — Layout-Mockups A/B/C (DRAFT, statische HTML-Mockups, keine Produktionsdateien).
+
+- [audits/MUSIC_INTELLIGENCE_AUDIT_2026-12-21.md](audits/MUSIC_INTELLIGENCE_AUDIT_2026-12-21.md) — Audit der acht Funktionsbereiche und Roadmap.
 
 ### Library Health & Repair
 - [audits/PHASE2_LIBRARY_REPAIR_CLOSURE_AUDIT_2026-09-04.md](audits/PHASE2_LIBRARY_REPAIR_CLOSURE_AUDIT_2026-09-04.md) — Phase-2-Closure (E1–E4-Evidenzstandard, Verdikt 🟡 CONDITIONALLY APPROVED, inzwischen vollständig erfüllt).
