@@ -24,12 +24,13 @@
 
 | Bereich | Referenz | Beschreibung |
 |---|---|---|
-| — | — | noch keine Einträge |
+| **v14-Freeze und Nacharbeit** | PR #438 (2026-12-23) | v14 FROZEN, v13 nach `docs/archive/`, DRAFT-v15 angelegt. Im selben Zeitraum: Mapping-/Genre-Tests an die neue `genre_aliases.yaml` angepasst (#433), Genre-Override-Schicht entfernt (#437), Log-Secret-Check ohne Fund (#435), Top-Listen im Statistik-Tab zeigen 8 Einträge (#436). Live-Datei (git-ignoriert): `party schlager` → `Party-Schlager`; Konsistenz-Skript meldet 0 offen (zwei Alias-Hierarchie-Meldungen bestätigt) |
 
 ---
 
 ## 3. Offen vor einem Freeze
 
-- [ ] Vollsuite `python3 -m pytest tests/ -q` durch den Nutzer; Zahlen in Abschnitt 1 eintragen
+- [ ] Vollsuite `python3 -m pytest tests/ -q` nach dem Freeze (8930 passed galt vor der Alias-Zeile `party schlager`); Zahlen in Abschnitt 1 eintragen
+- [ ] Control Center und Bot neu starten (Genre-Änderungen wirken erst danach)
 - [ ] Freeze-Gate-Audit (Abschnitt 6 nach v14-Vorbild) und Statuswechsel auf FROZEN
 - [ ] Referenzen in `README.md`, `docs/INDEX.md`, `CLAUDE.md` §30 auf v15 umstellen, v14 nach `docs/archive/`
