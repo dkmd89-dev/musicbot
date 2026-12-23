@@ -65,3 +65,13 @@ aufgezeichnet ist.
 - Verlauf älter als `PLAY_HISTORY_RETENTION_DAYS` (380 Tage) wird bereinigt; ein
   Vorjahresvergleich für ein ganzes Jahr ist damit praktisch nie verfügbar.
 - Kein Telegram-Rückblick über den bestehenden Jahresrückblick hinaus.
+
+## Zugehörige Dokumentationen
+
+| Dokumentation | Inhalt |
+|---|---|
+| [BPM Analyzer](BPM_ANALYZER.md) | BPM analysieren und schreiben |
+| [BPM-Konsistenztest](BPM_CONSISTENCY_CHECK.md) | unabhängige Stichprobe |
+| [Control Center](CONTROL_CENTER.md) | Web-Oberfläche |
+| [API-Referenz](API_REFERENCE.md) | Endpunkte |
+| [Index](INDEX.md) | Übersicht |

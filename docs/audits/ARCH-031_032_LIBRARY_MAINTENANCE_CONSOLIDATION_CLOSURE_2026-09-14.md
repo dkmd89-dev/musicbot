@@ -82,7 +82,7 @@ skizzierten „031"/„032".
 | B.11 | Doctor-Boundary (`doctor_runner.py`/`library_doctor_handler.py`) bleibt unverändert auf `SAFE_AUTOMATIC` begrenzt |
 
 Vollständiges Protokoll:
-[`docs/MusicBot_ARCH-031_Library_Repair_Telegram_Integration_Characterization.md`](../MusicBot_ARCH-031_Library_Repair_Telegram_Integration_Characterization.md),
+[`docs/MusicBot_ARCH-031_Library_Repair_Telegram_Integration_Characterization.md`](../archive/arch/MusicBot_ARCH-031_Library_Repair_Telegram_Integration_Characterization.md),
 [`docs/adr/0001`–`0004`](../adr/).
 
 ---

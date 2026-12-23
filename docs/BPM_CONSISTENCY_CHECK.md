@@ -127,3 +127,7 @@ BPM-Angaben in der Reihenfolge: Essentia (RhythmExtractor2013), Percival, zweite
 | 38 | `makko/2023 - Lieb mich oder lass es, Pt.1+2/12 - Meine Mom meinte du wärst unsicher.m4a` | 108.1 | 108.2 | 54.0 | 54.0 | Halb-/Doppeltempo | 1.42 | 0.041 | 0.6 | 0.74 | 54, 54, 215.3, 54, 215.4 |
 | 39 | `makko/2023 - Lieb mich oder lass es, Pt.1+2/23 - Congrats.m4a` | 132.1 | 131.7 | 66.0 | 66.0 | Halb-/Doppeltempo | 1.42 | 0.032 | 0.8 | 0.84 | 66, 66, 132.5, 66, 66 |
 | 40 | `souly/2023 - Ich wünschte, es würd' mich kümmern/14 - HERBST.m4a` | 89.9 | 89.9 | 120.2 | 89.9 | 4:3 | 1.39 | 0.021 | 0.8 | 1.00 | 89.9, 120.2, 120.2, 120.2, 120.2 |
+
+## Zugehörige Dokumentationen
+
+[BPM Analyzer](BPM_ANALYZER.md) · [Index](INDEX.md)

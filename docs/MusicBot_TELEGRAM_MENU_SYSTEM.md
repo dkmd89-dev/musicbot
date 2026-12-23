@@ -2006,7 +2006,7 @@ ergänzt). Thematische Suite (`-k "statistik or statistics or menu or stats"`,
 - [`archive/MusicBot_ENGINEERING_BASELINE_v8.md`](archive/MusicBot_ENGINEERING_BASELINE_v8.md)
   — Baseline-Stand vor dieser Phase (mittlerweile über
   [`archive/MusicBot_ENGINEERING_BASELINE_v9.md`](archive/MusicBot_ENGINEERING_BASELINE_v9.md)
-  durch [`MusicBot_ENGINEERING_BASELINE_v10.md`](MusicBot_ENGINEERING_BASELINE_v10.md)
+  durch [`MusicBot_ENGINEERING_BASELINE_v10.md`](archive/MusicBot_ENGINEERING_BASELINE_v10.md)
   (Freeze 2026-09-14) als aktuelle Baseline abgelöst).
 - [`docs/METADATA_REPROCESSING.md`](METADATA_REPROCESSING.md) — Doku des
   in CC-LIB-FINAL (2026-09-27) entfernten Reprocessing-Tools, als
@@ -2014,7 +2014,7 @@ ergänzt). Thematische Suite (`-k "statistik or statistics or menu or stats"`,
   zum Subprozess-Aufrufmodell).
 - [`docs/FINDINGS_INDEX.md`](FINDINGS_INDEX.md) — die beiden zurückgestellten
   Challenge-Typen aus Abschnitt 6.12 (Family Hub, F4).
-- [`docs/MusicBot_ENGINEERING_BASELINE_v10.md`](MusicBot_ENGINEERING_BASELINE_v10.md)
+- [`docs/MusicBot_ENGINEERING_BASELINE_v10.md`](archive/MusicBot_ENGINEERING_BASELINE_v10.md)
   (eingefrorene Baseline seit 2026-09-14) — Family Hub (F1–F5) in
   „Recent Major Changes" (Abschnitt 3).
 - [`docs/archive/arch/MusicBot_ARCH-021_Menu_Architecture_Migration.md`](archive/arch/MusicBot_ARCH-021_Menu_Architecture_Migration.md),
@@ -2034,3 +2034,5 @@ ergänzt). Thematische Suite (`-k "statistik or statistics or menu or stats"`,
 ```text
 docs/MusicBot_TELEGRAM_MENU_SYSTEM.md
 ```
+
+Hauptdokumentation: [Telegram-Bot](TELEGRAM_BOT.md) · [Index](INDEX.md)

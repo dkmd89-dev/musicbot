@@ -1,0 +1,33 @@
+# Music Pipeline — Artist- und Titel-Erkennung
+
+[Hauptdokumentation](../MUSIC_PIPELINE.md) · [Index](../INDEX.md)
+
+## Verantwortungsgrenzen
+| Komponente | Aufgabe |
+|---|---|
+| `utils/youtube_parser.py` | YouTube-Titel in Artist, Titel, Features zerlegen |
+| `utils/artist_map.py::ArtistNormalizer` | Zeichenketten normalisieren |
+| `services/metadata/artist_identity_resolver.py` | Identität bestimmen |
+| `services/metadata/artist_processor.py` | Artist-Auswahl in der Pipeline |
+| `services/metadata/title_cleaner.py`, `utils/title_cleanup.py` | Titel bereinigen |
+| `services/metadata/auto_learn.py` | unbekannte Beziehungen lernen |
+
+## Identitätsauflösung
+`ArtistIdentityResolver.resolve()` prüft Rohform und normalisierte Form. Die erste
+Stufe mit Treffer gewinnt:
+
+| Rang | `source` | Quelle |
+|---|---|---|
+| 1 | `artist_override` | `mapping/artist_overrides.json` |
+| 2 | `case_preserve` | `mapping/case_preserve.yaml` |
+| 3 | `known_artist` | `mapping/known_artists.yaml` |
+| 4 | `auto_learned_alias` | `mapping/auto_learned_artist_aliases.json` |
+| 5 | `library_identity` | Artist-Ordner der Library |
+| 6 | `musicbrainz_mbid` | **nicht implementiert** (`_resolve_mbid`) |
+| 7 | `parser` | keine Quelle, `known=False` |
+
+## Tests
+`tests/test_artist_*.py`, `tests/test_youtube_parser*.py`
+
+Historie: [Migration Artist-Identität](../audits/ARTIST_IDENTITY_RESOLUTION_MIGRATION_2026-09-08.md),
+[Architektur-Gate](../audits/ARTIST_RESOLUTION_ARCHITECTURE_GATE_2026-09-30.md).

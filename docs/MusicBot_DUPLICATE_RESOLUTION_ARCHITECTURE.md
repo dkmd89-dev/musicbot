@@ -962,3 +962,7 @@ jeweiligen Lauf bestätigten Root verwendet (analog zum bereits in
 Abschnitt 24.2 behobenen `build_candidates()`-Fehler).
 
 5 neue Tests (ausschließlich gefakte Read-Only-Roots).
+
+## Zugehörige Dokumentationen
+
+[Library-Pflege](LIBRARY_MANAGEMENT.md) · [Duplikat-Erkennung](music-pipeline/DUPLICATE_DETECTION.md) · [Index](INDEX.md)

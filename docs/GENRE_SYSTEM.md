@@ -427,3 +427,7 @@ Normalisierungs-Fixes nicht zu verlieren). Siehe
 `tests/test_auto_learn_genre_lock_in.py`,
 `tests/test_auto_learn_genre_learning_independent_of_name_override.py`,
 `tests/test_artist_overrides_orphan_cleanup.py`.
+
+## Zugehörige Dokumentationen
+
+[Music Pipeline](MUSIC_PIPELINE.md) · [Discogs](DISCOGS_INTEGRATION.md) · [Mappings im Control Center](control-center/MAPPINGS.md) · [Auto Learn](control-center/AUTO_LEARN.md) · [Index](INDEX.md)

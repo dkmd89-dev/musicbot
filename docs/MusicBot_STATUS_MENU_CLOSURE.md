@@ -589,3 +589,7 @@ Verhaltensänderung).
   bereits bestehenden Tests dieser Klasse (Navidrome healthy/error/
   Exception, „andere Services bleiben ehrlich unknown") blieben
   unverändert gültig.
+
+## Zugehörige Dokumentationen
+
+[Telegram-Bot](TELEGRAM_BOT.md) · [Index](INDEX.md)

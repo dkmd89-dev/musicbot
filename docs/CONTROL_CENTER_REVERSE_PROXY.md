@@ -1,5 +1,7 @@
 # Control Center — Betrieb hinter nginx (Subpath `/controlcenter/`)
 
+[Hauptdokumentation](CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) · [Index](INDEX.md)
+
 **Status:** CURRENT
 **Scope:** `control_center/` (FastAPI), Betrieb sowohl direkt unter
 `http://127.0.0.1:8420/` als auch über nginx unter

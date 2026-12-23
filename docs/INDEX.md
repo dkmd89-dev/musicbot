@@ -14,6 +14,31 @@ Einstiegspunkt für die Dokumentation. Drei Ebenen:
 
 ---
 
+## Navigation
+
+Status: CURRENT, soweit nicht anders vermerkt. **H** = Hauptdokumentation.
+
+| Kategorie | Dokumente |
+|---|---|
+| 1. Projektgrundlagen | [README](../README.md) · [CLAUDE.md](../CLAUDE.md) (Arbeitsregeln, Schichtgrenzen) |
+| 2. Architektur und Standards | [UI-Standard](CONTROL_CENTER_UI_STANDARD.md) (normativ) · [Architektur-Evolution](MusicBot_ARCHITECTURE_EVOLUTION.md) (historisch) · [Doku-Template](control-center/_TEMPLATE.md) |
+| 3. Control Center | **H** [Control Center](CONTROL_CENTER.md) · [Overview](control-center/OVERVIEW.md) · [Downloads](control-center/DOWNLOADS.md) · [Library](control-center/LIBRARY.md) · [Artist-Detail](control-center/LIBRARY_ARTIST.md) · [Navidrome](control-center/NAVIDROME.md) · [Statistics](control-center/STATISTICS.md) · [Health & Repair](control-center/HEALTH_REPAIR.md) · [Mappings](control-center/MAPPINGS.md) · [Auto Learn](control-center/AUTO_LEARN.md) · [Logs](control-center/LOGS.md) · [Administration](control-center/ADMINISTRATION.md) · [Reverse Proxy](CONTROL_CENTER_REVERSE_PROXY.md) |
+| 4. Telegram-Bot | **H** [Telegram-Bot](TELEGRAM_BOT.md) · [Menü-System](MusicBot_TELEGRAM_MENU_SYSTEM.md) · [Navidrome-Menü](MusicBot_NAVIDROME_MENU_ARCHITECTURE.md) · [Status-Menü](MusicBot_STATUS_MENU_CLOSURE.md) |
+| 5. Music Pipeline | **H** [Music Pipeline](MUSIC_PIPELINE.md) · [Download](music-pipeline/DOWNLOAD.md) · [Metadaten](music-pipeline/METADATA.md) · [Artist & Titel](music-pipeline/ARTIST_TITLE.md) · [Duplikate](music-pipeline/DUPLICATE_DETECTION.md) · [Cover, Lyrics, Audio](music-pipeline/COVER_LYRICS_AUDIO.md) |
+| 5a. Library-Pflege | **H** [Library-Pflege](LIBRARY_MANAGEMENT.md) · [Health](LIBRARY_HEALTH.md) · [Repair](LIBRARY_REPAIR.md) · [Duplikat-Bereinigung](MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md) · [Metadata Reprocessing](METADATA_REPROCESSING.md) (entfernt) |
+| 6. Genre-System | **H** [Genre-System](GENRE_SYSTEM.md) · [Discogs](DISCOGS_INTEGRATION.md) |
+| 7. Music Intelligence | **H** [Music Intelligence](MUSIC_INTELLIGENCE.md) · [BPM Analyzer](BPM_ANALYZER.md) · [BPM-Konsistenztest](BPM_CONSISTENCY_CHECK.md) |
+| 8. Infrastruktur und Deployment | **H** [Infrastruktur](INFRASTRUCTURE.md) |
+| 9. API und Konfiguration | [API-Referenz](API_REFERENCE.md) · [Konfiguration](CONFIGURATION.md) |
+| 10. Testing | [Testen](TESTING.md) |
+| 11. Findings | [FINDINGS_INDEX](FINDINGS_INDEX.md) (LIVING) |
+
+**Umzüge 2026-12-23** (ältere Baselines und Audits nennen noch die alten Pfade):
+`docs/CONTROL_CENTER_AUTO_LEARN.md` → [control-center/AUTO_LEARN.md](control-center/AUTO_LEARN.md),
+`docs/CONTROL_CENTER_MAPPING_MANAGEMENT.md` → [control-center/MAPPINGS.md](control-center/MAPPINGS.md).
+
+---
+
 ## Aktueller eingefrorener Referenzzustand
 
 | Datei | Status | Kurzthema |
@@ -22,34 +47,6 @@ Einstiegspunkt für die Dokumentation. Drei Ebenen:
 | [MusicBot_ENGINEERING_BASELINE_v14.md](MusicBot_ENGINEERING_BASELINE_v14.md) | **BASELINE — FROZEN 2026-12-23, Freeze-Gate APPROVED** | Eingefrorener technischer Referenzpunkt nach v14-Freeze (127 Commits seit v13): Statistik-Poller, Lyrics-/Cover-Repair, Artist-Identität, Mapping-Werkzeuge (Auto Learn, Verwaltung), Discogs-Integration, Music Intelligence (Smart Playlists, Discovery, Artist-Profil, Rückblick), BPM Analyzer, Entfernung der Genre-Override-Schicht. Vollsuite: 8930 passed / 1 skipped / 11 subtests passed / 0 failed. |
 | [archive/MusicBot_ENGINEERING_BASELINE_v13.md](archive/MusicBot_ENGINEERING_BASELINE_v13.md) | **BASELINE — FROZEN 2026-09-30, Freeze-Gate APPROVED** | Eingefrorener technischer Referenzpunkt nach v13-Freeze. Umfasst: Mapping-Administration im Control Center (M1–M7, UI 5.0–5.4, Backup/Restore, Runtime-Status, YAML-Editor, Genre-Hierarchie-Editor), Artist Resolution Phase A/B (AR-1/AR-2/AR-3 CLOSED, AR-5/AR-6 DEFER, AR-4 offene Architekturentscheidung), HIER-1. Vollsuite: 7217 passed / 1 skipped / 11 subtests passed / 0 failed. Der laufende Finding-Stand steht ausschließlich in `FINDINGS_INDEX.md`. |
 | [archive/MusicBot_ENGINEERING_BASELINE_v12.md](archive/MusicBot_ENGINEERING_BASELINE_v12.md) | BASELINE — FROZEN 2026-09-29 (archiviert) | Vorgänger von v13. Vollsuite (Freeze-Stand): 6576 passed / 1 skipped / 11 subtests passed / 0 failed. |
-
----
-
-## Aktuelle Root-Dokumente
-
-Alle hier gelisteten Dokumente sind heute gültig und liegen deshalb direkt unter `docs/`.
-
-| Datei | Status | Kurzthema |
-|---|---|---|
-| [FINDINGS_INDEX.md](FINDINGS_INDEX.md) | **LIVING** | Einzige lebende Quelle für den aktuellen Finding-Stand (OPEN / DEFER / ACCEPTED RISK / CLOSED). Fortlaufend gepflegt, kein Snapshot. Trennt Freeze-Zeitpunkte (historisch) vom aktuellen Finding-Stand. |
-| [MusicBot_ARCHITECTURE_EVOLUTION.md](MusicBot_ARCHITECTURE_EVOLUTION.md) | CURRENT (historisches Analyseprotokoll) | Architektur-Invarianten (INV-01–04), Evolution-Kandidaten, ADRs, Closure-Verifikation der Enforcement-Fix-Phase sowie AE-10/AE-11/AE-12 (Abschnitt 29) — Herleitung von v4. **Nicht als Baseline zu lesen** — die darin dokumentierten historischen „NOT READY"-Zustände sind durch AE-10/11/12 geschlossen. |
-| [MusicBot_TELEGRAM_MENU_SYSTEM.md](MusicBot_TELEGRAM_MENU_SYSTEM.md) | CURRENT (lebendes Dokument) | Zentrale Referenz für das Telegram-Inline-Menü-System: Zwei-Ebenen-Routing, Menübaum, Download-Control-Center (Live-Status, Hard-Cancel, Verlauf), Bot-Wartungsmodus, Family Hub, Metadata-Reprocessing-Telegram-Anbindung, Muster für künftige Menü-Erweiterungen. |
-| [MusicBot_NAVIDROME_MENU_ARCHITECTURE.md](MusicBot_NAVIDROME_MENU_ARCHITECTURE.md) | CURRENT | Navidrome-Menü-System — API-Capability-Matrix, Callback-Matrix, Zielarchitektur. |
-| [MusicBot_STATUS_MENU_CLOSURE.md](MusicBot_STATUS_MENU_CLOSURE.md) | CURRENT | Telegram-System-Status-Menü — Closure des `EnhancedStatusHandler`-Routings; wird aktiv aus `handlers/enhanced_status_handler.py`, `handlers/menu/actions/admin_diagnostics.py` und den zugehörigen Tests referenziert und bleibt deshalb im Root. |
-| [MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md](MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md) | CURRENT (Architekturentscheidung) | Forensischer Architecture Decision Audit für die zentrale Duplicate-Resolution-Komponente. Wird weiterhin direkt von `services/duplicate/`, `scripts/resolve_duplicates.py` und Tests referenziert und deshalb bewusst im Root belassen. Die dokumentierte „kein Rollback-Versprechen"-Entscheidung (Abschnitt 17) wurde additiv um einen optionalen `backup_fn`-DI-Parameter erweitert (Default `None` = Verhalten unverändert). |
-| [LIBRARY_HEALTH.md](LIBRARY_HEALTH.md) | CURRENT | `scripts/library_health_check.py` — vollständig read-only Health-Analyse der Music-Library, versionierter Report (JSON + Text) mit deterministischem Score. Domain in `services/library_health/`. |
-| [LIBRARY_REPAIR.md](LIBRARY_REPAIR.md) | CURRENT | `scripts/library_repair.py` / `services/library_repair/` — leitet Reparaturaktionen aus dem Health-Report ab; alle 8 Executoren implementiert; Backup/Rollback-Modell; §10 Telegram-Integration, §11 Library-Maintenance-Consolidation (ARCH-032), §12 Level-2/3-Repair (ARCH-033). |
-| [METADATA_REPROCESSING.md](METADATA_REPROCESSING.md) | REMOVED (CC-LIB-FINAL, 2026-09-27) | `scripts/reprocess_artist_metadata.py` und der zugehörige Repair-Level 2 wurden vollständig entfernt — hätten manuell gesetzte Tags überschreiben können. Dokument als historische Referenz erhalten. |
-| [GENRE_SYSTEM.md](GENRE_SYSTEM.md) | CURRENT | Genre-Fallback-Kette, Auto-Learn-Konfidenz-Stufen, Lock-in-Mechanismus, Mapping-Dateien-Übersicht, Genre-Learning, bekannte Revalidierungs-Grenze. |
-| [CONTROL_CENTER_MAPPING_MANAGEMENT.md](CONTROL_CENTER_MAPPING_MANAGEMENT.md) | CURRENT | Zentrale Mapping-Prüfungen im Control Center, YAML-/JSON-Prüfung, Konsistenzprüfung, Learn Genre, Verwaltung von artist_overrides/known_artists/case_preserve (Abschnitt 12) und eigenständige Artist-Genres-Verwaltung inklusive API, Datenintegrität und Neustartverhalten. |
-| [DISCOGS_INTEGRATION.md](DISCOGS_INTEGRATION.md) | CURRENT | Discogs-Artist-ID-Auflösung (Resolver, Store, Track-Credit-Evidenz, Release- und Master-Suche, main/featured-Trennung, Suchgrenzen, Cooldown), Genre-Evidenz und automatische/manuelle Secondary-Genres, Control-Center-Seite „Discogs Artist“, Logging und Secret-Schutz, Konfiguration der `DISCOGS_*`-Zugangsdaten, offene Erweiterungen. |
-| [CONTROL_CENTER_AUTO_LEARN.md](CONTROL_CENTER_AUTO_LEARN.md) | CURRENT | Maintenance › Auto Learn: Learn Genre, Featured Artists, Artist Aliases, Discogs Artist — Dateien, Schemas, Aktionen, Schutzmechanismen (Etag, Lock, Backup in `data/mapping_backups`). |
-| [BPM_ANALYZER.md](BPM_ANALYZER.md) | CURRENT | Control Center › Music Intelligence › BPM Analyzer: Essentia-Engine und Begründung, Scan/Analyse/Vorschau/Apply-Trennung, Issue-Codes, `tmpo`-Schreibverfahren und Verifikation, Sicherheitsmechanismen, API, Kalibrierung, Grenzen, manueller Navidrome-Test; Abschnitt 12: Referenz-Abgleich mit externen BPM-Werten (manueller CSV-Import, Matching, Vergleich, keine Beatport-API). |
-| [BPM_CONSISTENCY_CHECK.md](BPM_CONSISTENCY_CHECK.md) | CURRENT | Unabhängiger BPM-Konsistenztest (zweites Verfahren, Stichprobe 40 aus 185 unsicheren Tracks mit Kontrollgruppe): Auswahlverfahren, Methode, Ergebnis, Grenzen, Einzeltabelle. |
-| [MUSIC_INTELLIGENCE.md](MUSIC_INTELLIGENCE.md) | CURRENT | Smart Playlists, Discovery, Artist-Profil, Library-Kennzahlen, Rückblick: Datenbasis, API, Regeln, Grenzen. |
-| [CONTROL_CENTER_UI_STANDARD.md](CONTROL_CENTER_UI_STANDARD.md) | CURRENT | Verbindlicher UI-Standard des Control Centers (dunkel + Türkis, Tabler-Icons, Shell, Seitenaufbau, Komponenten, Zustände, Status-Farben, Modal/Toast, Jobs/Pipeline, Logs-Stil, JS-Helfer, DoD je Seiten-PR). |
-| [CONTROL_CENTER_REVERSE_PROXY.md](CONTROL_CENTER_REVERSE_PROXY.md) | CURRENT | Betrieb des Control Centers hinter nginx unter dem Subpath `/controlcenter/`. |
-| [INDEX.md](INDEX.md) | CURRENT | Diese Datei. |
 
 ---
 
@@ -96,6 +93,42 @@ Audits dokumentieren den Zustand zu ihrem Erstellungszeitpunkt. Für den laufend
 - [audits/ENHANCED_METADATA_PROCESSOR_PROCESS_SINGLE_TRACK_2026-09-01.md](audits/ENHANCED_METADATA_PROCESSOR_PROCESS_SINGLE_TRACK_2026-09-01.md) — Characterization `process_single_track()`.
 - [audits/SERVICES_TELEGRAM_COUPLING_2026-09-01.md](audits/SERVICES_TELEGRAM_COUPLING_2026-09-01.md) — Telegram-Kopplungs-Audit `services/`.
 - [audits/MUSICBRAINZ_RETRIES_DECISION_AUDIT_2026-09-01.md](audits/MUSICBRAINZ_RETRIES_DECISION_AUDIT_2026-09-01.md) — AE-04 Fachentscheidung.
+
+---
+
+### Weitere Audits
+
+- [audits/DOCUMENTATION_MODERNIZATION_REPORT_2026-12-23.md](audits/DOCUMENTATION_MODERNIZATION_REPORT_2026-12-23.md) — Abschlussbericht der Doku-Neuordnung
+- [audits/ARTIST_RESOLUTION_ARCHITECTURE_GATE_2026-09-30.md](audits/ARTIST_RESOLUTION_ARCHITECTURE_GATE_2026-09-30.md)
+- [audits/CC-AC-10A_ADMIN_INVENTORY_ARCHITECTURE_CONTRACT_2026-09-22.md](audits/CC-AC-10A_ADMIN_INVENTORY_ARCHITECTURE_CONTRACT_2026-09-22.md)
+- [audits/CC-AC-10B_USER_MANAGEMENT_API_2026-09-22.md](audits/CC-AC-10B_USER_MANAGEMENT_API_2026-09-22.md)
+- [audits/CC-AC-10C_BOT_OPERATIONS_API_2026-09-22.md](audits/CC-AC-10C_BOT_OPERATIONS_API_2026-09-22.md)
+- [audits/CC-AC-10D_DIAGNOSTICS_MONITORING_API_2026-09-22.md](audits/CC-AC-10D_DIAGNOSTICS_MONITORING_API_2026-09-22.md)
+- [audits/CC-LOGGER-L3_RUNTIME_CONTROL_ARCHITECTURE_DECISION_2026-09-23.md](audits/CC-LOGGER-L3_RUNTIME_CONTROL_ARCHITECTURE_DECISION_2026-09-23.md)
+- [audits/CC-LOGGER-L4_STARTUP_CONFIG_API_2026-09-23.md](audits/CC-LOGGER-L4_STARTUP_CONFIG_API_2026-09-23.md)
+- [audits/CC-LOGGER-L5_RUNTIME_SNAPSHOT_CONTROLLED_APPLY_2026-09-23.md](audits/CC-LOGGER-L5_RUNTIME_SNAPSHOT_CONTROLLED_APPLY_2026-09-23.md)
+- [audits/CC-LOGGER-L6.1_FILE_HANDLER_CONTROL_2026-09-27.md](audits/CC-LOGGER-L6.1_FILE_HANDLER_CONTROL_2026-09-27.md)
+- [audits/CC-LOGGER-L6.2_LEVEL_CONTROL_2026-09-27.md](audits/CC-LOGGER-L6.2_LEVEL_CONTROL_2026-09-27.md)
+- [audits/CC-LOGGER-L6_LOGGER_UI_2026-09-23.md](audits/CC-LOGGER-L6_LOGGER_UI_2026-09-23.md)
+- [audits/CC-LOGGER-L7.1_SETUP_MODULE_LOGGING_CONFIG_2026-09-27.md](audits/CC-LOGGER-L7.1_SETUP_MODULE_LOGGING_CONFIG_2026-09-27.md)
+- [audits/CC-LOGGER-L7_TELEGRAM_MIGRATION_2026-09-26.md](audits/CC-LOGGER-L7_TELEGRAM_MIGRATION_2026-09-26.md)
+- [audits/CC_LOGGER_L2_READ_API_2026-09-23.md](audits/CC_LOGGER_L2_READ_API_2026-09-23.md)
+- [audits/CLIENT_CONSOLIDATION_PHASE_D_DOWNLOAD_RUNTIME_2026-09-27.md](audits/CLIENT_CONSOLIDATION_PHASE_D_DOWNLOAD_RUNTIME_2026-09-27.md)
+- [audits/DUP05_IN_FLIGHT_RACE_FIX_2026-09-02.md](audits/DUP05_IN_FLIGHT_RACE_FIX_2026-09-02.md)
+- [audits/ERROR_ADMINISTRATION_ARCHITECTURE_ANALYSIS_2026-09-27.md](audits/ERROR_ADMINISTRATION_ARCHITECTURE_ANALYSIS_2026-09-27.md)
+- [audits/NAVIDROME_MENU_HANDLER_REFACTORING_MIGRATION_PLAN_2026-09-13.md](audits/NAVIDROME_MENU_HANDLER_REFACTORING_MIGRATION_PLAN_2026-09-13.md)
+- [audits/PARSE_MODE_AUDIT_2026-09-13.md](audits/PARSE_MODE_AUDIT_2026-09-13.md)
+- [audits/SECURITY_SECRETS_IN_LOGS_SWEEP_2026-09-02.md](audits/SECURITY_SECRETS_IN_LOGS_SWEEP_2026-09-02.md)
+- [audits/WEB_PARITY_TELEGRAM_CLIENT_AUDIT_2026-09-27.md](audits/WEB_PARITY_TELEGRAM_CLIENT_AUDIT_2026-09-27.md)
+
+### Entwürfe und Diagramme
+
+- [designs/library-repair-telegram-integration-overview.md](designs/library-repair-telegram-integration-overview.md)
+- [designs/control-center-ui/README.md](designs/control-center-ui/README.md)
+- [diagrams/c4-container-library-repair-telegram.puml](diagrams/c4-container-library-repair-telegram.puml)
+- [diagrams/c4-context-library-repair-telegram.puml](diagrams/c4-context-library-repair-telegram.puml)
+- [diagrams/seq-level2-level3-telegram-per-artist.puml](diagrams/seq-level2-level3-telegram-per-artist.puml)
+- [diagrams/seq-library-maintenance-action.puml](diagrams/seq-library-maintenance-action.puml)
 
 ---
 

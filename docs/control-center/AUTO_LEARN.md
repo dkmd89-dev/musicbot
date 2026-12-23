@@ -1,5 +1,7 @@
 # MusicBot – Auto Learn im Control Center
 
+[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](../API_REFERENCE.md) · [Index](../INDEX.md)
+
 **Betroffene Komponenten:** `control_center/routers/auto_learn.py`, `services/auto_learn_admin.py`,
 `services/learn_genre_actions.py`, `services/metadata/auto_learn.py`, `static/pages/auto_learn_*.js`
 
@@ -107,7 +109,7 @@ Ablehnungsgrund und die Genre-Evidenz (Genres/Styles mit Release-Anzahl). Filter
 - **Atomar:** `utils.atomic_file.atomic_write_text` (tmp, fsync, replace).
 - **Namen als Query-Parameter** (`?name=`), da Artist-Namen `/` enthalten können.
 - **Unveränderte Dateien:** `artist_genre.yaml`, `artist_overrides.json`, `known_artists.yaml`, `special_channel.yaml`
-  werden von der Auto-Learn-Verwaltung nie geschrieben (Tests prüfen den Hash). Die manuelle Pflege von `artist_overrides.json`, `known_artists.yaml` und `case_preserve.yaml` liegt unter Mapping Checks (`docs/CONTROL_CENTER_MAPPING_MANAGEMENT.md`, Abschnitt 12).
+  werden von der Auto-Learn-Verwaltung nie geschrieben (Tests prüfen den Hash). Die manuelle Pflege von `artist_overrides.json`, `known_artists.yaml` und `case_preserve.yaml` liegt unter Mapping Checks (`docs/control-center/MAPPINGS.md`, Abschnitt 12).
 
 ## 6. Tests
 

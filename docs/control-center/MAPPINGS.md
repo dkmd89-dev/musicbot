@@ -1,5 +1,7 @@
 # MusicBot – Mapping-Prüfungen und Artist-Genres-Verwaltung im Control Center
 
+[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](../API_REFERENCE.md) · [Index](../INDEX.md)
+
 **Dokumenttyp:** CURRENT  
 **Bereich:** MusicBot Control Center  
 **Stand:** 18.12.2026  
@@ -54,7 +56,7 @@ Unter dieser Seite liegen drei Verwaltungs-Unterseiten für manuelle Artist-Mapp
 Learn Genre ist seit der Auto-Learn-Erweiterung nicht mehr Teil dieser Seite, sondern
 liegt unter **Maintenance › Auto Learn › Learn Genre** (`/auto-learn/learn-genre`).
 Die Learn-Genre-Endpunkte unter `/api/v1/admin/mapping-checks/learn-genre` und der
-Service bleiben unverändert. Siehe `docs/CONTROL_CENTER_AUTO_LEARN.md`.
+Service bleiben unverändert. Siehe `docs/control-center/AUTO_LEARN.md`.
 
 Die Ergebnisse werden innerhalb derselben Seite dargestellt. Über die Schaltfläche „Prüfung starten“ können die Prüfergebnisse erneut geladen werden.
 
