@@ -85,7 +85,6 @@ Fehler behandelt.
 | `genre_hierarchy.yaml` | YAML | manuell | `GenreProcessor` (`GENRE_PRIORITY`), `GenreMapper` | Control Center (Mapping-Administration, Baum-Editor, zeilenweise) |
 | `genre_aliases.yaml` | YAML | manuell | `GenreProcessor` (`normalize_genre_name()`) | Control Center (Mapping-Administration) |
 | `genre_filters.yaml` | YAML | manuell | `GenreProcessor` (`IGNORE_SECONDARY`) | Control Center (Mapping-Administration) |
-| `genre_overrides.yaml` | YAML | manuell | `GenreMapper` | Control Center (Mapping-Administration) |
 | `genre_rules.yaml` | YAML | **Runtime-tot** (kein Root-Key `GENRE_RULES`, `GenreMapper.rules == []`) | `GenreMapper` (lädt nichts) | — (bewusst nicht bearbeitbar, siehe §3.2) |
 | `known_artists.yaml` | YAML | Hybrid: auto (bestätigte Identität) + manuell | `ArtistIdentityResolver`, `AutoLearnManager` | `AutoLearnManager`, Control Center (Mapping Checks › known_artists) |
 | `artist_overrides.json` | JSON | manuell | `ArtistNormalizer`, `ArtistIdentityResolver` | Control Center (Mapping Checks › artist_overrides) |
@@ -93,6 +92,20 @@ Fehler behandelt.
 | `auto_learned_genre.json` | **JSON** | auto | `GenreMapper` (Merge in `artist_map`) | `AutoLearnManager` |
 | `auto_learned_artist_aliases.json` | **JSON** | auto | `ArtistNormalizer` | `AutoLearnManager`, `ArtistNormalizer` |
 | `auto_learned_featured_artists.json` | **JSON** | auto | `AutoLearnManager` (nur intern) | `AutoLearnManager` |
+
+**Endgültige Genre-Architektur (Stand 2026-12-23):** `genre_overrides.yaml`
+wurde bewusst abgeschafft; es existiert keine eigene Genre-Override-Schicht
+mehr (weder in `GenreMapper` noch in der Mapping-Administration oder der
+Control-Center-API). Die früher dort gepflegten Einträge stehen in
+`genre_aliases.yaml` und `genre_hierarchy.yaml`; eine übrig gebliebene Datei
+wird nicht mehr gelesen.
+
+| Datei | Aufgabe |
+|---|---|
+| `genre_aliases.yaml` | Schreibweisen und Synonyme normalisieren |
+| `genre_hierarchy.yaml` | Subgenres den übergeordneten Genres zuordnen |
+| `genre_filters.yaml` | Genre-Filterregeln (`IGNORE_SECONDARY`) |
+| `artist_overrides.json` | Künstlerbezogene Overrides (Namens-Normalisierung), weiterhin aktiv |
 
 Die drei JSON-Dateien wurden in ARCH-022 von YAML migriert — sie werden
 nie von Hand editiert, YAML brachte dort keinen Vorteil (siehe
@@ -107,7 +120,7 @@ komplett unabhängig sind (`ArtistNormalizer` liest nur den
 
 ## 3.1 Mapping-Administration im Control Center
 
-`channel_genre.yaml`, `genre_aliases.yaml`, `genre_overrides.yaml`,
+`channel_genre.yaml`, `genre_aliases.yaml`,
 `genre_filters.yaml` und `special_channel.yaml` sind im Control Center
 bearbeitbar (ADMIN, `/api/v1/admin/mappings/{mapping_id}`, Service
 `services/mapping_admin.py`). Jede Änderung läuft über Vorschau → Etag-geprüftes
@@ -148,7 +161,6 @@ standen, hier:
 | Datei | Regel (früher nur als YAML-Kommentar) |
 |---|---|
 | `special_channel.yaml` | Die **Reihenfolge der Kategorien ist die Priorität**: Podcast → Compilations → Playlist. Steht ein Kanalname in mehreren Kategorien, gewinnt die frühere. Kategorien, die nur in `Config.SPECIAL_CHANNELS` stehen, kommen danach. Ziel-Pfade: Podcast `PODCAST_DIR/<Kanal>/<Episodentitel>.m4a`, Compilations `library/Compilations/<Kanal>/<Künstler> - <Titel>.m4a`, Playlist `library/Playlist/<Name>/<Künstler> - <Titel>.m4a` (nur, wenn der Name in keiner anderen Kategorie steht). Die Runtime merged die YAML weiterhin mit `Config.SPECIAL_CHANNELS`; die Administration verwaltet nur die YAML-Quelle. |
-| `genre_overrides.yaml` | Keys sind **case-sensitiv** und werden ohne Lowercasing geladen: `Hip-Hop`, `hip-hop` und `Hip - Hop` sind bewusst getrennte Einträge. Die Reihenfolge ist irrelevant. Die Administration sucht erst den exakten Key, dann casefold. |
 | `genre_aliases.yaml` | Keys werden zur Laufzeit lowercased (`GenreProcessor`, `GenreMapper`); Groß-/Kleinschreibung des Keys ist damit ohne Wirkung, die des Zielwerts (`canonical`) bleibt erhalten. |
 | `genre_filters.yaml` | Liste `IGNORE_SECONDARY`: Tags werden mit `lower().strip()` gegen die Liste geprüft, Einträge müssen also kleingeschrieben sein. Ein Filter gilt nur für **Sekundär**-Genres; erkennbare Genres wie `pop`/`rock`/`indie` dienen als Notnagel, wenn sonst nur Nicht-Genre-Tags übrig bleiben. Die Gruppierung der Datei (Übergenres, Länder, Künstler-Beschreibungen, Zeitangaben, Produktion, Stimmung, Plattform, Nicht-Genre-Tags, Künstlernamen, MusicBrainz/Last.fm-Tags) ist rein organisatorisch und wird beim Speichern zu einer flachen Liste. |
 

@@ -155,7 +155,6 @@ class GenreMapper(SingletonMixin):
         # artist_genre.yaml) - damit Aufrufer die Herkunft ehrlich benennen koennen.
         self.learned_artist_keys: Set[str] = set()
         self.hierarchy: Dict[str, str] = {}
-        self.overrides: Dict[str, str] = {}
         self.rules: List[Tuple[re.Pattern, str]] = []
         self.genre_aliases: Dict[str, str] = {}
 
@@ -308,12 +307,7 @@ class GenreMapper(SingletonMixin):
         self.hierarchy = {str(k).lower(): v for k, v in raw_hierarchy.items()}
         logger.info(f"   📊 {len(self.hierarchy)} Hierarchie-Einträge geladen")
 
-        # 4. Genre-Overrides
-        overrides_data = load_yaml_data(mapping_path / "genre_overrides.yaml")
-        self.overrides = overrides_data.get("GENRE_OVERRIDES", overrides_data) or {}
-        logger.info(f"   🔧 {len(self.overrides)} Overrides geladen")
-
-        # 5. Genre-Aliases
+        # 4. Genre-Aliases
         aliases_data = load_yaml_data(mapping_path / "genre_aliases.yaml")
         raw_genre_aliases = aliases_data.get("GENRE_ALIASES", aliases_data) or {}
         # Keys lowercased wie hierarchy/artist_map/channel_map (siehe oben,
@@ -326,7 +320,7 @@ class GenreMapper(SingletonMixin):
         self.genre_aliases = {str(k).lower(): v for k, v in raw_genre_aliases.items()}
         logger.info(f"   🔄 {len(self.genre_aliases)} Aliases geladen")
 
-        # 6. Regex-Regeln
+        # 5. Regex-Regeln
         rules_data = load_yaml_data(mapping_path / "genre_rules.yaml")
         self.rules = self._compile_rules(rules_data.get("GENRE_RULES", []))
         logger.info(f"   📏 {len(self.rules)} Regex-Regeln kompiliert")
@@ -407,8 +401,7 @@ class GenreMapper(SingletonMixin):
             f"   • {len(self.channel_map)} Channel-Mappings\n"
             f"   • {len(self.hierarchy)} Hierarchie-Einträge\n"
             f"   • {total_rules} Regex-Regeln\n"
-            f"   • {len(self.genre_aliases)} Aliases\n"
-            f"   • {len(self.overrides)} Overrides"
+            f"   • {len(self.genre_aliases)} Aliases"
         )
 
     # =========================================================================
@@ -453,19 +446,13 @@ class GenreMapper(SingletonMixin):
 
         genre_lower = genre_name.strip().lower()
 
-        # 1. Overrides anwenden (höchste Priorität)
-        if genre_lower in self.overrides:
-            normalized = self.overrides[genre_lower]
-            logger.debug(f"🔧 Override: '{genre_name}' → '{normalized}'")
-            return normalized
-
-        # 2. Aliases auflösen
+        # 1. Aliases auflösen
         if genre_lower in self.genre_aliases:
             normalized = self.genre_aliases[genre_lower]
             logger.debug(f"🔄 Alias: '{genre_name}' → '{normalized}'")
             return normalized
 
-        # 3. Title-Case für unbekannte Genres
+        # 2. Title-Case für unbekannte Genres
         # Spezielle Behandlung für bekannte Abkürzungen
         words = genre_name.split()
         normalized_words = []
@@ -993,7 +980,6 @@ class GenreMapper(SingletonMixin):
                 "hierarchy": len(self.hierarchy),
                 "rules": len(self.rules),
                 "aliases": len(self.genre_aliases),
-                "overrides": len(self.overrides),
             },
             "unique_primary_genres": len(self.get_all_primary_genres()),
         }
@@ -1027,7 +1013,6 @@ class GenreMapper(SingletonMixin):
         self.artist_map.clear()
         self.learned_artist_keys.clear()
         self.hierarchy.clear()
-        self.overrides.clear()
         self.rules.clear()
         self.genre_aliases.clear()
 

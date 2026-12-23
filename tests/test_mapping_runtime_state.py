@@ -18,7 +18,7 @@ from services import mapping_admin as ma
 from services import mapping_runtime_state as mrs
 
 _FILES = {
-    "channel-genre": "channel_genre.yaml", "genre-aliases": "genre_aliases.yaml", "genre-overrides": "genre_overrides.yaml",
+    "channel-genre": "channel_genre.yaml", "genre-aliases": "genre_aliases.yaml",
     "genre-filters": "genre_filters.yaml", "special-channels": "special_channel.yaml",
     "genre-hierarchy": "genre_hierarchy.yaml",
 }

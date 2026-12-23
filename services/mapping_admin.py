@@ -55,9 +55,6 @@ MAPPING_FILENAME_CHANNEL_GENRE = "channel_genre.yaml"
 MAPPING_ROOT_KEY_CHANNEL_GENRE = "CHANNEL_GENRE_MAP"
 MAPPING_FILENAME_GENRE_ALIASES = "genre_aliases.yaml"
 MAPPING_ROOT_KEY_GENRE_ALIASES = "GENRE_ALIASES"
-MAPPING_ID_GENRE_OVERRIDES = "genre-overrides"
-MAPPING_FILENAME_GENRE_OVERRIDES = "genre_overrides.yaml"
-MAPPING_ROOT_KEY_GENRE_OVERRIDES = "GENRE_OVERRIDES"
 MAPPING_ID_GENRE_FILTERS = "genre-filters"
 MAPPING_FILENAME_GENRE_FILTERS = "genre_filters.yaml"
 MAPPING_ROOT_KEY_GENRE_FILTERS = "IGNORE_SECONDARY"
@@ -75,7 +72,6 @@ class MappingDescriptor:
     filename: str
     root_key: str
     kind: str
-    lookup_exact_first: bool = False
 
 
 _MAPPING_DESCRIPTORS: Dict[str, MappingDescriptor] = {
@@ -90,13 +86,6 @@ _MAPPING_DESCRIPTORS: Dict[str, MappingDescriptor] = {
         filename="genre_aliases.yaml",
         root_key="GENRE_ALIASES",
         kind="genre-alias",
-    ),
-    MAPPING_ID_GENRE_OVERRIDES: MappingDescriptor(
-        mapping_id=MAPPING_ID_GENRE_OVERRIDES,
-        filename="genre_overrides.yaml",
-        root_key="GENRE_OVERRIDES",
-        kind="genre-override",
-        lookup_exact_first=True,
     ),
     MAPPING_ID_GENRE_FILTERS: MappingDescriptor(
         mapping_id=MAPPING_ID_GENRE_FILTERS,
@@ -541,33 +530,6 @@ class GenreAliasSaveResult:
 
 
 @dataclass(frozen=True)
-class GenreOverrideEntry:
-    key: str
-    override: str
-
-
-@dataclass(frozen=True)
-class GenreOverridePlan:
-    mapping_id: str
-    key: str
-    change: str
-    existing: Optional[GenreOverrideEntry]
-    override: str
-    override_changed: bool
-    warnings: List[str]
-    etag: str
-
-
-@dataclass(frozen=True)
-class GenreOverrideSaveResult:
-    written: bool
-    unchanged: bool
-    key: str
-    override: str
-    new_etag: str
-
-
-@dataclass(frozen=True)
 class GenreFilterPlan:
     mapping_id: str
     change: str  # "update" | "cleanup" | "unchanged" (kein "create")
@@ -644,11 +606,7 @@ def _load_raw_mapping(descriptor: MappingDescriptor, mapping_dir: Path) -> Dict[
 def _find_mapping_key(
     mapping: Dict[str, Any], key: str, descriptor: MappingDescriptor,
 ) -> Optional[str]:
-    """Exakter Treffer zuerst (nur wenn descriptor.lookup_exact_first gesetzt),
-    danach casefold-Fallback. Bei genre-override bleiben case-sensitive
-    Schreibweisen ('Hip-Hop' neben 'hip-hop') erhalten."""
-    if descriptor.lookup_exact_first and key in mapping:
-        return key
+    """Findet den vorhandenen Key ueber casefold-Vergleich."""
     wanted = key.casefold()
     for k in mapping:
         if isinstance(k, str) and k.casefold() == wanted:
@@ -760,18 +718,6 @@ def _genre_alias_etag(mapping: Dict[str, Any]) -> str:
     return _etag_of(items)
 
 
-def _genre_override_etag(mapping: Dict[str, Any]) -> str:
-    """Sortiert nach casefold (deterministisch), hasht aber die ROHEN Keys —
-    'Hip-Hop' und 'hip-hop' bleiben zwei verschiedene Eintraege."""
-    items = []
-    for k in sorted(mapping.keys(), key=lambda s: s.casefold() if isinstance(s, str) else ""):
-        v = mapping[k]
-        if not isinstance(v, str):
-            continue
-        items.append([str(k), str(v).strip()])
-    return _etag_of(items)
-
-
 def _genre_filter_etag(values: List[str]) -> str:
     """Etag ueber die normierte Liste IN REIHENFOLGE — M4 bewusst anders
     als die key-basierten M2/M3-Etats. ["rock","indie"] != ["indie","rock"]."""
@@ -784,8 +730,6 @@ def _compute_etag(descriptor: MappingDescriptor, mapping: Dict[str, Any]) -> str
         return _channel_genre_etag(mapping)
     if descriptor.kind == "genre-alias":
         return _genre_alias_etag(mapping)
-    if descriptor.kind == "genre-override":
-        return _genre_override_etag(mapping)
     raise MappingUnknownIdError(f"Unbekannter kind: {descriptor.kind!r}")
 
 
@@ -819,15 +763,6 @@ def _parse_genre_alias_entry(key: str, raw: Any) -> Optional[GenreAliasEntry]:
     if not canonical:
         return None
     return GenreAliasEntry(key=key, canonical=canonical)
-
-
-def _parse_genre_override_entry(key: str, raw: Any) -> Optional[GenreOverrideEntry]:
-    if not isinstance(raw, str):
-        return None
-    override = raw.strip()
-    if not override:
-        return None
-    return GenreOverrideEntry(key=key, override=override)
 
 
 def _load_raw_special_categories(descriptor: MappingDescriptor, mapping_dir: Path) -> Dict[str, List[object]]:
@@ -887,8 +822,6 @@ def list_mapping(mapping_id: str, mapping_dir: Path) -> List[Any]:
         parser = _parse_channel_genre_entry
     elif descriptor.kind == "genre-alias":
         parser = _parse_genre_alias_entry
-    elif descriptor.kind == "genre-override":
-        parser = _parse_genre_override_entry
     else:
         raise MappingUnknownIdError(f"Unbekannter kind: {descriptor.kind!r}")
     result = []
@@ -912,8 +845,6 @@ def get_mapping_entry(
         parser = _parse_channel_genre_entry
     elif descriptor.kind == "genre-alias":
         parser = _parse_genre_alias_entry
-    elif descriptor.kind == "genre-override":
-        parser = _parse_genre_override_entry
     else:
         raise MappingUnknownIdError(f"Unbekannter kind: {descriptor.kind!r}")
     return parser(actual_key, mapping[actual_key]), etag
@@ -927,8 +858,6 @@ def plan_mapping_update(
         return _plan_channel_genre(key, payload, descriptor, mapping_dir)
     if descriptor.kind == "genre-alias":
         return _plan_genre_alias(key, payload, descriptor, mapping_dir)
-    if descriptor.kind == "genre-override":
-        return _plan_genre_override(key, payload, descriptor, mapping_dir)
     raise MappingUnknownIdError(f"Unbekannter kind: {descriptor.kind!r}")
 
 
@@ -959,8 +888,6 @@ def apply_mapping_update(
             }
         elif descriptor.kind == "genre-alias":
             mapping[actual_key] = plan.canonical
-        elif descriptor.kind == "genre-override":
-            mapping[actual_key] = plan.override
         else:
             raise MappingUnknownIdError(f"Unbekannter kind: {descriptor.kind!r}")
 
@@ -981,10 +908,7 @@ def _unchanged_result(descriptor: MappingDescriptor, plan: Any) -> Any:
             written=False, unchanged=True, key=plan.key,
             canonical=plan.canonical, new_etag=plan.etag,
         )
-    return GenreOverrideSaveResult(
-        written=False, unchanged=True, key=plan.key,
-        override=plan.override, new_etag=plan.etag,
-    )
+    raise MappingUnknownIdError(f"Unbekannter kind: {descriptor.kind!r}")
 
 
 def _written_result(
@@ -1001,10 +925,7 @@ def _written_result(
             written=True, unchanged=False, key=actual_key,
             canonical=plan.canonical, new_etag=new_etag,
         )
-    return GenreOverrideSaveResult(
-        written=True, unchanged=False, key=actual_key,
-        override=plan.override, new_etag=new_etag,
-    )
+    raise MappingUnknownIdError(f"Unbekannter kind: {descriptor.kind!r}")
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -1121,71 +1042,6 @@ def _plan_genre_alias(
     )
 
 
-def _override_key_runtime_warnings(key: str) -> List[str]:
-    """GenreMapper.normalize_genre_name() sucht mit strip().lower() im
-    Override-Dict. Ein Key mit Grossbuchstaben wird gespeichert (exact-first),
-    greift zur Laufzeit aber nie — das muss der Nutzer vor dem Speichern wissen."""
-    runtime_key = key.strip().lower()
-    if key == runtime_key:
-        return []
-    return [
-        f"Der Key {key!r} greift zur Laufzeit nicht: die Genre-Pipeline sucht "
-        f"Overrides kleingeschrieben. Wirksam waere {runtime_key!r}."
-    ]
-
-
-def _plan_genre_override(
-    key: str, payload: Dict[str, Any], descriptor: MappingDescriptor, mapping_dir: Path,
-) -> GenreOverridePlan:
-    """Wie _plan_genre_alias, aber:
-    - Original-Key-Case bleibt beim Create erhalten (kein lowercase).
-    - Lookup laeuft ueber descriptor.lookup_exact_first=True (exakter Key
-      zuerst, dann casefold-Fallback) — bestehende Schreibvarianten wie
-      'Hip-Hop' und 'hip-hop' bleiben separat.
-    """
-    clean_key = _validate_alias_key(key)
-    clean_override = _validated_genre(payload.get("override", ""), "Override-Genre")
-    warnings = _override_key_runtime_warnings(clean_key)
-
-    mapping = _load_raw_mapping(descriptor, mapping_dir)
-    etag = _genre_override_etag(mapping)
-    actual_key = _find_mapping_key(mapping, clean_key, descriptor)
-
-    if actual_key is None:
-        return GenreOverridePlan(
-            mapping_id=descriptor.mapping_id,
-            key=clean_key,
-            change="create",
-            existing=None,
-            override=clean_override,
-            override_changed=True,
-            warnings=list(warnings),
-            etag=etag,
-        )
-
-    warnings = _override_key_runtime_warnings(actual_key)
-    existing = _parse_genre_override_entry(actual_key, mapping[actual_key])
-    if existing is None:
-        return GenreOverridePlan(
-            mapping_id=descriptor.mapping_id,
-            key=actual_key, change="create", existing=None,
-            override=clean_override, override_changed=True,
-            warnings=list(warnings), etag=etag,
-        )
-
-    override_changed = existing.override.strip() != clean_override
-    return GenreOverridePlan(
-        mapping_id=descriptor.mapping_id,
-        key=actual_key,
-        change="update" if override_changed else "unchanged",
-        existing=existing,
-        override=clean_override,
-        override_changed=override_changed,
-        warnings=list(warnings),
-        etag=etag,
-    )
-
-
 # ─────────────────────────────────────────────────────────────────────────
 # M1-Kompatibilitaets-Shims
 # ─────────────────────────────────────────────────────────────────────────
@@ -1258,38 +1114,6 @@ def apply_genre_alias_update(
 ) -> Tuple[GenreAliasPlan, GenreAliasSaveResult]:
     return apply_mapping_update(
         MAPPING_ID_GENRE_ALIASES, alias, {"canonical": canonical},
-        mapping_dir, expected_etag,
-    )
-
-
-# ─────────────────────────────────────────────────────────────────────────
-# Genre-Override-Komfort-Shims (M3)
-# ─────────────────────────────────────────────────────────────────────────
-
-
-def list_genre_overrides(mapping_dir: Path) -> List[GenreOverrideEntry]:
-    return list_mapping(MAPPING_ID_GENRE_OVERRIDES, mapping_dir)
-
-
-def get_genre_override(
-    key: str, mapping_dir: Path,
-) -> Tuple[Optional[GenreOverrideEntry], str]:
-    return get_mapping_entry(MAPPING_ID_GENRE_OVERRIDES, key, mapping_dir)
-
-
-def plan_genre_override_update(
-    key: str, override: str, mapping_dir: Path,
-) -> GenreOverridePlan:
-    return plan_mapping_update(
-        MAPPING_ID_GENRE_OVERRIDES, key, {"override": override}, mapping_dir,
-    )
-
-
-def apply_genre_override_update(
-    key: str, override: str, mapping_dir: Path, *, expected_etag: str,
-) -> Tuple[GenreOverridePlan, GenreOverrideSaveResult]:
-    return apply_mapping_update(
-        MAPPING_ID_GENRE_OVERRIDES, key, {"override": override},
         mapping_dir, expected_etag,
     )
 
@@ -1571,7 +1395,6 @@ validate_description = _validate_description
 validate_secondary_list = _validate_secondary_list
 normalize_filter_list = _normalize_filter_list
 normalize_special_categories = _normalize_special_categories
-override_key_warnings = _override_key_runtime_warnings
 etag_of = _etag_of
 
 
@@ -1630,6 +1453,4 @@ def describe_mapping(mapping_id: str, mapping_dir: Path) -> Dict[str, str]:
             )
         elif descriptor.kind == "genre-alias":
             result[entry.key.casefold()] = entry.canonical
-        else:  # genre-override: Keys sind case-sensitiv
-            result[entry.key] = entry.override
     return result

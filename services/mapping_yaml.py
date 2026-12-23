@@ -236,7 +236,7 @@ def _validate_channel_genre(payload: Any) -> List[str]:
     return warnings
 
 
-def _validate_key_value(payload: Any, root: str, value_label: str, *, case_sensitive: bool) -> List[str]:
+def _validate_key_value(payload: Any, root: str, value_label: str) -> List[str]:
     errors: List[str] = []
     warnings: List[str] = []
     if not isinstance(payload, dict):
@@ -248,13 +248,10 @@ def _validate_key_value(payload: Any, root: str, value_label: str, *, case_sensi
         _collect(errors, label, lambda: ma.validate_genre(_text(value, value_label), value_label))
         if clean is None:
             continue
-        if case_sensitive:
-            warnings += ma.override_key_warnings(clean)
-        else:
-            fold = clean.casefold()
-            if fold in seen:
-                warnings.append(f"'{clean}' und '{seen[fold]}' unterscheiden sich nur in der Schreibweise; die Runtime liest beide als denselben Key.")
-            seen[fold] = clean
+        fold = clean.casefold()
+        if fold in seen:
+            warnings.append(f"'{clean}' und '{seen[fold]}' unterscheiden sich nur in der Schreibweise; die Runtime liest beide als denselben Key.")
+        seen[fold] = clean
     _raise_if(errors)
     return warnings
 
@@ -299,9 +296,7 @@ def _validate(descriptor: ma.MappingDescriptor, payload: Any) -> List[str]:
     if kind == "channel-genre":
         return _validate_channel_genre(payload)
     if kind == "genre-alias":
-        return _validate_key_value(payload, descriptor.root_key, "Zielgenre", case_sensitive=False)
-    if kind == "genre-override":
-        return _validate_key_value(payload, descriptor.root_key, "Zielgenre", case_sensitive=True)
+        return _validate_key_value(payload, descriptor.root_key, "Zielgenre")
     if kind == "genre-filter":
         return _validate_filters(payload)
     if kind == "special-channel":

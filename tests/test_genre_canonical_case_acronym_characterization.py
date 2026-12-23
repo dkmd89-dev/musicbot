@@ -152,10 +152,10 @@ class TestGenreMapperSeparatelyVerifiedForNdw:
     def test_genre_mapper_now_has_exact_alias_key_for_ndw(self, genre_mapper):
         """
         Der neue Self-Alias-Key wird von GenreMapper ueber dieselbe
-        genre_aliases.yaml mitgeladen (self.genre_aliases), nicht ueber
-        genre_overrides.yaml.
+        genre_aliases.yaml mitgeladen (self.genre_aliases); eine eigene
+        Override-Schicht (frueher genre_overrides.yaml) gibt es nicht mehr.
         """
-        assert "ndw" not in genre_mapper.overrides
+        assert not hasattr(genre_mapper, "overrides")
         assert genre_mapper.genre_aliases.get("ndw") == "NDW"
 
 

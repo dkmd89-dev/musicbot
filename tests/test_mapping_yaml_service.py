@@ -135,16 +135,22 @@ def test_alias_entries_are_validated_like_in_the_visual_editor(dirs):
     assert message.count("\n") >= 3  # mehrere Fehler auf einmal, nicht nur der erste
 
 
-def test_override_entries_and_uppercase_key_warning(dirs):
+def test_genre_overrides_is_no_longer_a_known_mapping_id(dirs):
+    # genre_overrides.yaml ist abgeschafft (2026-12-23): die Mapping-ID ist
+    # unbekannt, der Roh-Editor lehnt sie ab.
     mdir, _ = dirs
-    (mdir / "genre_overrides.yaml").write_text("GENRE_OVERRIDES:\n  a: Jazz\n", encoding="utf-8")
 
-    plan = _plan("GENRE_OVERRIDES:\n  a: Jazz\n  Trip Hop: Downtempo\n", mdir, ma.MAPPING_ID_GENRE_OVERRIDES)
+    with pytest.raises(ma.MappingUnknownIdError):
+        _plan("GENRE_OVERRIDES:\n  a: Jazz\n", mdir, "genre-overrides")
+    assert not hasattr(ma, "MAPPING_ID_GENRE_OVERRIDES")
 
-    assert plan.change == "update" and any("greift zur Laufzeit nicht" in w for w in plan.warnings)
-    assert "Text sein" in _invalid("GENRE_OVERRIDES:\n  a: 5\n", mdir, ma.MAPPING_ID_GENRE_OVERRIDES)
-    assert "Text sein" in _invalid("GENRE_OVERRIDES:\n  2020: Jazz\n", mdir, ma.MAPPING_ID_GENRE_OVERRIDES)
-    assert "Text sein" in _invalid("GENRE_OVERRIDES:\n  jn: yes\n", mdir, ma.MAPPING_ID_GENRE_OVERRIDES)   # YAML liest yes als Bool
+
+def test_alias_keys_differing_only_in_case_warn(dirs):
+    mdir, _ = dirs
+
+    plan = _plan("GENRE_ALIASES:\n  Trip Hop: Downtempo\n  trip hop: Downtempo\n", mdir)
+
+    assert any("unterscheiden sich nur in der Schreibweise" in w for w in plan.warnings)
 
 
 def test_channel_genre_entries(dirs):

@@ -38,15 +38,6 @@
       row: (e) => `<td class="text-break">${_escapeHtml(e.key)}</td><td>${_escapeHtml(e.canonical)}</td>`,
     },
     {
-      id: "genre-overrides", title: "Genre-Overrides", icon: "adjustments", unit: "Overrides", kind: "table", editable: true,
-      searchLabel: "Overrides suchen",
-      count: (b) => (b.entries || []).length,
-      items: (b) => b.entries || [],
-      matches: (e, q) => `${e.key} ${e.override}`.toLowerCase().includes(q),
-      head: '<th>Key <span class="text-secondary fw-normal small">(case-sensitiv)</span></th><th>Override</th>',
-      row: (e) => `<td class="text-break">${_escapeHtml(e.key)}</td><td>${_escapeHtml(e.override)}</td>`,
-    },
-    {
       id: "genre-filters", title: "Genre-Filter", icon: "filter", unit: "Filter", kind: "chips", listEditable: true,
       searchLabel: "Filter suchen",
       count: (b) => (b.values || []).length,

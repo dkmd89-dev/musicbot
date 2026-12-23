@@ -114,7 +114,6 @@ def _base(**over):
         "GET /api/v1/auth/whoami": _WHOAMI,
         "GET /api/v1/admin/mappings/channel-genre": {"status": 200, "body": {"mapping_id": "channel-genre", "count": 0, "entries": []}},
         "GET /api/v1/admin/mappings/genre-aliases": _ALIAS_LIST,
-        "GET /api/v1/admin/mappings/genre-overrides": {"status": 200, "body": {"mapping_id": "genre-overrides", "count": 0, "entries": []}},
         "GET /api/v1/admin/mappings/genre-filters": {"status": 200, "body": {"mapping_id": "genre-filters", "count": 0, "values": [], "etag": "e", "warnings": []}},
         "GET /api/v1/admin/mappings/special-channels": {"status": 200, "body": {"mapping_id": "special-channels", "count": 0, "categories": [], "etag": "e", "warnings": []}},
         "GET /api/v1/admin/mappings/genre-aliases/entry": {"status": 200, "body": {
@@ -227,11 +226,11 @@ def test_unchanged_preview_keeps_save_disabled(tmp_path):
 
 @needs_node
 def test_preview_warnings_are_shown_and_do_not_block_saving(tmp_path):
-    warn = "Der Key 'Trip Hop' greift zur Laufzeit nicht: die Genre-Pipeline sucht Overrides kleingeschrieben."
-    prev = {"status": 200, "body": {"mapping_id": "genre-overrides", "key": "Trip Hop", "change": "create", "existing": None,
-                                    "override": "Downtempo", "override_changed": True, "warnings": [warn], "etag": "E9", "comment_warning": None}}
-    out = _run(tmp_path, responses={"POST /api/v1/admin/mappings/genre-overrides/preview": prev},
-               ops=[_new("genre-overrides"), *_type_field("key", "Trip Hop"), *_type_field("override", "Downtempo")])
+    warn = "Der Key 'Trip Hop' hat eine Besonderheit, die der Nutzer vor dem Speichern sehen muss."
+    prev = {"status": 200, "body": {"mapping_id": "genre-aliases", "key": "Trip Hop", "change": "create", "existing": None,
+                                    "canonical": "Downtempo", "canonical_changed": True, "warnings": [warn], "etag": "E9", "comment_warning": None}}
+    out = _run(tmp_path, responses={"POST /api/v1/admin/mappings/genre-aliases/preview": prev},
+               ops=[_new("genre-aliases"), *_type_field("key", "Trip Hop"), *_type_field("canonical", "Downtempo")])
 
     assert warn.replace("'", "&#39;") in _el(out, "mappings-editor-message")["html"]
     assert "Neu" in _el(out, "mappings-editor-preview")["html"]

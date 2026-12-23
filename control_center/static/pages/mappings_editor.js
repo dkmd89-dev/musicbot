@@ -1,7 +1,7 @@
 // control_center/static/pages/mappings_editor.js
 // Mapping-Administration: Kern des Editors im Offcanvas (Panel, gemeinsame
 // Darstellungshelfer, Vorschau-Ablauf, Speichern mit Bestätigung, 409-Dialog)
-// und der Eintrags-Editor für Channel-Genre, Genre-Aliase und Genre-Overrides
+// und der Eintrags-Editor für Channel-Genre und Genre-Aliase
 // (ein Eintrag = eine Vorschau = ein PUT).
 //
 // Weitere Modi hängen sich über window.ccMappingsEditor ein und werden nach dieser
@@ -34,12 +34,6 @@
       payload: (f) => ({ canonical: f.canonical }),
       fromEntry: (e) => ({ canonical: e.canonical }),
       empty: () => ({ canonical: "" }),
-    },
-    "genre-overrides": {
-      keyLabel: "Key (case-sensitiv)",
-      payload: (f) => ({ override: f.override }),
-      fromEntry: (e) => ({ override: e.override }),
-      empty: () => ({ override: "" }),
     },
   };
 
@@ -121,9 +115,6 @@
     } else if (type === "genre-aliases") {
       fields = `<div class="col-12 col-sm-6"><label class="form-label" for="mappings-f-canonical">Zielgenre</label>
         <input id="mappings-f-canonical" class="form-control" data-field="canonical" value="${_escapeHtml(f.canonical)}"></div>`;
-    } else {
-      fields = `<div class="col-12 col-sm-6"><label class="form-label" for="mappings-f-override">Zielgenre (Override)</label>
-        <input id="mappings-f-override" class="form-control" data-field="override" value="${_escapeHtml(f.override)}"></div>`;
     }
     return `
       <div class="d-flex align-items-center gap-2 mb-3">
@@ -141,7 +132,6 @@
     ed.key = ed.isNew ? val("key") : ed.key;
     if (ed.typeId === "channel-genre") { ed.form.primary = val("primary"); ed.form.description = val("description"); }
     else if (ed.typeId === "genre-aliases") ed.form.canonical = val("canonical");
-    else ed.form.override = val("override");
   }
 
   // ── Eintrag: Vorschau ──────────────────────────────────────────────────
@@ -208,10 +198,6 @@
     if (ed.typeId === "genre-aliases") {
       return ex ? diffLine("mod", `${key}: <span class="cc-mapping-diff-del">${_escapeHtml(ex.canonical)}</span> → <strong>${_escapeHtml(body.canonical)}</strong>`)
                 : diffLine("add", `${key}: ${_escapeHtml(body.canonical)}`);
-    }
-    if (ed.typeId === "genre-overrides") {
-      return ex ? diffLine("mod", `${key}: <span class="cc-mapping-diff-del">${_escapeHtml(ex.override)}</span> → <strong>${_escapeHtml(body.override)}</strong>`)
-                : diffLine("add", `${key}: ${_escapeHtml(body.override)}`);
     }
     // channel-genre
     let html = "";

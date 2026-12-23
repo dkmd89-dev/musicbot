@@ -27,7 +27,7 @@ def mdir(tmp_path):
     d.mkdir()
     (d / "genre_hierarchy.yaml").write_text((_MAPPING_DIR / "genre_hierarchy.yaml").read_text(encoding="utf-8"), encoding="utf-8")
     # GenreMapper laedt alle Mapping-Dateien; die uebrigen bleiben echt, nur die Hierarchie ist die Kopie.
-    for name in ("artist_genre.yaml", "channel_genre.yaml", "genre_aliases.yaml", "genre_overrides.yaml", "genre_rules.yaml"):
+    for name in ("artist_genre.yaml", "channel_genre.yaml", "genre_aliases.yaml", "genre_rules.yaml"):
         if (_MAPPING_DIR / name).exists():
             (d / name).write_text((_MAPPING_DIR / name).read_text(encoding="utf-8"), encoding="utf-8")
     return d

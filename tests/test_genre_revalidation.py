@@ -66,7 +66,6 @@ def mapping_dir(tmp_path):
     (d / "artist_genre.yaml").write_text(yaml.safe_dump({"ARTIST_GENRE_MAP": {}}), encoding="utf-8")
     (d / "channel_genre.yaml").write_text(yaml.safe_dump({"CHANNEL_GENRE_MAP": {}}), encoding="utf-8")
     (d / "genre_hierarchy.yaml").write_text(yaml.safe_dump({"GENRE_HIERARCHY": {}}), encoding="utf-8")
-    (d / "genre_overrides.yaml").write_text(yaml.safe_dump({"GENRE_OVERRIDES": {}}), encoding="utf-8")
     (d / "genre_aliases.yaml").write_text(yaml.safe_dump({"GENRE_ALIASES": {}}), encoding="utf-8")
     (d / "genre_rules.yaml").write_text(yaml.safe_dump({"GENRE_RULES": []}), encoding="utf-8")
     return d

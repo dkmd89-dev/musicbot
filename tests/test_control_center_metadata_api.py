@@ -315,7 +315,7 @@ async def test_get_mapping_summary_returns_real_mapping_counts(client):
     assert response.status_code == 200
     body = response.json()
     assert set(body.keys()) == {
-        "artists", "channels", "hierarchy", "rules", "aliases", "overrides",
+        "artists", "channels", "hierarchy", "rules", "aliases",
         "unique_primary_genres",
     }
     for value in body.values():
