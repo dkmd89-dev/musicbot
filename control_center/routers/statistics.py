@@ -45,13 +45,14 @@ eigener, separat freigegebener Folgeschritt war. Zwei Pfadsegmente
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from config import Config
 from services.access_control import AccessLevel
 from logger import get_module_logger
+from services.music_intelligence import catalog as catalog_service
 from services.statistik_service import StatistikService
 from services.user_data import get_navidrome_user, load_user_data
 
@@ -60,10 +61,12 @@ from ..schemas.errors import ErrorDetail
 from ..schemas.statistics import (
     GenreStatsResponse,
     MusicDnaResponse,
+    RecapResponse,
     StatisticsResponse,
     TimelineResponse,
     genre_stats_to_response,
     music_dna_to_response,
+    recap_to_response,
     stats_to_response,
     timeline_to_response,
 )
@@ -134,6 +137,31 @@ def get_my_timeline(
     service = StatistikService()
     stats = service.generate_timeline_stats(navidrome_username=navidrome_username)
     return timeline_to_response(stats)
+
+
+def _bpm_lookup():
+    """BPM je Verlaufs-Track aus dem Katalog. Ohne Navidrome erscheint der
+    Rückblick trotzdem, nur ohne Tempo-Auswertung."""
+    try:
+        catalog = catalog_service.get_catalog()
+    except catalog_service.CatalogError as err:
+        _logger.warning(f"Rückblick ohne BPM: {err}")
+        return None
+    tempos = {t.key: t.bpm for t in catalog.tracks if t.bpm}
+    return lambda play: tempos.get(catalog_service.track_key(play.get("artist"), play.get("title")))
+
+
+@router.get("/me/recap", response_model=RecapResponse)
+def get_my_recap(
+    year: Optional[int] = Query(default=None, ge=2000, le=2100),
+    month: Optional[int] = Query(default=None, ge=1, le=12),
+    user_id: int = Depends(get_current_user_id),
+) -> RecapResponse:
+    navidrome_username = _resolve_own_navidrome_username(user_id)
+    recap = StatistikService().generate_recap(
+        navidrome_username, year=year, month=month, bpm_lookup=_bpm_lookup(),
+    )
+    return recap_to_response(recap)
 
 
 @router.get(

@@ -196,3 +196,88 @@ def music_dna_to_response(navidrome_username: str, stats: Optional[dict]) -> Mus
         ),
         repeat_rate_pct=stats.get("repeat_rate_pct"),
     )
+
+
+class NamedCount(BaseModel):
+    name: str
+    count: int
+
+
+class RankedTitle(BaseModel):
+    title: str
+    artist: str
+    count: int
+
+
+class RecapMonth(BaseModel):
+    month: int
+    name: str
+    plays: int
+    top_artists: list[NamedCount]
+    top_genres: list[NamedCount]
+    plays_with_genre: int
+    new_artists: int
+    median_bpm: Optional[int] = None
+
+
+class RecapResponse(BaseModel):
+    """Alle Zahlen stammen aus StatisticsCalculator.generate_recap()."""
+
+    has_data: bool
+    year: Optional[int] = None
+    month: Optional[int] = None
+    total_plays: int = 0
+    listening_seconds: int = 0
+    total_songs: int = 0
+    total_artists: int = 0
+    total_albums: int = 0
+    top_artists: list[NamedCount] = []
+    top_tracks: list[RankedTitle] = []
+    top_albums: list[RankedTitle] = []
+    top_genres: list[NamedCount] = []
+    plays_with_genre: int = 0
+    bpm_distribution: list[NamedCount] = []
+    plays_with_bpm: int = 0
+    median_bpm: Optional[int] = None
+    new_artists: list[str] = []
+    new_artist_count: int = 0
+    new_artists_reliable: bool = False
+    previous_total_plays: Optional[int] = None
+    months: list[RecapMonth] = []
+    available_years: list[int] = []
+    first_entry: Optional[str] = None
+    missing_months: list[str] = []
+
+
+def _named(pairs) -> list[NamedCount]:
+    return [NamedCount(name=name, count=count) for name, count in pairs]
+
+
+def recap_to_response(recap: Optional[dict]) -> RecapResponse:
+    if recap is None:
+        return RecapResponse(has_data=False)
+    simple = {
+        key: recap[key] for key in (
+            "year", "month", "total_plays", "listening_seconds", "total_songs",
+            "total_artists", "total_albums", "plays_with_genre", "plays_with_bpm",
+            "median_bpm", "new_artists", "new_artist_count", "new_artists_reliable",
+            "previous_total_plays", "available_years",
+        )
+    }
+    return RecapResponse(
+        has_data=True,
+        **simple,
+        top_artists=_named(recap["top_artists"]),
+        top_tracks=[RankedTitle(title=t, artist=a, count=n) for t, a, n in recap["top_tracks"]],
+        top_albums=[RankedTitle(title=t, artist=a, count=n) for t, a, n in recap["top_albums"]],
+        top_genres=_named(recap["top_genres"]),
+        bpm_distribution=_named(recap["bpm_distribution"]),
+        months=[
+            RecapMonth(
+                **{**m, "top_artists": _named(m["top_artists"]), "top_genres": _named(m["top_genres"])}
+            )
+            for m in recap["months"]
+        ],
+        first_entry=recap["coverage"]["first_entry"].isoformat(),
+        missing_months=recap["coverage"]["missing_months"],
+    )

@@ -56,6 +56,13 @@
   </div></div>
 </div>
 
+<div class="card mt-3" id="artist-intelligence" hidden>
+  <div class="card-header">
+    <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-dna"/></svg>Artist Intelligence</h3>
+  </div>
+  <div class="card-body" id="artist-intelligence-content"></div>
+</div>
+
 <!-- Track-Detail als Tabler-Offcanvas (Standard §6; vorher eigener Drawer).
      Fokus-Falle, Escape und Backdrop übernimmt Tabler/Bootstrap. -->
 <div class="offcanvas offcanvas-end cc-md-editor-offcanvas" tabindex="-1" id="track-drawer"
@@ -392,6 +399,7 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/library_artist.js"></script>
+<script src="{{ base_path }}/static/pages/library_artist_intelligence.js"></script>
 <script src="{{ base_path }}/static/pages/library_artist_overview.js?v=2"></script>
 <script src="{{ base_path }}/static/pages/library_artist_lyrics.js"></script>
 <script src="{{ base_path }}/static/pages/library_artist_cover.js?v=2"></script>

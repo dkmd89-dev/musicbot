@@ -681,3 +681,16 @@ window.addEventListener("unhandledrejection", (e) => {
 document.addEventListener("DOMContentLoaded", () => {
     ccDebug(`Seite geladen: ${window.location.pathname}`, null, "INFO");
 });
+
+// Kennzahl-Karte nach UI-Standard Abschnitt 6 (card card-sm mit subheader).
+function ccKpi(label, value, sub, width) {
+  return `<div class="${width || "col-6 col-lg-3"}"><div class="card card-sm h-100"><div class="card-body">`
+    + `<div class="subheader">${_escapeHtml(label)}</div><div class="h2 mb-0">${_escapeHtml(value)}</div>`
+    + (sub ? `<div class="text-secondary small">${_escapeHtml(sub)}</div>` : "")
+    + "</div></div></div>";
+}
+
+// Schlagworte (Genres, Jahre ...) als Text: Badges sind laut Abschnitt 2 Status.
+function ccTags(values) {
+  return values.length ? _escapeHtml(values.join(" · ")) : '<span class="text-secondary">–</span>';
+}

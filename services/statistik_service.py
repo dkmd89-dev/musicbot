@@ -168,6 +168,11 @@ class StatistikService:
         Dimensionen (Jahrzehnt, Skip-Rate, Favoriten-Abgleich)."""
         return self._calculator.generate_music_dna(navidrome_username, top_n=top_n)
 
+    def generate_recap(self, navidrome_username: str = None, year=None, month=None, bpm_lookup=None):
+        return self._calculator.generate_recap(
+            navidrome_username, year=year, month=month, bpm_lookup=bpm_lookup
+        )
+
     def export_stats_to_json(
         self, navidrome_username: str = None, period: str = "month"
     ):

@@ -1,0 +1,120 @@
+{% extends "_base.html" %}
+
+{% block title %}Smart Playlists – MusicBot Control Center{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col-12 col-md">
+      <div class="page-pretitle">Music Intelligence</div>
+      <h2 class="page-title"><svg class="icon me-2 text-teal"><use href="#i-playlist"/></svg>Smart Playlists</h2>
+      <div class="text-secondary mt-1">Regeln wählen, Vorschau prüfen, als Navidrome-Playlist speichern. Musikdateien bleiben unverändert.</div>
+    </div>
+  </div>
+</div>
+
+<div id="sp-status" class="mb-3"></div>
+<div id="sp-saved" class="mb-3"></div>
+
+<div class="row row-cards">
+  <div class="col-lg-4">
+    <form class="card" id="sp-form" autocomplete="off">
+      <div class="card-header"><h3 class="card-title">Regeln</h3></div>
+      <div class="card-body">
+        <div class="mb-3">
+          <div class="form-label">Vorlage</div>
+          <div class="d-flex flex-wrap gap-2" id="sp-presets"></div>
+          <div class="form-hint mt-1" id="sp-preset-hint">Eine Vorlage zeigt sofort eine Vorschau. Die Regeln darunter lassen sich danach anpassen.</div>
+        </div>
+          <div class="mb-3">
+            <label class="form-label" for="sp-genres">Genres (eines davon)</label>
+            <select class="form-select mw-100" id="sp-genres"><option value="">Hinzufügen …</option></select>
+            <div class="d-flex flex-wrap gap-1 mt-2" id="sp-genres-chosen"></div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="sp-artists">Künstler (einer davon)</label>
+            <select class="form-select mw-100" id="sp-artists"><option value="">Hinzufügen …</option></select>
+            <div class="d-flex flex-wrap gap-1 mt-2" id="sp-artists-chosen"></div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="sp-similar">Ähnlich wie (inklusive)</label>
+            <select class="form-select mw-100" id="sp-similar"><option value="">–</option></select>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6"><label class="form-label" for="sp-bpm-min">BPM von</label><input type="number" min="0" max="400" class="form-control" id="sp-bpm-min"></div>
+            <div class="col-6"><label class="form-label" for="sp-bpm-max">BPM bis</label><input type="number" min="0" max="400" class="form-control" id="sp-bpm-max"></div>
+            <div class="col-12">
+              <label class="form-label" for="sp-sort">Reihenfolge</label>
+              <select class="form-select mw-100" id="sp-sort">
+                <option value="random">Zufällig</option>
+                <option value="most_played">Meistgehört zuerst</option>
+                <option value="least_played">Am wenigsten gehört zuerst</option>
+                <option value="bpm_rising">Steigendes Tempo</option>
+                <option value="newest">Neueste zuerst</option>
+              </select>
+            </div>
+            <div class="col-6"><label class="form-label" for="sp-limit">Anzahl (max. 200)</label><input type="number" min="1" max="200" value="50" class="form-control" id="sp-limit"></div>
+            <div class="col-6"><label class="form-label" for="sp-per-artist">Max. je Künstler</label><input type="number" min="1" max="200" class="form-control" id="sp-per-artist"></div>
+          </div>
+        <button type="button" class="btn btn-sm w-100" data-bs-toggle="collapse" data-bs-target="#sp-more" aria-expanded="false" aria-controls="sp-more">
+          <svg class="icon me-2"><use href="#i-filter"/></svg>Weitere Filter
+        </button>
+        <div class="collapse mt-3" id="sp-more">
+          <div class="mb-3">
+            <label class="form-label" for="sp-exclude-genres">Genres ausschließen</label>
+            <select class="form-select mw-100" id="sp-exclude-genres"><option value="">Hinzufügen …</option></select>
+            <div class="d-flex flex-wrap gap-1 mt-2" id="sp-exclude-genres-chosen"></div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="sp-exclude-artists">Künstler ausschließen</label>
+            <select class="form-select mw-100" id="sp-exclude-artists"><option value="">Hinzufügen …</option></select>
+            <div class="d-flex flex-wrap gap-1 mt-2" id="sp-exclude-artists-chosen"></div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="sp-album">Album enthält</label>
+            <input class="form-control mw-100" id="sp-album" maxlength="200">
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6"><label class="form-label" for="sp-year-min">Jahr von</label><input type="number" min="1900" max="2100" class="form-control" id="sp-year-min"></div>
+            <div class="col-6"><label class="form-label" for="sp-year-max">Jahr bis</label><input type="number" min="1900" max="2100" class="form-control" id="sp-year-max"></div>
+            <div class="col-6"><label class="form-label" for="sp-min-plays">Plays mindestens</label><input type="number" min="0" class="form-control" id="sp-min-plays"></div>
+            <div class="col-6"><label class="form-label" for="sp-max-plays">Plays höchstens</label><input type="number" min="0" class="form-control" id="sp-max-plays"></div>
+            <div class="col-6"><label class="form-label" for="sp-bitrate">Bitrate ab (kbit/s)</label><input type="number" min="0" class="form-control" id="sp-bitrate"></div>
+            <div class="col-6"><label class="form-label" for="sp-days">Neu (Tage)</label><input type="number" min="1" max="3650" class="form-control" id="sp-days"></div>
+          </div>
+          <label class="form-check mb-0">
+            <input class="form-check-input" type="checkbox" id="sp-favorites">
+            <span class="form-check-label">Nur Favoriten (Herz oder ab 4 Sternen)</span>
+          </label>
+        </div>
+      </div>
+      <div class="card-footer">
+        <button type="submit" class="btn btn-primary w-100"><svg class="icon me-2"><use href="#i-search"/></svg>Vorschau</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Vorschau</h3>
+        <div class="card-actions text-secondary small" id="sp-summary"></div>
+      </div>
+      <div class="card-body" id="sp-preview">
+        
+      </div>
+      <div class="card-footer" id="sp-save" hidden>
+        <div class="row g-2">
+          <div class="col-12 col-sm"><input class="form-control" id="sp-name" maxlength="200" placeholder="Name der neuen Playlist" aria-label="Name der neuen Playlist"></div>
+          <div class="col-12 col-sm"><select class="form-select mw-100" id="sp-target" aria-label="Ziel"><option value="">Als neue Playlist</option></select></div>
+          <div class="col-12 col-sm-auto"><button type="button" class="btn w-100" id="sp-save-btn"><svg class="icon me-2"><use href="#i-device-floppy"/></svg>Speichern</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ base_path }}/static/pages/smart_playlists.js"></script>
+{% endblock %}

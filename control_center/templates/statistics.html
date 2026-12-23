@@ -124,8 +124,23 @@
     </div>
   </div>
 </div>
+
+<!-- Rückblick: Jahr oder Monat, mit Entwicklung je Monat -->
+<div class="card mb-3" id="recap-card">
+  <div class="card-header">
+    <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-history"/></svg>Rückblick</h3>
+    <div class="card-actions d-flex gap-2">
+      <select class="form-select form-select-sm w-auto" id="recap-year" aria-label="Jahr"></select>
+      <select class="form-select form-select-sm w-auto" id="recap-month" aria-label="Monat">
+        <option value="">Ganzes Jahr</option>
+      </select>
+    </div>
+  </div>
+  <div class="card-body" id="recap-content"></div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/statistics.js"></script>
+<script src="{{ base_path }}/static/pages/statistics_recap.js"></script>
 {% endblock %}

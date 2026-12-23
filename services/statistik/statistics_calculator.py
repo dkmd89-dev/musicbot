@@ -28,7 +28,8 @@ import time
 from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from statistics import median
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 from logger import get_module_logger
 
@@ -54,6 +55,10 @@ GERMAN_MONTHS = [
 # werden NUR an " • " und " & " gesplittet (nicht an "/", ",", "feat.",
 # "ft.") - siehe StatisticsCalculator._split_artists()-Docstring.
 _ARTIST_SPLIT_RE = re.compile(r" • | & ")
+
+# Erst mit so viel Vorlauf vor einer Periode ist "neu entdeckt" aussagekräftig -
+# sonst gilt fast jeder Artist als neu.
+_NEW_ARTIST_LOOKBACK = timedelta(days=90)
 
 
 class StatisticsCalculator:
@@ -1002,6 +1007,165 @@ class StatisticsCalculator:
             f"{unique_songs} eindeutige Songs, Repeat-Rate {repeat_rate_pct}%."
         )
         return result
+
+    def generate_recap(
+        self,
+        navidrome_username: str = None,
+        year: Optional[int] = None,
+        month: Optional[int] = None,
+        bpm_lookup: Optional[Callable[[Dict[str, Any]], Optional[int]]] = None,
+        now: Optional[datetime] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Rückblick auf ein Kalenderjahr oder einen Monat, für Jahre zusätzlich
+        mit der Entwicklung je Monat.
+
+        Nichts wird geschätzt: fehlende Daten werden in `coverage` ausgewiesen.
+        "Neu" heißt "erstmals im aufgezeichneten Verlauf" und ist nur belastbar,
+        wenn die Aufzeichnung deutlich vor der Periode beginnt
+        (`new_artists_reliable`).
+        Der Vergleich zur Vorperiode entfällt, wenn diese nicht vollständig
+        aufgezeichnet ist.
+
+        `bpm_lookup` liefert das Tempo eines Verlaufs-Tracks (der Calculator
+        greift selbst auf keine Library zu); ohne ihn fehlt die BPM-Auswertung.
+
+        `None`, wenn es für den Nutzer keinen Verlauf gibt.
+        """
+        if not navidrome_username:
+            self.logger.error("❌ generate_recap ohne navidrome_username aufgerufen. Abbruch.")
+            return None
+        history = self.repository.load(navidrome_username)
+        if not history:
+            return None
+        now = now or datetime.now()
+        entries = self._parse_history_entries(history, navidrome_username, now=now)
+        if not entries:
+            return None
+
+        year = year or now.year
+        start = datetime(year, month or 1, 1)
+        if month:
+            end = datetime(year + (month == 12), month % 12 + 1, 1)
+            previous_start = datetime(year - (month == 1), (month - 2) % 12 + 1, 1)
+        else:
+            end = datetime(year + 1, 1, 1)
+            previous_start = datetime(year - 1, 1, 1)
+        first_entry = entries[0][0]
+
+        first_seen_artist: Dict[str, datetime] = {}
+        for when, track in entries:
+            for artist in self._split_artists(track.get("artist") or "Unbekannt"):
+                first_seen_artist.setdefault(artist, when)
+
+        in_period = [(w, t) for w, t in entries if start <= w < end]
+        summary = self._summarize_plays(in_period, bpm_lookup)
+        new_artists = [a for a, when in first_seen_artist.items() if start <= when < end]
+        play_counts = dict(summary["artists"])
+        new_artists.sort(key=lambda a: (-play_counts.get(a, 0), a.casefold()))
+
+        months = []
+        if not month:
+            for number in range(1, 13):
+                in_month = [(w, t) for w, t in in_period if w.month == number]
+                if not in_month:
+                    continue
+                part = self._summarize_plays(in_month, bpm_lookup)
+                months.append({
+                    "month": number,
+                    "name": GERMAN_MONTHS[number - 1],
+                    "plays": part["total_plays"],
+                    "top_artists": part["artists"][:3],
+                    "top_genres": part["genres"][:3],
+                    "plays_with_genre": part["plays_with_genre"],
+                    "new_artists": sum(
+                        1 for a, w in first_seen_artist.items()
+                        if start <= w < end and w.month == number
+                    ),
+                    "median_bpm": part["median_bpm"],
+                })
+
+        last_month = 12 if year < now.year else now.month
+        wanted = [month] if month else range(1, last_month + 1)
+        recorded = {(w.year, w.month) for w, _ in entries}
+        previous = [1 for w, _ in entries if previous_start <= w < start]
+        return {
+            "navidrome_username": navidrome_username,
+            "year": year,
+            "month": month,
+            "total_plays": summary["total_plays"],
+            "listening_seconds": summary["listening_seconds"],
+            "total_songs": len(summary["tracks"]),
+            "total_artists": len(summary["artists"]),
+            "total_albums": len(summary["albums"]),
+            "top_artists": summary["artists"][:50],
+            "top_tracks": [(title, artist, n) for (artist, title), n in summary["tracks"][:100]],
+            "top_albums": [(album, artist, n) for (artist, album), n in summary["albums"][:20]],
+            "top_genres": summary["genres"][:15],
+            "plays_with_genre": summary["plays_with_genre"],
+            "bpm_distribution": summary["bpm_distribution"],
+            "plays_with_bpm": summary["plays_with_bpm"],
+            "median_bpm": summary["median_bpm"],
+            "new_artists": new_artists[:50],
+            "new_artist_count": len(new_artists),
+            "new_artists_reliable": first_entry <= start - _NEW_ARTIST_LOOKBACK,
+            "previous_total_plays": len(previous) if first_entry <= previous_start else None,
+            "months": months,
+            "available_years": sorted({w.year for w, _ in entries}, reverse=True),
+            "coverage": {
+                "first_entry": first_entry,
+                "missing_months": [
+                    GERMAN_MONTHS[m - 1] for m in wanted
+                    if (year, m) >= (first_entry.year, first_entry.month) and (year, m) not in recorded
+                ],
+            },
+        }
+
+    def _summarize_plays(
+        self,
+        entries: List[Tuple[datetime, Dict[str, Any]]],
+        bpm_lookup: Optional[Callable[[Dict[str, Any]], Optional[int]]],
+    ) -> Dict[str, Any]:
+        artists: Dict[str, int] = defaultdict(int)
+        tracks: Dict[Tuple[str, str], int] = defaultdict(int)
+        albums: Dict[Tuple[str, str], int] = defaultdict(int)
+        genres: Dict[str, int] = defaultdict(int)
+        tempos: List[int] = []
+        plays_with_genre = 0
+        seconds = 0
+        for _when, track in entries:
+            for artist in self._split_artists(track.get("artist") or "Unbekannt"):
+                artists[artist] += 1
+            tracks[self._identity_key(track, "title")] += 1
+            albums[self._identity_key(track, "album")] += 1
+            raw = track.get("genres")
+            names = {g.strip() for g in raw if isinstance(g, str) and g.strip()} if isinstance(raw, list) else set()
+            plays_with_genre += bool(names)
+            for genre in names:
+                genres[genre] += 1
+            if isinstance(track.get("duration"), (int, float)):
+                seconds += track["duration"]
+            bpm = bpm_lookup(track) if bpm_lookup else None
+            if bpm:
+                tempos.append(bpm)
+
+        def ranked(counts):
+            return sorted(counts.items(), key=lambda item: (-item[1], str(item[0]).casefold()))
+
+        buckets: Dict[int, int] = defaultdict(int)
+        for bpm in tempos:
+            buckets[bpm // 20 * 20] += 1
+        return {
+            "total_plays": len(entries),
+            "listening_seconds": int(seconds),
+            "artists": ranked(artists),
+            "tracks": ranked(tracks),
+            "albums": ranked(albums),
+            "genres": ranked(genres),
+            "plays_with_genre": plays_with_genre,
+            "bpm_distribution": [(f"{low}–{low + 19}", buckets[low]) for low in sorted(buckets)],
+            "plays_with_bpm": len(tempos),
+            "median_bpm": round(median(tempos)) if tempos else None,
+        }
 
     def export_stats_to_json(
         self, navidrome_username: str = None, period: str = "month"
