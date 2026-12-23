@@ -17,7 +17,7 @@
 | Baseline | v14 (DRAFT, 2026-12-18) |
 | Vorgänger | `docs/MusicBot_ENGINEERING_BASELINE_v13.md` (FROZEN 2026-09-30, 7217 passed / 1 skipped / 11 subtests passed / 0 failed) |
 | Stand `main` | `af52feb` (2026-12-18); 50 Commits seit `8d5e75d` |
-| Letzte Full-Suite-Zahl | **ausstehend.** Seit dem v13-Lauf wurde keine Vollsuite gemeldet; die Zahl 7217 gilt nicht für diesen Stand. Der Lauf bleibt dem Nutzer vorbehalten (CLAUDE.md §8.A). Nach Meldung hier eintragen |
+| Letzte Full-Suite-Zahl | **8943 passed, 0 failed, 1 skipped, 11 subtests passed** (2026-12-23, 19:41 min, nach #431–#433; Lauf mit ausdrücklicher Freigabe des Nutzers). Vorgänger v13: 7217 passed |
 | Geänderte Testdateien seit v13 | 20 Dateien bis 2026-12-18; seit 2026-12-19 zusätzlich neu `test_discogs_resolver_logging.py`, `test_discogs_master_search.py`, `test_discogs_genre_secondary.py`, `test_discogs_ids_admin_service.py`, `test_lastfm_pro_block.py`, `test_musicbrainz_retry_policy.py`; erweitert `test_discogs_artist_id_resolver.py`, `test_control_center_auto_learn_api.py`, `test_control_center_auto_learn_ui.py`. Alt: 20 Dateien unter `tests/` (u. a. `test_play_history_poller.py`, `test_musicbrainz_client.py`, neu `test_statistics_runtime_diagnosis.py`); gezielte Läufe pro Änderung, keine Full-Suite durch Claude |
 | ARCH-Phasen | keine eigene ARCH-Nummer; Feature- und Fix-Arbeit im Rahmen des Control Centers und der Metadata-Pipeline |
 
@@ -52,7 +52,7 @@
 
 ### Vollsuite-Lauf 2026-12-23 (nach #431)
 
-8914 passed, 35 failed, 1 skipped, 11 subtests (20:33 min). Alle 35 Fehler liegen in Mapping-/Genre-Tests (`test_mapping_yaml_integrity`, `test_mapping_yaml_service`, `test_mapping_additions_2026_09_08`, `test_genre_*_characterization`, `test_genre_processor`, `test_artist_overrides_orphan_cleanup`, `test_control_center_mapping_hierarchy_api`). Ursache laut Befund: Die Tests lesen die nicht versionierten Live-Dateien unter `mapping/` (`genre_overrides.yaml` fehlt, `genre_aliases.yaml` am selben Tag geändert, Duplikat-Schlüssel-Prüfung schlägt an). Kein Zusammenhang mit Music Intelligence; Tests danach an die neue `genre_aliases.yaml` angepasst; `dancepop`-Duplikate in der Live-Datei bereinigt, Whitelist für `artist_overrides.json` auf 60 Keys erweitert; alle 35 Fälle behoben (gezielte Läufe 339 passed, Vollsuite-Wiederholung durch den Nutzer ausstehend). Siehe `docs/FINDINGS_INDEX.md`.
+8914 passed, 35 failed, 1 skipped, 11 subtests (20:33 min). Alle 35 Fehler liegen in Mapping-/Genre-Tests (`test_mapping_yaml_integrity`, `test_mapping_yaml_service`, `test_mapping_additions_2026_09_08`, `test_genre_*_characterization`, `test_genre_processor`, `test_artist_overrides_orphan_cleanup`, `test_control_center_mapping_hierarchy_api`). Ursache laut Befund: Die Tests lesen die nicht versionierten Live-Dateien unter `mapping/` (`genre_overrides.yaml` fehlt, `genre_aliases.yaml` am selben Tag geändert, Duplikat-Schlüssel-Prüfung schlägt an). Kein Zusammenhang mit Music Intelligence; Tests danach an die neue `genre_aliases.yaml` angepasst; `dancepop`-Duplikate in der Live-Datei bereinigt, Whitelist für `artist_overrides.json` auf 60 Keys erweitert; alle 35 Fälle behoben. **Wiederholung der Vollsuite: 8943 passed, 0 failed.** Siehe `docs/FINDINGS_INDEX.md`.
 
 ---
 
@@ -79,7 +79,9 @@ Unverändert aus v13: AR-4, AR-5, AR-6, `Afro-Hip` (HIER-1), Review-Punkte zu #4
 
 ## 5. Offen vor einem Freeze
 
-- [ ] Vollsuite `python3 -m pytest tests/ -q` durch den Nutzer; Zahlen in Abschnitt 1 eintragen
+- [x] Vollsuite `python3 -m pytest tests/ -q`: 8943 passed / 0 failed (2026-12-23), Zahlen in Abschnitt 1 eingetragen
+- [ ] Entscheidung zur Admin-Funktion `genre-overrides` (Option B, siehe `docs/FINDINGS_INDEX.md`)
+- [ ] Uncommittete BPM-Arbeiten des Nutzers abschließen (liegen im Arbeitsverzeichnis, nicht in v14)
 - [ ] Log-Secret-Check für Genius-/Cover-/Last.fm-Pfade (Discogs-Pfad: erledigt, siehe Abschnitt 4)
 - [ ] Freeze-Gate-Audit (Abschnitt 6 nach v13-Vorbild) und Statuswechsel auf FROZEN
 - [ ] Referenzen in `README.md`, `docs/INDEX.md`, `CLAUDE.md` §30 auf v14 umstellen, v13 nach `docs/archive/`
