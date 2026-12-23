@@ -16,7 +16,9 @@ unter `/openapi.json` und `/docs`.
 - **Origin:** `ja` = zusätzliche Same-Origin-Prüfung (`verify_same_origin`).
 - **Fehlerformat:** `{"error": {"code", "message", "request_id"?}}`
   (`control_center/app.py`). Unerwartete Fehler: `500 INTERNAL_ERROR`.
-- **Fehlerspalte:** nur im Router selbst ausgelöste `HTTPException`s. Immer zusätzlich
+- **Fehlerspalte:** im Router ausgelöste `HTTPException`s, auch aus seinen
+  Hilfsfunktionen. Nutzen mehrere Routen denselben Fehler-Helfer, sind dessen Codes
+  bei allen genannt; nicht jede Route kann jeden davon auslösen. Immer zusätzlich
   möglich: `401 NOT_AUTHENTICATED`/`SESSION_INVALID`, `403 FORBIDDEN`,
   `403 ORIGIN_CHECK_FAILED` und `422` (Parametervalidierung durch FastAPI).
 
@@ -96,16 +98,16 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | Methode & Route | Zweck / Funktion | Auth | Origin | Parameter | Response | Fehler |
 |---|---|---|---|---|---|---|
 | `GET /api/v1/admin/runtime-snapshot` | `get_runtime_snapshot()` | ADMIN | — | — | `RuntimeSnapshotResponse` | — |
-| `POST /api/v1/admin/debug-log` | Empfängt Frontend-Logs (ccDebug) und schreibt sie ins Server-Log. — `frontend_debug_log()` | ADMIN | nein | query `payload: dict` | `—` | — |
+| `POST /api/v1/admin/debug-log` | Empfängt Frontend-Logs (ccDebug) und schreibt sie ins Server-Log. — `frontend_debug_log()` | ADMIN | nein | body (JSON): `msg`, `data` | `—` | — |
 
 ## `control_center/routers/artist_mapping.py`
 
 | Methode & Route | Zweck / Funktion | Auth | Origin | Parameter | Response | Fehler |
 |---|---|---|---|---|---|---|
-| `GET /api/v1/admin/artist-mapping/{area}` | `get_area()` | ADMIN | — | path `area: str` | `—` | — |
-| `POST /api/v1/admin/artist-mapping/{area}` | `post_entry()` | ADMIN | ja | path `area: str`<br>body `body: CreateBody` | `—` | — |
-| `PUT /api/v1/admin/artist-mapping/{area}` | `put_entry()` | ADMIN | ja | path `area: str`<br>body `body: UpdateBody`<br>query `name: str` | `—` | — |
-| `DELETE /api/v1/admin/artist-mapping/{area}` | `delete_one()` | ADMIN | ja | path `area: str`<br>query `name: str`<br>query `expected_etag: str` | `—` | — |
+| `GET /api/v1/admin/artist-mapping/{area}` | `get_area()` | ADMIN | — | path `area: str` | `—` | 400 ARTIST_MAPPING_INVALID<br>404 ARTIST_MAPPING_NOT_FOUND<br>409 ARTIST_MAPPING_CONFLICT<br>500 ARTIST_MAPPING_WRITE_FAILED |
+| `POST /api/v1/admin/artist-mapping/{area}` | `post_entry()` | ADMIN | ja | path `area: str`<br>body `body: CreateBody` | `—` | 400 ARTIST_MAPPING_INVALID<br>404 ARTIST_MAPPING_NOT_FOUND<br>409 ARTIST_MAPPING_CONFLICT<br>500 ARTIST_MAPPING_WRITE_FAILED |
+| `PUT /api/v1/admin/artist-mapping/{area}` | `put_entry()` | ADMIN | ja | path `area: str`<br>body `body: UpdateBody`<br>query `name: str` | `—` | 400 ARTIST_MAPPING_INVALID<br>404 ARTIST_MAPPING_NOT_FOUND<br>409 ARTIST_MAPPING_CONFLICT<br>500 ARTIST_MAPPING_WRITE_FAILED |
+| `DELETE /api/v1/admin/artist-mapping/{area}` | `delete_one()` | ADMIN | ja | path `area: str`<br>query `name: str`<br>query `expected_etag: str` | `—` | 400 ARTIST_MAPPING_INVALID<br>404 ARTIST_MAPPING_NOT_FOUND<br>409 ARTIST_MAPPING_CONFLICT<br>500 ARTIST_MAPPING_WRITE_FAILED |
 
 ## `control_center/routers/auth.py`
 
@@ -121,16 +123,16 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | Methode & Route | Zweck / Funktion | Auth | Origin | Parameter | Response | Fehler |
 |---|---|---|---|---|---|---|
 | `GET /api/v1/admin/auto-learn/featured-artists` | `get_featured()` | ADMIN | — | — | `—` | — |
-| `PUT /api/v1/admin/auto-learn/featured-artists` | `put_featured()` | ADMIN | ja | body `body: FeaturedUpdateBody`<br>query `name: str` | `—` | — |
-| `POST /api/v1/admin/auto-learn/featured-artists/promote` | `post_featured_promote()` | ADMIN | ja | body `body: EtagBody`<br>query `name: str` | `—` | — |
-| `DELETE /api/v1/admin/auto-learn/featured-artists` | `delete_featured()` | ADMIN | ja | query `name: str`<br>query `expected_etag: str` | `—` | — |
+| `PUT /api/v1/admin/auto-learn/featured-artists` | `put_featured()` | ADMIN | ja | body `body: FeaturedUpdateBody`<br>query `name: str` | `—` | 400 AUTO_LEARN_FEATURED_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
+| `POST /api/v1/admin/auto-learn/featured-artists/promote` | `post_featured_promote()` | ADMIN | ja | body `body: EtagBody`<br>query `name: str` | `—` | 400 AUTO_LEARN_FEATURED_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
+| `DELETE /api/v1/admin/auto-learn/featured-artists` | `delete_featured()` | ADMIN | ja | query `name: str`<br>query `expected_etag: str` | `—` | 400 AUTO_LEARN_FEATURED_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
 | `GET /api/v1/admin/auto-learn/artist-aliases` | `get_aliases()` | ADMIN | — | — | `—` | — |
-| `POST /api/v1/admin/auto-learn/artist-aliases` | `post_alias()` | ADMIN | ja | body `body: AliasCreateBody` | `—` | — |
-| `PUT /api/v1/admin/auto-learn/artist-aliases` | `put_alias()` | ADMIN | ja | body `body: AliasUpdateBody`<br>query `name: str` | `—` | — |
-| `DELETE /api/v1/admin/auto-learn/artist-aliases` | `delete_alias()` | ADMIN | ja | query `name: str`<br>query `expected_etag: str` | `—` | — |
+| `POST /api/v1/admin/auto-learn/artist-aliases` | `post_alias()` | ADMIN | ja | body `body: AliasCreateBody` | `—` | 400 AUTO_LEARN_ALIAS_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
+| `PUT /api/v1/admin/auto-learn/artist-aliases` | `put_alias()` | ADMIN | ja | body `body: AliasUpdateBody`<br>query `name: str` | `—` | 400 AUTO_LEARN_ALIAS_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
+| `DELETE /api/v1/admin/auto-learn/artist-aliases` | `delete_alias()` | ADMIN | ja | query `name: str`<br>query `expected_etag: str` | `—` | 400 AUTO_LEARN_ALIAS_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
 | `GET /api/v1/admin/auto-learn/discogs-artists` | `get_discogs_artists()` | ADMIN | — | — | `—` | — |
-| `DELETE /api/v1/admin/auto-learn/discogs-artists` | `delete_discogs_artists()` | ADMIN | ja | query `key: str`<br>query `expected_etag: str` | `—` | — |
-| `POST /api/v1/admin/auto-learn/discogs-artists/secondary-genres` | `post_discogs_secondary()` | ADMIN | ja | body `body: DiscogsSecondaryBody` | `—` | — |
+| `DELETE /api/v1/admin/auto-learn/discogs-artists` | `delete_discogs_artists()` | ADMIN | ja | query `key: str`<br>query `expected_etag: str` | `—` | 400 AUTO_LEARN_DISCOGS_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
+| `POST /api/v1/admin/auto-learn/discogs-artists/secondary-genres` | `post_discogs_secondary()` | ADMIN | ja | body `body: DiscogsSecondaryBody` | `—` | 400 AUTO_LEARN_DISCOGS_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
 
 ## `control_center/routers/bpm.py`
 
@@ -139,12 +141,12 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `GET /api/v1/music-intelligence/bpm/overview` | `get_overview()` | ADMIN | — | — | `BpmOverviewResponse` | — |
 | `GET /api/v1/music-intelligence/bpm/preview` | `get_preview()` | ADMIN | — | — | `BpmPreviewResponse` | — |
 | `GET /api/v1/music-intelligence/bpm/history` | `get_history()` | ADMIN | — | — | `BpmHistoryResponse` | — |
-| `POST /api/v1/music-intelligence/bpm/scan` | `start_scan()` | ADMIN | ja | — | `JobSchema` | dynamisch |
-| `POST /api/v1/music-intelligence/bpm/analyze` | `start_analyze()` | ADMIN | ja | body `payload: BpmAnalyzeRequest` | `JobSchema` | dynamisch |
+| `POST /api/v1/music-intelligence/bpm/scan` | `start_scan()` | ADMIN | ja | — | `JobSchema` | dynamisch<br>409 BPM_JOB_RUNNING |
+| `POST /api/v1/music-intelligence/bpm/analyze` | `start_analyze()` | ADMIN | ja | body `payload: BpmAnalyzeRequest` | `JobSchema` | dynamisch<br>409 BPM_JOB_RUNNING<br>409 BPM_SCAN_REQUIRED<br>422 BPM_NO_TRACKS<br>503 BPM_ENGINE_UNAVAILABLE |
 | `GET /api/v1/music-intelligence/bpm/segment-check` | `get_segment_check()` | ADMIN | — | — | `BpmSegmentCheckResponse` | — |
-| `POST /api/v1/music-intelligence/bpm/segment-check` | `start_segment_check()` | ADMIN | ja | body `payload: BpmSegmentStartRequest` | `JobSchema` | dynamisch |
-| `POST /api/v1/music-intelligence/bpm/tag-review` | `review_tag()` | ADMIN | ja | body `payload: BpmTagReviewRequest` | `—` | dynamisch |
-| `POST /api/v1/music-intelligence/bpm/apply` | `start_apply()` | ADMIN | ja | body `payload: BpmApplyRequest` | `JobSchema` | dynamisch |
+| `POST /api/v1/music-intelligence/bpm/segment-check` | `start_segment_check()` | ADMIN | ja | body `payload: BpmSegmentStartRequest` | `JobSchema` | dynamisch<br>409 BPM_JOB_RUNNING<br>409 BPM_SCAN_CHANGED<br>409 BPM_SEGMENT_SELECTION_CHANGED<br>422 CONFIRMATION_REQUIRED<br>503 BPM_ENGINE_UNAVAILABLE |
+| `POST /api/v1/music-intelligence/bpm/tag-review` | `review_tag()` | ADMIN | ja | body `payload: BpmTagReviewRequest` | `—` | dynamisch<br>409 BPM_SCAN_CHANGED<br>422 BPM_NO_TRACKS |
+| `POST /api/v1/music-intelligence/bpm/apply` | `start_apply()` | ADMIN | ja | body `payload: BpmApplyRequest` | `JobSchema` | dynamisch<br>409 BPM_JOB_RUNNING<br>409 BPM_SCAN_CHANGED<br>409 REPAIR_ALREADY_RUNNING<br>422 BPM_APPLY_INVALID<br>422 CONFIRMATION_REQUIRED |
 
 ## `control_center/routers/bpm_reference.py`
 
@@ -153,10 +155,10 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `GET /api/v1/music-intelligence/bpm/reference/overview` | `get_overview()` | ADMIN | — | — | `RefOverviewResponse` | — |
 | `GET /api/v1/music-intelligence/bpm/reference/tracks` | `get_tracks()` | ADMIN | — | — | `RefTracksResponse` | — |
 | `POST /api/v1/music-intelligence/bpm/reference/import/preview` | `import_preview()` | ADMIN | ja | body `payload: RefImportPreviewRequest` | `—` | — |
-| `POST /api/v1/music-intelligence/bpm/reference/import/commit` | `import_commit()` | ADMIN | ja | body `payload: RefImportCommitRequest` | `—` | dynamisch |
-| `POST /api/v1/music-intelligence/bpm/reference/link` | `set_link()` | ADMIN | ja | body `payload: RefLinkRequest` | `RefLinkResponse` | dynamisch |
-| `POST /api/v1/music-intelligence/bpm/reference/link/bulk` | Bestaetigt eindeutige Treffer mit Uebereinstimmung gesammelt. Nur der Referenzspeicher wird geschrieben. — `bulk_confirm()` | ADMIN | ja | body `payload: RefBulkConfirmRequest` | `RefBulkConfirmResponse` | dynamisch |
-| `POST /api/v1/music-intelligence/bpm/reference/apply` | Schreibt den Analyse-Wert aller bestaetigten Referenz-Uebereinstimmungen. — `apply_confirmed()` | ADMIN | ja | body `payload: RefApplyRequest` | `RefApplyResponse` | dynamisch |
+| `POST /api/v1/music-intelligence/bpm/reference/import/commit` | `import_commit()` | ADMIN | ja | body `payload: RefImportCommitRequest` | `—` | dynamisch<br>409 REFERENCE_CONTENT_CHANGED<br>422 CONFIRMATION_REQUIRED<br>500 REFERENCE_STORE_WRITE_FAILED |
+| `POST /api/v1/music-intelligence/bpm/reference/link` | `set_link()` | ADMIN | ja | body `payload: RefLinkRequest` | `RefLinkResponse` | dynamisch<br>404 REFERENCE_LINK_NOT_FOUND<br>409 BPM_SCAN_REQUIRED<br>500 REFERENCE_STORE_WRITE_FAILED |
+| `POST /api/v1/music-intelligence/bpm/reference/link/bulk` | Bestaetigt eindeutige Treffer mit Uebereinstimmung gesammelt. Nur der Referenzspeicher wird geschrieben. — `bulk_confirm()` | ADMIN | ja | body `payload: RefBulkConfirmRequest` | `RefBulkConfirmResponse` | dynamisch<br>409 BPM_SCAN_REQUIRED<br>422 CONFIRMATION_REQUIRED<br>422 REFERENCE_BULK_INVALID<br>500 REFERENCE_STORE_WRITE_FAILED |
+| `POST /api/v1/music-intelligence/bpm/reference/apply` | Schreibt den Analyse-Wert aller bestaetigten Referenz-Uebereinstimmungen. — `apply_confirmed()` | ADMIN | ja | body `payload: RefApplyRequest` | `RefApplyResponse` | dynamisch<br>409 BPM_SCAN_CHANGED<br>422 CONFIRMATION_REQUIRED<br>422 REFERENCE_APPLY_EMPTY |
 
 ## `control_center/routers/bpm_tag_audit.py`
 
@@ -237,7 +239,7 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `GET /api/v1/admin/logger/config` | Liefert die persistente Logger-Konfiguration (data/module_logger_config.json). — `get_logger_config()` | ADMIN | — | — | `LoggerConfigResponse` | dynamisch |
 | `PATCH /api/v1/admin/logger/config` | Aktualisiert die persistente Logger-Konfiguration. — `patch_logger_config()` | ADMIN | ja | body `body: LoggerConfigPatchRequest` | `LoggerConfigPatchResponse` | dynamisch |
 | `GET /api/v1/admin/logger/runtime-status` | Liefert den zuletzt geschriebenen Runtime-Snapshot des Bots (`data/logger_runtime_snapshot.json`). — `get_logger_runtime_status()` | ADMIN | — | — | `LoggerRuntimeStatusResponse` | — |
-| `POST /api/v1/admin/logger/apply` | Wendet die persistierte Logger-Konfiguration durch einen kontrollierten Bot-Neustart an. — `post_logger_apply()` | ADMIN | ja | — | `LoggerApplyResponse` | 409<br>429<br>dynamisch |
+| `POST /api/v1/admin/logger/apply` | Wendet die persistierte Logger-Konfiguration durch einen kontrollierten Bot-Neustart an. — `post_logger_apply()` | ADMIN | ja | — | `LoggerApplyResponse` | 409<br>429<br>dynamisch<br>409 LOGGER_APPLY_BLOCKED<br>409 LOGGER_CONFIG_MISSING<br>429 LOGGER_APPLY_RATE_LIMITED |
 
 ## `control_center/routers/logs.py`
 
@@ -251,8 +253,8 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 |---|---|---|---|---|---|---|
 | `GET /api/v1/admin/mappings/{mapping_id}` | Liste aller Eintraege bzw. Werte. Antwort-Schema haengt von der mapping_id ab. — `get_mapping()` | ADMIN | — | path `mapping_id: str` | `—` | 404 MAPPING_UNKNOWN<br>dynamisch |
 | `GET /api/v1/admin/mappings/{mapping_id}/entry` | `get_mapping_entry_endpoint()` | ADMIN | — | path `mapping_id: str`<br>query `key: str` | `—` | 404 MAPPING_NO_ENTRIES<br>404 MAPPING_UNKNOWN<br>dynamisch |
-| `POST /api/v1/admin/mappings/{mapping_id}/preview` | `post_mapping_preview()` | ADMIN | ja | path `mapping_id: str`<br>query `body: dict`<br>query `key: Optional[str]` | `—` | 404 MAPPING_UNKNOWN<br>422 MAPPING_INVALID_INPUT<br>dynamisch |
-| `PUT /api/v1/admin/mappings/{mapping_id}` | `put_mapping()` | ADMIN | ja | path `mapping_id: str`<br>query `body: dict`<br>query `key: Optional[str]` | `—` | 404 MAPPING_UNKNOWN<br>422 MAPPING_INVALID_INPUT<br>dynamisch |
+| `POST /api/v1/admin/mappings/{mapping_id}/preview` | `post_mapping_preview()` | ADMIN | ja | path `mapping_id: str`<br>body (JSON): siehe [Mapping-Bodies](#mapping-bodies)<br>query `key: Optional[str]` | `—` | 404 MAPPING_UNKNOWN<br>422 MAPPING_INVALID_INPUT<br>dynamisch |
+| `PUT /api/v1/admin/mappings/{mapping_id}` | `put_mapping()` | ADMIN | ja | path `mapping_id: str`<br>body (JSON): siehe [Mapping-Bodies](#mapping-bodies)<br>query `key: Optional[str]` | `—` | 404 MAPPING_UNKNOWN<br>422 MAPPING_INVALID_INPUT<br>dynamisch |
 
 ## `control_center/routers/mapping_backups.py`
 
@@ -271,11 +273,11 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `GET /api/v1/admin/mapping-checks/consistency` | `get_consistency_checks()` | ADMIN | — | — | `—` | — |
 | `GET /api/v1/admin/mapping-checks/all` | `get_all_mapping_checks()` | ADMIN | — | — | `—` | — |
 | `GET /api/v1/admin/mapping-checks/learn-genre` | `get_learn_genre_entries()` | ADMIN | — | — | `—` | 500 |
-| `PUT /api/v1/admin/mapping-checks/learn-genre/{artist}` | Ändert Genres eines OBSERVED- oder LEARNED-Eintrags mit ETag-Konfliktschutz. — `put_learn_genre()` | ADMIN | ja | path `artist: str`<br>body `body: LearnGenreUpdateBody` | `—` | 400<br>409 |
-| `POST /api/v1/admin/mapping-checks/learn-genre/{artist}/transfer` | Übernimmt einen OBSERVED-/LEARNED-Artist create-only ins Mapping. — `post_transfer_learn_genre()` | ADMIN | ja | path `artist: str`<br>body `body: LearnGenrePromoteBody` | `—` | 400<br>409 |
-| `POST /api/v1/admin/mapping-checks/learn-genre/{artist}/promote` | Setzt einen OBSERVED-Eintrag ausdrücklich auf LEARNED. — `post_promote_learn_genre()` | ADMIN | ja | path `artist: str`<br>body `body: LearnGenrePromoteBody` | `—` | 400<br>409 |
-| `POST /api/v1/admin/mapping-checks/consistency/confirm` | `post_confirm_finding()` | ADMIN | ja | body `body: FindingActionBody` | `—` | 400 |
-| `POST /api/v1/admin/mapping-checks/consistency/unconfirm` | `post_unconfirm_finding()` | ADMIN | ja | body `body: FindingActionBody` | `—` | 400 |
+| `PUT /api/v1/admin/mapping-checks/learn-genre/{artist}` | Ändert Genres eines OBSERVED- oder LEARNED-Eintrags mit ETag-Konfliktschutz. — `put_learn_genre()` | ADMIN | ja | path `artist: str`<br>body `body: LearnGenreUpdateBody` | `—` | 400<br>409<br>400 LEARN_GENRE_UPDATE_INVALID<br>409 LEARN_GENRE_CONFLICT |
+| `POST /api/v1/admin/mapping-checks/learn-genre/{artist}/transfer` | Übernimmt einen OBSERVED-/LEARNED-Artist create-only ins Mapping. — `post_transfer_learn_genre()` | ADMIN | ja | path `artist: str`<br>body `body: LearnGenrePromoteBody` | `—` | 400<br>409<br>400 LEARN_GENRE_TRANSFER_INVALID<br>409 ARTIST_ALREADY_EXISTS<br>409 LEARN_GENRE_CONFLICT |
+| `POST /api/v1/admin/mapping-checks/learn-genre/{artist}/promote` | Setzt einen OBSERVED-Eintrag ausdrücklich auf LEARNED. — `post_promote_learn_genre()` | ADMIN | ja | path `artist: str`<br>body `body: LearnGenrePromoteBody` | `—` | 400<br>409<br>400 LEARN_GENRE_PROMOTION_INVALID<br>409 LEARN_GENRE_CONFLICT |
+| `POST /api/v1/admin/mapping-checks/consistency/confirm` | `post_confirm_finding()` | ADMIN | ja | body `body: FindingActionBody` | `—` | 400<br>400 MAPPING_CHECK_ACTION_INVALID |
+| `POST /api/v1/admin/mapping-checks/consistency/unconfirm` | `post_unconfirm_finding()` | ADMIN | ja | body `body: FindingActionBody` | `—` | 400<br>400 MAPPING_CHECK_ACTION_INVALID |
 
 ## `control_center/routers/mapping_status.py`
 
@@ -288,8 +290,8 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | Methode & Route | Zweck / Funktion | Auth | Origin | Parameter | Response | Fehler |
 |---|---|---|---|---|---|---|
 | `GET /api/v1/admin/mappings/{mapping_id}/yaml` | `get_yaml()` | ADMIN | — | path `mapping_id: str` | `RawFileResponse` | — |
-| `POST /api/v1/admin/mappings/{mapping_id}/yaml/preview` | `post_yaml_preview()` | ADMIN | ja | path `mapping_id: str`<br>body `body: RawBody` | `RawPreviewResponse` | — |
-| `PUT /api/v1/admin/mappings/{mapping_id}/yaml` | `put_yaml()` | ADMIN | ja | path `mapping_id: str`<br>body `body: RawSaveBody` | `RawSaveResponse` | — |
+| `POST /api/v1/admin/mappings/{mapping_id}/yaml/preview` | `post_yaml_preview()` | ADMIN | ja | path `mapping_id: str`<br>body `body: RawBody` | `RawPreviewResponse` | 413 MAPPING_YAML_TOO_LARGE |
+| `PUT /api/v1/admin/mappings/{mapping_id}/yaml` | `put_yaml()` | ADMIN | ja | path `mapping_id: str`<br>body `body: RawSaveBody` | `RawSaveResponse` | 413 MAPPING_YAML_TOO_LARGE |
 
 ## `control_center/routers/metadata.py`
 
@@ -316,13 +318,13 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 
 | Methode & Route | Zweck / Funktion | Auth | Origin | Parameter | Response | Fehler |
 |---|---|---|---|---|---|---|
-| `GET /api/v1/music-intelligence/playlists/options` | `playlist_options()` | USER | — | — | `PlaylistOptionsResponse` | dynamisch |
-| `POST /api/v1/music-intelligence/playlists/preview` | `playlist_preview()` | USER | ja | body `body: PlaylistRulesRequest` | `PlaylistPreviewResponse` | dynamisch |
-| `POST /api/v1/music-intelligence/playlists/save` | `playlist_save()` | USER | ja | body `body: PlaylistSaveRequest` | `PlaylistSaveResponse` | dynamisch |
-| `GET /api/v1/music-intelligence/discovery` | `discovery()` | USER | — | — | `DiscoveryResponse` | dynamisch |
-| `GET /api/v1/music-intelligence/similar-artists` | `similar_artists()` | USER | — | query `artist: str`<br>query `limit: int` | `SimilarArtistsResponse` | dynamisch |
-| `GET /api/v1/music-intelligence/artist-profile` | `artist_profile()` | USER | — | query `artist: str` | `ArtistProfileResponse` | dynamisch |
-| `GET /api/v1/music-intelligence/library-summary` | `library_summary()` | USER | — | — | `LibrarySummaryResponse` | dynamisch |
+| `GET /api/v1/music-intelligence/playlists/options` | `playlist_options()` | USER | — | — | `PlaylistOptionsResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
+| `POST /api/v1/music-intelligence/playlists/preview` | `playlist_preview()` | USER | ja | body `body: PlaylistRulesRequest` | `PlaylistPreviewResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
+| `POST /api/v1/music-intelligence/playlists/save` | `playlist_save()` | USER | ja | body `body: PlaylistSaveRequest` | `PlaylistSaveResponse` | dynamisch<br>422 INVALID_PLAYLIST<br>502 NAVIDROME_REQUEST_FAILED |
+| `GET /api/v1/music-intelligence/discovery` | `discovery()` | USER | — | — | `DiscoveryResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
+| `GET /api/v1/music-intelligence/similar-artists` | `similar_artists()` | USER | — | query `artist: str`<br>query `limit: int` | `SimilarArtistsResponse` | dynamisch<br>404 ARTIST_NOT_FOUND<br>502 NAVIDROME_REQUEST_FAILED |
+| `GET /api/v1/music-intelligence/artist-profile` | `artist_profile()` | USER | — | query `artist: str` | `ArtistProfileResponse` | dynamisch<br>404 ARTIST_NOT_FOUND<br>502 NAVIDROME_REQUEST_FAILED |
+| `GET /api/v1/music-intelligence/library-summary` | `library_summary()` | USER | — | — | `LibrarySummaryResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
 
 ## `control_center/routers/navidrome.py`
 
@@ -378,3 +380,16 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `GET /api/v1/statistics/me/recap` | `get_my_recap()` | USER | — | query `year: Optional[int]`<br>query `month: Optional[int]` | `RecapResponse` | 404 NAVIDROME_USER_NOT_CONFIGURED |
 | `GET /api/v1/statistics/{navidrome_username}` | `get_user_statistics()` | ADMIN | — | path `navidrome_username: str`<br>body `period: Literal['week', 'month', 'year']` | `StatisticsResponse` | — |
 
+## Mapping-Bodies
+
+Für `POST /api/v1/admin/mappings/{mapping_id}/preview` und
+`PUT /api/v1/admin/mappings/{mapping_id}`. `PUT` verlangt zusätzlich `etag` im Body
+(sonst `422 MAPPING_INVALID_INPUT`).
+
+| `mapping_id` | Query `key` | Body-Felder |
+|---|---|---|
+| `channel-genres` | Pflicht | `primary`, `secondary` (Liste), `description` |
+| `genre-aliases` | Pflicht | `canonical` |
+| `genre-filters` | – | `values` (Liste) |
+| `genre-hierarchy` | – | `entries` (Liste aus `genre`, `parent`) |
+| `special-channels` | – | `categories` (Liste aus `name`, `channels`) |
