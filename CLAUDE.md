@@ -178,11 +178,10 @@ api/
 
 scripts/
     → keine Laufzeit-Schicht des Bots. Eigenständige, manuell gestartete
-      Wartungs-/Reprocessing-Tools, die auf isolierten Testdaten arbeiten
-      (Path-Safety-Guards, Produktion strikt read-only) und die
-      bestehenden Produktions-Unterprozessoren wiederverwenden statt
-      Fachlogik zu duplizieren (Beispiel: reprocess_artist_metadata.py,
-      siehe docs/METADATA_REPROCESSING.md)
+      Wartungs- und Analyse-Tools, die die bestehende Logik aus services/
+      wiederverwenden statt sie zu duplizieren (Beispiel:
+      library_repair.py, ohne --apply nur Dry-Run, siehe
+      docs/LIBRARY_REPAIR.md)
 ```
 
 Ein Modul, das externe Netzwerk-/API-Kommunikation durchführt, gehört nach

@@ -29,7 +29,7 @@ Status: CURRENT, soweit nicht anders vermerkt. **H** = Hauptdokumentation.
 | 6. Genre-System | **H** [Genre-System](GENRE_SYSTEM.md) · [Discogs](DISCOGS_INTEGRATION.md) |
 | 7. Music Intelligence | **H** [Music Intelligence](MUSIC_INTELLIGENCE.md) · [BPM Analyzer](BPM_ANALYZER.md) · [BPM-Konsistenztest](BPM_CONSISTENCY_CHECK.md) |
 | 8. Infrastruktur und Deployment | **H** [Infrastruktur](INFRASTRUCTURE.md) |
-| 9. API und Konfiguration | [API-Referenz](API_REFERENCE.md) · [Konfiguration](CONFIGURATION.md) |
+| 9. API und Konfiguration | [API-Referenz](API_REFERENCE.md) · [API-Antworten](API_RESPONSES.md) · [Konfiguration](CONFIGURATION.md) |
 | 10. Testing | [Testen](TESTING.md) |
 | 11. Findings | [FINDINGS_INDEX](FINDINGS_INDEX.md) (LIVING) |
 

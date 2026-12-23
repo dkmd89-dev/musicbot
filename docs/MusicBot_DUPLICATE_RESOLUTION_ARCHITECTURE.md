@@ -5,6 +5,10 @@
 **Auftrag:** Architekturentscheidung für eine künftige zentrale Duplicate-Resolution-Komponente (Pre-Download-Prevention + Post-Download-/Library-Resolution mit Album-vs-Single-Priorität)
 **Ergebnis dieser Phase:** ausschließlich dieses Dokument. Keine Produktionscodeänderung, keine Teständerung, keine Konfigurationsänderung, keine Library-Mutation.
 
+> **Historischer Stand (Audit vom 2026-09-01).** Code- und Zeilenangaben geben den
+> damaligen Stand wieder. `scripts/reprocess_artist_metadata.py` und der zugehörige
+> Test wurden am 2026-09-27 entfernt ([Library Repair](LIBRARY_REPAIR.md) §6a).
+
 ---
 
 ## Evidenzstandard

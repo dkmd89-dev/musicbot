@@ -32,6 +32,15 @@ gemeinsamen Download-Verlauf sehen.
 - Der Job-Verlauf ist nach einem Neustart des Web-Dienstes leer, der
   Download-Verlauf bleibt.
 
+## Berechtigungen und Fehlerverhalten
+Starten, abfragen, abbrechen: USER (nur eigene Jobs). Verlauf: ADMIN.
+
+- `422 URL_NOT_SUPPORTED`: keine unterstützte URL.
+- `404 JOB_NOT_FOUND`: Job unbekannt, etwa nach einem Neustart des Web-Dienstes.
+
+Allgemeines Verhalten bei `401`/`403` und Netzwerkfehlern:
+[Control Center](../CONTROL_CENTER.md#fehlerverhalten).
+
 ## Tests
 `tests/test_control_center_download_jobs.py`, `…_downloads_api.py`,
 `…_downloads_page.py`

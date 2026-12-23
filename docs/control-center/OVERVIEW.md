@@ -29,5 +29,14 @@ Kacheln, für die die Rolle nicht reicht, bekommen `403`; die Seite ist damit f�
 Nicht-Admins nur teilweise gefüllt. `GET /api/v1/library/repair-plan` startet einen
 frischen Library-Scan und kann entsprechend lange dauern.
 
+## Berechtigungen und Fehlerverhalten
+Je Kachel verschieden, siehe Tabelle „Datenquellen“.
+
+- `403`: die Rolle reicht für die jeweilige Kachel nicht.
+- `404 LIBRARY_REPORT_MISSING`: noch kein Health-Report gespeichert.
+
+Allgemeines Verhalten bei `401`/`403` und Netzwerkfehlern:
+[Control Center](../CONTROL_CENTER.md#fehlerverhalten).
+
 ## Tests
 `tests/test_control_center_overview_page.py`

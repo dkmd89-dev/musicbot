@@ -116,3 +116,14 @@ Ablehnungsgrund und die Genre-Evidenz (Genres/Styles mit Release-Anzahl). Filter
 `test_auto_learn_admin_service.py`, `test_control_center_auto_learn_api.py`, `test_control_center_auto_learn_ui.py`,
 `test_auto_learn_manual_floor_and_locks.py`, `test_discogs_ids_admin_service.py`, `test_discogs_artist_id_store.py`; angepasst: die Learn-Genre-Frontend-Verträge in `test_control_center_ui.py`
 und die `ALL_PAGES`-Listen der UI-Tests.
+
+## Berechtigungen und Fehlerverhalten
+Alle Routen: ADMIN.
+
+- `400 AUTO_LEARN_…_INVALID`: ungültige Eingabe.
+- `404 AUTO_LEARN_NOT_FOUND`: Eintrag nicht vorhanden.
+- `409 AUTO_LEARN_CONFLICT`: Daten wurden inzwischen geändert.
+- `500 AUTO_LEARN_WRITE_FAILED`: Schreiben fehlgeschlagen.
+
+Allgemeines Verhalten bei `401`/`403` und Netzwerkfehlern:
+[Control Center](../CONTROL_CENTER.md#fehlerverhalten).

@@ -254,7 +254,7 @@ lässt `SUCCESS` unangetastet.
   des aggregierten Scans), `LOUDNESS_OFF_TARGET` (RG-Tag bringt die
   effektive Lautheit per Konstruktion aufs Ziel; Atom-/Audio-Verifikation
   deckt den Rest; LUFS-Ebene = `--measure-loudness`-Scan), `apply_level2`
-  (hat die feinere `_l2_issue_resolved()`-Zielfeldbindung).
+  (hat die feinere `_l2_issue_resolved()`-Zielfeldbindung); mit Level 2 entfernt, siehe §6a).
 - `UNRESOLVED` zählt wie `SUCCESS` als „auf der Platte geändert" (Navidrome-
   Auto-Scan, `touched`-Set), aber **nie** als behoben —
   `repair_service.execute_safe_automatic_repair()` markiert ein solches
@@ -616,90 +616,44 @@ die Library enthält keine sicher automatisch auflösbaren Duplikate.
 
 ## 6e. Lyrics-Executor — Genius-Suche (Level LYRICS, implementiert)
 
-`--level LYRICS` bzw. `--issue LYRICS_MISSING` / `_EMPTY` / `_INVALID`
-(nie im Default-`--apply`; `requires_external=True`,
-`requires_approval=True`, `is_destructive=False`):
-`apply_fetch_lyrics(lyrics_lookup)`.
+Setzt fehlende, leere oder ungültige Lyrics (`LYRICS_MISSING`, `LYRICS_EMPTY`,
+`LYRICS_INVALID`) als `©lyr`-Tag. Nie Teil des Default-`--apply`
+(`requires_external`, `requires_approval`, nicht destruktiv).
 
-Setzt fehlende / leere / Platzhalter-Lyrics als `©lyr`-Tag (Atom-Name
-deckungsgleich zu `services/metadata/tag_writer.py`). Bestehende Lyrics
-werden NIE ueberschrieben — only-if-better ist hier strikt: ein nicht
-leerer `©lyr`-Inhalt gilt als vorhanden und bleibt unangetastet.
+### Implementierung
 
-### Domain (`services/library_repair/lyrics_repairs.py`, neu)
+`services/library_repair/lyrics_repairs.py::apply_lyrics_repairs()` sucht und
+schreibt je Datei. Die Suche läuft über `GeniusClient` und
+`LyricsProcessor.fetch_lyrics_with_fallback()`; Feature-Artists aus den Tags dienen
+als Fallback.
 
-Reine Funktion `plan_lyrics_write(existing_lyrics, artist, title,
-duration_seconds, genius_result)` → Entscheidung, kein I/O:
+Übersprungen wird eine Datei, wenn:
 
-- Platzhalter-Erkennung: leere Strings, Whitespace, `[Instrumental]`,
-  `…`, generische Fueller → gelten als "fehlt" (behebbar).
-- Titel-Match: Genius-Titel muss zum Datei-Titel passen — Substring
-  ODER >= 60 % Token-Overlap (identische Schwelle wie
-  `external_metadata.plan_id_writes()`, §7).
-- Duration-Plausibilitaet: `|Genius-Duration − Datei-Duration| <= 10 s`,
-  sonst `SKIPPED` (verhindert das Taggen eines Live-/Remix-Textes).
-- `title_is_trustworthy()` aus `external_metadata` wird unveraendert
-  wiederverwendet — unsauber geparste Titel loesen gar keine
-  Genius-Suche aus.
-- Rueckgabe: `("SET", {"©lyr": text})` / `(None, None)`.
+- der `safety_check` scheitert oder das Format nicht `.m4a`, `.mp4`, `.m4v` ist,
+- bereits nicht leere Lyrics vorhanden sind (wird nie überschrieben),
+- Artist oder Titel fehlen,
+- kein Ergebnis mit mindestens 40 Zeichen gefunden wird.
 
-### Executor (`apply_fetch_lyrics` in `services/library_repair/executor.py`)
+### Schreiben
 
-Identisches Sicherheitsmodell wie `apply_set_genre()` und
-`apply_external_metadata()`:
+- Backup außerhalb der Library (`.library_repair_backups/`)
+- Schreiben auf eine temporäre Nachbardatei
+- Verifikation: `©lyr` entspricht dem Text, Audio-Essenz-MD5 unverändert
+- atomarer `Path.replace()`, bei Fehler Wiederherstellung aus dem Backup
+- Journal-Eintrag mit SHA-256 und Audio-MD5 vorher und nachher
 
-- `safety_check(path, library_root)`
-- Backup ausserhalb der Library (`.library_repair_backups/`, identische
-  Konvention)
-- Schreiben auf temp-Sibling
-- Verifikation: (a) Ziel-Atom `©lyr` = erwarteter Text, (b) Audio-Essenz-
-  MD5 byte-identisch, (c) `tags_fingerprint()` zeigt als Diff
-  ausschliesslich `©lyr` — strenger als das reine Atom/Audio-Muster
-- atomarer `Path.replace()`, Rollback bei Fehler
-- Journal: `issue_code = LYRICS_MISSING` (auch fuer die `_EMPTY`/
-  `_INVALID`-Varianten), Before/After, SHA-256 + Audio-MD5
-  vorher/nachher, Backup-Pfad — identisches Format wie
-  `apply_set_genre()`
+### Zugang
 
-Bewusste Architektur-Entscheidung — `lyrics_lookup` ist synchron:
-der asynchrone Genius-Aufruf passiert im CLI-Layer, nicht im Executor.
-Damit laeuft kein `asyncio.run()` im Executor (Event-Loop-Schutz) —
-dieselbe Begruendung wie bei der Subprozess-Entscheidung fuer L3
-(§7/§12: `EnhancedMetadataProcessor`-Singleton wird nicht aus einem
-fremden Thread heraus verwendet). Der Executor bleibt vollstaendig
-synchron und event-loop-frei.
+| Weg | Aufruf | Umfang |
+|---|---|---|
+| CLI | `scripts/library_repair.py --level LYRICS` oder `--issue LYRICS_*`; Schreiben nur mit `--apply` | alle passenden Findings des Plans |
+| Control Center | `POST /api/v1/library/artists/{artist}/lyrics/preview` und `…/execute` (ADMIN) | ein Artist |
 
-### CLI (`scripts/library_repair.py`)
-
-- `--level LYRICS` bzw. `--issue LYRICS_*` waehlt den Executor.
-- Der CLI-Layer ruft `GeniusClient` asynchron VORAB ab und baut ein
-  Dict `(artist, title) -> Genius-Ergebnis`; dieses wird als synchrone
-  `lyrics_lookup`-Callable an `apply_fetch_lyrics()` uebergeben.
-- DRY-RUN bleibt Default; `--apply` erforderlich (identisch zum Rest des
-  Scripts).
-- Kein automatischer Trigger: Lyrics werden ausschliesslich explizit
-  ausgeloest — weder der Navidrome-Auto-Scan (§8) noch der Telegram-
-  `SAFE_AUTOMATIC`-Flow (§9/§10) rufen dieses Level auf. Der Telegram-
-  Pro-Artist-Flow (§12) bietet es ebenfalls nicht an; Zugang nur via
-  CLI.
-
-### Models/Planner
-
-- `RepairLevel.LYRICS` neu
-- `RepairAction.LYRICS_FETCH` neu
-- `LYRICS_MISSING`/`_EMPTY`/`_INVALID`: `NOT_REPAIRABLE` -> `LYRICS`
-  (`requires_external=True`, `requires_approval=True`,
-  `is_destructive=False`)
-- `tests/test_library_repair_planner.py`: Mapping-Test ergaenzt
-
-### Offen / nicht Teil dieses Features
-
-- Kein Lyrics-Editor im Control Center / Metadata-Workspace (die
-  fruehere Web-Parity-Bedingung bleibt: manuelle Lyrics-Bearbeitung ist
-  weiterhin nicht vorgesehen).
-- Kein Telegram-Button, kein automatischer Trigger, kein Hintergrund-
-  Batch — ausschliesslich explizit via CLI.
-
+Das Control Center (`control_center/routers/library_artist_lyrics.py`) nutzt den
+zuletzt gespeicherten Health-Report und scannt nur, wenn keiner vorhanden ist. Es
+läuft nur eine Lyrics-Aktion gleichzeitig (`409`). Die Vorschau ändert weder
+Mediendateien noch das Repair-Journal. Ein Telegram-Zugang wurde im Code nicht
+gefunden. Manuelle Lyrics-Bearbeitung gibt es nicht.
 
 ## 7. Level-3 — MusicBrainz-IDs / ISRC nachtragen (implementiert)
 

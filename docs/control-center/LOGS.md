@@ -25,6 +25,15 @@ Logger-Konfiguration.
 Bot und Web-Dienst sind getrennte Prozesse: Konfigurationsänderungen wirken im Bot
 erst nach dem Anwenden. Entwurfsgeschichte: `docs/audits/CC-LOGGER-*`.
 
+## Berechtigungen und Fehlerverhalten
+Alle Routen: ADMIN.
+
+- `409 LOGGER_APPLY_BLOCKED`/`LOGGER_CONFIG_MISSING`: Konfiguration kann nicht angewendet werden.
+- `429 LOGGER_APPLY_RATE_LIMITED`: Anwenden zu kurz hintereinander.
+
+Allgemeines Verhalten bei `401`/`403` und Netzwerkfehlern:
+[Control Center](../CONTROL_CENTER.md#fehlerverhalten).
+
 ## Tests
 `tests/test_control_center_logs_api.py`, `…_logs_page.py`, `…_logger_api.py`,
 `…_logging_startup.py`

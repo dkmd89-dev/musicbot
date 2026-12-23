@@ -24,6 +24,14 @@ Der eigene Navidrome-Benutzer kommt aus `data/user_data.json`
 `routers/statistics.py`, `services/statistik_service.py`, `services/statistik/`,
 `static/pages/statistics.js`, `statistics_recap.js`.
 
+## Berechtigungen und Fehlerverhalten
+Eigene Statistik: USER. Fremde Statistik: ADMIN.
+
+- `404 NAVIDROME_USER_NOT_CONFIGURED`: dem Konto ist kein Navidrome-Benutzer zugeordnet.
+
+Allgemeines Verhalten bei `401`/`403` und Netzwerkfehlern:
+[Control Center](../CONTROL_CENTER.md#fehlerverhalten).
+
 ## Tests
 `tests/test_control_center_statistics_api.py`, `…_statistics_page.py`,
 `tests/test_play_history_poller.py`

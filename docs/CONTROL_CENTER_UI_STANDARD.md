@@ -161,6 +161,14 @@ Die Status-Semantik von `_loadInto()` (401/403/404/5xx) bleibt; nur die Darstell
   bleiben stehen, Erfolg verschwindet nach ~4 s.
 - Fehler, die einen **Bereich** betreffen, zeigt der Bereich selbst (Abschnitt 7), nicht ein Toast.
 
+**Bekannte Abweichungen im Bestand** (Teilweise implementiert, Finding DOC-12):
+
+| Stelle | Abweichung |
+|---|---|
+| `static/pages/library_artist_cover.js` | Cover-Einbetten fragt mit `window.confirm()` |
+| `static/pages/library_artist_lyrics.js` | Lyrics-Einbetten fragt mit `window.confirm()` |
+| `static/common.js` (`ccConfirm`, `ccPrompt`), `static/pages/library_artist.js` | `window.confirm()`/`window.prompt()` nur als Rückfall ohne `window.tabler.Modal` |
+
 ## 9. Jobs & Pipeline
 
 Gilt für alle Job-Anzeigen (Downloads, Health/Repair, Library-Aktionen, Logger-Apply).
@@ -255,6 +263,8 @@ WARNING yellow, ERROR/CRITICAL red). Inhalt weiterhin redigiert
 ```
 
 ## 15. Reihenfolge
+
+„Erledigt“ bezeichnet den Seitenumbau; offene Abweichungen stehen in Abschnitt 8.
 
 1. **CC-UI-1:** Sprite, Theme (dunkel + Umschalter + Türkis), Shell in `_base.html`, Helfer aus §12 in `common.js`/`common.css` — additiv.
 2. Seiten: ~~Overview~~ (erledigt 2026-09-28) → ~~Downloads~~ (erledigt 2026-09-28) → ~~Administration~~ (erledigt 2026-09-28) → ~~Health~~ (erledigt 2026-09-28) → ~~Logs/Logger~~ (erledigt 2026-09-28) → ~~Statistics~~ (erledigt 2026-09-28, Music DNA als Blickfang) → Library + Artist-Detail (L1 JS verschoben + `/metadata`-Weiterleitung erledigt 2026-09-28; L2 Übersicht als Metadaten-Werkstatt erledigt 2026-09-28; L3a Artist-Detail-Seitengerüst + Offcanvas erledigt 2026-09-28; L3b Dialoge + Wartung erledigt 2026-09-28; L4 Metadaten-Editor als Seitenpanel erledigt 2026-09-29; L5 Artist-Detail-Übersicht nach Nutzer-Mockup erledigt 2026-09-30 — Kopf mit Health-Ring, Reiter Übersicht/Alben/Tracks/Genre/Duplikate, Album-Karten, Track-Tabelle mit Suche/Paging in `static/pages/library_artist_overview.js`; Artist-Bild/Album-Cover/Navidrome-Sprung optional über die bestehende Navidrome-Suche; Sort-Name, MBID, Typ und Health-Trend des Mockups fehlen bewusst, weil die API sie nicht liefert (Regel 2) — ~~Library + Artist-Detail~~ abgeschlossen) → Navidrome (Nutzerentscheidung 2026-09-28; N1–N5 abgeschlossen 2026-09-29).
