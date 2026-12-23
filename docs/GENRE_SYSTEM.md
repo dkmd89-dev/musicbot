@@ -1,7 +1,8 @@
 # MusicBot — Genre-System
 
 Das Genre-System bestimmt für jeden Track ein primäres und bis zu fünf
-sekundäre Genres, aus mehreren Quellen mit fester Priorität, und lernt
+sekundäre Genres (die Discogs-Ergänzung, Abschnitt 3.2, kann einen Mapping-Eintrag
+auf bis zu acht erweitern), aus mehreren Quellen mit fester Priorität, und lernt
 dabei selbstständig aus wiederkehrenden Beobachtungen dazu. Dieses
 Dokument beschreibt Datenfluss, Dateien und bekannte Grenzen — das
 tatsächliche Verhalten steht in den referenzierten Tests, nicht hier in
@@ -25,50 +26,40 @@ Drei zusammenwirkende Komponenten unter `services/metadata/`:
 
 ## 2. Architektur/Datenfluss
 
-Fallback-Reihenfolge in `GenreProcessor.determine_genre_with_fallbacks()`
-(`services/metadata/genre_processor.py:67`):
+Fallback-Reihenfolge in `GenreProcessor.determine_genre_with_fallbacks()`. Der
+erste Schritt mit Ergebnis gewinnt:
 
 ```text
-Track (artist_name, track_metadata, channel_name)
+Track (artist_name, track_metadata, channel_name, feat_artists)
     ↓
-1. Manuelles Genre    (artist_genre.yaml, exakter Match)      Zeile 99
-   (exakter artist_map-Treffer; source="artist_exact_manual" für
-    artist_genre.yaml, source="artist_exact_learned" für gelernte Einträge
-    aus auto_learned_genre.json ab LEARNED — beide setzen
-    auto_learn_disabled=True; Herkunft: GenreMapper.learned_artist_keys)
-    ↓ (nur falls kein Treffer)
-2. Lokales Genre      (channel/fuzzy/raw/Hierarchie)          Zeile 112
+1. Exakten Artist-Eintrag nachschlagen (manuell oder gelernt)
     ↓
-   known_result = manuelles ODER lokales Ergebnis
+2. MusicBrainz abfragen (immer, sofern ein Such-Titel vorliegt) → Genre und IDs
     ↓
-3. MusicBrainz        (IMMER erreicht — auch bei bekanntem     Zeile 141
-                        Genre, aber NUR für IDs; das MB-Genre
-                        selbst wird verworfen falls
-                        known_result bereits gesetzt ist)
-    ↓
-   Bekanntes Genre + MB-IDs → fertig, RETURN                  Zeile 164
-    ↓ (nur falls KEIN known_result)
-4. Last.fm             (Tags → prioritize_genres())            Zeile 174
-    ↓
-5. Feature-Artist-Inferenz (aus bereits bekannten Feature-      Zeile 196
-    Artist-Genres, letzter Ausweg)
+3. Manueller Eintrag      artist_genre.yaml          source="artist_exact_manual"
+4. Gelernter Eintrag      auto_learned_genre.json    source="artist_exact_learned"
+5. MusicBrainz-Genre
+6. Exakter Kanal-Treffer  channel_genre.yaml         source="channel_exact"
+7. Lokale Fallbacks       GenreMapper.determine_genre() (Roh-Genre, Artist, Kanal)
+8. Last.fm                Tags → prioritize_genres()
+9. Feature-Artist-Inferenz aus bekannten Genres der Feature-Artists
 ```
 
-**Wichtig:** Schritt 3 (MusicBrainz) läuft *immer*, Schritt 4 (Last.fm)
-dagegen *nur*, wenn weder Schritt 1 noch Schritt 2 ein Ergebnis
-lieferten. Das ist die Ursache für den in Abschnitt 6 beschriebenen
-Revalidierungs-Bug.
+MusicBrainz-IDs aus Schritt 2 werden an das Ergebnis jeder Stufe angehängt. Gibt
+es nur IDs und kein Genre (auch nicht aus 6–9), wird das ID-Ergebnis
+zurückgegeben. Manuelle und gelernte Einträge setzen `auto_learn_disabled=True`.
+Ein MusicBrainz-Genre geht also den Kanal- und den lokalen Fallbacks **vor**.
 
 **Last.fm-Status (Stand 2026-12-19):** Die Last.fm-API beantwortet `artist.getTopTags`,
 `track.getTopTags` und `artist.getInfo` mit HTTP 403 „Pro Required“ (Fehler 33), solange der
-Key-Eigentümer kein Pro-Abo hat (live geprüft). Schritt 4 liefert deshalb keine Tags. Der
+Key-Eigentümer kein Pro-Abo hat (live geprüft). Der Last.fm-Schritt (8) liefert deshalb keine Tags. Der
 `LastFMClient` meldet das einmal als Warnung, fragt danach 24 Stunden lang nicht mehr an
 (`PRO_BLOCK_SECONDS`, prozessweit, Neustart prüft neu) und liefert unverändert leere Tags; die
 Quellen bleiben MusicBrainz, Discogs und die Mappings. Die öffentlichen Tag-Seiten von last.fm
 sind mit einer JavaScript-Bot-Prüfung („Client Challenge“) geschützt. Ein Browser-Scraping wurde
 bewusst nicht gebaut (Nutzungsbedingungen, Umgehung des Schutzes). Tests: `tests/test_lastfm_pro_block.py`.
 
-`prioritize_genres()` (`genre_processor.py:208`) verarbeitet eine
+`prioritize_genres()` verarbeitet eine
 Tag-Liste (aus MusicBrainz oder Last.fm) zu `(primary, secondary[:5])`:
 Tags werden normalisiert, gegen `GENRE_PRIORITY` (aus
 `genre_hierarchy.yaml` berechnet) gewichtet, und nur Tags mit einem
@@ -80,7 +71,7 @@ Fehler behandelt.
 
 | Datei | Format | Pflege | Gelesen von | Geschrieben von |
 |---|---|---|---|---|
-| `artist_genre.yaml` | YAML | manuell | `GenreMapper` | — |
+| `artist_genre.yaml` | YAML | manuell | `GenreMapper` | Control Center (Genre-Mapping je Artist), Telegram/CLI („Mapping speichern“) über `save_manual_genre_mapping()`; Discogs-Ergänzung von Secondary; Learn-Genre-Übernahme (nur Neuanlage) |
 | `channel_genre.yaml` | YAML | manuell | `GenreMapper` | Control Center (Mapping-Administration) |
 | `genre_hierarchy.yaml` | YAML | manuell | `GenreProcessor` (`GENRE_PRIORITY`), `GenreMapper` | Control Center (Mapping-Administration, Baum-Editor, zeilenweise) |
 | `genre_aliases.yaml` | YAML | manuell | `GenreProcessor` (`normalize_genre_name()`) | Control Center (Mapping-Administration) |
@@ -193,8 +184,7 @@ und kein UI-Fix. Charakterisiert in `tests/test_genre_rules_characterization.py`
 ## 4. Auto-Learn-Konfidenz-Stufen
 
 Eine einzige, für Genre- **und** Feature-Artist-Beobachtungen
-gemeinsam genutzte Funktion (`services/metadata/auto_learn.py:44`,
-`_confidence_tier()`):
+gemeinsam genutzte Funktion (`services/metadata/auto_learn.py::_confidence_tier()`):
 
 ```text
 1 Beobachtung                        → OBSERVED
@@ -203,12 +193,12 @@ _CONFIRMED_THRESHOLD (4)+            → CONFIRMED
 ```
 
 `GenreMapper` merged beim Laden nur Einträge ab `LEARNED` in die aktive
-`artist_map` (`utils/genre_map.py:240-259`, "AUTOLEARN-GENRE-TRUST") —
+`artist_map` (`utils/genre_map.py`, "AUTOLEARN-GENRE-TRUST") —
 eine einzelne `OBSERVED`-Beobachtung beeinflusst noch keine künftige
 Genre-Bestimmung. Primary/Secondary werden — solange kein Lock aktiv ist
 (4.a) — bei jeder neuen Beobachtung per Mehrheitsvotum über die letzten
 10 Beobachtungen neu abgeleitet (`_aggregate_genre_observations()`,
-`auto_learn.py:96`) — explizit **kein** "last value wins".
+`auto_learn.py`) — explizit **kein** "last value wins".
 
 Channel-Alias-Learning (`auto_learned_artist_aliases.json`) hat dagegen
 **kein** Konfidenzkonzept: ein Alias wird beim ersten Mal geschrieben
@@ -222,7 +212,7 @@ Tracks und wechselnden Last.fm-Tags (Live-Fund: „Toobrokeforfiji") führt
 das nie zu einem stabilen, artist-weiten Genre-Mapping. Zusätzlich zum
 Mehrheitsvotum gilt seit dieser Phase eine Lock-in-Regel
 (`_compute_genre_lock_decision()`/`_derive_genre_primary_secondary()`,
-`services/metadata/auto_learn.py:138-260`):
+`services/metadata/auto_learn.py`):
 
 ```text
 Vorlock-Phase (kein Genre hat 3 Beobachtungen erreicht):
@@ -256,7 +246,7 @@ noch 2x „Deutschrap" + 8x „Pop", `genre_counts` zeigt trotzdem korrekt
 `{"Deutschrap": 3, "Pop": 8}`. Da 8 < 3×3=9, bleibt „Deutschrap"
 gelockt; erst eine 9. „Pop"-Beobachtung überholt.
 
-`_parse_genre_mappings()` (`utils/genre_map.py:329`) liest weiterhin nur
+`_parse_genre_mappings()` (`utils/genre_map.py`) liest weiterhin nur
 `primary`/`secondary`/`description` — `locked_primary`/`genre_counts`
 sind für bestehende Konsumenten transparent, keine Breaking Change.
 
@@ -278,8 +268,8 @@ sind für bestehende Konsumenten transparent, keine Breaking Change.
 
 **Nutzer-Entscheidung (ARCH-022):** kein automatisches Revalidieren im
 Download-Pfad. Sobald ein Genre-Eintrag `LEARNED` wird, überspringt
-Schritt 1/2 der Fallback-Kette (Abschnitt 2) endgültig Schritt 4
-(Last.fm) für diesen Artist — auch wenn Last.fm inzwischen mehr/andere
+der gelernte Eintrag in der Fallback-Kette (Abschnitt 2) Last.fm für
+diesen Artist endgültig — auch wenn Last.fm inzwischen mehr/andere
 Tags liefern würde. Live verifiziert am Artist „Toobrokeforfiji": 8
 reale Last.fm-Tags, aus denen der heutige `prioritize_genres()`-Code
 bereits `secondary=[Hip Hop]` ableiten würde, wurden nie übernommen,
@@ -315,7 +305,7 @@ Fällen unangetastet:
 ## 7. Bekannte Grenzen
 
 Aus dem Docstring von `_confidence_tier()`
-(`services/metadata/auto_learn.py:62`, "WICHTIGE EINSCHRÄNKUNG"):
+(`services/metadata/auto_learn.py`, "WICHTIGE EINSCHRÄNKUNG"):
 Confidence-Gating schützt nur vor einer *einzelnen* fehlerhaften
 Beobachtung — nicht davor, dass eine externe Quelle *konsistent*
 denselben falschen Wert liefert (z. B. bei einer Namenskollision mit

@@ -139,6 +139,9 @@ Es wird nie rekodiert. Das Journal wird nach jeder Datei geschrieben.
 | POST | `/scan` | Job `bpm_scan` |
 | POST | `/analyze` | Job `bpm_analyze` (`scope` = `eligible`/`selected`, `track_ids`, `include_valid`); 409 ohne Scan oder bei laufendem Job, 503 ohne Engine |
 | POST | `/apply` | Job `bpm_apply` (`scan_id`, `confirmed: true`, `items`); 422 bei ungültiger Anfrage |
+| GET, POST | `/segment-check` | Segmentlauf für unsichere, gültige Tags (13.1) |
+| GET | `/tag-audit` | Tag-Prüfung, rein lesend (13) |
+| POST | `/tag-review` | Prüfvermerk „Tag ist richtig“ (13.3) |
 
 ### 6.1 Erklärung der Analyse (`analysis.reasons`, `agreement`, `quality`, `levels`)
 

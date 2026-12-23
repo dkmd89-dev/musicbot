@@ -15,7 +15,9 @@
 |---|---|
 | Baseline | v15 (DRAFT, 2026-12-23) |
 | Vorgänger | `docs/MusicBot_ENGINEERING_BASELINE_v14.md` (FROZEN 2026-12-23, 8930 passed / 1 skipped / 11 subtests passed / 0 failed) |
-| Stand `main` | `7555674` (2026-12-23); noch keine Commits seit dem v14-Freeze |
+| v14-Freeze-Stand | `7555674` (2026-12-23) |
+| Stand `main` | `6d04c38` (2026-12-23, nach PR #440) |
+| Commits seit `7555674` | `86145ac` (Freeze-Commit PR #438: Doku und zwei Testdateien), `6eb6ec7` (nur Doku), `0231ad4` (PR #439: Doku und eine Zeile `.gitignore`), `6d04c38` (PR #440: nur Doku). Kein Produktivcode geändert. |
 | Letzte Full-Suite-Zahl | 8930 passed, 0 failed (2026-12-23); gilt, bis ein neuer Volllauf gemeldet wird |
 
 ---
@@ -26,6 +28,8 @@
 |---|---|---|
 | **v14-Freeze und Nacharbeit** | PR #438 (2026-12-23) | v14 FROZEN, v13 nach `docs/archive/`, DRAFT-v15 angelegt. Im selben Zeitraum: Mapping-/Genre-Tests an die neue `genre_aliases.yaml` angepasst (#433), Genre-Override-Schicht entfernt (#437), Log-Secret-Check ohne Fund (#435), Top-Listen im Statistik-Tab zeigen 8 Einträge (#436). Live-Datei (git-ignoriert): `party schlager` → `Party-Schlager`; Konsistenz-Skript meldet 0 offen (zwei Alias-Hierarchie-Meldungen bestätigt) |
 | **Dokumentation neu geordnet** | 2026-12-23 | Hauptdokumente je Funktionsbereich, `control-center/`, `music-pipeline/`, API-/Konfigurations-/Test-Doku. Kein Code geändert. Bericht: `docs/audits/DOCUMENTATION_MODERNIZATION_REPORT_2026-12-23.md` |
+| **API-Antworten, Rollen, Fehler, UI-Abweichungen** | PR #440 (`6d04c38`) | Nur Markdown: `docs/API_RESPONSES.md` neu, API-Referenz und Control-Center-Detailseiten ergänzt |
+| **Dokumentationsabschluss** | 2026-12-23, noch nicht committet | Nur Markdown: Korrekturen aus dem Qualitätsaudit, Findings-Register verdichtet, neue Funde DOC-13 bis DOC-15. Abschlussprüfung: `docs/audits/DOCUMENTATION_FINAL_VERIFICATION_2026-12-23.md` |
 
 ---
 
@@ -35,3 +39,7 @@
 - [ ] Control Center und Bot neu starten (Genre-Änderungen wirken erst danach)
 - [ ] Freeze-Gate-Audit (Abschnitt 6 nach v14-Vorbild) und Statuswechsel auf FROZEN
 - [ ] Referenzen in `README.md`, `docs/INDEX.md`, `CLAUDE.md` §30 auf v15 umstellen, v14 nach `docs/archive/`
+
+## Zugehörige Dokumentationen
+
+[Dokumentations-Index](INDEX.md) · [Findings-Index](FINDINGS_INDEX.md)

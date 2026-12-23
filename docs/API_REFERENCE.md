@@ -18,6 +18,8 @@ Die Antwortfelder stehen in [API-Antworten](API_RESPONSES.md). Erfolgsstatus ist
 - **Origin:** `ja` = zusätzliche Same-Origin-Prüfung (`verify_same_origin`).
 - **Fehlerformat:** `{"error": {"code", "message", "request_id"?}}`
   (`control_center/app.py`). Unerwartete Fehler: `500 INTERNAL_ERROR`.
+- **„dynamisch“** (Fehlerspalte): Status und Code werden erst zur Laufzeit aus der
+  Ausnahme der Fachschicht abgeleitet.
 - **Fehlerspalte:** im Router ausgelöste `HTTPException`s, auch aus seinen
   Hilfsfunktionen. Nutzen mehrere Routen denselben Fehler-Helfer, sind dessen Codes
   bei allen genannt; nicht jede Route kann jeden davon auslösen. Immer zusätzlich

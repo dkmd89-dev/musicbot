@@ -208,8 +208,9 @@ WARNING yellow, ERROR/CRITICAL red). Inhalt weiterhin redigiert
 `tests/test_control_center_ui_shell.py`.
 
 - Seiten-JS **nur** in `static/pages/<seite>.js` — kein Inline-`<script>`-Block mit Logik im Template (U1).
-- Gemeinsame Helfer in `static/common.js`. **CC-UI-1** ergänzt additiv
-  (Namen verbindlich, Umsetzung folgt):
+- Gemeinsame Helfer in `static/common.js`. Die folgenden Helfer
+  sind vorhanden (Namen verbindlich); Seiten von Music Intelligence nutzen
+  zusätzlich `ccKpi()` und `ccTags()` (§15):
 
   | Helfer | Zweck |
   |---|---|

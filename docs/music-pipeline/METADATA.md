@@ -19,8 +19,10 @@ Die Nummern entsprechen den Logzeilen.
 | nach 7 | [Discogs](../DISCOGS_INTEGRATION.md): Artist-IDs für Haupt- und Featured-Artists auflösen; für den Hauptartist ggf. Secondary-Genres ins Mapping schreiben. Läuft auch bei Cache-Treffern. | `discogs_artist_id_resolver.py`, `discogs_genre_secondary.py` |
 | 8 | Duplikat-Hinweis | |
 | 9 | Genre | [Genre-System](../GENRE_SYSTEM.md) |
+| 9b | MusicBrainz-IDs aus der Genre-Bestimmung übernehmen (nur leere Felder) | `enhanced_metadata_processor.py` |
 | 10 | Lyrics | `lyrics_processor.py` |
-| 11a/11b | MusicBrainz-IDs, Cover | `cover_processor.py` |
+| 11a | Fehlen die IDs noch: MusicBrainz-Metadaten und IDs abfragen (nicht bei Spezialkanälen), sonst vorhandene IDs weiterverwenden | `album_processor.py::fetch_album_from_musicbrainz` |
+| 11b | Cover-Art anhand der IDs und weiterer Quellen suchen; ein bereits vorhandenes Cover bleibt | `cover_processor.py::get_cover_art` |
 | 12–13 | Album, Jahr, Tracknummer | `album_processor.py` |
 | 14–15 | Quelldatei prüfen, Spezialkanal-Regeln | |
 | 15b | ReplayGain-Tag (kein Re-Encode) | `loudness_replaygain.py` |

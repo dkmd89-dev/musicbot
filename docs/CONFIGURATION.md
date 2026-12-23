@@ -33,6 +33,10 @@
 Nur von Skripten gelesen: `CACHE_DIR`, `BACKUP_DIR` (`cleanup_track_cache.py`),
 `EDITOR`, `VISUAL` (Konsistenz-Skripte).
 
+Auch für `ADMIN_CHAT_ID` und `NAVIDROME_CONTAINER_NAME` wurde außerhalb von
+`config.py` und Dokumentation kein Verbraucher gefunden; ob die Werte innerhalb von
+`config.py` wirken, ist nicht geprüft (UNVERIFIED).
+
 ## Feste Einstellungen (Änderung = Codeänderung)
 
 | Bereich | Werte |
@@ -44,12 +48,26 @@ Nur von Skripten gelesen: `CACHE_DIR`, `BACKUP_DIR` (`cleanup_track_cache.py`),
 | Play-History | 380 Tage, Abfrage alle 3 Minuten |
 
 ## Schlüssel ohne gefundenen Verbraucher
-Außerhalb von `config.py` wurde im Produktivcode keine Verwendung gefunden:
-`ESCAPE_DIR`, `LEGACY_HANDLER_SUPPORT`, `MENU_SYSTEM_ENABLED`, `TELEGRAM_ENABLED`,
-`DUPLICATE_AUTO_SKIP`, `DUPLICATE_SIMILARITY_THRESHOLD`, `FINGERPRINT_MATCHING`,
-`LYRICS_FALLBACK_SOURCES`, `PROCESSING_TIMEOUT`, `PROCESSING_PARALLEL_TRACKS`,
-`INTERACTIVE_TAGGING`, `METADATA_CONFIG`, `MAX_COVER_SIZE`, `DEFAULT_USER_ROLE`,
-`GENRE_CONFIDENCE_THRESHOLD`, `GENRE_FUZZY_THRESHOLD`, `DOWNLOAD_RETRY_COUNT`,
-`METADATA_CACHE_TTL`, `METADATA_CACHE_MAX_ENTRIES`, `COVER_MIN_RESOLUTION`,
-`COVER_MAX_RESOLUTION`.
-Sie zu ändern hat vermutlich keine Wirkung. Die Liste ist nicht garantiert vollständig.
+Geprüft am 2026-12-23 per Wortsuche im versionierten Code außerhalb von `config.py`
+und `tests/` und am selben Tag in einem zweiten Lauf gegengeprüft (von Git verwaltete
+Dateien außer Dokumentation; die gefundenen `getattr`-Zugriffe verwenden feste Namen).
+`ESCAPE_DIR` kommt nur noch in `config_test.py` und Tests vor. Zugriffe über
+zusammengesetzte Namen wären so nicht sichtbar. Diese
+Schlüssel zu ändern hat nach diesem Befund **keine Wirkung**, auch wenn viele wie
+Schalter aussehen ([Findings](FINDINGS_INDEX.md), DOC-03).
+
+| Bereich | Schlüssel |
+|---|---|
+| Schalter für Funktionen | `DUPLICATE_CACHE_ENABLED`, `DUPLICATE_AUTO_SKIP`, `LYRICS_EMBED_IN_FILES`, `GENIUS_ENABLED`, `LASTFM_ENABLED`, `GENRE_FALLBACK_ENABLED`, `GENRE_AUTO_ASSIGNMENT`, `GENRE_FUZZY_MATCHING`, `ARTIST_LIBRARY_SCAN`, `ARTIST_OVERRIDE_AUTO_UPDATE`, `ARTIST_COLLABORATION_DETECTION`, `TELEGRAM_ENABLED`, `MENU_SYSTEM_ENABLED`, `LEGACY_HANDLER_SUPPORT` |
+| Duplikate und Matching | `DUPLICATE_SIMILARITY_THRESHOLD`, `FINGERPRINT_MATCHING`, `CONTENT_HASH_ENABLED`, `FUZZY_ARTIST_MATCHING`, `FUZZY_TITLE_MATCHING` |
+| Genre, Parser, Playlist | `GENRE_CONFIDENCE_THRESHOLD`, `GENRE_FUZZY_THRESHOLD`, `YOUTUBE_PARSER_PRIORITY`, `YOUTUBE_TITLE_PARSING`, `COLLABORATION_PARSING`, `DOMINANT_ARTIST_DETECTION`, `PLAYLIST_AS_SINGLE_THRESHOLD`, `YEAR_CONSISTENCY_ANALYSIS` |
+| Dateinamen und Ablage | `ALBUM_DIR_TEMPLATE`, `ALBUM_FILENAME_TEMPLATE`, `ARTIST_DIR_TEMPLATE`, `SINGLE_DIR_TEMPLATE`, `SINGLE_FILENAME_TEMPLATE`, `PLAYLIST_FILENAME_TEMPLATE`, `DEFAULT_ALBUM_NAME`, `NORMALIZE_FILENAMES`, `TITLE_CLEANING_AGGRESSIVE`, `AUTO_SORT_AFTER_TAGGING`, `ESCAPE_DIR` |
+| Metadaten, Cover, Download | `METADATA_CONFIG`, `METADATA_DEFAULTS`, `METADATA_CACHE_TTL`, `METADATA_CACHE_MAX_ENTRIES`, `EXTRACT_METADATA`, `EMBED_THUMBNAILS`, `INTERACTIVE_TAGGING`, `COVER_DOWNLOAD_TIMEOUT`, `COVER_MIN_RESOLUTION`, `COVER_MAX_RESOLUTION`, `MAX_COVER_SIZE`, `LYRICS_FALLBACK_SOURCES`, `DOWNLOAD_RETRY_COUNT`, `DOWNLOAD_RETRY_DELAY`, `PROCESSING_TIMEOUT`, `PROCESSING_PARALLEL_TRACKS`, `PROGRESS_DETAILED_LOGGING`, `PROGRESS_UPDATE_INTERVAL` |
+| Externe Dienste, Sonstiges | `GENIUS_TIMEOUT`, `LASTFM_CACHE_TTL`, ein MusicBrainz-Konfigurationsblock samt Hostname, `DEFAULT_USER_ROLE` |
+
+Außerhalb von `config.py` ebenfalls ohne Verbraucher, innerhalb der Datei aber noch
+gelesen (Wirkung dort nicht geprüft): `ARTIST_MAP_FALLBACK_ENABLED`,
+`ARTIST_NORMALIZATION_ENABLED`, `DUPLICATE_DETECTION_ENABLED`, `GENRE_MAPPING_ENABLED`,
+`LYRICS_CACHE_ENABLED`, `LYRICS_ENABLED`, `METADATA_CACHE_ENABLED`,
+`PLAYLIST_ANALYSIS_ENHANCED`, `YOUTUBE_PARSER_ENABLED`, `GENIUS_AVAILABLE` und das
+entsprechende MusicBrainz-Flag. Die Liste ist nicht garantiert vollständig.

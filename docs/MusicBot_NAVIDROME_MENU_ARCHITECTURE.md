@@ -34,9 +34,9 @@ RichMenuSystem.handle_callback()
          nav_song_<id>, nav_genre_<name>, nav_browse_*_<page>, ...),
          da diese nicht als statische MenuItems modellierbar sind
    ↓
-handlers.navidrome_menu_handler.NavidromeMenuHandler (1114+ Zeilen)
+handlers.navidrome_menu_handler.NavidromeMenuHandler
    ↓
-services.clients.navidrome_api.NavidromeAPI (254 Zeilen, schlanker
+services.clients.navidrome_api.NavidromeAPI (schlanker
    externer Integrationsadapter, ARCH-009 abgeschlossen — reine
    Subsonic-HTTP-Kommunikation, keine Telegram-Objekte, keine
    fachliche Orchestrierung)
@@ -95,6 +95,8 @@ Verbindungsfehler-Screen zeigt.
 │                                                  Playlist-Detail (nav_playlist_<id>)
 │                                                  seit NAV-F5 implementiert (getPlaylist)
 ├── ⭐ Favoriten          nav_favorites         — IMPLEMENTED (nur lesend)
+├── 🎵 Entdecken          nav_discover          — IMPLEMENTED (NAV-F17: Zufallssongs,
+│                                                  neueste Alben, Top-Songs)
 ├── 🕐 Zuletzt gespielt   nav_recent            — IMPLEMENTED, ruft
 │                                                  StatistikHandler.handle_last_played()
 │                                                  (Personal-Statistics-Domain, NICHT
@@ -122,6 +124,11 @@ Verbindungsfehler-Screen zeigt.
 ---
 
 ## 3. API Capability Matrix (Kurzfassung)
+
+> **Stand 2026-09-13, bezogen auf das Telegram-Menü.** Stream, Cover, Favoriten
+> setzen und Scrobble nutzt inzwischen das Control Center (Navidrome-Seite, siehe
+> [UI-Standard](CONTROL_CENTER_UI_STANDARD.md) §15); die Spalte „Fehlt vollständig“
+> gilt dafür nicht mehr.
 
 Vollständige Dreispalten-Matrix (Navidrome-Fakt / Codebefund / Bewertung)
 mit allen 33 geprüften Subsonic-Capabilities: siehe Audit-Transkript
