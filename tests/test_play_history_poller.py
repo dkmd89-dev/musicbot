@@ -186,6 +186,17 @@ class TestUpdatePlayHistory:
         assert history[0]["tracks"][0]["title"] == "Song A"
         assert history[0]["tracks"][0]["username"] == "alice"
 
+    def test_new_play_keeps_very_old_history_entries(self, make_poller):
+        """Der Verlauf bleibt vollständig erhalten - ein neuer Play entfernt
+        keine alten Einträge, egal wie lange sie zurückliegen."""
+        poller, repo, api, subsonic = make_poller()
+        old = {"timestamp": "2020-01-01T10:00:00",
+               "tracks": [{"title": "Alt", "artist": "A", "id": "0"}]}
+        repo.save([old], "alice")
+        poller._append_history_entry("alice", {"title": "Neu", "artist": "B", "id": "1"})
+        history = repo.load("alice")
+        assert len(history) == 2 and old in history
+
     def test_repeat_increases_playcount_by_more_than_one_creates_multiple_entries(
         self, make_poller
     ):

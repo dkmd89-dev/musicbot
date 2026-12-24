@@ -16,7 +16,8 @@ kommen aus `/recap`; nur die prozentuale Veränderung rechnet der Browser.
 ## Datenfluss
 `PlayHistoryPoller` (läuft **im Bot-Prozess**) fragt Navidrome-`playCount` ab und
 schreibt den Verlauf je Navidrome-Benutzer; `StatisticsCalculator` wertet ihn aus.
-Ohne laufenden Bot entstehen keine neuen Daten.
+Ohne laufenden Bot entstehen keine neuen Daten. Der Verlauf bleibt vollständig
+erhalten, alte Einträge werden nicht automatisch gelöscht.
 
 ## API
 | Methode & Route | Zweck | Mindestrolle |

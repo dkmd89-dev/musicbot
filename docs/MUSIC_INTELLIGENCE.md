@@ -65,8 +65,10 @@ Die Anzeige liegt im Reiter „Rückblick“ von `/statistics`
 
 ## Grenzen
 
-- Verlauf älter als `PLAY_HISTORY_RETENTION_DAYS` (380 Tage) wird bereinigt; ein
-  Vorjahresvergleich für ein ganzes Jahr ist damit praktisch nie verfügbar.
+- Der Verlauf bleibt vollständig erhalten (keine automatische Bereinigung). Ein
+  Vorjahresvergleich erscheint, sobald das Vorjahr vollständig aufgezeichnet ist.
+  `PLAY_HISTORY_RETENTION_DAYS` wirkt nur noch bei einem ausdrücklichen Aufruf von
+  `cleanup_old_entries()`.
 - Kein Telegram-Rückblick über den bestehenden Jahresrückblick hinaus.
 
 ## Zugehörige Dokumentationen
