@@ -326,7 +326,7 @@ Artist-Auswahl (NEU):
 ```
 
 Vollständiges C4-Container-Diagramm (aktualisiert):
-[`docs/diagrams/c4-container-library-repair-telegram.puml`](diagrams/c4-container-library-repair-telegram.puml)
+[`docs/diagrams/c4-container-library-repair-telegram.puml`](../../diagrams/c4-container-library-repair-telegram.puml)
 — **Hinweis:** dieses Dokument präzisiert `service.py` als
 `run_tracking.py` + `maintenance_service.py` (zwei Module statt eines),
 das Diagramm wird im Rahmen von ARCH-032 entsprechend nachgezogen.
