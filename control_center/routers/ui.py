@@ -153,71 +153,122 @@ def mappings_page(request: Request) -> HTMLResponse:
     return _render(request, "mappings.html", "mappings")
 
 
+_CHECK_TABS = ("yaml", "json", "consistency")
+
+
 @router.get("/mapping-checks", response_class=HTMLResponse)
-def mapping_checks_page(request: Request) -> HTMLResponse:
+def mapping_checks_page(request: Request, tab: str = "yaml") -> HTMLResponse:
     """Read-only Oberfläche für YAML-, JSON- und Mapping-Konsistenzprüfungen."""
-    return _render(request, "mapping_checks.html", "mapping_checks")
-
-
-def _mapping_check_admin(request: Request, page_id: str, label: str, filename: str, script: str) -> HTMLResponse:
     return _render(
-        request, "mapping_check_admin.html", page_id,
-        page_label=label, page_file=filename, page_script=script,
+        request, "mapping_checks.html", "mapping_checks",
+        check_tab=tab if tab in _CHECK_TABS else _CHECK_TABS[0],
     )
 
 
-@router.get("/mapping-checks/artist-overrides", response_class=HTMLResponse)
-def mapping_checks_overrides_page(request: Request) -> HTMLResponse:
-    """Manuelle Verwaltung von artist_overrides.json (unter Mapping Checks)."""
-    return _mapping_check_admin(
-        request, "mapping_checks_overrides", "artist_overrides", "mapping/artist_overrides.json", "artist_overrides.js")
+def _redirect(request: Request, path: str) -> RedirectResponse:
+    """Interne Weiterleitung, subpath-fähig; Parameter bleiben erhalten."""
+    query = f"?{request.url.query}" if request.url.query else ""
+    return RedirectResponse(url=f"{request.scope.get('root_path', '')}{path}{query}", status_code=307)
 
 
-@router.get("/mapping-checks/known-artists", response_class=HTMLResponse)
-def mapping_checks_known_page(request: Request) -> HTMLResponse:
-    """Manuelle Verwaltung von known_artists.yaml (unter Mapping Checks)."""
-    return _mapping_check_admin(
-        request, "mapping_checks_known", "known_artists", "mapping/known_artists.yaml", "known_artists.js")
+# Reiter der Artist-Identität: Pfad -> (page_id, Name, Datei, Skript, Beschreibung)
+_ARTIST_IDENTITY = {
+    "artist-overrides": (
+        "artist_identity_overrides", "Artist Overrides", "mapping/artist_overrides.json", "artist_overrides.js",
+        "Feste Zuordnung von Rohnamen zum kanonischen Artist, mit höchster Priorität.",
+    ),
+    "known-artists": (
+        "artist_identity_known", "Known Artists", "mapping/known_artists.yaml", "known_artists.js",
+        "Bestätigte Artist-Namen in ihrer Originalschreibweise.",
+    ),
+    "case-preserve": (
+        "artist_identity_case", "Case Preserve", "mapping/case_preserve.yaml", "case_preserve.js",
+        "Gewünschte Groß- und Kleinschreibung von Artist-Namen.",
+    ),
+}
 
 
-@router.get("/mapping-checks/case-preserve", response_class=HTMLResponse)
-def mapping_checks_case_page(request: Request) -> HTMLResponse:
-    """Manuelle Verwaltung von case_preserve.yaml (unter Mapping Checks)."""
-    return _mapping_check_admin(
-        request, "mapping_checks_case", "case_preserve", "mapping/case_preserve.yaml", "case_preserve.js")
+def _artist_identity(request: Request, tab: str) -> HTMLResponse:
+    page_id, label, filename, script, text = _ARTIST_IDENTITY[tab]
+    return _render(
+        request, "artist_identity.html", page_id,
+        page_label=label, page_file=filename, page_script=script, page_text=text,
+    )
+
+
+@router.get("/artist-identity")
+def artist_identity_index(request: Request) -> RedirectResponse:
+    return _redirect(request, "/artist-identity/artist-overrides")
+
+
+@router.get("/artist-identity/artist-overrides", response_class=HTMLResponse)
+def artist_overrides_page(request: Request) -> HTMLResponse:
+    return _artist_identity(request, "artist-overrides")
+
+
+@router.get("/artist-identity/known-artists", response_class=HTMLResponse)
+def known_artists_page(request: Request) -> HTMLResponse:
+    return _artist_identity(request, "known-artists")
+
+
+@router.get("/artist-identity/case-preserve", response_class=HTMLResponse)
+def case_preserve_page(request: Request) -> HTMLResponse:
+    return _artist_identity(request, "case-preserve")
+
+
+# Frühere Adressen (Unterseiten von Mapping Checks) bleiben als Weiterleitung gültig.
+@router.get("/mapping-checks/artist-overrides")
+def old_artist_overrides_page(request: Request) -> RedirectResponse:
+    return _redirect(request, "/artist-identity/artist-overrides")
+
+
+@router.get("/mapping-checks/known-artists")
+def old_known_artists_page(request: Request) -> RedirectResponse:
+    return _redirect(request, "/artist-identity/known-artists")
+
+
+@router.get("/mapping-checks/case-preserve")
+def old_case_preserve_page(request: Request) -> RedirectResponse:
+    return _redirect(request, "/artist-identity/case-preserve")
 
 
 @router.get("/auto-learn")
 def auto_learn_index(request: Request) -> RedirectResponse:
     """Einstieg in Auto Learn: Learn Genre ist die Startseite (subpath-fähig)."""
-    return RedirectResponse(
-        url=request.scope.get("root_path", "") + "/auto-learn/learn-genre", status_code=307
-    )
+    return _redirect(request, "/auto-learn/learn-genre")
+
+
+def _auto_learn(request: Request, page_id: str, label: str, script: str, text: str) -> HTMLResponse:
+    return _render(request, "auto_learn.html", page_id, page_label=label, page_script=script, page_text=text)
 
 
 @router.get("/auto-learn/learn-genre", response_class=HTMLResponse)
 def auto_learn_genre_page(request: Request) -> HTMLResponse:
-    return _render(request, "auto_learn.html", "auto_learn_genre")
+    return _auto_learn(request, "auto_learn_genre", "Learn Genre", "auto_learn_genre.js",
+                       "Automatisch beobachtete Genres je Artist prüfen, korrigieren und übernehmen.")
 
 
 @router.get("/auto-learn/featured-artists", response_class=HTMLResponse)
 def auto_learn_featured_page(request: Request) -> HTMLResponse:
-    return _render(request, "auto_learn.html", "auto_learn_featured")
+    return _auto_learn(request, "auto_learn_featured", "Featured Artists", "auto_learn_featured.js",
+                       "Beobachtete Gast-Artists. Sie haben keine Wirkung auf Artist- oder Genre-Zuordnung.")
 
 
 @router.get("/auto-learn/artist-aliases", response_class=HTMLResponse)
 def auto_learn_aliases_page(request: Request) -> HTMLResponse:
-    return _render(request, "auto_learn.html", "auto_learn_aliases")
+    return _auto_learn(request, "auto_learn_aliases", "Artist Aliases", "auto_learn_aliases.js",
+                       "Erlernte Schreibvarianten und ihr kanonischer Artist.")
 
 
 @router.get("/auto-learn/discogs-artists", response_class=HTMLResponse)
 def auto_learn_discogs_page(request: Request) -> HTMLResponse:
-    return _render(request, "auto_learn.html", "auto_learn_discogs")
+    return _auto_learn(request, "auto_learn_discogs", "Discogs Artist", "auto_learn_discogs.js",
+                       "Zuordnung von Artists zu Discogs-IDs mit den dort gefundenen Genres.")
 
 
 @router.get("/artist-genres", response_class=HTMLResponse)
 def artist_genres_page(request: Request) -> HTMLResponse:
-    """Eigenständige Verwaltung der manuellen Artist-Genre-Zuordnungen."""
+    """Manuelle Artist-Genre-Zuordnungen (Reiter der Genre-Verwaltung)."""
     return _render(request, "artist_genres.html", "artist_genres")
 
 

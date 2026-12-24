@@ -1,35 +1,24 @@
 {% extends "_base.html" %}
-{% block title %}Mappings – MusicBot Control Center{% endblock %}
+{% block title %}Genre-Mappings – MusicBot Control Center{% endblock %}
 {% block content %}
 {# Mapping-Administration nach docs/control-center/UI_STANDARD.md. Element-IDs
    sind Vertrag mit static/pages/mappings.js und tests/test_control_center_mappings_ui.py. #}
-<div class="page-header d-print-none mb-3">
-  <div class="row g-2 align-items-center">
-    <div class="col-12 col-md">
-      <div class="page-pretitle">Wartung</div>
-      <h2 class="page-title"><svg class="icon me-2 text-teal"><use href="#i-tag"/></svg>Mappings</h2>
-      <div class="text-secondary mt-1">
-        Genre-Aliase, Genre-Filter, Genre-Hierarchie, Channel-Genre und
-        Spezialkanäle der Metadaten-Pipeline. Änderungen werden erst nach Vorschau und Bestätigung
-        geschrieben.
-      </div>
-    </div>
-    <div class="col-12 col-md-auto ms-md-auto">
-      <div class="btn-list">
-        <a href="{{ base_path }}/mapping-checks" class="btn">
-          <svg class="icon me-1"><use href="#i-check"/></svg>Mapping Checks
-        </a>
-        <button id="mappings-reload-btn" type="button" class="btn">
-          <svg class="icon me-1"><use href="#i-refresh"/></svg>Aktualisieren
-        </button>
-      </div>
-    </div>
-  </div>
-</div>
+{% set area_title = "Genre-Verwaltung" %}{% set area_icon = "tag" %}
+{% set area_tabs = [
+  (page_id == "mappings", "/mappings", "hierarchy", "Genre-Mappings"),
+  (page_id == "artist_genres", "/artist-genres", "users", "Artist-Genres"),
+] %}
+{% set area_text = "Genre-Aliase, Filter, Hierarchie, Channel-Genre und Spezialkanäle. Änderungen werden erst nach Vorschau und Bestätigung geschrieben." %}
+{% set area_actions %}
+<button id="mappings-reload-btn" type="button" class="btn" aria-label="Neu laden">
+  <svg class="icon"><use href="#i-refresh"/></svg><span class="cc-area-label">Neu laden</span>
+</button>
+{% endset %}
+{% include "_area_header.html" %}
 
 {# Element-IDs sind Vertrag mit static/pages/mappings.js. Kacheln = Tabs, darunter
    die Karte des gewählten Mapping-Typs (Mockup: docs/designs/control-center-ui/mappings-editor.html). #}
-<div id="mappings-root">
+<div id="mappings-root" class="cc-stats">
   <div id="mappings-tiles" class="row row-cards mb-3" role="tablist" aria-label="Mapping-Typen"></div>
   <div class="card" id="mappings-pane">
     <div id="mappings-pane-head" class="card-header flex-wrap gap-2"></div>

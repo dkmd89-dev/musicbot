@@ -1,300 +1,113 @@
-// Eigenständige Verwaltung von mapping/artist_genre.yaml.
-// Verwendet ausschließlich die bestehenden Genre-Mapping-API-Endpunkte.
-
-(() => {
+// control_center/static/pages/artist_genres.js
+// Genre-Verwaltung › Artist-Genres: mapping/artist_genre.yaml verwalten.
+// Verwendet ausschließlich die bestehenden Genre-Mapping-Endpunkte. Jeder Eintrag
+// hat einen eigenen ETag (kein Datei-ETag wie in den übrigen Listen).
+(function () {
   "use strict";
 
-  const API_LIST = "/api/v1/library/artists/genre-mappings";
-  const state = {
-    entries: [],
-    editingKey: null,
-    etag: null,
-    saving: false,
-  };
+  const API = "/api/v1/library/artists/genre-mappings";
+  const { panel, esc, mobileLine, wide, wideHead, field, chipField } = ccList;
+  const url = (artist, extra = "") => `/api/v1/library/artists/${encodeURIComponent(artist)}/genre-mapping${extra}`;
+  const primaries = (data) => [...new Set(data.entries.map((e) => e.primary))].sort((a, b) => a.localeCompare(b, "de"));
 
-  const el = (id) => document.getElementById(id);
+  const list = ccList.create({
+    content: "artist-genres-content", refresh: "artist-genres-refresh", title: "Artist-Genres", api: API, showAll: true,
+    note: "Änderungen wirken nach einem Bot-Neustart auf neue Downloads. Bereits getaggte Dateien bleiben unverändert.",
+    items: (data) => (data.sorted ||= [...data.entries].sort((a, b) => a.key.localeCompare(b.key, "de"))),
+    key: (item) => item.key,
+    search: (item) => [item.key, item.primary, ...item.secondary, item.description || ""].join(" "),
+    unit: "Artists",
+    letter: (item) => item.key,
+    // Die häufigsten Genres als Knöpfe, alle übrigen im Auswahlfeld.
+    exclusive: true,
+    pills: {
+      options: (data) => [
+        ...primaries(data).map((p) => [p, data.entries.filter((e) => e.primary === p).length]).sort((a, b) => b[1] - a[1])
+          .slice(0, 4).map(([p]) => [`p:${p}`, p]),
+        ...(data.entries.some((e) => !e.secondary.length) ? [["none", "Ohne Secondary", "yellow"]] : []),
+      ],
+      test: (item, value) => (value === "none" ? !item.secondary.length : value === `p:${item.primary}`),
+    },
+    filters: [{
+      id: "primary", label: "Genre", options: (data) => primaries(data).map((p) => [p, p]),
+      test: (item, value) => item.primary === value,
+    }],
+    head: ["<th>Artist</th>", wideHead("Primary"), wideHead("Secondary")],
+    row: (item) => [
+      `<td class="text-break"><strong${item.description ? ` title="${esc(item.description)}"` : ""}>${esc(item.key)}</strong>
+        ${mobileLine(esc([item.primary, ...item.secondary].join(" · ")))}</td>`,
+      wide(`<span class="text-teal">${esc(item.primary)}</span>`, "text-nowrap"),
+      wide(`<span class="text-secondary">${esc(item.secondary.join(" · "))}</span>`),
+    ],
+    actions: () => [{ id: "edit", icon: "edit", label: "Bearbeiten" }],
+    create: { label: "Artist hinzufügen", run: () => openEditor(null) },
+    onAction: (_action, item) => openEditor(item),
+    emptyText: "Du kannst einen neuen Artist hinzufügen.",
+  });
 
-  function showEditor(show) {
-    el("artist-genres-editor").hidden = !show;
+  function openEditor(item, notice) {
+    const secondary = chipField({
+      id: "ag-secondary", label: "Secondary-Genres", items: item?.secondary, max: 20,
+      placeholder: "Genre hinzufügen", taken: () => [panel.value("ag-primary")],
+    });
+    panel.open({
+      sub: "Artist-Genres", title: item ? item.key : "Artist hinzufügen", notice, fields: [secondary],
+      html: field({ id: "ag-name", label: "Artist", value: item?.key, readonly: !!item })
+        + field({ id: "ag-primary", label: "Primary-Genre", value: item?.primary }) + secondary.html()
+        + `<div><label class="form-label" for="ag-description">Beschreibung</label>
+          <textarea class="form-control" id="ag-description" rows="3" maxlength="1000">${esc(item?.description || "")}</textarea></div>`,
+      save: () => save(item, secondary.items),
+      remove: item && { label: "Löschen", run: () => remove(item) },
+    });
   }
 
-  function closeEditor() {
-    state.editingKey = null;
-    state.etag = null;
-    el("artist-genres-form").reset();
-    el("artist-genres-name").readOnly = false;
-    showEditor(false);
-  }
-
-  function secondaryValues() {
-    return el("artist-genres-secondary").value
-      .split("\n")
-      .map((value) => value.trim())
-      .filter(Boolean);
-  }
-
-  function filteredEntries() {
-    const query = el("artist-genres-search").value.trim().toLocaleLowerCase();
-    if (!query) return state.entries;
-    return state.entries.filter((entry) => [
-      entry.key, entry.primary, ...(entry.secondary || []), entry.description || "",
-    ].join(" ").toLocaleLowerCase().includes(query));
-  }
-
-  function render() {
-    const entries = filteredEntries();
-    el("artist-genres-count").textContent =
-      `${entries.length.toLocaleString("de-DE")} von ${state.entries.length.toLocaleString("de-DE")} Artists`;
-
-    if (!entries.length) {
-      ccState.empty(
-        el("artist-genres-content"),
-        state.entries.length ? "Keine Treffer" : "Keine Artist-Genres vorhanden",
-        state.entries.length ? "Passe den Suchbegriff an." : "Du kannst einen neuen Artist hinzufügen."
-      );
-      return;
-    }
-
-    const rows = entries.map((entry) => `
-      <tr>
-        <td>
-          <div class="fw-semibold">${_escapeHtml(entry.key)}</div>
-          <div class="text-secondary small">${_escapeHtml(entry.description || "")}</div>
-        </td>
-        <td>${_escapeHtml(entry.primary)}</td>
-        <td>${(entry.secondary || []).map((genre) =>
-          `<span class="badge bg-secondary-lt me-1 mb-1">${_escapeHtml(genre)}</span>`
-        ).join("") || '<span class="text-secondary">—</span>'}</td>
-        <td class="text-end">
-          <div class="btn-list flex-nowrap justify-content-end">
-            <button type="button" class="btn btn-sm btn-outline-primary"
-                    data-artist-edit="${_escapeHtml(entry.key)}"
-                    aria-label="Artist ${_escapeHtml(entry.key)} bearbeiten">
-              <svg class="icon"><use href="#i-edit"/></svg>
-              <span class="d-none d-md-inline">Bearbeiten</span>
-            </button>
-            <button type="button" class="btn btn-sm btn-ghost-danger"
-                    data-artist-delete="${_escapeHtml(entry.key)}"
-                    aria-label="Artist ${_escapeHtml(entry.key)} löschen">
-              <svg class="icon"><use href="#i-trash"/></svg>
-              <span class="d-none d-md-inline">Löschen</span>
-            </button>
-          </div>
-        </td>
-      </tr>
-    `).join("");
-
-    el("artist-genres-content").innerHTML = `
-      <div class="table-responsive">
-        <table class="table table-vcenter">
-          <thead>
-            <tr>
-              <th>Artist</th>
-              <th>Primary</th>
-              <th>Secondary</th>
-              <th class="text-end">Aktionen</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>`;
-  }
-
-  async function loadEntries() {
-    ccState.loading(el("artist-genres-content"));
-    try {
-      const result = await ccApi("GET", API_LIST);
-      state.entries = Array.isArray(result.entries) ? result.entries : [];
-      render();
-    } catch (error) {
-      if (error.status === 401) return;
-      ccState.error(el("artist-genres-content"), error.message || "Artist-Genres konnten nicht geladen werden.");
-    }
-  }
-
-  async function openEditor(key) {
-    closeEditor();
-    el("artist-genres-editor-title").textContent =
-      key == null ? "Neuen Artist hinzufügen" : "Artist bearbeiten";
-    el("artist-genres-name").readOnly = key != null;
-
-    if (key == null) {
-      state.editingKey = null;
-      state.etag = null;
-      showEditor(true);
-      el("artist-genres-name").focus();
-      return;
-    }
-
-    try {
-      const result = await ccApi(
-        "GET",
-        `/api/v1/library/artists/${encodeURIComponent(key)}/genre-mapping`
-      );
-      if (!result.exists || !result.entry) {
-        ccToast("error", "Artist nicht gefunden", "Die Zuordnung existiert nicht mehr.");
-        await loadEntries();
-        return;
-      }
-      state.editingKey = result.entry.key;
-      state.etag = result.etag;
-      el("artist-genres-name").value = result.entry.key;
-      el("artist-genres-primary").value = result.entry.primary;
-      el("artist-genres-secondary").value = (result.entry.secondary || []).join("\n");
-      el("artist-genres-description").value = result.entry.description || "";
-      showEditor(true);
-      el("artist-genres-primary").focus();
-    } catch (error) {
-      if (error.status !== 401) ccToast("error", "Artist konnte nicht geladen werden", error.message);
-    }
-  }
-
-  async function saveEntry(event) {
-    event.preventDefault();
-    if (state.saving) return;
-
-    const name = el("artist-genres-name").value.trim();
-    const primary = el("artist-genres-primary").value.trim();
-    const secondary = secondaryValues();
-    const description = el("artist-genres-description").value.trim();
-
+  async function save(item, secondary) {
+    const name = panel.value("ag-name");
+    const primary = panel.value("ag-primary");
     if (!name || !primary) {
-      ccToast("error", "Eingaben fehlen", "Artist und Primary Genre sind erforderlich.");
+      ccToast("warning", "Angaben fehlen", "Artist und Primary-Genre sind erforderlich.");
       return;
     }
-
-    state.saving = true;
-    const button = el("artist-genres-save");
-    button.disabled = true;
-
+    const body = { primary, secondary, description: panel.value("ag-description") };
+    panel.setBusy(true);
+    let etag = item?.etag;
     try {
-      // Bei neuen Artists zuerst den aktuellen (nicht vorhandenen) ETag laden.
-      let etag = state.etag;
-      if (state.editingKey == null) {
-        const current = await ccApi(
-          "GET",
-          `/api/v1/library/artists/${encodeURIComponent(name)}/genre-mapping`
-        );
+      if (!item) {
+        const current = await ccApi("GET", url(name));
         if (current.exists) {
-          ccToast("error", "Artist existiert bereits", "Bitte den vorhandenen Eintrag bearbeiten.");
+          ccToast("warning", "Artist existiert bereits", "Bitte den vorhandenen Eintrag bearbeiten.");
           return;
         }
         etag = current.etag;
       }
-
-      const body = { primary, secondary, description };
-      const preview = await ccApi(
-        "POST",
-        `/api/v1/library/artists/${encodeURIComponent(name)}/genre-mapping/preview`,
-        body
-      );
-
-      if (preview.warnings && preview.warnings.length) {
-        const proceed = await ccConfirm({
-          title: "Hinweise zur Genre-Zuordnung",
-          text: preview.warnings.join(" "),
-          confirmLabel: "Trotzdem speichern",
-        });
-        if (!proceed) return;
-      }
-
-      const result = await ccApi(
-        "PUT",
-        `/api/v1/library/artists/${encodeURIComponent(name)}/genre-mapping`,
-        { ...body, etag: preview.etag || etag }
-      );
-
-      closeEditor();
-      ccToast(
-        "ok",
-        result.written ? "Artist-Genre gespeichert" : "Keine Änderung",
-        result.message || ""
-      );
-      await loadEntries();
-    } catch (error) {
-      if (error.status === 409) {
-        ccToast("error", "Eintrag wurde zwischenzeitlich geändert",
-          "Bitte die aktuelle Liste neu laden und den Artist erneut bearbeiten.");
-        await loadEntries();
-      } else if (error.status !== 401) {
-        ccToast("error", "Speichern fehlgeschlagen", error.message);
-      }
+      const preview = await ccApi("POST", url(name, "/preview"), body);
+      if (preview.warnings?.length && !(await ccConfirm({
+        title: "Hinweise zur Genre-Zuordnung", text: preview.warnings.join(" "), confirmLabel: "Trotzdem speichern",
+      }))) return;
+    } catch (err) {
+      if (err.status !== 401) ccToast("error", "Speichern fehlgeschlagen", err.message);
+      return;
     } finally {
-      state.saving = false;
-      button.disabled = false;
+      panel.setBusy(false);
     }
+    // Der ETag stammt vom Öffnen, nicht aus der Vorschau: Sonst überschriebe das
+    // Speichern eine Änderung, die während der Bearbeitung dazugekommen ist.
+    list.mutate(() => ccApi("PUT", url(name), { ...body, etag }),
+      { ok: "Artist-Genre gespeichert", fail: "Speichern fehlgeschlagen", reopen: reopen(name) });
   }
 
-  async function deleteEntry(key) {
-    const entry = state.entries.find((item) => item.key === key);
-    if (!entry) return;
+  // Nach einem Änderungskonflikt: aktuellen Stand im Panel zeigen.
+  const reopen = (key) => (text) => { const fresh = list.find(key); if (fresh) openEditor(fresh, text); else panel.close(); };
 
-    const confirmed = await ccConfirm({
+  async function remove(item) {
+    const accepted = await ccConfirm({
       title: "Artist wirklich löschen?",
-      text: `Die manuelle Genre-Zuordnung für „${key}“ wird aus artist_genre.yaml entfernt. Bereits getaggte Dateien bleiben unverändert.`,
-      confirmLabel: "Artist löschen",
-      danger: true,
+      text: `Die manuelle Genre-Zuordnung für „${item.key}“ wird aus artist_genre.yaml entfernt. Bereits getaggte Dateien bleiben unverändert.`,
+      confirmLabel: "Artist löschen", danger: true,
     });
-    if (!confirmed) return;
-
-    try {
-      // ETag aus der Liste schützt vor dem Löschen eines inzwischen geänderten Eintrags.
-      const result = await ccApi(
-        "DELETE",
-        `/api/v1/library/artists/${encodeURIComponent(key)}/genre-mapping`,
-        { etag: entry.etag }
-      );
-      ccToast("ok", "Artist gelöscht", result.message || "Zuordnung entfernt.");
-      await loadEntries();
-    } catch (error) {
-      if (error.status === 409) {
-        ccToast("error", "Eintrag wurde geändert", "Bitte die Liste aktualisieren.");
-        await loadEntries();
-      } else if (error.status !== 401) {
-        ccToast("error", "Löschen fehlgeschlagen", error.message);
-      }
-    }
+    if (!accepted) return;
+    // Der ETag aus der Liste schützt vor dem Löschen eines inzwischen geänderten Eintrags.
+    list.mutate(() => ccApi("DELETE", url(item.key), { etag: item.etag }),
+      { ok: "Artist gelöscht", fail: "Löschen fehlgeschlagen", reopen: reopen(item.key) });
   }
-
-  el("artist-genres-refresh").addEventListener("click", loadEntries);
-  el("artist-genres-add").addEventListener("click", () => openEditor(null));
-  el("artist-genres-cancel").addEventListener("click", closeEditor);
-  el("artist-genres-form").addEventListener("submit", saveEntry);
-  el("artist-genres-search").addEventListener("input", render);
-
-  el("artist-genres-content").addEventListener("click", (event) => {
-    const edit = event.target.closest("[data-artist-edit]");
-    const remove = event.target.closest("[data-artist-delete]");
-    if (edit) openEditor(edit.dataset.artistEdit);
-    if (remove) deleteEntry(remove.dataset.artistDelete);
-  });
-
-  // Abhängigkeiten prüfen, bevor der erste API-Aufruf startet.
-  const missingHelpers = [];
-  if (typeof ccApi !== "function") missingHelpers.push("ccApi");
-  if (typeof ccState !== "object" || ccState === null) missingHelpers.push("ccState");
-  if (typeof _escapeHtml !== "function") missingHelpers.push("_escapeHtml");
-  if (typeof ccToast !== "function") missingHelpers.push("ccToast");
-  if (typeof ccConfirm !== "function") missingHelpers.push("ccConfirm");
-
-  if (missingHelpers.length) {
-    console.error(
-      "[Artist-Genres] Benötigte Control-Center-Helfer fehlen:",
-      missingHelpers.join(", ")
-    );
-    const content = el("artist-genres-content");
-    if (content) {
-      content.textContent =
-        "Artist-Genres konnte nicht gestartet werden. " +
-        "Benötigte JavaScript-Helfer fehlen: " + missingHelpers.join(", ");
-    }
-    const count = el("artist-genres-count");
-    if (count) count.textContent = "JavaScript-Initialisierung fehlgeschlagen";
-    return;
-  }
-
-  checkAuth().then((who) => {
-    if (!who) return;
-    loadEntries();
-  });
 })();

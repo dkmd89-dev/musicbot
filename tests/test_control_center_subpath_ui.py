@@ -31,7 +31,9 @@ COMMON_JS = CC_DIR / "static" / "common.js"
 HEALTH_JS = CC_DIR / "static" / "pages" / "health.js"
 ARTIST_GENRES_JS = CC_DIR / "static" / "pages" / "artist_genres.js"
 
-ALL_PAGES = ["/", "/downloads", "/library", "/statistics", "/discover", "/health", "/mappings", "/auto-learn/learn-genre", "/auto-learn/featured-artists", "/auto-learn/artist-aliases", "/artist-genres", "/navidrome", "/logs", "/admin"]
+ALL_PAGES = ["/", "/downloads", "/library", "/statistics", "/discover", "/health", "/mappings", "/artist-genres", "/artist-identity/artist-overrides", "/artist-identity/known-artists", "/artist-identity/case-preserve", "/auto-learn/learn-genre", "/auto-learn/featured-artists", "/auto-learn/artist-aliases", "/auto-learn/discogs-artists", "/mapping-checks", "/navidrome", "/logs", "/admin"]
+# Verwaltungsbereiche stehen je einmal in der Sidebar, ihre Seiten sind Reiter im Seitenkopf.
+SIDEBAR_PATHS = ["/", "/downloads", "/library", "/statistics", "/health", "/mappings", "/artist-identity", "/auto-learn", "/mapping-checks", "/navidrome", "/logs", "/admin"]
 PREFIX = "/controlcenter"
 PREFIX_HEADER = {"X-Forwarded-Prefix": PREFIX}
 
@@ -125,7 +127,7 @@ async def test_prefixed_access_prefixes_all_links_and_assets(client, page):
 @pytest.mark.asyncio
 async def test_prefixed_sidebar_contains_all_nav_targets(client):
     html = (await client.get("/downloads", headers=PREFIX_HEADER)).text
-    for nav in ALL_PAGES:
+    for nav in SIDEBAR_PATHS:
         assert f'href="{PREFIX}{nav}"' in html, nav
 
 

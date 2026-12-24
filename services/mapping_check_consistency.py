@@ -12,11 +12,13 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from services.mapping_check_genres import GENRE_CHECKS
 
 
 CHECK_LABELS = {
@@ -28,6 +30,15 @@ CHECK_LABELS = {
     "auto_learned_observed_with_manual": "OBSERVED mit manual-Alternative",
     "featured_artists_self_reference": "featured_artists — Selbstreferenz",
     "case_preserve_solo_group_mapping": "case_preserve — Solo→Gruppe",
+    **{check: label for check, (label, _severity, _fn) in GENRE_CHECKS.items()},
+}
+
+# Schweregrad je Regel: "error" (wirkt falsch), "warning" (prüfen), "info" (Hinweis).
+CHECK_SEVERITY = {
+    "genre_filters_duplicates": "info",
+    "featured_artists_status": "info",
+    "auto_learned_observed_with_manual": "info",
+    **{check: severity for check, (_label, severity, _fn) in GENRE_CHECKS.items()},
 }
 
 
@@ -40,6 +51,9 @@ class Finding:
     filename: str | None = None
     line: int | None = None
     whitelisted: bool = False
+    severity: str = "warning"
+    # Eintrag, nach dem die Verwaltungsseite suchen kann.
+    subject: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -127,7 +141,24 @@ def _finding(check: str, key: str, message: str, filename: str | None = None) ->
         key=str(key),
         message=message,
         filename=filename,
+        severity=CHECK_SEVERITY.get(check, "warning"),
+        subject=str(key),
     )
+
+
+def _genre_check(check: str, check_fn):
+    """Bindet eine Regel aus mapping_check_genres an das Befund-Format."""
+    def run(mapping_dir: Path) -> list[Finding]:
+        return [
+            replace(
+                _finding(check, raw.key, raw.message, raw.filename),
+                line=raw.line,
+                severity=raw.severity or CHECK_SEVERITY[check],
+                subject=raw.key if raw.subject is None else raw.subject,
+            )
+            for raw in check_fn(mapping_dir)
+        ]
+    return run
 
 
 def _check_case_preserve_vs_overrides(mapping_dir: Path) -> list[Finding]:
@@ -169,6 +200,7 @@ def _check_genre_filter_duplicates(mapping_dir: Path) -> list[Finding]:
                 f"'{key}' — {len(occurrences)}x in IGNORE_SECONDARY",
                 "genre_filters.yaml",
             ))
+            result[-1] = replace(result[-1], subject=key)
     return result
 
 
@@ -341,6 +373,7 @@ _CHECKS = (
     ),
     ("featured_artists_self_reference", _check_featured_artists_self_reference),
     ("case_preserve_solo_group_mapping", _check_case_preserve_solo_group),
+    *((check, _genre_check(check, check_fn)) for check, (_label, _severity, check_fn) in GENRE_CHECKS.items()),
 )
 
 
@@ -348,7 +381,7 @@ def analyze(
     mapping_dir: Path,
     whitelist_path: Path | None = None,
 ) -> AnalysisResult:
-    """Führt alle acht Konsistenzprüfungen read-only aus.
+    """Führt alle Konsistenzprüfungen read-only aus.
 
     Fehler eines einzelnen Prüfbereichs stoppen die übrigen Prüfungen nicht.
     """
@@ -365,15 +398,7 @@ def analyze(
             errors.append(CheckError(check=check_name, message=str(exc)))
 
     marked = tuple(
-        Finding(
-            check=item.check,
-            label=item.label,
-            key=item.key,
-            message=item.message,
-            filename=item.filename,
-            line=item.line,
-            whitelisted=_is_confirmed(entries, item.check, item.key),
-        )
+        replace(item, whitelisted=_is_confirmed(entries, item.check, item.key))
         for item in findings
     )
 

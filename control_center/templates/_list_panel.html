@@ -1,0 +1,23 @@
+{# Bearbeiten-Panel der Verwaltungslisten. Inhalt und Knöpfe setzt static/pages/mapping_list.js. #}
+<aside class="offcanvas offcanvas-end cc-mapping-editor" tabindex="-1" id="list-panel" aria-labelledby="list-panel-title">
+  <div class="offcanvas-header">
+    <div class="min-w-0">
+      <div class="text-secondary small" id="list-panel-sub"></div>
+      <h3 class="offcanvas-title text-break" id="list-panel-title"></h3>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Schließen"></button>
+  </div>
+  <form id="list-panel-form" class="d-flex flex-column flex-fill overflow-hidden" autocomplete="off" novalidate>
+    <div class="offcanvas-body" id="list-panel-body"></div>
+    <div class="cc-mapping-footer p-3 d-flex flex-wrap gap-2 align-items-center">
+      <button type="button" class="btn btn-ghost-danger" id="list-panel-remove" hidden>
+        <svg class="icon me-1"><use href="#i-trash"/></svg><span id="list-panel-remove-label"></span>
+      </button>
+      <span class="text-secondary small me-auto" id="list-panel-status" role="status"></span>
+      <button type="button" class="btn" data-bs-dismiss="offcanvas">Schließen</button>
+      <button type="submit" class="btn btn-primary" id="list-panel-save">
+        <svg class="icon me-1"><use href="#i-device-floppy"/></svg><span id="list-panel-save-label">Speichern</span>
+      </button>
+    </div>
+  </form>
+</aside>

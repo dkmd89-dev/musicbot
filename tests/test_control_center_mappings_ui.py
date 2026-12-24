@@ -39,14 +39,14 @@ async def test_mappings_page_is_served_with_page_script(client):
 
     assert r.status_code == 200
     assert '<script src="/static/pages/mappings.js"></script>' in r.text
-    assert "<title>Mappings" in r.text
+    assert "<title>Genre-Mappings" in r.text
 
 
 @pytest.mark.asyncio
 async def test_mappings_page_follows_ui_standard_header(client):
     html = (await client.get("/mappings")).text
 
-    assert '<div class="page-pretitle">Wartung</div>' in html
+    assert "page-pretitle" not in html  # kompakter Kopf der Verwaltungsbereiche
     assert '<h2 class="page-title">' in html
     assert '<use href="#i-tag"/>' in html
 
@@ -65,7 +65,7 @@ async def test_mappings_has_own_sidebar_entry_in_maintenance_group_not_under_adm
     sidebar = _sidebar(html)
 
     assert re.search(r'href="/mappings"\s*\n\s*class="nav-link active"', html)
-    assert "Mappings" in sidebar
+    assert "Genre-Verwaltung" in sidebar
     # Reihenfolge: nach Health, vor der System-Gruppe; Administration bleibt unten abgesetzt.
     assert sidebar.index('href="/health"') < sidebar.index('href="/mappings"') < sidebar.index("System")
     assert sidebar.index('href="/mappings"') < sidebar.index('href="/admin"')

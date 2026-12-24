@@ -3,7 +3,7 @@
 // Logik und Schreibzugriffe: artist_mapping_common.js.
 window.initArtistMappingPage({
   area: "known-artists",
-  title: "known_artists",
+  title: "Known Artists",
   hasValue: false,
   nameLabel: "Artist",
   nameHint: "Originalschreibweise wird unverändert gespeichert. Duplikate werden ohne Groß-/Kleinschreibung und Akzente erkannt.",
@@ -11,5 +11,6 @@ window.initArtistMappingPage({
   warnings: {
     also_override_key: "Name ist auch Schlüssel in artist_overrides.json (Override hat Vorrang)",
   },
+  pillLabels: { also_override_key: "Auch Override" },
   relevantFinding: () => false,
 });

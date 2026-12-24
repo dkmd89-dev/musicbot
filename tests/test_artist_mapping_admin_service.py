@@ -94,7 +94,10 @@ def test_all_entries_are_listed_sorted_with_etag(env):
     assert len(result["etag"]) == 64
     known = svc.get_entries("known-artists", mapping)
     assert known["has_value"] is False and [e["name"] for e in known["results"]] == ["Beyoncé", "BHZ", "Coldplay", "Gentleman"]
-    assert svc.get_entries("case-preserve", mapping)["results"][0] == {"name": "ac/dc", "value": "AC/DC", "warnings": []}
+    assert svc.get_entries("case-preserve", mapping)["results"][0] == {
+        "name": "ac/dc", "value": "AC/DC", "warnings": [], "peer": None, "same_name": True}
+    # Nur die Schreibweise unterscheidet sich, nicht der Name.
+    assert {e["name"]: e["same_name"] for e in result["results"]} == {k: k.lower() == v.lower() for k, v in OVERRIDES.items()}
 
 
 @pytest.mark.parametrize("area,fname", [("overrides", "artist_overrides.json"), ("known-artists", "known_artists.yaml"),
@@ -281,6 +284,14 @@ def test_warnings_mirror_the_consistency_checks(env):
     (mapping / "case_preserve.yaml").write_text("case_preserve:\n  2pac: 2PAC\n", encoding="utf-8")
     assert "case_preserve_differs" in {w for e in svc.get_entries("overrides", mapping)["results"] for w in e["warnings"]}
     assert svc.get_entries("case-preserve", mapping)["results"][0]["warnings"] == ["overrides_differs"]
+
+
+def test_peer_names_the_exact_key_of_the_contradicting_entry(env):
+    mapping, _b, _h = env
+    (mapping / "artist_overrides.json").write_text('{"Fiji": "Toobrokeforfiji", "sdp": "SDP"}', encoding="utf-8")
+    (mapping / "case_preserve.yaml").write_text("case_preserve:\n  fiji: FIJI\n  sdp: SDP\n", encoding="utf-8")
+    assert {e["name"]: e["peer"] for e in svc.get_entries("overrides", mapping)["results"]} == {"Fiji": "fiji", "sdp": None}
+    assert {e["name"]: e["peer"] for e in svc.get_entries("case-preserve", mapping)["results"]} == {"fiji": "Fiji", "sdp": None}
 
 
 # ── ETag, Locks, Backup- und Schreibfehler ──────────────────────────────────

@@ -612,3 +612,18 @@ def test_hierarchy_shows_genres_without_a_root_in_their_own_section(tmp_path):
     body = _el(out, "mappings-pane-body")
 
     assert "Nicht mit einer Wurzel verbunden" in body and "unter B" in body and "unter A" in body
+
+
+@needs_node
+def test_direct_link_opens_type_and_prefills_search(tmp_path):
+    # Aus den Mapping Checks: ?type=<Typ>&q=<Suche>.
+    harness = _HARNESS.replace('location: { pathname: "/" }', 'location: { pathname: "/", search: "?type=genre-aliases&q=alias%20007" }')
+    assert harness != _HARNESS
+    script = tmp_path / "harness.js"
+    script.write_text(harness, encoding="utf-8")
+    r = subprocess.run([_NODE, str(script), str(COMMON_JS), str(MAPPINGS_JS), json.dumps({"responses": _lists(), "steps": []})],
+                       capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    els = json.loads(r.stdout)["els"]
+    assert "alias 007" in els["mappings-pane-body"]["html"] and "alias 008" not in els["mappings-pane-body"]["html"]
+    assert 'value="alias 007"' in els["mappings-pane-head"]["html"]

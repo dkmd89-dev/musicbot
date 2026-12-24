@@ -477,6 +477,11 @@ async function ccApi(method, path, body) {
   return data;
 }
 
+// Wert eines Adressparameters (?name=…), sonst "".
+function ccQueryParam(name) {
+  return new URLSearchParams(window.location?.search || "").get(name) || "";
+}
+
 // Bestätigungsdialog statt confirm() (Standard Abschnitt 8). Nutzt das
 // vorhandene window.tabler.Modal; ohne Tabler-JS Rückfall auf confirm().
 function ccConfirm(opts) {
@@ -590,8 +595,8 @@ function ccPrompt(opts) {
   });
 }
 
-// Rückmeldung nach Aktionen (Standard Abschnitt 8). kind: "ok" | "error".
-// Erfolg verschwindet nach ~4 s, Fehler bleiben stehen.
+// Rückmeldung nach Aktionen (Standard Abschnitt 8). kind: "ok" | "warning" | "error".
+// Erfolg verschwindet nach ~4 s, Warnungen nach ~8 s, Fehler bleiben stehen.
 function ccToast(kind, title, text) {
   let container = document.getElementById("cc-toast-container");
   if (!container) {
@@ -601,12 +606,13 @@ function ccToast(kind, title, text) {
     document.body.appendChild(container);
   }
   const isError = kind === "error";
+  const isWarning = kind === "warning" || kind === "warn";
   const toast = document.createElement("div");
   toast.className = "toast";
   toast.setAttribute("role", isError ? "alert" : "status");
   toast.setAttribute("aria-live", isError ? "assertive" : "polite");
   toast.innerHTML = '<div class="toast-header">'
-    + ccIcon(isError ? "alert" : "check", (isError ? "text-danger" : "text-teal") + " me-2")
+    + ccIcon(isError || isWarning ? "alert" : "check", (isError ? "text-danger" : isWarning ? "text-warning" : "text-teal") + " me-2")
     + `<strong class="me-auto">${_escapeHtml(title)}</strong>`
     + '<button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Schließen"></button></div>'
     + (text ? `<div class="toast-body">${_escapeHtml(text)}</div>` : "");
@@ -614,10 +620,10 @@ function ccToast(kind, title, text) {
   const Toast = window.tabler && window.tabler.Toast;
   if (Toast) {
     toast.addEventListener("hidden.bs.toast", () => toast.remove());
-    Toast.getOrCreateInstance(toast, { autohide: !isError, delay: 4000 }).show();
+    Toast.getOrCreateInstance(toast, { autohide: !isError, delay: isWarning ? 8000 : 4000 }).show();
   } else {
     toast.classList.add("show");
-    if (!isError) setTimeout(() => toast.remove(), 4000);
+    if (!isError) setTimeout(() => toast.remove(), isWarning ? 8000 : 4000);
   }
   return toast;
 }

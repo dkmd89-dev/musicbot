@@ -13,21 +13,21 @@ Mapping Checks bleibt der **Prüfbereich** (Syntax, Konsistenz) und wird nicht m
 ```text
 Maintenance
 ├── Health
-├── Mappings            (Admin-Editoren für Genre-YAML-Dateien, unverändert)
-├── Mapping Checks
-│   ├── artist_overrides   /mapping-checks/artist-overrides
-│   ├── known_artists      /mapping-checks/known-artists
-│   └── case_preserve      /mapping-checks/case-preserve
+├── Genre-Verwaltung    /mappings, /artist-genres
+├── Artist-Identität    /artist-identity/{artist-overrides,known-artists,case-preserve}
 ├── Auto Learn
 │   ├── Learn Genre      /auto-learn/learn-genre
 │   ├── Featured Artists /auto-learn/featured-artists
 │   ├── Artist Aliases   /auto-learn/artist-aliases
 │   └── Discogs Artist   /auto-learn/discogs-artists
-└── Artist-Genres
+└── Mapping Checks      /mapping-checks?tab={yaml,json,consistency}
 ```
 
 `/auto-learn` leitet auf Learn Genre weiter. Eine Template-Datei (`auto_learn.html`) rendert alle
-Unterseiten; jede lädt ihr eigenes Modul. Die Unterpunkte sind aus jeder Seite erreichbar.
+Unterseiten; jede lädt ihr eigenes Modul. Die Sidebar zeigt je Bereich einen Eintrag,
+die Unterseiten sind Reiter im Seitenkopf. Die Auto-Learn-Listen sind durchsuchbar, über Knöpfe mit Anzahl filterbar und in
+Seiten zu 25 geteilt. Zu prüfende Einträge (OBSERVED) stehen oben und haben den Knopf „Als gelernt“; bearbeitet, verworfen
+und gelöscht wird im Seitenpanel (`mapping_list.js`).
 
 ## 2. Dateien und Zuständigkeiten
 
@@ -56,7 +56,7 @@ Wie bei Learn Genre werden `OBSERVED` und `LEARNED` bearbeitet; `CONFIRMED` wird
 | Aktion | Wirkung |
 |---|---|
 | Speichern | Name (`canonical`, inkl. Umbenennen mit Kollisionsprüfung) und `primary_artists` (max. 10) ändern. Beobachtungen, Status und Quellen bleiben. |
-| OBSERVED → LEARNED | setzt `status` und `manual_confidence_floor` = `LEARNED` (plus `manual_confidence` mit `updated_at`/`updated_by`). Es werden keine Beobachtungen erfunden. Die Pipeline stuft den Status danach nicht unter den Floor zurück. |
+| Als gelernt (OBSERVED → LEARNED) | setzt `status` und `manual_confidence_floor` = `LEARNED` (plus `manual_confidence` mit `updated_at`/`updated_by`). Es werden keine Beobachtungen erfunden. Die Pipeline stuft den Status danach nicht unter den Floor zurück. |
 | Verwerfen | entfernt den Eintrag; bei erneutem Auftreten beginnt die Pipeline wieder bei OBSERVED. |
 
 Featured Artists werden nur beobachtet. Außer den Mapping Checks liest sie kein Laufzeitpfad. Die
@@ -87,7 +87,7 @@ Ablehnungsgrund und die Genre-Evidenz (Genres/Styles mit Release-Anzahl). Filter
 - Gelesen und geschrieben wird über `DiscogsArtistIdStore` (dieselbe Sperre und dasselbe Format wie im Bot);
   Backup unter `…/discogs-artist-ids/`. Rohdaten der Discogs-Antworten (`evidence`, `candidates`) werden nicht ausgeliefert.
 - Der Schlüssel (`main:<name>` / `featured:<name>`) läuft als Query-Parameter, nicht im Pfad.
-- **Genres manuell als Secondary übernehmen:** Bei bestätigten Main-Künstlern sind die Evidenz-Chips anklickbar, wenn der
+- **Genres manuell als Secondary übernehmen:** Bei bestätigten Main-Künstlern sind die Evidenz-Chips im Seitenpanel anklickbar, wenn der
   Artist einen Eintrag in `artist_genre.yaml` hat (`POST …/discogs-artists/secondary-genres`, Body `key`, `genres`,
   `expected_etag` = `manual.etag` aus der Auflistung). Grün markierte Chips stehen schon im Mapping; Discogs-Sammelbegriffe
   (`Folk, World, & Country`, `Funk / Soul` …) sind nicht wählbar. Geschrieben wird über `apply_manual_genre_mapping`
@@ -110,13 +110,13 @@ Ablehnungsgrund und die Genre-Evidenz (Genres/Styles mit Release-Anzahl). Filter
 - **Atomar:** `utils.atomic_file.atomic_write_text` (tmp, fsync, replace).
 - **Namen als Query-Parameter** (`?name=`), da Artist-Namen `/` enthalten können.
 - **Unveränderte Dateien:** `artist_genre.yaml`, `artist_overrides.json`, `known_artists.yaml`, `special_channel.yaml`
-  werden von den Featured-Artist- und Alias-Funktionen (`auto_learn_admin.py`) nie geschrieben (Tests prüfen den Hash); für `artist_genre.yaml` gelten die beiden Ausnahmen aus Abschnitt 2. Die manuelle Pflege von `artist_overrides.json`, `known_artists.yaml` und `case_preserve.yaml` liegt unter Mapping Checks (`docs/control-center/MAPPINGS.md`, Abschnitt 12).
+  werden von den Featured-Artist- und Alias-Funktionen (`auto_learn_admin.py`) nie geschrieben (Tests prüfen den Hash); für `artist_genre.yaml` gelten die beiden Ausnahmen aus Abschnitt 2. Die manuelle Pflege von `artist_overrides.json`, `known_artists.yaml` und `case_preserve.yaml` liegt unter Artist-Identität (`docs/control-center/MAPPINGS.md`, Abschnitt 12).
 
 ## 6. Tests
 
 `test_auto_learn_admin_service.py`, `test_control_center_auto_learn_api.py`, `test_control_center_auto_learn_ui.py`,
-`test_auto_learn_manual_floor_and_locks.py`, `test_discogs_ids_admin_service.py`, `test_discogs_artist_id_store.py`; angepasst: die Learn-Genre-Frontend-Verträge in `test_control_center_ui.py`
-und die `ALL_PAGES`-Listen der UI-Tests.
+`test_auto_learn_manual_floor_and_locks.py`, `test_discogs_ids_admin_service.py`, `test_discogs_artist_id_store.py`; Verhalten der Seiten
+(Entwurf, ETag, Konflikt, Bestätigung): `test_control_center_mapping_list_pages.py`.
 
 ## Berechtigungen und Fehlerverhalten
 Alle Routen: ADMIN.

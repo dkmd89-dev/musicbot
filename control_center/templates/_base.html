@@ -155,51 +155,24 @@
       <div class="nav-item">
         <a
           href="{{ base_path }}/mappings"
-          class="nav-link{{ ' active' if page_id == 'mappings' else '' }}"
+          class="nav-link{{ ' active' if page_id in ('mappings', 'artist_genres') else '' }}"
         >
           <span class="nav-link-icon">
             <svg class="icon"><use href="#i-tag"/></svg>
           </span>
-          <span class="nav-link-title">Mappings</span>
+          <span class="nav-link-title">Genre-Verwaltung</span>
         </a>
       </div>
 
       <div class="nav-item">
         <a
-          href="{{ base_path }}/mapping-checks"
-          class="nav-link{{ ' active' if page_id == 'mapping_checks' or page_id.startswith('mapping_checks_') else '' }}"
+          href="{{ base_path }}/artist-identity"
+          class="nav-link{{ ' active' if page_id.startswith('artist_identity') else '' }}"
         >
           <span class="nav-link-icon">
-            <svg class="icon"><use href="#i-check"/></svg>
+            <svg class="icon"><use href="#i-users"/></svg>
           </span>
-          <span class="nav-link-title">Mapping Checks</span>
-        </a>
-      </div>
-
-      <div class="nav-item">
-        <a
-          href="{{ base_path }}/mapping-checks/artist-overrides"
-          class="nav-link ps-5{{ ' active' if page_id == 'mapping_checks_overrides' else '' }}"
-        >
-          <span class="nav-link-title">artist_overrides</span>
-        </a>
-      </div>
-
-      <div class="nav-item">
-        <a
-          href="{{ base_path }}/mapping-checks/known-artists"
-          class="nav-link ps-5{{ ' active' if page_id == 'mapping_checks_known' else '' }}"
-        >
-          <span class="nav-link-title">known_artists</span>
-        </a>
-      </div>
-
-      <div class="nav-item">
-        <a
-          href="{{ base_path }}/mapping-checks/case-preserve"
-          class="nav-link ps-5{{ ' active' if page_id == 'mapping_checks_case' else '' }}"
-        >
-          <span class="nav-link-title">case_preserve</span>
+          <span class="nav-link-title">Artist-Identität</span>
         </a>
       </div>
 
@@ -217,49 +190,13 @@
 
       <div class="nav-item">
         <a
-          href="{{ base_path }}/auto-learn/learn-genre"
-          class="nav-link ps-5{{ ' active' if page_id == 'auto_learn_genre' else '' }}"
-        >
-          <span class="nav-link-title">Learn Genre</span>
-        </a>
-      </div>
-
-      <div class="nav-item">
-        <a
-          href="{{ base_path }}/auto-learn/featured-artists"
-          class="nav-link ps-5{{ ' active' if page_id == 'auto_learn_featured' else '' }}"
-        >
-          <span class="nav-link-title">Featured Artists</span>
-        </a>
-      </div>
-
-      <div class="nav-item">
-        <a
-          href="{{ base_path }}/auto-learn/artist-aliases"
-          class="nav-link ps-5{{ ' active' if page_id == 'auto_learn_aliases' else '' }}"
-        >
-          <span class="nav-link-title">Artist Aliases</span>
-        </a>
-      </div>
-
-      <div class="nav-item">
-        <a
-          href="{{ base_path }}/auto-learn/discogs-artists"
-          class="nav-link ps-5{{ ' active' if page_id == 'auto_learn_discogs' else '' }}"
-        >
-          <span class="nav-link-title">Discogs Artist</span>
-        </a>
-      </div>
-
-      <div class="nav-item">
-        <a
-          href="{{ base_path }}/artist-genres"
-          class="nav-link{{ ' active' if page_id == 'artist_genres' else '' }}"
+          href="{{ base_path }}/mapping-checks"
+          class="nav-link{{ ' active' if page_id == 'mapping_checks' else '' }}"
         >
           <span class="nav-link-icon">
-            <svg class="icon"><use href="#i-users"/></svg>
+            <svg class="icon"><use href="#i-check"/></svg>
           </span>
-          <span class="nav-link-title">Artist-Genres</span>
+          <span class="nav-link-title">Mapping Checks</span>
         </a>
       </div>
 
