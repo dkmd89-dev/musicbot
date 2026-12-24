@@ -46,9 +46,9 @@ statisch nicht erkennbar sind. Die Listen können unvollständig sein.
 | `PUT /api/v1/admin/mappings/{mapping_id}` | je Mapping-Typ erzeugt von: `genre_filter_save_to_response`, `save_to_response`, `special_channel_save_to_response`, `genre_alias_save_to_response` | Modelle in `control_center/schemas/mapping_*.py` |
 | `GET /api/v1/admin/mapping-checks/yaml` | `check_yaml()` | `kind`, `total`, `valid`, `invalid`, `results` |
 | `GET /api/v1/admin/mapping-checks/json` | `check_json()` | `kind`, `total`, `valid`, `invalid`, `results` |
-| `GET /api/v1/admin/mapping-checks/consistency` | `check_consistency()` | `kind` |
+| `GET /api/v1/admin/mapping-checks/consistency` | `check_consistency()` | `kind`, `findings` (je Befund u. a. `check`, `key`, `message`, `filename`, `whitelisted`, `severity`, `subject`, `link`), `errors`, `summary` |
 | `GET /api/v1/admin/mapping-checks/all` | `check_all()` | `yaml`, `json`, `consistency` |
-| `GET /api/v1/admin/mapping-checks/learn-genre` | `get_learn_genre()` | `kind`, `total`, `observed`, `results`, `error` |
+| `GET /api/v1/admin/mapping-checks/learn-genre` | `get_learn_genre()` | `kind`, `total`, `counts` (je Status), `observed`, `results`, `error` |
 | `PUT /api/v1/admin/mapping-checks/learn-genre/{artist}` | `update_learned_genres()` | `changed`, `artist`, `message`, `backup`, `etag` |
 | `POST /api/v1/admin/mapping-checks/learn-genre/{artist}/transfer` | `transfer_learn_genre_to_artist_mapping()` | `changed`, `artist`, `primary`, `secondary`, `confidence`, `message` |
 | `POST /api/v1/admin/mapping-checks/learn-genre/{artist}/promote` | `promote_observed_to_learned()` | `changed`, `artist`, `message`, `backup`, `etag` |

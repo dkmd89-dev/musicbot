@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -83,6 +84,36 @@ def _action_error(exc: WhitelistActionError) -> HTTPException:
     )
 
 
+# Verwaltungsseite je Mapping-Datei. Die Seiten lesen ?q= als Suchbegriff.
+_FILE_PAGES = {
+    "genre_hierarchy.yaml": "/mappings?type=genre-hierarchy",
+    "genre_aliases.yaml": "/mappings?type=genre-aliases",
+    "genre_filters.yaml": "/mappings?type=genre-filters",
+    "channel_genre.yaml": "/mappings?type=channel-genre",
+    "special_channel.yaml": "/mappings?type=special-channels",
+    "artist_genre.yaml": "/artist-genres",
+    "artist_overrides.json": "/artist-identity/artist-overrides",
+    "known_artists.yaml": "/artist-identity/known-artists",
+    "case_preserve.yaml": "/artist-identity/case-preserve",
+    "auto_learned_genre.json": "/auto-learn/learn-genre",
+    "auto_learned_featured_artists.json": "/auto-learn/featured-artists",
+}
+
+
+def _finding_link(finding: dict) -> str | None:
+    """Interner Pfad (ohne Subpath) zum betroffenen Eintrag."""
+    page = _FILE_PAGES.get(finding.get("filename") or "")
+    if page is None or not finding.get("subject"):
+        return page
+    return f"{page}{'&' if '?' in page else '?'}{urlencode({'q': finding['subject']})}"
+
+
+def _with_links(consistency: dict) -> dict:
+    for finding in consistency["findings"]:
+        finding["link"] = _finding_link(finding)
+    return consistency
+
+
 @router.get("/yaml")
 def get_yaml_checks():
     return check_yaml(_mapping_dir())
@@ -95,12 +126,14 @@ def get_json_checks():
 
 @router.get("/consistency")
 def get_consistency_checks():
-    return check_consistency(_mapping_dir(), _whitelist_path())
+    return _with_links(check_consistency(_mapping_dir(), _whitelist_path()))
 
 
 @router.get("/all")
 def get_all_mapping_checks():
-    return check_all(_mapping_dir(), _whitelist_path())
+    result = check_all(_mapping_dir(), _whitelist_path())
+    _with_links(result["consistency"])
+    return result
 
 
 

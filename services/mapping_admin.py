@@ -1383,6 +1383,7 @@ def list_special_channel_categories(mapping_dir: Path) -> List[SpecialChannelCat
 get_descriptor = _get_descriptor
 write_guard = _write_guard
 mapping_file_path = _mapping_path
+load_raw_mapping = _load_raw_mapping
 snapshot_before_write = _snapshot_before_write
 write_mapping_text = _atomic_write_text
 

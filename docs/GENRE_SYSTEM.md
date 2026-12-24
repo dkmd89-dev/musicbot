@@ -77,9 +77,9 @@ Fehler behandelt.
 | `genre_aliases.yaml` | YAML | manuell | `GenreProcessor` (`normalize_genre_name()`) | Control Center (Mapping-Administration) |
 | `genre_filters.yaml` | YAML | manuell | `GenreProcessor` (`IGNORE_SECONDARY`) | Control Center (Mapping-Administration) |
 | `genre_rules.yaml` | YAML | **Runtime-tot** (kein Root-Key `GENRE_RULES`, `GenreMapper.rules == []`) | `GenreMapper` (lädt nichts) | — (bewusst nicht bearbeitbar, siehe §3.2) |
-| `known_artists.yaml` | YAML | Hybrid: auto (bestätigte Identität) + manuell | `ArtistIdentityResolver`, `AutoLearnManager` | `AutoLearnManager`, Control Center (Mapping Checks › known_artists) |
-| `artist_overrides.json` | JSON | manuell | `ArtistNormalizer`, `ArtistIdentityResolver` | Control Center (Mapping Checks › artist_overrides) |
-| `case_preserve.yaml` | YAML | Hybrid: manuell + Bot-Ergänzung | `ArtistNormalizer` | `ArtistNormalizer`, Control Center (Mapping Checks › case_preserve) |
+| `known_artists.yaml` | YAML | Hybrid: auto (bestätigte Identität) + manuell | `ArtistIdentityResolver`, `AutoLearnManager` | `AutoLearnManager`, Control Center (Artist-Identität › known_artists) |
+| `artist_overrides.json` | JSON | manuell | `ArtistNormalizer`, `ArtistIdentityResolver` | Control Center (Artist-Identität › artist_overrides) |
+| `case_preserve.yaml` | YAML | Hybrid: manuell + Bot-Ergänzung | `ArtistNormalizer` | `ArtistNormalizer`, Control Center (Artist-Identität › case_preserve) |
 | `auto_learned_genre.json` | **JSON** | auto | `GenreMapper` (Merge in `artist_map`) | `AutoLearnManager` |
 | `auto_learned_artist_aliases.json` | **JSON** | auto | `ArtistNormalizer` | `AutoLearnManager`, `ArtistNormalizer` |
 | `auto_learned_featured_artists.json` | **JSON** | auto | `AutoLearnManager` (nur intern) | `AutoLearnManager` |

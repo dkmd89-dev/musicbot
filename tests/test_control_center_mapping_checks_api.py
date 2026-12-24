@@ -429,6 +429,7 @@ async def test_learn_genre_returns_only_observed_entries_and_is_read_only(
     assert data["kind"] == "learn_genre"
     assert data["observed"] == 1
     assert len(data["results"]) == 2
+    assert data["counts"] == {"OBSERVED": 1, "LEARNED": 1, "CONFIRMED": 1}
 
     results_by_artist = {
         result["artist"]: result for result in data["results"]
@@ -659,3 +660,21 @@ async def test_api_learn_genre_rejects_stale_etag_without_overwriting(
     # Ein Konflikt darf kein Backup und keine partielle Änderung erzeugen.
     backup_dir = tmp_path / "mapping" / "backups"
     assert not backup_dir.exists()
+
+
+@pytest.mark.asyncio
+async def test_consistency_findings_carry_severity_and_link_to_the_entry(client_factory, monkeypatch, tmp_path):
+    monkeypatch.setattr(Config, "CONTROL_CENTER_DEV_AUTH_BYPASS", property(lambda self: True))
+    client = await client_factory(AccessLevel.ADMIN)
+    mapping = tmp_path / "mapping"
+    (mapping / "genre_hierarchy.yaml").write_text("GENRE_HIERARCHY:\n  Pop: null\n", encoding="utf-8")
+    (mapping / "genre_aliases.yaml").write_text("GENRE_ALIASES:\n  r & b: Soul\n", encoding="utf-8")
+    (mapping / "case_preserve.yaml").write_text("case_preserve:\n  duo: A & B\n", encoding="utf-8")
+
+    single = (await client.get(f"{_BASE}/consistency")).json()
+    combined = (await client.get(f"{_BASE}/all")).json()["consistency"]
+    assert single["findings"] == combined["findings"]
+    assert {f["check"]: (f["severity"], f["link"]) for f in single["findings"]} == {
+        "genre_alias_target": ("warning", "/mappings?type=genre-aliases&q=r+%26+b"),
+        "case_preserve_solo_group_mapping": ("warning", "/artist-identity/case-preserve?q=duo"),
+    }

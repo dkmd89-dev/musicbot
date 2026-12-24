@@ -1,309 +1,138 @@
 // control_center/static/pages/mapping_checks.js
-// Read-only Oberfläche für YAML-, JSON- und Konsistenzprüfungen.
+// Mapping Checks: YAML-, JSON- und Konsistenzprüfung. Jeder Reiter ist eine eigene
+// Adresse (?tab=…), der Server setzt data-check-tab. Die Mapping-Dateien werden nur
+// gelesen; Bestätigungen landen über das Backend in der Whitelist.
 (function () {
   "use strict";
 
-  const TABS = {
-    yaml: { label: "YAML-Prüfung", endpoint: "/api/v1/admin/mapping-checks/yaml" },
-    json: { label: "JSON-Prüfung", endpoint: "/api/v1/admin/mapping-checks/json" },
-    consistency: { label: "Konsistenzprüfung", endpoint: "/api/v1/admin/mapping-checks/consistency" },
-  };
-
-  const state = {
-    active: "yaml",
-    loading: false,
-    data: null,
-    error: null,
-    actionBusy: null,
-  };
-
-  const root = document.getElementById("mapping-checks-root");
+  const API = "/api/v1/admin/mapping-checks";
   const content = document.getElementById("mapping-checks-content");
   const refresh = document.getElementById("mapping-checks-refresh");
+  if (!content) return;
 
-  if (!root || !content) return;
+  if (content.dataset.checkTab === "consistency") initConsistency();
+  else initSyntax(content.dataset.checkTab === "json" ? "json" : "yaml");
 
-  const fmt = (value) => Number(value || 0).toLocaleString("de-DE");
-  const esc = (value) => _escapeHtml(value == null ? "" : String(value));
+  // ── YAML-/JSON-Syntax ──────────────────────────────────────────────────
 
-  function badge(ok, yes, no) {
-    return ok
-      ? `<span class="badge bg-green-lt">${ccIcon("check", "icon-sm me-1")}${yes}</span>`
-      : `<span class="badge bg-red-lt">${ccIcon("alert", "icon-sm me-1")}${no}</span>`;
-  }
+  function initSyntax(kind) {
+    const label = `${kind.toUpperCase()}-Prüfung`;
+    const esc = (value) => _escapeHtml(value == null ? "" : String(value));
 
-  function metric(label, value, kind) {
-    const color = kind === "danger" ? "text-danger" :
-      kind === "warning" ? "text-warning" : "text-teal";
-    return `<div class="col-6 col-md-4">
-      <div class="card card-sm h-100"><div class="card-body">
-        <div class="subheader">${esc(label)}</div>
-        <div class="h2 mb-0 ${color}">${esc(fmt(value))}</div>
-      </div></div>
-    </div>`;
-  }
-
-  function renderTabs() {
-    root.querySelectorAll("[data-check-tab]").forEach((button) => {
-      const active = button.dataset.checkTab === state.active;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-selected", String(active));
-    });
-  }
-
-  function renderSyntax(data, kind) {
-    const isYaml = kind === "yaml";
-    const results = Array.isArray(data.results) ? data.results : [];
-    const valid = Number(data.valid || 0);
-    const invalid = Number(data.invalid || 0);
-
-    const cards = `<div class="row row-cards mb-3">
-      ${metric("Dateien geprüft", data.total)}
-      ${metric("Valide", valid)}
-      ${metric("Fehlerhaft", invalid, invalid ? "danger" : "success")}
-    </div>`;
-
-    if (!results.length) {
-      return cards + `<div class="empty">
-        <div class="empty-icon">${ccIcon("inbox")}</div>
-        <p class="empty-title">Keine Dateien gefunden</p>
-        <p class="empty-subtitle text-secondary">Im Mapping-Verzeichnis wurden keine passenden Dateien gefunden.</p>
-      </div>`;
-    }
-
-    const rows = results.map((item) => {
-      const position = item.line
-        ? `Zeile ${esc(item.line)}, Spalte ${esc(item.column || 1)}`
-        : "–";
+    function row(item) {
+      const where = item.line ? `Zeile ${esc(item.line)}, Spalte ${esc(item.column || 1)}` : "";
       const detail = item.ok
-        ? (isYaml ? esc(item.summary || "Syntax gültig") : "JSON-Syntax gültig")
-        : `<div class="text-danger">${esc(item.error || "Unbekannter Fehler")}</div>
-           ${item.source_line ? `<pre class="small text-secondary text-wrap mb-0 mt-1">${esc(item.source_line)}</pre>` : ""}`;
-
-      return `<tr>
-        <td class="text-break"><strong>${esc(item.filename)}</strong></td>
-        <td>${badge(!!item.ok, "Valide", "Fehler")}</td>
-        <td class="text-secondary small">${position}</td>
-        <td class="text-break">${detail}</td>
-      </tr>`;
-    }).join("");
-
-    return cards + `<div class="table-responsive">
-      <table class="table table-vcenter card-table">
-        <thead><tr><th>Datei</th><th>Status</th><th>Position</th><th>Ergebnis</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>`;
-  }
-
-  function renderConsistency(data) {
-    const summary = data.summary || {};
-    const findings = Array.isArray(data.findings) ? data.findings : [];
-    const errors = Array.isArray(data.errors) ? data.errors : [];
-
-    let html = `<div class="row row-cards mb-3">
-      ${metric("Befunde", summary.total)}
-      ${metric("Offen", summary.open, summary.open ? "warning" : "success")}
-      ${metric("Bestätigt / Whitelist", summary.confirmed)}
-      ${metric("Whitelist-Einträge", summary.whitelist_entries)}
-      ${metric("Prüffehler", summary.check_errors, summary.check_errors ? "danger" : "success")}
-    </div>`;
-
-    if (errors.length) {
-      html += `<div class="alert alert-danger" role="alert">
-        <div class="d-flex">${ccIcon("alert", "me-2")}
-          <div><strong>Prüfbereiche mit Fehlern</strong>
-            ${errors.map((item) => `<div class="mt-1">${esc(item.check)}: ${esc(item.message)}</div>`).join("")}
-          </div>
-        </div>
-      </div>`;
+        ? `<span class="text-secondary">${esc(item.summary || "Syntax gültig")}</span>`
+        : `<div class="text-danger">${esc(item.error || "Unbekannter Fehler")}</div>${where ? `<div class="text-secondary small">${where}</div>` : ""}
+           ${item.source_line ? `<pre class="small text-wrap mb-0 mt-1">${esc(item.source_line)}</pre>` : ""}`;
+      return `<tr><td class="text-break"><strong>${esc(item.filename)}</strong><div class="d-lg-none small">${detail}</div></td>
+        <td class="text-nowrap">${ccStatusBadge(item.ok ? "ok" : "error", item.ok ? "Gültig" : "Fehler")}</td>
+        <td class="d-none d-lg-table-cell text-break">${detail}</td></tr>`;
     }
 
-    if (!findings.length) {
-      html += `<div class="empty">
-        <div class="empty-icon">${ccIcon("check")}</div>
-        <p class="empty-title">Keine Konsistenzbefunde</p>
-        <p class="empty-subtitle text-secondary">Die Analyse hat keine Auffälligkeiten gefunden.</p>
-      </div>`;
-      return html;
-    }
-
-    const rows = findings.map((item) => {
-      const status = item.whitelisted
-        ? '<span class="badge bg-green-lt">Bestätigt</span>'
-        : '<span class="badge bg-yellow-lt">Offen</span>';
-
-      const action = item.whitelisted ? "unconfirm" : "confirm";
-      const actionId = `${action}\\0${item.check}\\0${item.key}`;
-      const busy = state.actionBusy === actionId;
-      const actionLabel = busy
-        ? "Wird gespeichert…"
-        : item.whitelisted ? "Zurücknehmen" : "Bestätigen";
-      const actionClass = item.whitelisted
-        ? "btn-outline-secondary"
-        : "btn-outline-success";
-
-      return `<tr>
-        <td class="text-break">${esc(item.label || item.check)}</td>
-        <td class="text-break"><code>${esc(item.key)}</code></td>
-        <td class="text-break">${esc(item.message)}</td>
-        <td class="text-break d-none d-md-table-cell">${esc(item.filename || "–")}</td>
-        <td>${status}</td>
-        <td>
-          <button type="button"
-                  class="btn btn-sm ${actionClass}"
-                  data-finding-action="${action}"
-                  data-finding-check="${esc(item.check)}"
-                  data-finding-key="${esc(item.key)}"
-                  ${busy ? "disabled" : ""}>
-            ${esc(actionLabel)}
-          </button>
-        </td>
-      </tr>`;
-    }).join("");
-
-    html += `<div class="table-responsive">
-      <table class="table table-vcenter card-table">
-        <thead><tr>
-          <th>Prüfbereich</th><th>Eintrag</th><th>Befund</th>
-          <th class="d-none d-md-table-cell">Datei</th><th>Status</th>
-          <th>Aktion</th>
-        </tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>`;
-    return html;
-  }
-
-  function render() {
-    renderTabs();
-
-    if (state.loading) {
-      ccState.loading(content);
-      return;
-    }
-
-    if (state.error) {
-      const err = state.error;
-      if (err.status === 401) return;
-      if (err.status === 403) {
-        ccState.denied(content);
+    function render(data) {
+      const results = [...(data.results || [])].sort((a, b) => Number(a.ok) - Number(b.ok));
+      content.innerHTML = `<div class="row row-cards g-2 mb-3">
+          ${ccKpi("Dateien geprüft", data.total, "", "col-4")}${ccKpi("Gültig", data.valid, "", "col-4")}${ccKpi("Fehlerhaft", data.invalid, "", "col-4")}
+        </div><div class="card"><div class="card-header"><h3 class="card-title">${label}</h3></div><div id="mapping-checks-table"></div></div>`;
+      const table = document.getElementById("mapping-checks-table");
+      if (!results.length) {
+        ccState.empty(table, "Keine Dateien gefunden", "Im Mapping-Verzeichnis gibt es keine passenden Dateien.");
         return;
       }
-      const retryable = !err.status || err.status >= 500;
-      ccState.error(
-        content,
-        `${TABS[state.active].label} nicht erreichbar: ${err.message || "Unbekannter Fehler"}`,
-        retryable ? loadActive : undefined
-      );
-      return;
+      table.innerHTML = `<div class="table-responsive"><table class="table table-vcenter card-table cc-list-table">
+        <thead><tr><th>Datei</th><th>Status</th><th class="d-none d-lg-table-cell">Ergebnis</th></tr></thead>
+        <tbody>${results.map(row).join("")}</tbody></table></div>`;
     }
 
-    if (!state.data) {
-      ccState.empty(content, "Noch keine Prüfergebnisse", "Starte die Prüfung über „Prüfung starten“.");
-      return;
+    async function load() {
+      ccState.loading(content);
+      if (refresh) refresh.disabled = true;
+      try {
+        render(await ccApi("GET", `${API}/${kind}`));
+      } catch (err) {
+        if (err.status === 403) ccState.denied(content);
+        else if (err.status !== 401) {
+          ccState.error(content, `${label} nicht erreichbar: ${err.message || "Unbekannter Fehler"}`,
+            !err.status || err.status >= 500 ? load : undefined);
+        }
+      }
+      if (refresh) refresh.disabled = false;
     }
 
-    if (state.active === "consistency") {
-      content.innerHTML = renderConsistency(state.data);
-    } else {
-      content.innerHTML = renderSyntax(state.data, state.active);
-    }
+    refresh?.addEventListener("click", load);
+    checkAuth().then((who) => { if (who) load(); });
   }
 
-  async function loadActive() {
-    state.loading = true;
-    state.error = null;
-    state.actionBusy = null;
-    render();
+  // ── Konsistenzprüfung ──────────────────────────────────────────────────
 
-    try {
-      const loadedData = await ccApi("GET", TABS[state.active].endpoint);
-      state.data = loadedData;
-    } catch (err) {
-      state.data = null;
-      state.error = err;
-    }
+  function initConsistency() {
+    const { esc, mobileLine, wide, wideHead } = ccList;
+    const SEVERITY = { error: ["error", "Fehler"], warning: ["warn", "Warnung"], info: ["neutral", "Hinweis"] };
+    const RANK = { error: 0, warning: 1, info: 2 };
+    const severity = (item) => (SEVERITY[item.severity] ? item.severity : "warning");
+    const count = (data, test) => data.findings.filter(test).length;
+    const position = (item) => `${item.filename || "–"}${item.line ? `, Zeile ${item.line}` : ""}`;
 
-    state.loading = false;
-    render();
-  }
-
-  async function handleFindingAction(button) {
-    const action = button.dataset.findingAction;
-    const check = button.dataset.findingCheck;
-    const key = button.dataset.findingKey;
-
-    if (!["confirm", "unconfirm"].includes(action) || !check || !key) {
-      ccToast("error", "Ungültige Aktion", "Der Befund konnte nicht zugeordnet werden.");
-      return;
-    }
-
-    const isConfirm = action === "confirm";
-    const accepted = await ccConfirm({
-      title: isConfirm ? "Befund bestätigen?" : "Bestätigung zurücknehmen?",
-      text: isConfirm
-        ? `Der Befund „${key}“ wird als korrekt bestätigt und in die Whitelist aufgenommen.`
-        : `Die Bestätigung für „${key}“ wird aus der Whitelist entfernt.`,
-      confirmLabel: isConfirm ? "Bestätigen" : "Zurücknehmen",
-      danger: !isConfirm,
+    const list = ccList.create({
+      content: "mapping-checks-content", refresh: "mapping-checks-refresh", title: "Befunde", api: `${API}/consistency`,
+      note: "Bestätigte Befunde bleiben sichtbar, zählen aber nicht als offen.",
+      // Offene zuerst, darin nach Schweregrad.
+      items: (data) => (data.sorted ||= [...data.findings].sort((a, b) =>
+        Number(a.whitelisted) - Number(b.whitelisted) || RANK[severity(a)] - RANK[severity(b)])),
+      key: (item) => `${item.check} ${item.key}`,
+      search: (item) => `${item.label} ${item.key} ${item.message} ${item.filename || ""}`,
+      kpis: (data) => [
+        ["Offen", data.summary.open, `von ${ccList.fmt(data.summary.total)} Befunden`],
+        ["Offene Fehler", count(data, (f) => !f.whitelisted && severity(f) === "error")],
+        ["Offene Warnungen", count(data, (f) => !f.whitelisted && severity(f) === "warning")],
+        ["Bestätigt", data.summary.confirmed, `${ccList.fmt(data.summary.whitelist_entries)} Whitelist-Einträge`],
+      ],
+      notice: (data) => (data.errors.length
+        ? `<div class="alert alert-danger" role="alert">${ccIcon("alert", "me-2")}<strong>Nicht prüfbar:</strong>
+          ${data.errors.map((e) => `<div class="mt-1 text-break">${esc(e.check)}: ${esc(e.message)}</div>`).join("")}</div>` : ""),
+      filters: [
+        { id: "state", label: "Status", options: () => [["open", "Offen"], ["confirmed", "Bestätigt"]],
+          test: (item, value) => item.whitelisted === (value === "confirmed") },
+        { id: "severity", label: "Schweregrad", options: () => Object.entries(SEVERITY).map(([id, [, label]]) => [id, label]),
+          test: (item, value) => severity(item) === value },
+        { id: "check", label: "Prüfbereich",
+          options: (data) => [...new Map(data.findings.map((f) => [f.check, f.label]))],
+          test: (item, value) => item.check === value },
+      ],
+      head: ["<th>Befund</th>", wideHead("Datei"), wideHead("Status")],
+      row: (item) => [
+        `<td class="text-break">${ccStatusBadge(...SEVERITY[severity(item)])} <span class="text-secondary small">${esc(item.label)}</span>
+          <div class="mt-1">${esc(item.message)}</div>
+          ${mobileLine(`${esc(position(item))} · ${item.whitelisted ? "Bestätigt" : "Offen"}`)}</td>`,
+        wide(`<span class="text-secondary small">${esc(position(item))}</span>`, "text-nowrap"),
+        wide(ccStatusBadge(item.whitelisted ? "ok" : "warn", item.whitelisted ? "Bestätigt" : "Offen")),
+      ],
+      actions: (item) => [
+        ...(item.link ? [{ id: "open", icon: "arrow-right", label: "Eintrag öffnen", tone: "primary" }] : []),
+        item.whitelisted
+          ? { id: "unconfirm", icon: "x", label: "Bestätigung zurücknehmen" }
+          : { id: "confirm", icon: "check", label: "Als korrekt bestätigen", tone: "success" },
+      ],
+      onAction: (action, item) => {
+        if (action === "open") window.location.href = apiUrl(item.link);
+        else setConfirmed(item, action);
+      },
+      emptyTitle: "Keine Konsistenzbefunde", emptyText: "Die Prüfung hat keine Auffälligkeiten gefunden.",
     });
 
-    if (!accepted) return;
-
-    const actionId = `${action}\\0${check}\\0${key}`;
-    state.actionBusy = actionId;
-    render();
-
-    try {
-      const result = await ccApi(
-        "POST",
-        `/api/v1/admin/mapping-checks/consistency/${action}`,
-        { check, key }
-      );
-
-      ccToast(
-        "ok",
-        isConfirm ? "Befund bestätigt" : "Bestätigung zurückgenommen",
-        result?.message || "Die Änderung wurde gespeichert."
-      );
-
-      await loadActive();
-    } catch (err) {
-      state.actionBusy = null;
-
-      const detail = err.data?.detail;
-      const message = typeof detail === "string"
-        ? detail
-        : detail?.message || err.message || "Unbekannter Fehler";
-
-      ccToast("error", "Aktion fehlgeschlagen", message);
-      render();
+    async function setConfirmed(item, action) {
+      const confirm = action === "confirm";
+      const accepted = await ccConfirm({
+        title: confirm ? "Befund bestätigen?" : "Bestätigung zurücknehmen?",
+        text: confirm
+          ? `${item.message} Der Befund wird als korrekt bestätigt und in die Whitelist aufgenommen.`
+          : `${item.message} Der Befund gilt danach wieder als offen.`,
+        confirmLabel: confirm ? "Bestätigen" : "Zurücknehmen", danger: !confirm,
+      });
+      if (!accepted) return;
+      list.mutate(() => ccApi("POST", `${API}/consistency/${action}`, { check: item.check, key: item.key }),
+        { ok: confirm ? "Befund bestätigt" : "Bestätigung zurückgenommen", fail: "Aktion fehlgeschlagen" });
     }
   }
-
-  function onClick(event) {
-    const actionButton = event.target.closest("[data-finding-action]");
-    if (actionButton) {
-      handleFindingAction(actionButton);
-      return;
-    }
-
-    const tab = event.target.closest("[data-check-tab]");
-    if (tab && TABS[tab.dataset.checkTab]) {
-      if (state.active === tab.dataset.checkTab) return;
-      state.active = tab.dataset.checkTab;
-      state.data = null;
-      state.error = null;
-      loadActive();
-    }
-  }
-
-  root.addEventListener("click", onClick);
-  refresh?.addEventListener("click", loadActive);
-
-  checkAuth().then((authenticated) => {
-    if (!authenticated) return;
-    loadActive();
-  });
 })();

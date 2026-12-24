@@ -1,112 +1,27 @@
 {% extends "_base.html" %}
 {% block title %}Artist-Genres – MusicBot Control Center{% endblock %}
 {% block content %}
-<div class="page-header d-print-none mb-3">
-  <div class="row g-2 align-items-center">
-    <div class="col-12 col-md">
-      <div class="page-pretitle">Wartung</div>
-      <h2 class="page-title">
-        <svg class="icon me-2 text-teal"><use href="#i-users"/></svg>Artist-Genres
-      </h2>
-      <div class="text-secondary mt-1">
-        Manuelle Artist-Genre-Zuordnungen aus artist_genre.yaml verwalten.
-      </div>
-    </div>
-    <div class="col-12 col-md-auto">
-      <div class="btn-list">
-        <button id="artist-genres-refresh" type="button" class="btn btn-outline-secondary">
-          <svg class="icon me-1"><use href="#i-refresh"/></svg>Aktualisieren
-        </button>
-        <button id="artist-genres-add" type="button" class="btn btn-primary">
-          <svg class="icon me-1"><use href="#i-plus"/></svg>Artist hinzufügen
-        </button>
-      </div>
-    </div>
-  </div>
-</div>
+{% set area_title = "Genre-Verwaltung" %}{% set area_icon = "tag" %}
+{% set area_tabs = [
+  (page_id == "mappings", "/mappings", "hierarchy", "Genre-Mappings"),
+  (page_id == "artist_genres", "/artist-genres", "users", "Artist-Genres"),
+] %}
+{% set area_text = "Manuelle Genre-Zuordnungen je Artist. Sie haben Vorrang vor automatisch erlernten Genres." %}
+{% set area_actions %}
+<button id="artist-genres-refresh" type="button" class="btn">
+  <svg class="icon me-1"><use href="#i-refresh"/></svg>Neu laden
+</button>
+{% endset %}
+{% include "_area_header.html" %}
 
-<div class="alert alert-warning" role="status">
-  <div class="d-flex">
-    <div>
-      <svg class="icon me-2"><use href="#i-alert-triangle"/></svg>
-    </div>
-    <div>
-      <strong>Hinweis zum Bot-Neustart</strong>
-      <div class="small">
-        Änderungen werden in artist_genre.yaml gespeichert.
-        Der laufende Bot lädt diese Datei beim Start. Für neue Downloads
-        wird die Änderung daher erst nach einem Bot-Neustart wirksam.
-        Bereits getaggte Dateien werden dadurch nicht automatisch geändert.
-      </div>
-    </div>
-  </div>
+<div id="artist-genres-content" class="cc-stats">
+  <div class="card"><div class="card-body placeholder-glow" aria-busy="true">
+    <div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div>
+  </div></div>
 </div>
-
-<div id="artist-genres-editor" class="card mb-3" hidden>
-  <div class="card-header">
-    <h3 id="artist-genres-editor-title" class="card-title">Artist bearbeiten</h3>
-  </div>
-  <div class="card-body">
-    <form id="artist-genres-form">
-      <div class="mb-3">
-        <label class="form-label" for="artist-genres-name">Artist</label>
-        <input id="artist-genres-name" class="form-control" maxlength="200"
-               autocomplete="off" required>
-        <div class="form-hint">Der bestehende Artist-Key bleibt beim Bearbeiten unverändert.</div>
-      </div>
-      <div class="mb-3">
-        <label class="form-label" for="artist-genres-primary">Primary Genre</label>
-        <input id="artist-genres-primary" class="form-control" maxlength="100"
-               autocomplete="off" required>
-      </div>
-      <div class="mb-3">
-        <label class="form-label" for="artist-genres-secondary">Secondary Genres</label>
-        <textarea id="artist-genres-secondary" class="form-control" rows="3"
-                  placeholder="Ein Genre pro Zeile"></textarea>
-        <div class="form-hint">Bis zu 20 Genres, jeweils ein Genre pro Zeile.</div>
-      </div>
-      <div class="mb-3">
-        <label class="form-label" for="artist-genres-description">Beschreibung</label>
-        <textarea id="artist-genres-description" class="form-control" rows="3"
-                  maxlength="1000"
-                  placeholder="Kurze Beschreibung des Artists"></textarea>
-        <div class="form-hint">Wird in artist_genre.yaml gespeichert. Das Feld darf leer bleiben.</div>
-      </div>
-      <div class="d-flex flex-wrap gap-2">
-        <button id="artist-genres-save" type="submit" class="btn btn-primary">
-          <svg class="icon me-1"><use href="#i-device-floppy"/></svg>Speichern
-        </button>
-        <button id="artist-genres-cancel" type="button" class="btn btn-outline-secondary">
-          Abbrechen
-        </button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<div class="card">
-  <div class="card-header">
-    <div class="row g-2 align-items-center w-100">
-      <div class="col">
-        <h3 class="card-title">Manuelle Zuordnungen</h3>
-        <div id="artist-genres-count" class="text-secondary small">Wird geladen …</div>
-      </div>
-      <div class="col-12 col-md-5 col-lg-4">
-        <label for="artist-genres-search" class="visually-hidden">Artist-Genres durchsuchen</label>
-        <input id="artist-genres-search" type="search" class="form-control"
-               placeholder="Artist oder Genre suchen …" autocomplete="off">
-      </div>
-    </div>
-  </div>
-  <div id="artist-genres-content" class="card-body">
-    <div class="placeholder-glow" aria-busy="true">
-      <div class="placeholder col-9 mb-2"></div>
-      <div class="placeholder col-7 mb-2"></div>
-      <div class="placeholder col-5"></div>
-    </div>
-  </div>
-</div>
+{% include "_list_panel.html" %}
 {% endblock %}
 {% block scripts %}
+<script src="{{ base_path }}/static/pages/mapping_list.js"></script>
 <script src="{{ base_path }}/static/pages/artist_genres.js"></script>
 {% endblock %}

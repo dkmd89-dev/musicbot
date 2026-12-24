@@ -1,0 +1,25 @@
+{# Gemeinsamer Kopf der vier Verwaltungsbereiche (Genre-Verwaltung, Artist-Identität,
+   Auto Learn, Mapping Checks): Überschrift, Beschreibung, Reiter mit Trennlinie. Jeder
+   Reiter ist ein echter Link (wie _logs_header.html), damit Direktaufrufe funktionieren
+   und nur das Skript der offenen Seite läuft.
+   Erwartet: area_title, area_icon, area_text, area_tabs = [(aktiv, Pfad, Icon, Name)],
+   optional area_actions (per set-Block). #}
+<div class="page-header d-print-none mb-3">
+  <div class="row g-2 align-items-center">
+    <div class="col-12 col-md">
+      <div class="page-pretitle">Wartung</div>
+      <h2 class="page-title"><svg class="icon me-2 text-teal"><use href="#i-{{ area_icon }}"/></svg>{{ area_title }}</h2>
+      <div class="text-secondary mt-1">{{ area_text }}</div>
+    </div>
+    {% if area_actions %}<div class="col-12 col-md-auto ms-md-auto"><div class="btn-list">{{ area_actions }}</div></div>{% endif %}
+  </div>
+  <ul class="nav nav-tabs cc-st-subtabs mt-3" id="area-subnav" aria-label="{{ area_title }}">
+    {% for active, path, icon, label in area_tabs %}
+    <li class="nav-item">
+      <a href="{{ base_path }}{{ path }}" class="nav-link{{ ' active' if active else '' }}"{% if active %} aria-current="page"{% endif %}>
+        <svg class="icon me-1"><use href="#i-{{ icon }}"/></svg>{{ label }}
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</div>

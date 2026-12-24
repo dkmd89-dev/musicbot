@@ -3,7 +3,7 @@
 // Logik und Schreibzugriffe: artist_mapping_common.js.
 window.initArtistMappingPage({
   area: "known-artists",
-  title: "known_artists",
+  title: "Known Artists",
   hasValue: false,
   nameLabel: "Artist",
   nameHint: "Originalschreibweise wird unverändert gespeichert. Duplikate werden ohne Groß-/Kleinschreibung und Akzente erkannt.",

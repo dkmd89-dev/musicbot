@@ -132,6 +132,7 @@ def get_learn_genre(mapping_dir: Path) -> dict[str, Any]:
 
     results: list[dict[str, Any]] = []
     observed_count = 0
+    counts: dict[str, int] = {}
 
     for artist, entry in artist_map.items():
         if not isinstance(artist, str) or not isinstance(entry, dict):
@@ -142,6 +143,7 @@ def get_learn_genre(mapping_dir: Path) -> dict[str, Any]:
             continue
 
         confidence = confidence.upper()
+        counts[confidence] = counts.get(confidence, 0) + 1
         if confidence not in {"OBSERVED", "LEARNED"}:
             continue
 
@@ -221,6 +223,7 @@ def get_learn_genre(mapping_dir: Path) -> dict[str, Any]:
         "kind": "learn_genre",
         "total": len(artist_map),
         "observed": observed_count,
+        "counts": counts,
         "results": results,
         "error": None,
     }

@@ -3,7 +3,7 @@
 // der Artist-Erkennung). Logik und Schreibzugriffe: artist_mapping_common.js.
 window.initArtistMappingPage({
   area: "overrides",
-  title: "artist_overrides",
+  title: "Artist Overrides",
   nameLabel: "Rohname (Schlüssel)",
   valueLabel: "Kanonischer Artist",
   nameHint: "Wird so gespeichert, wie eingegeben (nur getrimmt). Der Bot vergleicht ohne Groß-/Kleinschreibung und Akzente.",
@@ -12,5 +12,6 @@ window.initArtistMappingPage({
     identity: "Zielwert gleicht dem Namen (bis auf Groß-/Kleinschreibung)",
     case_preserve_differs: "case_preserve.yaml enthält denselben Schlüssel mit anderer Schreibweise",
   },
+  notes: { identity: "Nur Schreibweise" },
   relevantFinding: (finding) => finding.check === "case_preserve_vs_overrides",
 });

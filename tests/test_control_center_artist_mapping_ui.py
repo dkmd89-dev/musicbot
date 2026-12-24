@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Navigation und Seiten von Maintenance › Mapping Checks › Verwaltung (statische UI-Verträge)."""
+"""Seiten der Artist-Identität (statische UI-Verträge). Verhalten: test_control_center_mapping_list_pages.py."""
 from __future__ import annotations
 
 import re
@@ -9,9 +9,9 @@ import pytest
 import pytest_asyncio
 
 PAGES = {
-    "/mapping-checks/artist-overrides": ("mapping_checks_overrides", "artist_overrides.js", "artist_overrides.json"),
-    "/mapping-checks/known-artists": ("mapping_checks_known", "known_artists.js", "known_artists.yaml"),
-    "/mapping-checks/case-preserve": ("mapping_checks_case", "case_preserve.js", "case_preserve.yaml"),
+    "/artist-identity/artist-overrides": ("artist_identity_overrides", "artist_overrides.js", "artist_overrides.json"),
+    "/artist-identity/known-artists": ("artist_identity_known", "known_artists.js", "known_artists.yaml"),
+    "/artist-identity/case-preserve": ("artist_identity_case", "case_preserve.js", "case_preserve.yaml"),
 }
 
 
@@ -31,11 +31,6 @@ async def client():
         await c.aclose()
 
 
-def _sidebar(html: str) -> str:
-    start = html.index('id="sidebar"')
-    return html[start:html.index("</aside>", start)]
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize("path,spec", PAGES.items())
 async def test_each_subpage_loads_common_and_own_script_only(client, path, spec):
@@ -47,37 +42,23 @@ async def test_each_subpage_loads_common_and_own_script_only(client, path, spec)
         if other != script:
             assert other not in html
     assert "mapping_checks.js" not in html and filename in html
+    assert html.index("mapping_list.js") < html.index("artist_mapping_common.js")
     assert html.count('aria-current="page"') == 1
 
 
 @pytest.mark.asyncio
-async def test_sidebar_has_required_structure_without_duplicates(client):
-    sidebar = _sidebar((await client.get("/mapping-checks/known-artists")).text)
-    order = ['href="/health"', 'href="/mappings"', 'href="/mapping-checks"',
-             'href="/mapping-checks/artist-overrides"', 'href="/mapping-checks/known-artists"',
-             'href="/mapping-checks/case-preserve"', 'href="/auto-learn"',
-             'href="/auto-learn/learn-genre"', 'href="/auto-learn/featured-artists"',
-             'href="/auto-learn/artist-aliases"', 'href="/artist-genres"']
-    positions = [sidebar.index(o) for o in order]
-    assert positions == sorted(positions)
-    for href in order:
-        assert sidebar.count(href) == 1, href
-    assert re.search(r'href="/mapping-checks/known-artists"\s*\n\s*class="nav-link ps-5 active"', sidebar)
-    assert re.search(r'href="/mapping-checks"\s*\n\s*class="nav-link active"', sidebar)
+@pytest.mark.parametrize("path", PAGES)
+async def test_old_addresses_redirect_and_keep_prefix_and_query(client, path):
+    old = path.replace("/artist-identity/", "/mapping-checks/")
+    response = await client.get(f"{old}?q=a%26b", headers={"X-Forwarded-Prefix": "/controlcenter"})
+    assert response.status_code == 307
+    assert response.headers["location"] == f"/controlcenter{path}?q=a%26b"
 
 
 @pytest.mark.asyncio
-async def test_checks_page_keeps_its_script_and_tabs_and_subitems_are_reachable_everywhere(client):
-    checks = (await client.get("/mapping-checks")).text
-    assert re.search(r'/static/pages/mapping_checks\.js"></script>', checks)
-    assert "artist_mapping_common.js" not in checks
-    assert 'data-check-tab="yaml"' in checks and 'data-check-tab="consistency"' in checks
-    for path in ("/health", "/mappings", "/artist-genres", "/", "/auto-learn/artist-aliases", "/mapping-checks"):
-        sidebar = _sidebar((await client.get(path)).text)
-        for href in PAGES:
-            assert f'href="{href}"' in sidebar, (path, href)
-        if path != "/mapping-checks":
-            assert not re.search(r'href="/mapping-checks[^"]*"\s*\n\s*class="nav-link[^"]*active', sidebar)
+async def test_area_index_redirects_to_first_tab(client):
+    response = await client.get("/artist-identity")
+    assert response.status_code == 307 and response.headers["location"] == "/artist-identity/artist-overrides"
 
 
 @pytest.mark.asyncio
@@ -90,9 +71,10 @@ async def test_other_pages_stay_reachable_and_keep_their_scripts(client):
 async def test_common_script_uses_only_backend_apis_and_etag(client):
     js = (await client.get("/static/pages/artist_mapping_common.js")).text
     assert "/api/v1/admin/artist-mapping/${cfg.area}" in js and "/api/v1/admin/mapping-checks/all" in js
-    assert "expected_etag: state.data.etag" in js and "err.status === 409" in js
+    assert "expected_etag: list.data.etag" in js and "list.mutate(" in js
     assert "ccConfirm" in js and "danger: true" in js and "Bot-Neustart" in js
-    assert "fetch(" not in js and "artist_overrides.json" not in js and "case_preserve.yaml" not in js and "known_artists.yaml" not in js and "toLowerCase" not in js and "toLocaleLowerCase(\"de-DE\")" in js
+    for forbidden in ("fetch(", "artist_overrides.json", "case_preserve.yaml", "known_artists.yaml", "toLowerCase"):
+        assert forbidden not in js
 
 
 @pytest.mark.asyncio

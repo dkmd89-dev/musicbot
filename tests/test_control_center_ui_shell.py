@@ -28,10 +28,10 @@ COMMON_CSS = CC_DIR / "static" / "common.css"
 COMMON_JS = CC_DIR / "static" / "common.js"
 ICONS = CC_DIR / "templates" / "_icons.html"
 
-ALL_PAGES = ["/", "/downloads", "/library", "/statistics", "/health", "/mappings", "/auto-learn/learn-genre", "/auto-learn/featured-artists", "/auto-learn/artist-aliases", "/navidrome", "/logs", "/logger", "/admin"]
+ALL_PAGES = ["/", "/downloads", "/library", "/statistics", "/health", "/mappings", "/artist-genres", "/artist-identity/artist-overrides", "/artist-identity/known-artists", "/artist-identity/case-preserve", "/auto-learn/learn-genre", "/auto-learn/featured-artists", "/auto-learn/artist-aliases", "/auto-learn/discogs-artists", "/mapping-checks", "/navidrome", "/logs", "/logger", "/admin"]
 # CC-UI Logs/Logger: "adjustments" (Logger) ist kein Sidebar-Eintrag mehr,
 # /logger hängt als Reiter unter "Logs".
-NAV_ICONS = ["home", "download", "books", "chart", "headphones", "health", "logs", "settings"]
+NAV_ICONS = ["home", "download", "books", "chart", "headphones", "health", "tag", "users", "dna", "check", "logs", "settings"]
 
 
 @pytest_asyncio.fixture

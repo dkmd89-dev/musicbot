@@ -1004,6 +1004,7 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
    mit aktivem Zustand); lange Chip-Listen (z. B. 600 Filter) scrollen in der Karte,
    damit die Seite nicht mitwächst; Prioritätsnummer der Spezialkanal-Kategorien. */
 .cc-mapping-tile { border: 1px solid var(--tblr-border-color); cursor: pointer; }
+.cc-mapping-tile .badge { max-width: 100%; white-space: normal; text-align: left; }
 .cc-mapping-tile.active { border-color: var(--tblr-primary); box-shadow: 0 0 0 1px var(--tblr-primary) inset; }
 .cc-mapping-scroll { max-height: 60vh; overflow: auto; }
 .cc-mapping-prio { width: 1.75rem; height: 1.75rem; }
@@ -1183,7 +1184,20 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 @media (max-width: 576px) {
   .cc-stats .row-cards { --tblr-gutter-x: 0.5rem; --tblr-gutter-y: 0.5rem; }
   /* Sub-Tabs teilen sich die Breite, statt aus dem Bild zu laufen. */
-  .cc-st-subtabs .nav-item { flex: 1 1 0; }
-  .cc-st-subtabs .nav-link { flex-direction: column; justify-content: center; padding: 0.3rem 0.25rem; font-size: 0.8rem; }
+  .cc-st-subtabs .nav-item { display: flex; flex: 1 1 0; }
+  .cc-st-subtabs .nav-link { width: 100%; text-align: center; flex-direction: column; justify-content: center; padding: 0.3rem 0.25rem; font-size: 0.8rem; }
   .cc-st-subtabs .icon { margin: 0 0 0.15rem !important; }
 }
+
+/* Verwaltungslisten (static/pages/mapping_list.js): Filter und Suche in einer Zeile,
+   auf dem Handy über die volle Breite; kompakte Zeilen. */
+.cc-list-search { width: 14rem; }
+.cc-stats .card-header .form-select { max-width: 14rem; }
+.cc-list-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.cc-list-table > :not(caption) > * > * { padding-top: 0.4rem; padding-bottom: 0.4rem; }
+@media (max-width: 576px) {
+  .cc-list-search { flex: 1 1 100%; width: auto; }
+  .cc-stats .card-header .form-select { flex: 1 1 40%; min-width: 0; max-width: 100%; }
+}
+/* Die ältere Regel für Text- und Suchfelder begrenzt deren Breite. */
+.cc-list-search .form-control, #list-panel .form-control { max-width: none; }

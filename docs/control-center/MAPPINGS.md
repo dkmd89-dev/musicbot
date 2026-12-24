@@ -51,7 +51,9 @@ Die Oberfläche besteht aus drei Prüfbereichen:
 2. JSON-Prüfung
 3. Konsistenzprüfung
 
-Unter dieser Seite liegen drei Verwaltungs-Unterseiten für manuelle Artist-Mappings (`artist_overrides`, `known_artists`, `case_preserve`, siehe Abschnitt 12). Sie ersetzen keine der drei Prüfungen.
+Jeder Prüfbereich ist ein Reiter mit eigener Adresse: `?tab=yaml` (Standard), `?tab=json`, `?tab=consistency`.
+
+Die Pflege der manuellen Artist-Mappings (`artist_overrides`, `known_artists`, `case_preserve`) liegt seit 2026-12-24 unter **Artist-Identität** (Abschnitt 12).
 
 Learn Genre ist seit der Auto-Learn-Erweiterung nicht mehr Teil dieser Seite, sondern
 liegt unter **Maintenance › Auto Learn › Learn Genre** (`/auto-learn/learn-genre`).
@@ -108,7 +110,7 @@ Die Konsistenzprüfung untersucht Beziehungen und mögliche Widersprüche zwisch
 
 Sie ist keine reine Syntaxprüfung. Eine Datei kann syntaktisch korrekt sein und trotzdem widersprüchliche oder auffällige Einträge enthalten.
 
-Aktuell umfasst die Prüfung acht Bereiche:
+Aktuell umfasst die Prüfung 15 Bereiche. Die letzten sieben (seit 2026-12-24, `services/mapping_check_genres.py`) prüfen die Genre-Dateien:
 
 | Prüfbereich | Aufgabe |
 |---|---|
@@ -120,6 +122,15 @@ Aktuell umfasst die Prüfung acht Bereiche:
 | `auto_learned_observed_with_manual` | Erkennt OBSERVED-Einträge, für die bereits eine manuelle Genre-Zuordnung existiert. |
 | `featured_artists_self_reference` | Erkennt Selbstreferenzen bei Featured Artists. |
 | `case_preserve_solo_group_mapping` | Erkennt mögliche Solo-zu-Gruppen-Zuordnungen in `case_preserve.yaml`. |
+| `mapping_duplicate_keys` | Doppelte YAML-Schlüssel; YAML behält stillschweigend nur den letzten Wert. |
+| `genre_hierarchy_structure` | Fehlende Eltern, Selbstbezug, Zyklen, Dopplungen nur in der Schreibweise. |
+| `genre_alias_target` | Alias-Ziel fehlt in der Hierarchie oder ist anders geschrieben; Ketten, Zyklen, widersprüchliche Ziele. |
+| `genre_alias_shadows_genre` | Der Alias ist selbst ein Genre der Hierarchie und wird beim Normalisieren ersetzt. |
+| `channel_genre_unknown` | Kanal-Genre ist weder Genre noch Alias (Warnung) oder nur ein Alias (Hinweis). |
+| `genre_filter_child_genre` | Gefiltertes Secondary-Genre ist ein Untergenre der Hierarchie (Hinweis; gefilterte Wurzel-Genres sind üblich und werden nicht gemeldet). |
+| `special_channels_conflict` | Kanal in mehreren Kategorien (Warnung), doppelt oder leere Kategorie (Hinweis). |
+
+Jeder Befund hat einen Schweregrad: **Fehler** (`error`), **Warnung** (`warning`) oder **Hinweis** (`info`). Die Regeln ändern nichts an den Dateien und schlagen keine automatische Korrektur vor.
 
 ### Ergebnisdarstellung
 
@@ -132,6 +143,8 @@ Die Oberfläche zeigt:
 - Anzahl fehlerhafter Prüfbereiche
 
 Jeder Befund enthält Informationen zum Prüfbereich, zum betroffenen Eintrag, zur Auffälligkeit und – sofern verfügbar – zur Quelldatei.
+
+Offene Befunde stehen zuerst, danach nach Schweregrad. Filter gibt es nach Status, Schweregrad und Prüfbereich. „Eintrag öffnen“ führt zum betroffenen Eintrag in der passenden Verwaltung (Feld `link`).
 
 Fehler eines einzelnen Prüfbereichs verhindern nicht automatisch die Ausführung der übrigen Prüfungen.
 
@@ -235,10 +248,10 @@ Die Oberfläche schützt vor unbeabsichtigtem Verlust von Bearbeitungen.
 
 Es gelten folgende Regeln:
 
-- Ungespeicherte Änderungen blockieren die Hochstufung.
-- Der Benutzer muss zunächst speichern.
-- Ein Neuladen verwirft Entwürfe erst, wenn das Neuladen erfolgreich abgeschlossen wurde.
-- Bei fehlgeschlagenem Neuladen bleiben die bisherigen Entwürfe erhalten.
+- Bearbeitet wird im Seitenpanel; hochstufen und übernehmen lässt sich ein Eintrag nur aus der Liste, also nie mit offenem Entwurf.
+- Schließen des Panels oder Verlassen der Seite mit ungespeicherten Eingaben fragt nach.
+- Bei fehlgeschlagenem Speichern bleibt die Eingabe im Panel stehen.
+- Bei einem Änderungskonflikt wird nichts überschrieben: Die Seite lädt neu und zeigt im Panel den aktuellen Stand mit Hinweis.
 
 ## 3.7 Schutz vor parallelen Änderungen
 
@@ -275,7 +288,7 @@ werden (`POST …/learn-genre/{artist}/transfer`, ADMIN, Same-Origin, ETag).
 
 ## 4.1 Zugriff und Navigation
 
-Die Artist-Genres-Verwaltung besitzt einen eigenen Eintrag in der linken Seitenleiste.
+Artist-Genres ist der zweite Reiter der **Genre-Verwaltung**; der erste, **Genre-Mappings** (`/mappings`), enthält die Editoren der Genre-Dateien.
 
 Die Seite ist erreichbar unter:
 
@@ -299,7 +312,7 @@ Die Liste zeigt:
 - Beschreibung
 - Verfügbare Aktionen
 
-Die Reihenfolge der Einträge aus der YAML-Datei bleibt bei der Anzeige erhalten.
+Die Anzeige ist alphabetisch sortiert, mit 25 Einträgen je Seite. Die Reihenfolge in der YAML-Datei ändert sich dadurch nicht.
 
 Zusätzlich gibt es eine Suchfunktion.
 
@@ -310,7 +323,7 @@ Die Suche berücksichtigt:
 - Sekundäre Genres
 - Beschreibungen
 
-Die Liste kann über die Schaltfläche „Aktualisieren“ erneut geladen werden.
+Zusätzlich lässt sich nach Primary-Genre filtern. „Neu laden“ holt den aktuellen Stand.
 
 ## 4.3 Neue Artists hinzufügen
 
@@ -327,7 +340,7 @@ Folgende Angaben stehen zur Verfügung:
 
 Artist und Primary Genre sind Pflichtfelder.
 
-Sekundäre Genres können einzeln zeilenweise eingegeben werden.
+Sekundäre Genres werden einzeln hinzugefügt und als entfernbare Chips angezeigt.
 
 Die Beschreibung ist optional und kann auch leer bleiben.
 
@@ -341,7 +354,9 @@ Bereits vorhandene Artists werden nicht versehentlich als neue Einträge angeleg
 
 Über die Aktion „Bearbeiten“ wird der ausgewählte Artist geladen.
 
-Anschließend können folgende Werte geändert werden:
+Die Bearbeitung öffnet sich im Seitenpanel. Gespeichert wird mit dem ETag vom Öffnen: Hat sich die Datei seitdem geändert, wird nichts überschrieben (bis 2026-12-24 kam der ETag aus der Vorschau, eine Änderung während der Bearbeitung ging dadurch verloren).
+
+Folgende Werte können geändert werden:
 
 - Primary Genre
 - Secondary Genres
@@ -572,6 +587,7 @@ Zusätzlich wurden JavaScript- und Python-Syntaxprüfungen sowie `git diff --che
 - `services/mapping_check_yaml.py`
 - `services/mapping_check_json.py`
 - `services/mapping_check_consistency.py`
+- `services/mapping_check_genres.py`
 - `services/metadata/auto_learn.py`
 
 ## Artist-Genres
@@ -581,12 +597,16 @@ Zusätzlich wurden JavaScript- und Python-Syntaxprüfungen sowie `git diff --che
 - `control_center/schemas/genre_mapping.py`
 - `control_center/templates/artist_genres.html`
 - `control_center/static/pages/artist_genres.js`
+- `control_center/static/pages/mapping_list.js` (gemeinsame Liste und Seitenpanel, auch für Artist-Identität und Auto Learn)
+- `control_center/templates/_area_header.html`, `_list_panel.html`
 - `control_center/templates/_base.html`
 - `services/library_repair/genre.py`
 
 ## Zugehörige Tests
 
 - `tests/test_control_center_mapping_checks_api.py`
+- `tests/test_mapping_check_genres_service.py`
+- `tests/test_control_center_mapping_list_pages.py` (Verhalten der Listen und Panels)
 - `tests/test_learn_genre_actions.py`
 - `tests/test_auto_learn_genre_lock_in.py`
 - `tests/test_control_center_genre_mapping_api.py`
@@ -628,18 +648,18 @@ Die folgenden Regeln gelten für weitere Arbeiten an diesen Bereichen:
 
 ---
 
-# 12. Mapping Checks › Verwaltung manueller Artist-Mappings
+# 12. Artist-Identität – Verwaltung manueller Artist-Mappings
 
-Stand 2026-12-18. Navigation: **Maintenance › Mapping Checks › artist_overrides | known_artists | case_preserve**.
-Die Prüfseite `/mapping-checks` bleibt unverändert; die Unterseiten haben eigene Routen und eine gemeinsame Tab-Leiste.
+Stand 2026-12-24. Navigation: **Maintenance › Artist-Identität**, Reiter **Artist Overrides | Known Artists | Case Preserve**.
+`/artist-identity` leitet auf den ersten Reiter. Die früheren Adressen `/mapping-checks/{artist-overrides,known-artists,case-preserve}` leiten samt Parametern weiter (307).
 
 ## 12.1 Dateien und Schemas
 
 | Unterseite | Route | Datei | Schema | Leser im Bot |
 |---|---|---|---|---|
-| artist_overrides | `/mapping-checks/artist-overrides` | `mapping/artist_overrides.json` | `{rohname: kanonischer Name}`, flach | `ArtistNormalizer`, `ArtistIdentityResolver`, `filenamefixer`, Duplicate-Detector, Library-Repair |
-| known_artists | `/mapping-checks/known-artists` | `mapping/known_artists.yaml` | `known_artists: [Name, …]` | `ArtistIdentityResolver`, `AutoLearnManager` |
-| case_preserve | `/mapping-checks/case-preserve` | `mapping/case_preserve.yaml` | `case_preserve: {kleinschreibung: Schreibweise}` | `ArtistNormalizer` (→ Resolver) |
+| artist_overrides | `/artist-identity/artist-overrides` | `mapping/artist_overrides.json` | `{rohname: kanonischer Name}`, flach | `ArtistNormalizer`, `ArtistIdentityResolver`, `filenamefixer`, Duplicate-Detector, Library-Repair |
+| known_artists | `/artist-identity/known-artists` | `mapping/known_artists.yaml` | `known_artists: [Name, …]` | `ArtistIdentityResolver`, `AutoLearnManager` |
+| case_preserve | `/artist-identity/case-preserve` | `mapping/case_preserve.yaml` | `case_preserve: {kleinschreibung: Schreibweise}` | `ArtistNormalizer` (→ Resolver) |
 
 Es gibt keine weiteren Felder oder Override-Typen. Vergleiche laufen normalisiert (klein, NFKD, ohne Akzente) wie in `ArtistNormalizer._normalize_key`.
 Der Bot lädt die Dateien beim Start; Änderungen wirken erst nach einem Bot-Neustart (die UI weist darauf hin).
@@ -651,7 +671,7 @@ Je Unterseite: Übersicht (nach Name sortiert), Suche, Anlegen, Bearbeiten (Ziel
 - **Duplikate:** normalisierter Vergleich (`2PAC` ≙ `2pac`, `Beyonce` ≙ `Beyoncé`); Anlegen und Umbenennen werden abgelehnt.
 - **Löschen/Ändern** identifiziert den Eintrag über den exakten gespeicherten Namen (kein Teiltreffer).
 - **Schreibweisen:** Namen und Zielwerte werden nur getrimmt, nie umgeschrieben. Ein `case_preserve`-Schlüssel mit Großbuchstaben wird mit Hinweis abgelehnt, nicht stillschweigend klein geschrieben (der Bot sucht per `name.lower()`).
-- **Warnungen (nicht blockierend):** `identity` (Ziel = Name bis auf Schreibweise), `case_preserve_differs` / `overrides_differs` (spiegeln den Konsistenzcheck `case_preserve_vs_overrides`), `solo_group` (spiegelt `case_preserve_solo_group_mapping`), `also_override_key` (known_artists-Name ist auch Override-Schlüssel).
+- **Warnungen (nicht blockierend):** `identity` (Ziel = Name bis auf Schreibweise; als ruhige Notiz „Nur Schreibweise“, da meist gewollt), `case_preserve_differs` / `overrides_differs` (spiegeln den Konsistenzcheck `case_preserve_vs_overrides`), `solo_group` (spiegelt `case_preserve_solo_group_mapping`), `also_override_key` (known_artists-Name ist auch Override-Schlüssel).
 
 ## 12.3 API
 

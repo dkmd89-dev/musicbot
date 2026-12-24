@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Navigation und Seiten von Maintenance › Auto Learn (statische UI-Verträge)."""
+"""Navigation der vier Verwaltungsbereiche und Seiten von Auto Learn (statische UI-Verträge)."""
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import httpx
 import pytest
@@ -57,29 +58,47 @@ async def test_auto_learn_index_redirects_to_learn_genre(client):
     assert response.headers["location"].endswith("/auto-learn/learn-genre")
 
 
-@pytest.mark.asyncio
-async def test_maintenance_sidebar_has_required_structure_without_duplicates(client):
-    sidebar = _sidebar((await client.get("/auto-learn/featured-artists")).text)
-    order = ['href="/health"', 'href="/mappings"', 'href="/mapping-checks"', 'href="/auto-learn"',
-             'href="/auto-learn/learn-genre"', 'href="/auto-learn/featured-artists"',
-             'href="/auto-learn/artist-aliases"', 'href="/auto-learn/discogs-artists"', 'href="/artist-genres"']
-    positions = [sidebar.index(o) for o in order]
-    assert positions == sorted(positions)
-    for href in order:
-        assert sidebar.count(href) == 1, href
-    # Aktive Unterseite und Elterneintrag sind markiert.
-    assert re.search(r'href="/auto-learn/featured-artists"\s*\n\s*class="nav-link ps-5 active"', sidebar)
-    assert re.search(r'href="/auto-learn"\s*\n\s*class="nav-link active"', sidebar)
+AREAS = {
+    "/mappings": ["/mappings", "/artist-genres"],
+    "/artist-identity": ["/artist-identity/artist-overrides", "/artist-identity/known-artists",
+                         "/artist-identity/case-preserve"],
+    "/auto-learn": list(PAGES),
+    "/mapping-checks": ["/mapping-checks?tab=yaml", "/mapping-checks?tab=json", "/mapping-checks?tab=consistency"],
+}
+AREA_PAGES = [(area, page) for area, pages in AREAS.items() for page in pages]
 
 
 @pytest.mark.asyncio
-async def test_subitems_are_reachable_from_every_page(client):
-    for path in ("/health", "/mappings", "/artist-genres", "/"):
-        sidebar = _sidebar((await client.get(path)).text)
-        for href in ("/auto-learn/learn-genre", "/auto-learn/featured-artists", "/auto-learn/artist-aliases",
-                     "/auto-learn/discogs-artists"):
-            assert f'href="{href}"' in sidebar, (path, href)
-        assert not re.search(r'href="/auto-learn[^"]*"\s*\n\s*class="nav-link[^"]*active', sidebar)
+async def test_maintenance_sidebar_has_four_areas_without_subitems(client):
+    sidebar = _sidebar((await client.get("/health")).text)
+    group = sidebar[sidebar.index("Maintenance"):sidebar.index("System")]
+    assert re.findall(r'href="(/[^"]*)"', group) == ["/health", *AREAS]
+    assert re.findall(r'nav-link-title">([^<]+)<', group) == [
+        "Health", "Genre-Verwaltung", "Artist-Identität", "Auto Learn", "Mapping Checks"]
+    assert "ps-5" not in sidebar
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("area,page", AREA_PAGES)
+async def test_every_area_page_has_header_tabs_and_marks_area_and_tab(client, area, page):
+    html = (await client.get(page)).text
+    # Genau der Bereich ist in der Sidebar aktiv ...
+    active = re.findall(r'href="([^"]+)"\s*\n\s*class="nav-link active"', _sidebar(html))
+    assert active == [area]
+    # ... und genau ein Reiter; alle Reiter des Bereichs sind echte Links in fester Reihenfolge.
+    subnav = html[html.index('id="area-subnav"'):]
+    subnav = subnav[:subnav.index("</ul>")]
+    assert re.findall(r'href="(/[^"]*)"', subnav) == AREAS[area]
+    assert re.findall(r'href="([^"]+)" class="nav-link active" aria-current="page"', subnav) == [page]
+    # Reihenfolge: Überschrift, Reiter, Inhalt.
+    assert html.index('class="page-title"') < html.index('id="area-subnav"') < html.index('class="cc-stats"')
+
+
+@pytest.mark.asyncio
+async def test_mapping_checks_default_and_unknown_tab_fall_back_to_yaml(client):
+    for path in ("/mapping-checks", "/mapping-checks?tab=%3Cscript%3E"):
+        html = (await client.get(path)).text
+        assert 'data-check-tab="yaml"' in html and "%3Cscript" not in html
 
 
 @pytest.mark.asyncio
@@ -89,21 +108,22 @@ async def test_existing_pages_stay_reachable(client):
 
 
 @pytest.mark.asyncio
-async def test_featured_page_script_uses_only_the_auto_learn_api_and_etag(client):
-    js = (await client.get("/static/pages/auto_learn_featured.js")).text
-    assert 'const API = "/api/v1/admin/auto-learn/featured-artists";' in js
-    assert "expected_etag: state.data.etag" in js and "err.status === 409" in js
-    assert "OBSERVED → LEARNED" in js and "Verwerfen" in js
+@pytest.mark.parametrize("script,api,extra", [
+    ("auto_learn_genre.js", "/api/v1/admin/mapping-checks/learn-genre", ["Bot-Neustart"]),
+    ("auto_learn_featured.js", "/api/v1/admin/auto-learn/featured-artists", ["OBSERVED → LEARNED", "Verwerfen"]),
+    ("auto_learn_aliases.js", "/api/v1/admin/auto-learn/artist-aliases",
+     ["Bot-Neustart", "raw_in_overrides", "raw_in_known_artists"]),
+    ("auto_learn_discogs.js", "/api/v1/admin/auto-learn/discogs-artists",
+     ["Verwerfen", "discogs_url", "noopener", "/secondary-genres", "expected_etag: item.manual.etag", "artist_genre.yaml",
+      "Bot übernimmt", "item.manual?.exists", "row.umbrella", "row.in_mapping"]),
+])
+async def test_page_scripts_use_only_their_api_with_confirmation_and_etag(client, script, api, extra):
+    js = (await client.get(f"/static/pages/{script}")).text
+    assert f'= "{api}";' in js
+    assert "expected_etag" in js and "ccConfirm" in js and "list.mutate(" in js
     assert "mapping/" not in js and "fetch(" not in js
-
-
-@pytest.mark.asyncio
-async def test_aliases_page_script_warns_about_restart_and_conflicts(client):
-    js = (await client.get("/static/pages/auto_learn_aliases.js")).text
-    assert 'const API = "/api/v1/admin/auto-learn/artist-aliases";' in js
-    assert "Bot-Neustart" in js
-    assert "raw_in_overrides" in js and "raw_in_known_artists" in js
-    assert "expected_etag: state.data.etag" in js and "fetch(" not in js
+    for text in extra:
+        assert text in js, text
 
 
 @pytest.mark.asyncio
@@ -114,19 +134,12 @@ async def test_mapping_checks_and_artist_genres_pages_keep_their_scripts(client)
     assert re.search(r'/static/pages/artist_genres\.js"></script>', genres)
 
 
-@pytest.mark.asyncio
-async def test_discogs_page_script_uses_only_the_auto_learn_api_and_etag(client):
-    js = (await client.get("/static/pages/auto_learn_discogs.js")).text
-    assert 'const API = "/api/v1/admin/auto-learn/discogs-artists";' in js
-    assert "expected_etag" in js and "err.status === 409" in js
-    assert "Verwerfen" in js and "discogs_url" in js
-    assert "noopener" in js and "mapping/" not in js and "fetch(" not in js
-
-
-@pytest.mark.asyncio
-async def test_discogs_page_offers_manual_secondary_genres_via_api_with_etag(client):
-    js = (await client.get("/static/pages/auto_learn_discogs.js")).text
-    assert "/secondary-genres" in js and "expected_etag: item.manual.etag" in js
-    assert "artist_genre.yaml" in js and "Bot übernimmt" in js
-    assert "item.manual?.exists" in js and "row.umbrella" in js and "row.in_mapping" in js
-    assert "ccConfirm" in js and "err.status === 409" in js and "fetch(" not in js
+def test_every_icon_used_by_the_pages_exists_in_the_sprite():
+    root = Path(__file__).resolve().parent.parent / "control_center"
+    sprite = set(re.findall(r'id="i-([a-z0-9-]+)"', (root / "templates" / "_icons.html").read_text(encoding="utf-8")))
+    scripts = ["mapping_list", "artist_genres", "artist_mapping_common", "mapping_checks", *(
+        s[:-3] for _i, s in PAGES.values())]
+    for name in scripts:
+        js = (root / "static" / "pages" / f"{name}.js").read_text(encoding="utf-8")
+        used = set(re.findall(r'(?:ccIcon\(|icon: )"([a-z0-9-]+)"', js))
+        assert used <= sprite, (name, used - sprite)

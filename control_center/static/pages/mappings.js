@@ -24,9 +24,9 @@
       count: (b) => (b.entries || []).length,
       items: (b) => b.entries || [],
       matches: (e, q) => [e.key, e.primary, (e.secondary || []).join(" "), e.description || ""].join(" ").toLowerCase().includes(q),
-      head: '<th>Kanal</th><th>Primär</th><th>Sekundär</th><th class="d-none d-md-table-cell">Beschreibung</th>',
-      row: (e) => `<td class="text-break">${_escapeHtml(e.key)}</td><td>${_escapeHtml(e.primary)}</td>`
-        + `<td>${chips(e.secondary)}</td><td class="d-none d-md-table-cell text-secondary">${_escapeHtml(e.description || "")}</td>`,
+      head: '<th>Kanal</th><th>Primär</th><th class="d-none d-md-table-cell">Sekundär</th><th class="d-none d-md-table-cell">Beschreibung</th>',
+      row: (e) => `<td class="text-break">${_escapeHtml(e.key)}<div class="d-md-none text-secondary small">${_escapeHtml((e.secondary || []).join(" · "))}</div></td>`
+        + `<td>${_escapeHtml(e.primary)}</td><td class="d-none d-md-table-cell">${chips(e.secondary)}</td><td class="d-none d-md-table-cell text-secondary">${_escapeHtml(e.description || "")}</td>`,
     },
     {
       id: "genre-aliases", title: "Genre-Aliase", icon: "link", unit: "Aliase", kind: "table", editable: true,
@@ -68,6 +68,12 @@
   // Runtime-Status ("gespeichert" vs. "vom Bot angewendet") aus GET .../mappings/status.
   const state = { active: MAPPING_TYPES[0].id, byId: {}, status: null, treeOpen: new Set() };
   MAPPING_TYPES.forEach((t) => { state.byId[t.id] = { body: null, error: null, loading: true, query: "", page: 1 }; });
+
+  // Direktlink aus den Mapping Checks: ?type=<Typ>&q=<Suche>.
+  if (state.byId[ccQueryParam("type")]) {
+    state.active = ccQueryParam("type");
+    state.byId[state.active].query = ccQueryParam("q");
+  }
 
   const typeById = (id) => MAPPING_TYPES.find((t) => t.id === id);
   const fmt = (n) => Number(n).toLocaleString("de-DE");
@@ -214,7 +220,7 @@
                 data-action="tab" data-type="${_escapeHtml(type.id)}" role="tab" aria-selected="${active}">
           <div class="card-body">
             <div class="d-flex align-items-center gap-2 mb-1">
-              <span class="avatar avatar-sm bg-teal-lt">${ccIcon(type.icon)}</span>
+              <span class="avatar avatar-sm bg-teal-lt d-none d-sm-flex">${ccIcon(type.icon)}</span>
               <span class="subheader mb-0">${_escapeHtml(type.title)}</span>
             </div>
             <div class="d-flex align-items-baseline gap-2">${value}${badge}</div>

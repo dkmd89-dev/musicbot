@@ -194,10 +194,11 @@ def describe_hierarchy(mapping_dir: Path) -> Dict[str, str]:
 # ── Validierung ──────────────────────────────────────────────────────────
 
 
-def _tree_errors(mapping: Hierarchy) -> List[str]:
-    errors: List[str] = []
+def tree_problems(mapping: Hierarchy) -> List[Tuple[str, str]]:
+    """Strukturfehler des Baums als (Genre, Meldung); Genre "" = ganzer Baum."""
+    problems: List[Tuple[str, str]] = []
     if mapping and all(parent is not None for parent in mapping.values()):
-        errors.append("Es gibt kein Wurzel-Genre (Eltern leer).")
+        problems.append(("", "Es gibt kein Wurzel-Genre (Eltern leer)."))
     by_fold: Dict[str, str] = {}
     for genre in mapping:
         by_fold.setdefault(genre.casefold(), genre)
@@ -206,12 +207,12 @@ def _tree_errors(mapping: Hierarchy) -> List[str]:
         if parent is None:
             continue
         if parent == genre:
-            errors.append(f"{genre!r}: Ein Genre kann nicht sein eigener Eltern-Eintrag sein.")
+            problems.append((genre, f"{genre!r}: Ein Genre kann nicht sein eigener Eltern-Eintrag sein."))
             continue
         if parent not in mapping:
             hint = by_fold.get(parent.casefold())
             suffix = f" (Meinten Sie {hint!r}? Die Schreibweise muss exakt stimmen.)" if hint else ""
-            errors.append(f"{genre!r}: Eltern-Genre {parent!r} existiert nicht{suffix}.")
+            problems.append((genre, f"{genre!r}: Eltern-Genre {parent!r} existiert nicht{suffix}."))
             continue
         path, node = [genre], parent
         while node is not None and node in mapping and node not in path:
@@ -222,8 +223,17 @@ def _tree_errors(mapping: Hierarchy) -> List[str]:
             marker = frozenset(cycle)
             if marker not in reported:
                 reported.add(marker)
-                errors.append("Zyklus: " + " → ".join(cycle + [cycle[0]]) + ".")
-    return errors
+                problems.append((cycle[0], "Zyklus: " + " → ".join(cycle + [cycle[0]]) + "."))
+    return problems
+
+
+def _tree_errors(mapping: Hierarchy) -> List[str]:
+    return [message for _genre, message in tree_problems(mapping)]
+
+
+def load_hierarchy(mapping_dir: Path) -> Hierarchy:
+    """Baum aus der Datei (nur lesend), ohne Strukturprüfung."""
+    return _load(mapping_dir)[1]
 
 
 def _clean_name(value: object, label: str, errors: List[str]) -> Optional[str]:

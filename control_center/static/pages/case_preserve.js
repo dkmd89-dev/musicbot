@@ -4,14 +4,14 @@
 // Logik und Schreibzugriffe: artist_mapping_common.js.
 window.initArtistMappingPage({
   area: "case-preserve",
-  title: "case_preserve",
+  title: "Case Preserve",
   nameLabel: "Schlüssel (kleingeschrieben)",
   valueLabel: "Schreibweise",
-  nameHint: "Muss kleingeschrieben sein; die gewünschte Schreibweise steht im Feld rechts und bleibt exakt erhalten.",
+  nameHint: "Muss kleingeschrieben sein; die gewünschte Schreibweise steht im Feld darunter und bleibt exakt erhalten.",
   restartNote: "case_preserve.yaml wird auch vom Bot beim Normalisieren ergänzt.",
   warnings: {
     overrides_differs: "artist_overrides.json enthält denselben Schlüssel mit anderem Ziel",
     solo_group: "Solo-Name wird auf einen Gruppennamen abgebildet",
   },
-  relevantFinding: (finding, file) => finding.filename === file,
+  relevantFinding: () => false,
 });
