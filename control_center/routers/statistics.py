@@ -53,6 +53,7 @@ from config import Config
 from services.access_control import AccessLevel
 from logger import get_module_logger
 from services.music_intelligence import catalog as catalog_service
+from services.music_intelligence.covers import CoverIndex
 from services.statistik_service import StatistikService
 from services.user_data import get_navidrome_user, load_user_data
 
@@ -139,13 +140,19 @@ def get_my_timeline(
     return timeline_to_response(stats)
 
 
-def _bpm_lookup():
-    """BPM je Verlaufs-Track aus dem Katalog. Ohne Navidrome erscheint der
-    Rückblick trotzdem, nur ohne Tempo-Auswertung."""
+def _catalog_or_none():
+    """Ohne Navidrome erscheint der Rückblick trotzdem, nur ohne
+    Tempo-Auswertung und Cover."""
     try:
-        catalog = catalog_service.get_catalog()
+        return catalog_service.get_catalog()
     except catalog_service.CatalogError as err:
-        _logger.warning(f"Rückblick ohne BPM: {err}")
+        _logger.warning(f"Rückblick ohne BPM und Cover: {err}")
+        return None
+
+
+def _bpm_lookup(catalog):
+    """BPM je Verlaufs-Track aus dem Katalog."""
+    if catalog is None:
         return None
     tempos = {t.key: t.bpm for t in catalog.tracks if t.bpm}
     return lambda play: tempos.get(catalog_service.track_key(play.get("artist"), play.get("title")))
@@ -158,10 +165,11 @@ def get_my_recap(
     user_id: int = Depends(get_current_user_id),
 ) -> RecapResponse:
     navidrome_username = _resolve_own_navidrome_username(user_id)
+    catalog = _catalog_or_none()
     recap = StatistikService().generate_recap(
-        navidrome_username, year=year, month=month, bpm_lookup=_bpm_lookup(),
+        navidrome_username, year=year, month=month, bpm_lookup=_bpm_lookup(catalog),
     )
-    return recap_to_response(recap)
+    return recap_to_response(recap, CoverIndex(catalog) if catalog else None)
 
 
 @router.get(

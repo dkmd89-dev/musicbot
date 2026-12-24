@@ -335,3 +335,49 @@ async def test_get_music_dna_respects_top_n_query_param(client, user_data_dir):
 
     assert response.status_code == 200
     assert len(response.json()["top_artists_pct"]) == 2
+
+
+# --- Dashboard-Felder -------------------------------------------------------
+
+def _use_catalog(monkeypatch, *, fails=False):
+    from control_center.routers import statistics as router_module
+    from services.music_intelligence.catalog import Catalog, CatalogError, Track
+
+    def _get():
+        if fails:
+            raise CatalogError("Navidrome ist nicht erreichbar")
+        return Catalog((Track(id="s9", title="Song", artist="A • B", artists=("A", "B"),
+                              album="Album", bpm=130, artist_ids=("x", "y")),), {})
+
+    monkeypatch.setattr(router_module.catalog_service, "get_catalog", _get)
+
+
+@pytest.mark.asyncio
+async def test_dashboard_fields_are_additive(client, user_data_dir):
+    _write_user_data(user_data_dir, Config().OWNER_USER_ID, "alice")
+    StatistikService()._save_history([_entry("A • B", "Song"), _entry("A", "Solo")], "alice")
+
+    body = (await client.get("/api/v1/statistics/me?period=week")).json()
+    assert {e["label"]: e["count"] for e in body["top_artists"]} == {"A • B": 1, "A": 1}
+    assert body["top_artists_split"][0] == {"label": "A", "count": 2}
+    assert len(body["activity"]) == 7 and sum(b["plays"] or 0 for b in body["activity"]) == 2
+
+    timeline = (await client.get("/api/v1/statistics/me/timeline")).json()
+    assert len(timeline["recent_tracks"]) == 2
+    assert timeline["recent_tracks"][0]["cover_id"] == "1" and timeline["recent_tracks"][0]["played_at"]
+
+
+@pytest.mark.asyncio
+async def test_recap_covers_come_from_catalog_and_are_optional(client, user_data_dir, monkeypatch):
+    _write_user_data(user_data_dir, Config().OWNER_USER_ID, "alice")
+    StatistikService()._save_history([_entry("A • B", "Song"), _entry("Weg", "Fort")], "alice")
+
+    _use_catalog(monkeypatch)
+    recap = (await client.get("/api/v1/statistics/me/recap")).json()
+    assert {t["title"]: t["cover_id"] for t in recap["top_tracks"]} == {"Song": "s9", "Fort": None}
+    assert {a["artist"]: a["cover_id"] for a in recap["top_albums"]} == {"A • B": "s9", "Weg": None}
+    assert recap["previous"] is None and sum(recap["time_of_day"].values()) == 2
+
+    _use_catalog(monkeypatch, fails=True)
+    recap = (await client.get("/api/v1/statistics/me/recap")).json()
+    assert recap["total_plays"] == 2 and all(t["cover_id"] is None for t in recap["top_tracks"])

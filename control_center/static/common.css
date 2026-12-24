@@ -952,15 +952,6 @@ input.downloads-url-input { max-width: none; }
     linear-gradient(135deg, rgba(12, 166, 120, 0.16), rgba(174, 62, 201, 0.08) 55%, transparent 85%),
     var(--tblr-bg-surface);
 }
-.cc-dna-highlight {
-  padding: 0.75rem 1rem; border-radius: var(--tblr-border-radius-lg, 8px);
-  background: rgba(12, 166, 120, 0.08); border: 1px solid rgba(12, 166, 120, 0.25);
-}
-.cc-dna-tod {
-  padding: 0.75rem; border-radius: var(--tblr-border-radius, 6px);
-  border: 1px solid var(--tblr-border-color);
-}
-.cc-dna-tod-peak { border-color: #0ca678; background: rgba(12, 166, 120, 0.08); }
 
 /* CC-UI Library: aufklappbarer Karten-Kopf (<details><summary>) ohne
    Inline-Style, mit Pfeil rechts. */
@@ -1095,3 +1086,38 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 
 /* Lange Ranglisten im Rückblick scrollen innerhalb ihrer Spalte. */
 .cc-recap-scroll { max-height: 24rem; overflow-y: auto; }
+
+/* === Statistics-Dashboard ===
+   Nur innerhalb von .cc-stats: leichter Verlauf und Türkis-Schimmer der
+   Karten (Designvorlage), Thumbnails und SVG-Diagramme. */
+.cc-stats .card {
+  background: linear-gradient(160deg, rgba(12, 166, 120, 0.07), transparent 45%), var(--tblr-bg-surface);
+  border-radius: 12px;
+}
+.cc-stats .card.cc-dna-hero {
+  border-top: 1px solid rgba(12, 166, 120, 0.55);
+  box-shadow: 0 0 24px rgba(12, 166, 120, 0.10);
+}
+#recap-filter-box .form-select { min-width: 9.5rem; }
+.cc-st-img { position: relative; overflow: hidden; flex-shrink: 0; }
+.cc-st-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cc-st-ring { width: 9rem; height: 9rem; }
+.cc-st-chart { position: relative; min-height: 220px; color: var(--tblr-primary); }
+.cc-st-chart svg { display: block; width: 100%; }
+.cc-st-chart text { fill: var(--tblr-secondary); font-size: 12px; }
+.cc-st-grid { stroke: var(--tblr-border-color); stroke-width: 1; }
+.cc-st-slot { fill: transparent; }
+.cc-st-slot:hover { fill: rgba(127, 127, 127, 0.10); }
+.cc-st-tip {
+  position: absolute; top: 0; pointer-events: none; white-space: nowrap; z-index: 2;
+  padding: 0.25rem 0.5rem; border-radius: 6px; font-size: 0.8rem;
+  color: var(--tblr-body-color); background: var(--tblr-bg-surface);
+  border: 1px solid var(--tblr-border-color); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.cc-st-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 1rem 0.5rem; }
+@media (max-width: 576px) {
+  /* Sub-Tabs teilen sich die Breite, statt aus dem Bild zu laufen. */
+  .cc-st-subtabs .nav-item { flex: 1 1 0; }
+  .cc-st-subtabs .nav-link { flex-direction: column; justify-content: center; padding: 0.5rem 0.25rem; font-size: 0.8rem; }
+  .cc-st-subtabs .icon { margin: 0 0 0.15rem !important; }
+}

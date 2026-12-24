@@ -292,7 +292,7 @@ WARNING yellow, ERROR/CRITICAL red). Inhalt weiterhin redigiert
    |---|---|---|---|
    | Smart Playlists | `/smart-playlists` | `smart_playlists.js` | Vorlagen als Buttons (`aria-pressed`), Chips, „Weitere Filter“, Link zur gespeicherten Playlist, Deep-Links `?similar_to=` / `?artist=` |
    | Discovery | `/discovery` | `discovery.js` | `list-group`, Aktionen „Ähnliche Playlist“ (`btn-primary`) / „Artist ansehen“, Zustände je Datenbereich (Laden, Leer, Fehlerkarte, 403) |
-   | Rückblick | `/statistics` (Reiter „Rückblick“, lädt beim ersten Öffnen) | `statistics_recap.js` | Kennzahlen und Nummer 1 je Kategorie, Bestenliste mit `card-header-tabs`, Balken-Ranglisten; neue Artists als Text; Hinweis bei < 90 Tagen Verlauf |
+   | Statistics (Übersicht und Rückblick) | `/statistics` (Reiter „Rückblick“ lädt beim ersten Öffnen) | `statistics_widgets.js`, `statistics.js`, `statistics_recap.js`, `statistics_recap_details.js` | Sub-Tabs als `nav-pills` (mobil gleich breit, Icon über Text); Ranglisten mit Bild und „Mehr anzeigen“; eigene SVG-Diagramme `_stChart()` (eine Farbe, Tooltip, Lücken bleiben Lücken); Karten mit Türkis-Verlauf nur unter `.cc-stats`. Regeln: [Statistics](STATISTICS.md) |
    | Artist Intelligence | `/library/<name>` (Karte) | `library_artist_intelligence.js` | steht vor `#md-editor`; ähnliche Artists als `list-group` |
    | Bibliothek-Kennzahlen | `/overview` (Block) | `overview_library.js` | `ccKpi`, `list-group` |
 

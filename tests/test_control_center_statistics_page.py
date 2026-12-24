@@ -10,11 +10,12 @@ Entscheidungen 2026-09-28:
    top_n (Default 5) gekappt, also nie die Genre-Anzahl. Jetzt: "Top-Genre"
    (Name des meistgehörten Genres), keine API-Änderung.
 2. Genres ohne Symbol (die Emoji-Zuordnung _getGenreEmoji entfällt).
-3. Music DNA: Profil-Highlights, Tageszeit als 4 Kacheln mit Balken,
-   Genres + Heavy Rotation nebeneinander.
+3. Music DNA: seit 2026-12-24 Ring für das Top-Genre, Genre-Balken und drei
+   Angaben (Heavy Rotation, Lieblingszeit, Repeat-Rate). Die Tageszeiten im
+   Einzelnen stehen im Rückblick unter "Musikprofil".
 
-Die echte static/pages/statistics.js läuft zusammen mit der echten
-static/common.js in node.
+Die echten Skripte aus static/pages/ laufen mit der echten static/common.js
+in node.
 """
 
 from __future__ import annotations
@@ -32,7 +33,10 @@ import pytest_asyncio
 ROOT = Path(__file__).resolve().parent.parent
 CC_DIR = ROOT / "control_center"
 COMMON_JS = CC_DIR / "static" / "common.js"
-STATS_JS = CC_DIR / "static" / "pages" / "statistics.js"
+PAGES = CC_DIR / "static" / "pages"
+WIDGETS_JS = PAGES / "statistics_widgets.js"
+STATS_JS = PAGES / "statistics.js"
+RECAP_JS = [PAGES / "statistics_recap_details.js", PAGES / "statistics_recap.js"]
 STATS_HTML = CC_DIR / "templates" / "statistics.html"
 _NODE = shutil.which("node")
 needs_node = pytest.mark.skipif(_NODE is None, reason="node nicht verfuegbar")
@@ -57,7 +61,7 @@ async def client():
 # ---------------------------------------------------------------------------
 
 def test_statistics_has_no_emoji_inline_svg_or_old_placeholders():
-    js = STATS_JS.read_text(encoding="utf-8")
+    js = "".join(p.read_text(encoding="utf-8") for p in (WIDGETS_JS, STATS_JS, *RECAP_JS))
     html = STATS_HTML.read_text(encoding="utf-8")
     assert not _EMOJI.search(js) and not _EMOJI.search(html)
     assert "_getGenreEmoji" not in js
@@ -81,7 +85,7 @@ async def test_statistics_header_kpis_and_dna_hero(client):
     # Music DNA ist Blickfang: Hero-Karte vor den Rankings
     assert 'class="card mb-3 cc-dna-hero"' in html
     assert html.index('id="music-dna-content"') < html.index('id="monthly-artists"')
-    for icon in ("dna", "microphone", "repeat", "clock", "tag", "history"):
+    for icon in ("dna", "microphone", "repeat", "activity", "tag", "history"):
         assert f'<use href="#i-{icon}"/>' in html, icon
 
 
@@ -91,7 +95,7 @@ async def test_statistics_header_kpis_and_dna_hero(client):
 
 _HARNESS = r"""
 const fs = require("fs");
-const [commonPath, jsPath, scenarioJson] = process.argv.slice(2);
+const [jsPaths, scenarioJson] = process.argv.slice(2);
 const sc = JSON.parse(scenarioJson);
 const els = {};
 const mkEl = (id) => {
@@ -102,7 +106,7 @@ const mkEl = (id) => {
     setAttribute() {}, getAttribute() { return null; }, querySelector: () => null,
     addEventListener: (t, f) => { (listeners[t] = listeners[t] || []).push(f); },
     fire: (t) => (listeners[t] || []).forEach((f) => f()),
-    appendChild() {}, remove() {} };
+    options: [], querySelectorAll: () => [], insertAdjacentHTML() {}, appendChild() {}, remove() {} };
 };
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 global.document = {
@@ -125,8 +129,8 @@ global.fetch = async (url) => {
   return { status: r.status, ok: r.status >= 200 && r.status < 300,
            text: async () => JSON.stringify(r.body), json: async () => r.body };
 };
-const src = fs.readFileSync(commonPath, "utf-8") + "\n" + fs.readFileSync(jsPath, "utf-8");
-new Function(src)();
+const src = JSON.parse(jsPaths).map((p) => fs.readFileSync(p, "utf-8")).join("\n");
+new Function(src + "\n" + (sc.append || ""))();
 const tick = () => new Promise((r) => setTimeout(r, 20));
 (async () => {
   await tick();
@@ -135,9 +139,10 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
     sel.value = sc.changePeriod; sel.fire("change"); await tick();
   }
   const g = (id) => document.getElementById(id);
-  const out = { calls };
+  const out = { calls, probe: global.probe };
   for (const id of ["kpi-plays", "kpi-plays-scope", "kpi-songs", "kpi-repeat", "kpi-genres", "kpi-genres-sub",
-                    "monthly-artists", "monthly-artists-period", "all-time-genres", "music-dna-content", "music-timeline"]) {
+                    "monthly-artists", "monthly-artists-period", "all-time-genres", "music-dna-content", "music-timeline",
+                    "stats-activity", "recap-state", "recap-summary", "recap-profile", "recap-trends", "recap-coverage"]) {
     out[id] = String(g(id).innerHTML || g(id).textContent);
   }
   process.stdout.write(JSON.stringify(out) + "\n", () => process.exit(0));
@@ -147,11 +152,11 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
 _ME = "/api/v1/statistics/me"
 
 
-def _run(tmp_path: Path, responses: dict, **extra) -> dict:
+def _run(tmp_path: Path, responses: dict, scripts=(), **extra) -> dict:
     harness = tmp_path / "harness.js"
     harness.write_text(_HARNESS, encoding="utf-8")
     proc = subprocess.run(
-        [_NODE, str(harness), str(COMMON_JS), str(STATS_JS), json.dumps({"responses": responses, **extra})],
+        [_NODE, str(harness), json.dumps([str(p) for p in (COMMON_JS, WIDGETS_JS, STATS_JS, *scripts)]), json.dumps({"responses": responses, **extra})],
         capture_output=True, text=True, timeout=30,
     )
     assert proc.returncode == 0, proc.stderr
@@ -170,13 +175,19 @@ _DNA = {
     "time_of_day_pct": {"morgens": 10.0, "nachmittags": 20.0, "abends": 50.0, "nachts": 20.0},
 }
 _MONTH = {"has_data": True, "navidrome_username": "robin", "period": "monat", "total_plays": 321,
-          "top_artists": [{"label": "Cro", "count": 40}, {"label": "Nina Chuba", "count": 20}]}
+          "top_artists": [{"label": "Cro • Nina Chuba", "count": 20}],
+          "top_artists_split": [{"label": "Cro", "count": 40}, {"label": "Nina Chuba", "count": 20}],
+          "activity": [{"label": "1", "plays": 300, "listening_seconds": 7200},
+                       {"label": "2", "plays": 21, "listening_seconds": 60},
+                       {"label": "3", "plays": None, "listening_seconds": None}]}
 _GENRES = {"has_data": True, "navidrome_username": "robin", "total_plays_with_genre": 900,
            "top_genres": [{"label": "Deutschrap", "count": 500}, {"label": "Pop", "count": 250}]}
 _TIMELINE = {"has_data": True, "track_count": 12, "listening_seconds": 3900, "new_track_count": 2,
              "top_artist": {"label": "Cro", "count": 5}, "top_album": None,
              "top_genre": {"label": "Deutschrap", "count": 7},
-             "most_replayed_track": {"label": "Easy", "count": 1}}
+             "most_replayed_track": {"label": "Easy", "count": 1},
+             "recent_tracks": [{"title": "<Easy>", "artist": "Cro", "album": "Raop",
+                                "played_at": "2026-12-24T18:05:00", "cover_id": "s1"}]}
 
 _FULL = {
     _ME: _ok(_MONTH), _ME + "/genres": _ok(_GENRES),
@@ -191,9 +202,9 @@ def test_kpis_show_top_genre_instead_of_capped_list_length(tmp_path):
     assert out["kpi-plays"] == "321"
     assert out["kpi-plays-scope"] == "Monat"
     assert out["kpi-songs"] == "300"
-    assert out["kpi-repeat"] == "75%"
+    assert out["kpi-repeat"] == "75 %"
     assert out["kpi-genres"] == "Deutschrap"
-    assert out["kpi-genres-sub"] == "All-Time, 40% der Plays"
+    assert out["kpi-genres-sub"] == "All-Time, 40 %"
 
 
 @needs_node
@@ -207,31 +218,31 @@ def test_period_change_reloads_with_period_and_updates_scope(tmp_path):
 @needs_node
 def test_music_dna_hero_highlights_time_of_day_and_lists(tmp_path):
     html = _run(tmp_path, _FULL)["music-dna-content"]
-    # Profil-Highlights
-    assert "Dein Genre" in html and "Deutschrap" in html and "40% deiner Plays" in html
+    # Ring für das Top-Genre; Genres überschneiden sich, daher kein Tortendiagramm
+    assert 'aria-label="Deutschrap: 40 %"' in html and "über 100 %" in html
     assert "Heavy Rotation" in html and "&lt;Cro&gt;" in html and "<Cro>" not in html
-    assert "Deine Zeit" in html and "Abends" in html and "50% deiner Plays" in html
-    assert "300 Songs, 1200 Plays" in html
-    # Tageszeit: 4 Kacheln, Spitze markiert, Icons statt Emojis
-    assert html.count('class="cc-dna-tod') == 4
-    assert html.count("cc-dna-tod-peak") == 1
-    for icon in ("sunrise", "sun", "sunset", "moon"):
-        assert f'href="#i-{icon}"' in html
-    # Listen mit türkisen Balken, Genres ohne Symbol
-    assert "bg-teal" in html
-    assert "1.</span><span class=\"flex-fill text-truncate\">Deutschrap</span>" in html
+    assert "Lieblingszeit" in html and "Abends" in html and "50 % der Plays" in html
+    assert "300 Songs, 1.200 Plays" in html
+    assert 'href="#i-sunset"' in html
+    assert "bg-teal" in html and '<span class="flex-fill text-truncate">Deutschrap</span>' in html
 
 
 @needs_node
 def test_rankings_and_timeline_render(tmp_path):
     out = _run(tmp_path, _FULL)
     assert "Cro" in out["monthly-artists"] and "Nina Chuba" in out["monthly-artists"]
-    assert out["monthly-artists-period"] == "Monat"
+    assert out["monthly-artists-period"] == "Dieser Monat"
     assert "Deutschrap" in out["all-time-genres"] and "500" in out["all-time-genres"]
+    assert "55,6 %" in out["all-time-genres"]  # 500 von 900 Plays mit Genre
+    assert "•" not in out["monthly-artists"], "Übersicht zeigt aufgeteilte Artists"
+    # Höraktivität: Balken nur für vergangene Tage mit Plays, Werte im aria-label
+    chart = out["stats-activity"]
+    assert chart.count("<path") == 2 and "1: 300, 2: 21" in chart and "3:" not in chart
     tl = out["music-timeline"]
     assert "1h 5m" in tl
     assert 'href="#i-microphone"' in tl and 'href="#i-disc"' in tl and 'href="#i-heart"' in tl
     assert "1 Play<" in tl and "5 Plays" in tl
+    assert "&lt;Easy&gt;" in tl and "18:05" in tl and 'data-st-cover="s1"' in tl
 
 
 @needs_node
@@ -262,3 +273,90 @@ def test_server_error_shows_error_with_retry(tmp_path):
     assert "Erneut versuchen" in out["music-dna-content"]
     # andere Karten unberührt
     assert "Cro" in out["monthly-artists"]
+
+
+# ---------------------------------------------------------------------------
+# Rückblick: drei Sub-Tabs aus einer Abfrage
+# ---------------------------------------------------------------------------
+
+def _month(number, name, plays, bpm):
+    return {"month": number, "name": name, "plays": plays, "listening_seconds": 3600,
+            "top_artists": [{"name": "Cro", "count": plays}], "top_genres": [], "new_artists": 1, "median_bpm": bpm}
+
+
+_RECAP = {
+    "has_data": True, "year": 2026, "month": None, "total_plays": 100, "total_songs": 40,
+    "total_artists": 14, "total_albums": 9, "listening_seconds": 7200, "median_bpm": 120,
+    "previous": None, "previous_total_plays": None, "available_years": [2026],
+    "first_entry": "2026-01-02T10:00:00", "missing_months": ["Februar"],
+    "plays_with_genre": 50, "plays_with_bpm": 100, "new_artist_count": 14, "new_artists_reliable": False,
+    "new_artists": [f"Artist {i}" for i in range(13)] + ["<b>X</b>"],
+    "time_of_day": {"morgens": 10, "nachmittags": 20, "abends": 60, "nachts": 10},
+    "top_artists": [{"name": f"A{i}", "count": 20 - i} for i in range(7)],
+    "top_tracks": [{"title": "Song", "artist": "A0", "count": 9, "cover_id": "s1"}],
+    "top_albums": [{"title": "Album", "artist": "A0", "count": 9, "cover_id": None}],
+    "top_genres": [{"name": "Pop", "count": 25}],
+    "bpm_distribution": [{"name": "80–99", "count": 20}, {"name": "120–139", "count": 80}],
+    "months": [_month(1, "Januar", 60, 100), _month(3, "März", 40, 120)],
+}
+
+
+def _run_recap(tmp_path, recap, append="_recapLoad();"):
+    responses = {**_FULL, _ME + "/recap": recap if "status" in recap else _ok(recap)}
+    return _run(tmp_path, responses, scripts=RECAP_JS, append=append)
+
+
+@needs_node
+def test_recap_sub_tabs_share_one_request(tmp_path):
+    out = _run_recap(tmp_path, _RECAP)
+    summary, profile, trends = out["recap-summary"], out["recap-profile"], out["recap-trends"]
+    assert "Top Track" in summary and 'data-st-cover="s1"' in summary and "Mehr anzeigen (2)" in summary
+    assert "zu Vorjahr" not in summary, "ohne Vorperiode keine Veränderung"
+    for title in ("Music DNA", "Tageszeit", "Heavy Rotation", "BPM-Verteilung", "Neu entdeckt"):
+        assert title in profile, title
+    assert "60 %" in profile and "weniger als 90 Tage" in profile and "<b>X</b>" not in profile
+    assert "Entwicklung 2026" in trends and "sobald ein Vorjahr vollständig" in trends
+    assert "Ohne Daten: Februar" in out["recap-coverage"]
+    recap_calls = [c for c in out["calls"] if "/recap" in c]
+    assert recap_calls == [_ME + "/recap?", _ME + "/recap?year=2026&month=3"]  # zweiter: Top des Monats
+
+
+@needs_node
+def test_recap_change_needs_a_complete_previous_period(tmp_path):
+    previous = {"total_plays": 80, "listening_seconds": 7200, "total_artists": 0, "total_albums": 9}
+    out = _run_recap(tmp_path, {**_RECAP, "previous": previous})
+    assert "+25 % zu Vorjahr" in out["recap-summary"]
+    assert "2025</th>" in out["recap-trends"]
+
+
+@needs_node
+def test_missing_months_stay_a_gap(tmp_path):
+    """Februar fehlt: zwei getrennte Linienstücke statt einer Verbindung."""
+    out = _run_recap(tmp_path, _RECAP, append=(
+        "global.probe = _stChartSvg({ type: 'line', title: 'T', unit: 'BPM',"
+        " points: [{label:'Jan',value:100},{label:'Feb',value:null},{label:'Mär',value:120}] }, 400);"))
+    assert out["probe"].count("<polyline") == 2 and "Feb:" not in out["probe"]
+
+
+@needs_node
+@pytest.mark.parametrize("status, expected, retry", [
+    (500, "kaputt", True), (404, "Kein Rückblick verfügbar", False), (403, "Kein", False),
+])
+def test_recap_states(tmp_path, status, expected, retry):
+    out = _run_recap(tmp_path, {"status": status, "body": {"error": {"message": "kaputt"}}})
+    assert expected in out["recap-state"] and ("Erneut versuchen" in out["recap-state"]) is retry
+
+
+@needs_node
+def test_period_answers_out_of_order_do_not_overwrite(tmp_path):
+    out = _run(tmp_path, _FULL, append="""
+      const el = document.getElementById("race"); const answers = [];
+      const orig = global.fetch;
+      global.fetch = (url) => url.includes("race") ? new Promise((r) => answers.push((v) =>
+        r({ status: 200, ok: true, text: async () => JSON.stringify(v), json: async () => v }))) : orig(url);
+      const draw = (e, d) => { e.innerHTML = d; };
+      _statsLoad("race", "/race?1", draw); _statsLoad("race", "/race?2", draw);
+      setTimeout(() => { answers[1]("neu"); answers[0]("alt"); }, 1);
+      setTimeout(() => { global.probe = el.innerHTML; }, 12);
+    """)
+    assert out["probe"] == "neu"

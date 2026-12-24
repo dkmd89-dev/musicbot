@@ -60,6 +60,8 @@ class Track:
     starred: bool = False
     rating: int = 0
     created: Optional[datetime] = None
+    # Navidrome-IDs zu `artists`, gleiche Reihenfolge ("" = keine ID geliefert).
+    artist_ids: Tuple[str, ...] = ()
 
     @property
     def primary_artist(self) -> str:
@@ -104,7 +106,8 @@ def _parse_datetime(value: object) -> Optional[datetime]:
 
 
 def _to_track(raw: dict) -> Track:
-    artists = tuple(a["name"] for a in raw.get("artists") or [] if a.get("name"))
+    named = [a for a in raw.get("artists") or [] if a.get("name")]
+    artists = tuple(a["name"] for a in named)
     artist = raw.get("displayArtist") or raw.get("artist") or ""
     genres = tuple(g["name"] for g in raw.get("genres") or [] if g.get("name"))
     return Track(
@@ -123,6 +126,7 @@ def _to_track(raw: dict) -> Track:
         starred=bool(raw.get("starred")),
         rating=raw.get("userRating") or 0,
         created=_parse_datetime(raw.get("created")),
+        artist_ids=tuple(str(a.get("id") or "") for a in named),
     )
 
 

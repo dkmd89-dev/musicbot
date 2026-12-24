@@ -38,6 +38,14 @@ class TopEntry(BaseModel):
     count: int
 
 
+class ActivityBucket(BaseModel):
+    """Ein Tag (week/month) oder Monat (year); None = liegt in der Zukunft."""
+
+    label: str
+    plays: Optional[int] = None
+    listening_seconds: Optional[int] = None
+
+
 class StatisticsResponse(BaseModel):
     has_data: bool
     navidrome_username: str
@@ -47,6 +55,9 @@ class StatisticsResponse(BaseModel):
     total_plays: Optional[int] = None
     top_artists: list[TopEntry] = []
     top_songs: list[TopEntry] = []
+    # Kombinierte Angaben ("A • B") sind hier auf die einzelnen Artists verteilt.
+    top_artists_split: list[TopEntry] = []
+    activity: list[ActivityBucket] = []
 
 
 def stats_to_response(navidrome_username: str, stats: Optional[dict]) -> StatisticsResponse:
@@ -72,6 +83,11 @@ def stats_to_response(navidrome_username: str, stats: Optional[dict]) -> Statist
             TopEntry(label=label, count=count)
             for label, count in stats.get("top_songs", [])
         ],
+        top_artists_split=[
+            TopEntry(label=label, count=count)
+            for label, count in stats.get("top_artists_split", [])
+        ],
+        activity=[ActivityBucket(**bucket) for bucket in stats.get("activity", [])],
     )
 
 
@@ -110,6 +126,14 @@ class TimeOfDayPct(BaseModel):
     nachts: float
 
 
+class TimelineTrack(BaseModel):
+    title: str
+    artist: str
+    album: str = ""
+    played_at: str
+    cover_id: Optional[str] = None
+
+
 class TimelineResponse(BaseModel):
     has_data: bool
     navidrome_username: Optional[str] = None
@@ -122,6 +146,7 @@ class TimelineResponse(BaseModel):
     top_genre: Optional[TopEntry] = None
     most_replayed_track: Optional[TopEntry] = None
     new_track_count: Optional[int] = None
+    recent_tracks: list[TimelineTrack] = []
 
 
 def timeline_to_response(stats: Optional[dict]) -> TimelineResponse:
@@ -155,6 +180,14 @@ def timeline_to_response(stats: Optional[dict]) -> TimelineResponse:
         top_genre=_entry(today.get("top_genre")),
         most_replayed_track=_entry(today.get("most_replayed_track")),
         new_track_count=today.get("new_track_count"),
+        # Heutige Plays: die Song-ID ist aktuell und dient direkt als Cover-ID.
+        recent_tracks=[
+            TimelineTrack(
+                title=t["title"], artist=t["artist"], album=t["album"],
+                played_at=t["played_at"].isoformat(), cover_id=t["id"],
+            )
+            for t in today.get("recent_tracks", [])
+        ],
     )
 
 
@@ -207,12 +240,28 @@ class RankedTitle(BaseModel):
     title: str
     artist: str
     count: int
+    cover_id: Optional[str] = None
+
+
+class TimeOfDayCount(BaseModel):
+    morgens: int = 0
+    nachmittags: int = 0
+    abends: int = 0
+    nachts: int = 0
+
+
+class RecapPrevious(BaseModel):
+    total_plays: int
+    listening_seconds: int
+    total_artists: int
+    total_albums: int
 
 
 class RecapMonth(BaseModel):
     month: int
     name: str
     plays: int
+    listening_seconds: int = 0
     top_artists: list[NamedCount]
     top_genres: list[NamedCount]
     plays_with_genre: int
@@ -243,6 +292,9 @@ class RecapResponse(BaseModel):
     new_artist_count: int = 0
     new_artists_reliable: bool = False
     previous_total_plays: Optional[int] = None
+    # None, wenn die Vorperiode nicht vollständig aufgezeichnet ist.
+    previous: Optional[RecapPrevious] = None
+    time_of_day: TimeOfDayCount = TimeOfDayCount()
     months: list[RecapMonth] = []
     available_years: list[int] = []
     first_entry: Optional[str] = None
@@ -253,7 +305,8 @@ def _named(pairs) -> list[NamedCount]:
     return [NamedCount(name=name, count=count) for name, count in pairs]
 
 
-def recap_to_response(recap: Optional[dict]) -> RecapResponse:
+def recap_to_response(recap: Optional[dict], covers=None) -> RecapResponse:
+    """`covers` ist ein CoverIndex oder None (Katalog nicht erreichbar)."""
     if recap is None:
         return RecapResponse(has_data=False)
     simple = {
@@ -261,15 +314,21 @@ def recap_to_response(recap: Optional[dict]) -> RecapResponse:
             "year", "month", "total_plays", "listening_seconds", "total_songs",
             "total_artists", "total_albums", "plays_with_genre", "plays_with_bpm",
             "median_bpm", "new_artists", "new_artist_count", "new_artists_reliable",
-            "previous_total_plays", "available_years",
+            "previous_total_plays", "previous", "time_of_day", "available_years",
         )
     }
     return RecapResponse(
         has_data=True,
         **simple,
         top_artists=_named(recap["top_artists"]),
-        top_tracks=[RankedTitle(title=t, artist=a, count=n) for t, a, n in recap["top_tracks"]],
-        top_albums=[RankedTitle(title=t, artist=a, count=n) for t, a, n in recap["top_albums"]],
+        top_tracks=[
+            RankedTitle(title=t, artist=a, count=n, cover_id=covers.track(a, t) if covers else None)
+            for t, a, n in recap["top_tracks"]
+        ],
+        top_albums=[
+            RankedTitle(title=t, artist=a, count=n, cover_id=covers.album(a, t) if covers else None)
+            for t, a, n in recap["top_albums"]
+        ],
         top_genres=_named(recap["top_genres"]),
         bpm_distribution=_named(recap["bpm_distribution"]),
         months=[
