@@ -34,6 +34,12 @@ GENRE_HIERARCHY:
 """
 
 
+def _children_in_file(path: Path, parent: str) -> int:
+    """Direkte Untergenres laut Datei; der Bestand wird im Control Center gepflegt."""
+    tree = yaml.safe_load(path.read_text(encoding="utf-8"))["GENRE_HIERARCHY"]
+    return sum(1 for value in tree.values() if value == parent)
+
+
 def _keys_in_file(path: Path) -> int:
     """Anzahl der Genre-Keys, direkt aus der Datei gezaehlt (unabhaengig vom
     getesteten Service). Ein fester Zaehlstand wuerde bei jeder legitimen
@@ -95,7 +101,8 @@ def test_real_file_state(real_dir):
     assert len(entries) == _keys_in_file(real_dir / "genre_hierarchy.yaml")
     assert len(etag) == 16 and warnings == []
     assert by["Hip Hop"].parent is None and by["Hip Hop"].depth == 0
-    assert by["Drill"].parent == "Hip Hop" and by["Drill"].depth == 1 and by["Drill"].children == 4
+    assert by["Drill"].parent == "Hip Hop" and by["Drill"].depth == 1
+    assert by["Drill"].children == _children_in_file(real_dir / "genre_hierarchy.yaml", "Drill") > 0
     assert by["UK Drill"].parent == "Drill" and by["UK Drill"].depth == 2 and by["UK Drill"].children == 0
 
 
@@ -216,7 +223,8 @@ def test_same_depth_move_reports_descendants_but_no_priority_shift(real_dir):
     plan = mh.plan_hierarchy_update(payload, real_dir)
 
     change = plan.changes[0]
-    assert (change.old_depth, change.new_depth) == (1, 1) and change.affected_count == 4
+    assert (change.old_depth, change.new_depth) == (1, 1)
+    assert change.affected_count == _children_in_file(real_dir / "genre_hierarchy.yaml", "Drill") > 0
     assert not any("Priorität" in w for w in plan.warnings)
 
 

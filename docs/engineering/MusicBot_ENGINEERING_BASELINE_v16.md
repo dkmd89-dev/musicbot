@@ -14,7 +14,7 @@
 |---|---|
 | Baseline | v16 (DRAFT, 2026-12-24) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | 9391 passed, 1 skipped, 11 subtests passed (2026-12-24, Stand PR #472, in drei parallelen Teilen) |
+| Letzte Full-Suite-Zahl | 9398 passed, 3 failed, 1 skipped, 11 subtests passed (2026-12-24, Stand PR #474, in drei parallelen Teilen); die 3 Funde waren feste Zählzahlen zu einer geänderten Mapping-Datei, behoben und gezielt nachgetestet |
 
 ---
 
@@ -29,7 +29,7 @@
 | Genre/Control Center | PR #470, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 4: Protokoll der Genre-Änderungen (`data/genre_audit.jsonl`, nur ergänzend) mit Begründung, gefüllt aus allen Schreibwegen des Control Centers |
 | Genre/Control Center | PR #471, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 5: „Rückgängig“ im Toast für Entscheidungen und übernommene Mappings; Speichern-Antworten von Genre-Aliasen und -Hierarchie nennen `backup_version_id` |
 | Genre/Control Center | PR #472, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 6: ungenutzte Genres einzeln oder gesammelt entfernen über einen Endpunkt, der Empfehlung und Begründung selbst prüft und alles oder nichts schreibt |
-| Genre/Metadaten | [Genre-System](../GENRE_SYSTEM.md) §2 | Genres der Hierarchie werden bei externen Tags nicht mehr durch einen allgemeineren Teilwort-Alias ersetzt (7 Genres betroffen, u. a. Indie Pop); wirkt auf neue Downloads |
+| Genre/Metadaten | PR #474, [Genre-System](../GENRE_SYSTEM.md) §2 | Genres der Hierarchie werden bei externen Tags nicht mehr durch einen allgemeineren Teilwort-Alias ersetzt (7 Genres betroffen, u. a. Indie Pop); wirkt auf neue Downloads |
 
 ## Zugehörige Dokumentationen
 
