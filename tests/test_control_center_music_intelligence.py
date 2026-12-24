@@ -114,6 +114,14 @@ async def test_discovery_and_similar_artists(client):
 
 
 @pytest.mark.asyncio
+async def test_artist_covers_maps_names_to_ids(client, monkeypatch):
+    songs = [{"id": "1", "title": "T", "artist": "Aa", "artists": [{"id": "ar1", "name": "Aa"}, {"name": "Ohne"}]}]
+    monkeypatch.setattr(cat, "fetch_tracks", lambda api: [cat._to_track(s) for s in songs])
+    cat.clear_cache()
+    assert (await client.get(f"{_BASE}/artist-covers")).json() == {"artists": {"aa": "ar1"}}
+
+
+@pytest.mark.asyncio
 async def test_discovery_page(client):
     page = await client.get("/discovery")
     assert page.status_code == 200 and 'href="/discovery"' in page.text

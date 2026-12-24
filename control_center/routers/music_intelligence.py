@@ -29,11 +29,13 @@ from services.music_intelligence import catalog as catalog_service
 from services.music_intelligence import discovery as discovery_service
 from services.music_intelligence import playlists as playlist_service
 from services.music_intelligence import profile as profile_service
+from services.music_intelligence.covers import CoverIndex
 from services.user_data import get_navidrome_user, load_user_data
 
 from ..dependencies import get_current_user_id, require_min_access_level, verify_same_origin
 from ..schemas.errors import ErrorDetail
 from ..schemas.music_intelligence import (
+    ArtistCoversResponse,
     ArtistProfileResponse,
     CountedName,
     DiscoveryResponse,
@@ -195,3 +197,9 @@ def artist_profile(
 @router.get("/library-summary", response_model=LibrarySummaryResponse)
 def library_summary() -> LibrarySummaryResponse:
     return LibrarySummaryResponse(**profile_service.library_summary(_catalog()))
+
+
+@router.get("/artist-covers", response_model=ArtistCoversResponse)
+def artist_covers() -> ArtistCoversResponse:
+    """Bild-Zuordnung in einem Abruf, statt je Artist eine Navidrome-Suche."""
+    return ArtistCoversResponse(artists=CoverIndex(_catalog()).artists)

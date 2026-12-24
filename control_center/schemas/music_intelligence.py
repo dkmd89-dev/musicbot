@@ -145,6 +145,12 @@ class LibrarySummaryResponse(BaseModel):
     recently_added: list[RecentTrack]
 
 
+class ArtistCoversResponse(BaseModel):
+    """Artist-Name (casefold) -> Cover-ID für /api/v1/navidrome/cover/{id}."""
+
+    artists: dict[str, str]
+
+
 class PlaylistSaveResponse(BaseModel):
     success: bool
     playlist_id: str

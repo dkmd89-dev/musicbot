@@ -51,6 +51,12 @@ GERMAN_MONTHS = [
     "Juli", "August", "September", "Oktober", "November", "Dezember",
 ]
 
+# Achsenbeschriftung der Höraktivität, Montag zuerst (datetime.weekday()).
+_WEEKDAYS_SHORT = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+
+# So viele heutige Wiedergaben liefert die Timeline höchstens einzeln.
+_RECENT_TRACKS_LIMIT = 50
+
 # Statistics UX & Architecture (v Final), Abschnitt 5: Artist-Strings
 # werden NUR an " • " und " & " gesplittet (nicht an "/", ",", "feat.",
 # "ft.") - siehe StatisticsCalculator._split_artists()-Docstring.
@@ -123,6 +129,44 @@ class StatisticsCalculator:
         # period == "year"
         start = today_start.replace(month=1, day=1)
         return start, start.replace(year=start.year + 1)
+
+    @staticmethod
+    def _activity_buckets(
+        period: str,
+        start: datetime,
+        end: datetime,
+        now: datetime,
+        entries: List[Tuple[datetime, Dict[str, Any]]],
+    ) -> List[Dict[str, Any]]:
+        """Plays und Hörzeit je Tag (week/month) bzw. je Monat (year).
+
+        `entries` enthält nur Plays innerhalb der Periode. Abschnitte, die
+        noch in der Zukunft liegen, haben `None` statt 0 - "noch nicht
+        gewesen" ist etwas anderes als "nichts gehört"."""
+        if period == "year":
+            starts = [start.replace(month=m) for m in range(1, 13)]
+            labels = [name[:3] for name in GERMAN_MONTHS]
+        else:
+            starts = [start + timedelta(days=d) for d in range((end - start).days)]
+            labels = (
+                list(_WEEKDAYS_SHORT) if period == "week" else [str(d.day) for d in starts]
+            )
+
+        plays = [0] * len(starts)
+        seconds = [0.0] * len(starts)
+        for when, track in entries:
+            index = when.month - 1 if period == "year" else (when.date() - start.date()).days
+            plays[index] += 1
+            if isinstance(track.get("duration"), (int, float)):
+                seconds[index] += track["duration"]
+        return [
+            {
+                "label": label,
+                "plays": plays[i] if starts[i].date() <= now.date() else None,
+                "listening_seconds": int(seconds[i]) if starts[i].date() <= now.date() else None,
+            }
+            for i, label in enumerate(labels)
+        ]
 
     def _parse_history_entries(
         self,
@@ -319,20 +363,19 @@ class StatisticsCalculator:
             )
             return None
 
+        now = now or datetime.now()
         period_start, period_end = self._calendar_period_bounds(period, now=now)
         parsed_entries = self._parse_history_entries(
             history, navidrome_username, now=now
         )
 
+        in_period = [(w, t) for w, t in parsed_entries if period_start <= w < period_end]
         artist_counts: Dict[str, int] = defaultdict(int)
         artist_split_counts: Dict[str, int] = defaultdict(int)
         song_counts: Dict[Tuple[str, str], int] = defaultdict(int)
         total_plays_in_period = 0
 
-        for entry_time, track_info in parsed_entries:
-            if not (period_start <= entry_time < period_end):
-                continue
-
+        for _entry_time, track_info in in_period:
             total_plays_in_period += 1
             artist_raw = track_info.get("artist") or "Unbekannt"
             artist_counts[artist_raw] += 1
@@ -365,6 +408,9 @@ class StatisticsCalculator:
                 for (artist, title), count in top_songs_ranked
             ],
             "top_artists_split": top_artists_split_ranked,
+            "activity": self._activity_buckets(
+                period, period_start, period_end, now, in_period
+            ),
             "navidrome_username": navidrome_username,
         }
 
@@ -430,6 +476,7 @@ class StatisticsCalculator:
                     "top_genre": tuple[str, int] | None,
                     "most_replayed_track": tuple[str, int] | None,
                     "new_track_count": int,
+                    "recent_tracks": list[dict],  # neueste zuerst, gedeckelt
                 },
             } oder None, wenn keine (gültige) Historie vorhanden ist.
         """
@@ -525,6 +572,20 @@ class StatisticsCalculator:
             else None
         )
 
+        # Neueste zuerst. Der Zeitpunkt ist der Moment, in dem der Poller den
+        # Play erkannt hat, nicht der sekundengenaue Start des Songs.
+        recent_tracks = [
+            {
+                "title": track.get("title") or "Unbekannt",
+                "artist": track.get("artist") or "Unbekannt",
+                "album": track.get("album") or "",
+                "id": track.get("id"),
+                "played_at": entry_time,
+            }
+            for entry_time, track in reversed(parsed_entries)
+            if entry_time >= start_bound
+        ][:_RECENT_TRACKS_LIMIT]
+
         today_result = {
             "period_start": start_bound,
             "period_end": end_bound,
@@ -535,6 +596,7 @@ class StatisticsCalculator:
             "top_genre": top_genre,
             "most_replayed_track": most_replayed,
             "new_track_count": len(new_track_keys),
+            "recent_tracks": recent_tracks,
         }
 
         self.logger.info(
@@ -1074,6 +1136,7 @@ class StatisticsCalculator:
                     "month": number,
                     "name": GERMAN_MONTHS[number - 1],
                     "plays": part["total_plays"],
+                    "listening_seconds": part["listening_seconds"],
                     "top_artists": part["artists"][:3],
                     "top_genres": part["genres"][:3],
                     "plays_with_genre": part["plays_with_genre"],
@@ -1087,7 +1150,17 @@ class StatisticsCalculator:
         last_month = 12 if year < now.year else now.month
         wanted = [month] if month else range(1, last_month + 1)
         recorded = {(w.year, w.month) for w, _ in entries}
-        previous = [1 for w, _ in entries if previous_start <= w < start]
+        previous = None
+        if first_entry <= previous_start:
+            before = self._summarize_plays(
+                [(w, t) for w, t in entries if previous_start <= w < start], None
+            )
+            previous = {
+                "total_plays": before["total_plays"],
+                "listening_seconds": before["listening_seconds"],
+                "total_artists": len(before["artists"]),
+                "total_albums": len(before["albums"]),
+            }
         return {
             "navidrome_username": navidrome_username,
             "year": year,
@@ -1108,7 +1181,9 @@ class StatisticsCalculator:
             "new_artists": new_artists[:50],
             "new_artist_count": len(new_artists),
             "new_artists_reliable": first_entry <= start - _NEW_ARTIST_LOOKBACK,
-            "previous_total_plays": len(previous) if first_entry <= previous_start else None,
+            "previous_total_plays": previous["total_plays"] if previous else None,
+            "previous": previous,
+            "time_of_day": summary["time_of_day"],
             "months": months,
             "available_years": sorted({w.year for w, _ in entries}, reverse=True),
             "coverage": {
@@ -1130,9 +1205,11 @@ class StatisticsCalculator:
         albums: Dict[Tuple[str, str], int] = defaultdict(int)
         genres: Dict[str, int] = defaultdict(int)
         tempos: List[int] = []
+        time_of_day = {"morgens": 0, "nachmittags": 0, "abends": 0, "nachts": 0}
         plays_with_genre = 0
         seconds = 0
-        for _when, track in entries:
+        for when, track in entries:
+            time_of_day[self._time_of_day_bucket(when.hour)] += 1
             for artist in self._split_artists(track.get("artist") or "Unbekannt"):
                 artists[artist] += 1
             tracks[self._identity_key(track, "title")] += 1
@@ -1157,6 +1234,7 @@ class StatisticsCalculator:
         return {
             "total_plays": len(entries),
             "listening_seconds": int(seconds),
+            "time_of_day": time_of_day,
             "artists": ranked(artists),
             "tracks": ranked(tracks),
             "albums": ranked(albums),

@@ -329,6 +329,7 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `GET /api/v1/music-intelligence/similar-artists` | `similar_artists()` | USER | — | query `artist: str`<br>query `limit: int` | `SimilarArtistsResponse` | dynamisch<br>404 ARTIST_NOT_FOUND<br>502 NAVIDROME_REQUEST_FAILED |
 | `GET /api/v1/music-intelligence/artist-profile` | `artist_profile()` | USER | — | query `artist: str` | `ArtistProfileResponse` | dynamisch<br>404 ARTIST_NOT_FOUND<br>502 NAVIDROME_REQUEST_FAILED |
 | `GET /api/v1/music-intelligence/library-summary` | `library_summary()` | USER | — | — | `LibrarySummaryResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
+| `GET /api/v1/music-intelligence/artist-covers` | Bild-Zuordnung in einem Abruf, statt je Artist eine Navidrome-Suche. — `artist_covers()` | USER | — | — | `ArtistCoversResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
 
 ## `control_center/routers/navidrome.py`
 
