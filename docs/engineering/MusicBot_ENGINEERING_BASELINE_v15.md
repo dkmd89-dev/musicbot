@@ -31,7 +31,7 @@
 | **API-Antworten, Rollen, Fehler, UI-Abweichungen** | PR #440 (`6d04c38`) | Nur Markdown: `docs/control-center/API_RESPONSES.md` neu, API-Referenz und Control-Center-Detailseiten ergänzt |
 | **Dokumentationsabschluss** | PR #441, #442 (2026-12-24) | Nur Markdown: Korrekturen aus dem Qualitätsaudit, Findings-Register verdichtet, neue Funde DOC-13 bis DOC-15. Abschlussprüfung: `docs/audits/DOCUMENTATION_FINAL_VERIFICATION_2026-12-23.md` |
 | **Dokumentation in Themenordner verschoben** | 2026-12-24 | 20 Dokumente aus dem `docs/`-Root in Themenordner verschoben, neue Ordner `library/`, `music-intelligence/`, `infrastructure/`, `engineering/`. Verweise in Code und Tests nachgezogen (Kommentare, Docstrings und drei Bot-Texte, keine Logik). Alte Pfade: Umzugstabelle in `docs/INDEX.md` |
-| **Statistics und Discovery modernisiert** | PR #447, #448, #449, #452, #453 (2026-12-24) | Discovery an den UI-Standard angepasst. Wiedergabeverlauf wird nicht mehr automatisch bereinigt (Nutzerentscheidung). Additive API-Felder (Höraktivität, heutige Songs, Vorperiode, Cover). Übersicht neu, Rückblick mit drei Sub-Tabs. Danach kompaktes Bento-Raster für alle Bereiche. Details: `docs/control-center/STATISTICS.md` |
+| **Statistics und Discovery modernisiert** | PR #447, #448, #449, #452, #453 (2026-12-24) | Discovery an den UI-Standard angepasst. Wiedergabeverlauf wird nicht mehr automatisch bereinigt (Nutzerentscheidung). Additive API-Felder (Höraktivität, heutige Songs, Vorperiode, Cover). Übersicht neu, Rückblick mit drei Sub-Tabs. Danach kompaktes Bento-Raster für alle Bereiche. Fehlende Songdauern werden beim Auswerten aus dem Katalog ergänzt, die Hörzeit nennt ihre Abdeckung. Details: `docs/control-center/STATISTICS.md` |
 
 ---
 

@@ -64,7 +64,8 @@ Die Anzeige liegt im Reiter „Rückblick“ von `/statistics`
 ([Statistics](control-center/STATISTICS.md)).
 
 Cover-IDs für Artists, Tracks und Alben liefert `CoverIndex`
-(`services/music_intelligence/covers.py`) aus demselben Katalog. Artist-Bilder
+(`services/music_intelligence/covers.py`) aus demselben Katalog, fehlende
+Songdauern `DurationIndex` (`durations.py`). Artist-Bilder
 kommen gesammelt über `GET /api/v1/music-intelligence/artist-covers` (ab USER).
 
 ## Grenzen

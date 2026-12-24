@@ -343,13 +343,17 @@ def _use_catalog(monkeypatch, *, fails=False):
     from control_center.routers import statistics as router_module
     from services.music_intelligence.catalog import Catalog, CatalogError, Track
 
+    calls = []
+
     def _get():
+        calls.append(1)
         if fails:
             raise CatalogError("Navidrome ist nicht erreichbar")
         return Catalog((Track(id="s9", title="Song", artist="A • B", artists=("A", "B"),
-                              album="Album", bpm=130, artist_ids=("x", "y")),), {})
+                              album="Album", bpm=130, duration=240, artist_ids=("x", "y")),), {})
 
     monkeypatch.setattr(router_module.catalog_service, "get_catalog", _get)
+    return calls
 
 
 @pytest.mark.asyncio
@@ -381,3 +385,38 @@ async def test_recap_covers_come_from_catalog_and_are_optional(client, user_data
     _use_catalog(monkeypatch, fails=True)
     recap = (await client.get("/api/v1/statistics/me/recap")).json()
     assert recap["total_plays"] == 2 and all(t["cover_id"] is None for t in recap["top_tracks"])
+
+
+@pytest.mark.asyncio
+async def test_missing_durations_are_filled_from_catalog_without_changing_history(client, user_data_dir, monkeypatch):
+    _write_user_data(user_data_dir, Config().OWNER_USER_ID, "alice")
+    entries = [_entry("A • B", "Song"), _entry("Weg", "Fort")]
+    for entry in entries:
+        entry["tracks"][0]["duration"] = None
+        entry["tracks"][0]["id"] = "veraltet"
+    service = StatistikService()
+    service._save_history(entries, "alice")
+    before = service._get_history_file_for_user("alice").read_bytes()
+
+    _use_catalog(monkeypatch)
+    recap = (await client.get("/api/v1/statistics/me/recap")).json()
+    assert (recap["listening_seconds"], recap["plays_with_duration"]) == (240, 1)
+    activity = (await client.get("/api/v1/statistics/me?period=week")).json()["activity"]
+    assert sum(b["listening_seconds"] or 0 for b in activity) == 240
+    assert sum(b["plays_with_duration"] or 0 for b in activity) == 1
+
+    _use_catalog(monkeypatch, fails=True)
+    response = await client.get("/api/v1/statistics/me?period=week")
+    assert response.status_code == 200 and sum(b["plays_with_duration"] or 0 for b in response.json()["activity"]) == 0
+    assert service._get_history_file_for_user("alice").read_bytes() == before
+
+
+@pytest.mark.asyncio
+async def test_catalog_is_not_loaded_when_all_durations_are_recorded(client, user_data_dir, monkeypatch):
+    _write_user_data(user_data_dir, Config().OWNER_USER_ID, "alice")
+    entry = _entry("A", "Solo")
+    entry["tracks"][0]["duration"] = 100
+    StatistikService()._save_history([entry], "alice")
+    calls = _use_catalog(monkeypatch)
+    await client.get("/api/v1/statistics/me?period=week")
+    assert calls == []

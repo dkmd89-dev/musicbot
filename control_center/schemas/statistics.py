@@ -44,6 +44,8 @@ class ActivityBucket(BaseModel):
     label: str
     plays: Optional[int] = None
     listening_seconds: Optional[int] = None
+    # Für so viele Plays ist die Dauer bekannt; nur sie zählen zur Hörzeit.
+    plays_with_duration: Optional[int] = None
 
 
 class StatisticsResponse(BaseModel):
@@ -253,6 +255,7 @@ class TimeOfDayCount(BaseModel):
 class RecapPrevious(BaseModel):
     total_plays: int
     listening_seconds: int
+    plays_with_duration: int = 0
     total_artists: int
     total_albums: int
 
@@ -262,6 +265,7 @@ class RecapMonth(BaseModel):
     name: str
     plays: int
     listening_seconds: int = 0
+    plays_with_duration: int = 0
     top_artists: list[NamedCount]
     top_genres: list[NamedCount]
     plays_with_genre: int
@@ -277,6 +281,7 @@ class RecapResponse(BaseModel):
     month: Optional[int] = None
     total_plays: int = 0
     listening_seconds: int = 0
+    plays_with_duration: int = 0
     total_songs: int = 0
     total_artists: int = 0
     total_albums: int = 0
@@ -311,7 +316,7 @@ def recap_to_response(recap: Optional[dict], covers=None) -> RecapResponse:
         return RecapResponse(has_data=False)
     simple = {
         key: recap[key] for key in (
-            "year", "month", "total_plays", "listening_seconds", "total_songs",
+            "year", "month", "total_plays", "listening_seconds", "plays_with_duration", "total_songs",
             "total_artists", "total_albums", "plays_with_genre", "plays_with_bpm",
             "median_bpm", "new_artists", "new_artist_count", "new_artists_reliable",
             "previous_total_plays", "previous", "time_of_day", "available_years",

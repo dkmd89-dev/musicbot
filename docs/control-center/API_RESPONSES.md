@@ -360,15 +360,15 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 
 | Modell | Felder |
 |---|---|
-| `ActivityBucket` | `label: str`, `plays: int`? (Zukunft: `null`), `listening_seconds: int`? |
+| `ActivityBucket` | `label: str`, `plays: int`? (Zukunft: `null`), `listening_seconds: int`?, `plays_with_duration: int`? |
 | `GenreStatsResponse` | `has_data: bool`, `navidrome_username: str`, `total_plays_with_genre: int`?, `top_genres: list[TopEntry]` |
 | `MusicDnaResponse` | `has_data: bool`, `navidrome_username: str`, `total_plays: int`?, `unique_songs: int`?, `top_genres_pct: list[PctEntry]`, `top_artists_pct: list[PctEntry]`, `time_of_day_pct: TimeOfDayPct`?, `repeat_rate_pct: float`? |
 | `NamedCount` | `name: str`, `count: int` |
 | `PctEntry` | `label: str`, `pct: float` |
 | `RankedTitle` | `title: str`, `artist: str`, `count: int`, `cover_id: str`? |
-| `RecapMonth` | `month: int`, `name: str`, `plays: int`, `listening_seconds: int`, `top_artists: list[NamedCount]`, `top_genres: list[NamedCount]`, `plays_with_genre: int`, `new_artists: int`, `median_bpm: int`? |
-| `RecapPrevious` | `total_plays: int`, `listening_seconds: int`, `total_artists: int`, `total_albums: int` |
-| `RecapResponse` | `has_data: bool`, `year: int`?, `month: int`?, `total_plays: int`, `listening_seconds: int`, `total_songs: int`, `total_artists: int`, `total_albums: int`, `top_artists: list[NamedCount]`, `top_tracks: list[RankedTitle]`, `top_albums: list[RankedTitle]`, `top_genres: list[NamedCount]`, `plays_with_genre: int`, `bpm_distribution: list[NamedCount]`, `plays_with_bpm: int`, `median_bpm: int`?, `new_artists: list[str]`, `new_artist_count: int`, `new_artists_reliable: bool`, `previous_total_plays: int`?, `previous: RecapPrevious`? (nur bei vollständig aufgezeichneter Vorperiode), `time_of_day: TimeOfDayCount`, `months: list[RecapMonth]`, `available_years: list[int]`, `first_entry: str`?, `missing_months: list[str]` |
+| `RecapMonth` | `month: int`, `name: str`, `plays: int`, `listening_seconds: int`, `plays_with_duration: int`, `top_artists: list[NamedCount]`, `top_genres: list[NamedCount]`, `plays_with_genre: int`, `new_artists: int`, `median_bpm: int`? |
+| `RecapPrevious` | `total_plays: int`, `listening_seconds: int`, `plays_with_duration: int`, `total_artists: int`, `total_albums: int` |
+| `RecapResponse` | `has_data: bool`, `year: int`?, `month: int`?, `total_plays: int`, `listening_seconds: int`, `plays_with_duration: int`, `total_songs: int`, `total_artists: int`, `total_albums: int`, `top_artists: list[NamedCount]`, `top_tracks: list[RankedTitle]`, `top_albums: list[RankedTitle]`, `top_genres: list[NamedCount]`, `plays_with_genre: int`, `bpm_distribution: list[NamedCount]`, `plays_with_bpm: int`, `median_bpm: int`?, `new_artists: list[str]`, `new_artist_count: int`, `new_artists_reliable: bool`, `previous_total_plays: int`?, `previous: RecapPrevious`? (nur bei vollständig aufgezeichneter Vorperiode), `time_of_day: TimeOfDayCount`, `months: list[RecapMonth]`, `available_years: list[int]`, `first_entry: str`?, `missing_months: list[str]` |
 | `StatisticsResponse` | `has_data: bool`, `navidrome_username: str`, `period: str`?, `period_start: str`?, `period_end: str`?, `total_plays: int`?, `top_artists: list[TopEntry]`, `top_songs: list[TopEntry]`, `top_artists_split: list[TopEntry]`, `activity: list[ActivityBucket]` |
 | `TimeOfDayCount` | `morgens: int`, `nachmittags: int`, `abends: int`, `nachts: int` |
 | `TimeOfDayPct` | `morgens: float`, `nachmittags: float`, `abends: float`, `nachts: float` |

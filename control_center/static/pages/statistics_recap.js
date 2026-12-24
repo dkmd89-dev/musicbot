@@ -54,15 +54,17 @@ function _recapChange(data, field, fallback) {
 }
 
 function _recapKpis(data) {
-  const partly = data.months.some(_stNoDuration);
-  const hours = data.listening_seconds ? `${_stNum(Math.round(data.listening_seconds / 3600))} h` : "–";
-  const hoursNote = !data.listening_seconds ? "nicht aufgezeichnet"
-    : partly ? "unvollständig aufgezeichnet" : `rund ${_stNum(data.listening_seconds / 86400)} Tage`;
+  const durationNote = _stDurationNote(data.plays_with_duration, data.total_plays);
+  // Vergleich nur, wenn die Hörzeit beider Zeiträume vollständig ist.
+  const comparable = !durationNote && data.previous?.plays_with_duration === data.previous?.total_plays;
+  const hours = data.plays_with_duration ? `${_stNum(Math.round(data.listening_seconds / 3600))} h` : "–";
+  const hoursNote = !data.plays_with_duration ? "nicht aufgezeichnet" : durationNote
+    || `rund ${_stNum(data.listening_seconds / 86400)} Tage`;
   return '<div class="row row-cards mb-3">'
     + _stKpi("player-play", "Plays", _stNum(data.total_plays), _recapChange(data, "total_plays",
       `${_stPct(_stShare(data.total_plays - data.total_songs, data.total_plays))} Wiederholungen`))
     + _stKpi("clock", "Hörzeit", hours,
-      data.listening_seconds && !partly ? _recapChange(data, "listening_seconds", hoursNote) : hoursNote)
+      comparable ? _recapChange(data, "listening_seconds", hoursNote) : hoursNote)
     + _stKpi("users", "Artists", _stNum(data.total_artists), _recapChange(data, "total_artists", `in ${_stNum(data.total_songs)} Songs`))
     + _stKpi("disc", "Alben", _stNum(data.total_albums), _recapChange(data, "total_albums",
       data.total_albums ? `Ø ${_stNum(Math.round(data.total_plays / data.total_albums))} Plays je Album` : ""))
@@ -108,7 +110,10 @@ function _recapCoverage(data) {
   const notes = [`Aufzeichnung seit ${new Date(data.first_entry).toLocaleDateString("de-DE")}.`];
   if (data.missing_months.length) notes.push(`Ohne Daten: ${data.missing_months.join(", ")}.`);
   const noDuration = data.months.filter(_stNoDuration).map((m) => m.name);
-  if (noDuration.length) notes.push(`Hörzeit fehlt für: ${noDuration.join(", ")}.`);
+  if (data.plays_with_duration < data.total_plays) {
+    notes.push(`Hörzeit liegt für ${_stNum(data.plays_with_duration)} von ${_stNum(data.total_plays)} Plays vor`
+      + `${noDuration.length ? `, gar nicht für ${noDuration.join(", ")}` : ""}.`);
+  }
   if (data.plays_with_genre < data.total_plays) {
     notes.push(`Genres liegen für ${_stNum(data.plays_with_genre)} von ${_stNum(data.total_plays)} Plays vor.`);
   }

@@ -17,10 +17,19 @@ function _stShare(count, total) {
   return total > 0 ? (count / total) * 100 : null;
 }
 
-// Frühe Einträge im Verlauf haben keine Songdauer. "Gehört, aber 0 Sekunden"
-// heißt deshalb: nicht aufgezeichnet - nicht: keine Hörzeit.
+// Frühe Einträge im Verlauf haben keine Songdauer; nur ein Teil lässt sich aus
+// der Library ergänzen. Ganz ohne Dauer heißt: unbekannt - nicht: 0 Stunden.
 function _stNoDuration(entry) {
-  return entry.plays > 0 && !entry.listening_seconds;
+  return entry.plays > 0 && !entry.plays_with_duration;
+}
+
+// "" bei vollständiger Hörzeit, sonst für wie viele Plays sie gilt.
+function _stDurationNote(withDuration, plays) {
+  return withDuration < plays ? `Dauer für ${_stNum(withDuration)} von ${_stNum(plays)} Plays` : "";
+}
+
+function _stSum(entries, field) {
+  return entries.reduce((sum, entry) => sum + (entry[field] || 0), 0);
 }
 
 function _stHours(seconds) {
@@ -87,7 +96,7 @@ function _stCard(icon, title, body, opts) {
   const o = opts || {};
   return `<div class="card card-sm h-100${o.cls ? ` ${o.cls}` : ""}"${o.id ? ` id="${o.id}"` : ""}><div class="card-header">`
     + `<h3 class="card-title">${ccIcon(icon, "me-2 text-teal")}${title}</h3>`
-    + (o.sub ? `<span class="cc-st-sub">${_escapeHtml(o.sub)}</span>` : "")
+    + (o.sub ? `<span class="cc-st-sub"${o.subId ? ` id="${o.subId}"` : ""}>${_escapeHtml(o.sub)}</span>` : "")
     + `${o.actions ? `<div class="card-actions">${o.actions}</div>` : ""}</div>`
     + `<div class="card-body${o.chart ? " d-flex flex-column" : ""}">${body}</div></div>`;
 }
@@ -272,7 +281,7 @@ function _stChart(id, spec) {
     }
     const point = spec.points[Number(slot.dataset.slot)];
     tip.textContent = `${point.tip || point.label}: `
-      + (typeof point.value === "number" ? `${_stNum(point.value)} ${spec.unit}` : "keine Daten");
+      + (typeof point.value === "number" ? `${_stNum(point.value)} ${spec.unit}${point.note ? ` (${point.note})` : ""}` : "keine Daten");
     const box = host.getBoundingClientRect(), mark = slot.getBoundingClientRect();
     const left = mark.left - box.left + mark.width / 2 - tip.offsetWidth / 2;
     tip.style.left = `${Math.max(0, Math.min(box.width - tip.offsetWidth, left))}px`;
