@@ -29,6 +29,7 @@
 | Genre/Control Center | PR #470, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 4: Protokoll der Genre-Änderungen (`data/genre_audit.jsonl`, nur ergänzend) mit Begründung, gefüllt aus allen Schreibwegen des Control Centers |
 | Genre/Control Center | PR #471, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 5: „Rückgängig“ im Toast für Entscheidungen und übernommene Mappings; Speichern-Antworten von Genre-Aliasen und -Hierarchie nennen `backup_version_id` |
 | Genre/Control Center | PR #472, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 6: ungenutzte Genres einzeln oder gesammelt entfernen über einen Endpunkt, der Empfehlung und Begründung selbst prüft und alles oder nichts schreibt |
+| Genre/Metadaten | [Genre-System](../GENRE_SYSTEM.md) §2 | Genres der Hierarchie werden bei externen Tags nicht mehr durch einen allgemeineren Teilwort-Alias ersetzt (7 Genres betroffen, u. a. Indie Pop); wirkt auf neue Downloads |
 
 ## Zugehörige Dokumentationen
 

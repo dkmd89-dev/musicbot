@@ -18,6 +18,7 @@ ALIASES = {
     "pop": "Pop", "indie": "Indie", "techno": "Techno", "electronic": "Electronic",
     "hip hop": "Hip Hop", "hiphop": "Hip Hop", "rap music": "Hip Hop",
     "deutschpop": "Deutscher Pop", "german pop": "Deutscher Pop", "poprock": "Pop Rock",
+    "indie pop": "Indie",  # exakter Alias auf ein flacheres Genre: Laufzeit-Konflikt
     "deutscher strassenrap": "Hip Hop", "deutscher straßenrap": "Deutscher Pop",
 }
 FILTERS = ["rock", "pop"]

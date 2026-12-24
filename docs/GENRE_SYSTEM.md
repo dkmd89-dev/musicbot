@@ -67,6 +67,16 @@ tatsächlichen Treffer in der Hierarchie fließen ins Ergebnis ein — ein
 unbekanntes Last.fm-Tag wird stillschweigend übergangen, nicht als
 Fehler behandelt.
 
+`normalize_genre_name()` löst einen Tag in dieser Reihenfolge auf; die
+erste zutreffende Regel gilt:
+
+1. exakter Alias aus `genre_aliases.yaml`
+2. eigenes Genre in `genre_hierarchy.yaml`: bleibt erhalten (`Indie Pop`
+   wird nicht zu `Indie`)
+3. längster Alias, der als ganzes Wort vorkommt (`some hip hop music` →
+   `Hip Hop`)
+4. sonst nur Großschreibung
+
 ## 3. Mapping-Dateien im Überblick
 
 | Datei | Format | Pflege | Gelesen von | Geschrieben von |
@@ -362,6 +372,8 @@ dieser Phase) — `genre_revalidation.py::_build_dependencies()` ruft
 Relevante Testdateien (echte Produktionsklassen, keine Nachbauten —
 CLAUDE.md Abschnitt 7):
 
+- `tests/test_genre_hierarchy_precedence.py` — Vorrang der Hierarchie vor
+  Teilwort-Aliasen, auch gegen die echten Mapping-Dateien.
 - `tests/test_genre_processor.py` — `normalize_genre_name()`,
   `prioritize_genres()`, die volle Fallback-Kette (Schritte 1–5
   einzeln, inkl. Cap-Verhalten mit echten und ausschließlich unbekannten
