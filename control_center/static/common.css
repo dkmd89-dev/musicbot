@@ -1200,7 +1200,7 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 
 /* Verwaltungsbereiche: kompakter Kopf (_area_header.html). */
 .cc-area-head { margin-top: 0.75rem; }
-.cc-area-tabs .nav-link { border: 0; background: none; }
+.cc-area-tabs .nav-link { border: 0; border-radius: 0; background: none; }
 .cc-area-tabs .nav-link.active { color: var(--tblr-primary); background: none; box-shadow: inset 0 -3px 0 var(--tblr-primary); }
 .cc-area-head .btn .icon, .cc-list-create .icon { margin: 0; }
 .cc-area-label { margin-left: 0.4rem; }
@@ -1223,18 +1223,53 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 }
 .cc-list-pill:hover { border-color: var(--tblr-primary); }
 .cc-list-pill.active { color: var(--tblr-primary) !important; border-color: var(--tblr-primary); background: rgba(var(--tblr-primary-rgb), 0.15); }
+/* Ab Tablet umbrechen statt abschneiden; auf dem Handy bleibt es eine wischbare Zeile. */
+@media (min-width: 768px) { .cc-list-pills { flex-wrap: wrap; overflow: visible; } }
 .cc-list-create span { margin-left: 0.4rem; }
-/* Sprungleiste und Auswahlfeld teilen sich die zweite Zeile. */
-.cc-list-letters { display: flex; order: 5; flex: 1 1 60%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.cc-list-letters { display: flex; order: 1; flex: 1 1 20rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+/* Mit Sprungleiste: Suche, Buchstaben und Anlegen oben, Filterknöpfe und Auswahlfeld darunter. */
+.cc-list-bar:has(.cc-list-letters) .cc-list-pills { order: 5; flex: 1 1 60%; }
 .cc-list-bar:has(.cc-list-letters) .form-select { order: 6; }
-.cc-list-bar:has(.cc-list-letters) .cc-list-pills { flex-basis: 20rem; }
-.cc-list-letters button { flex: none; min-width: 1.6rem; padding: 0.1rem 0.25rem; font-size: 0.8rem; color: var(--tblr-secondary); background: none; border: 0; border-radius: 4px; }
+.cc-list-create { order: 2; }
+.cc-list-letters button { flex: none; min-width: 1.4rem; padding: 0.1rem 0.2rem; font-size: 0.8rem; color: var(--tblr-secondary); background: none; border: 0; border-radius: 4px; }
 .cc-list-letters button:hover { color: var(--tblr-primary); background: rgba(var(--tblr-primary-rgb), 0.1); }
 .cc-list-letter { width: 1px; padding-right: 0 !important; font-size: 0.8rem; font-weight: 600; color: var(--tblr-primary); }
-.cc-list-table tr[data-letter] { scroll-margin-top: 2.5rem; }
 .cc-list-table > :not(caption) > * > * { padding-top: 0.4rem; padding-bottom: 0.4rem; }
 .cc-list-todo > td:first-child { border-radius: 0; }
 .cc-list-todo > td:first-child, .cc-list-line.cc-list-todo { box-shadow: inset 3px 0 0 var(--tblr-yellow); }
+/* Artist-Genres: Beschreibung auf zwei Zeilen und Genres auf zwei Badges begrenzt, je Zeile aufklappbar. */
+.cc-ag-open-button { padding: 0; font-size: 1rem; font-weight: 600; text-align: left; color: inherit; background: none; border: 0; overflow-wrap: anywhere; }
+.cc-ag-open-button:hover { color: var(--tblr-primary); }
+.cc-ag-more { display: flex; gap: 0.35rem; align-items: flex-start; width: 100%; padding: 0; font: inherit; text-align: left; color: inherit; background: none; border: 0; }
+.cc-ag-more .icon { flex: none; color: var(--tblr-secondary); transition: transform 0.15s; }
+.cc-ag-more:hover .icon { color: var(--tblr-primary); }
+.cc-ag-clamp { display: -webkit-box; flex: 1 1 0; min-width: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.cc-ag-open .cc-ag-clamp { -webkit-line-clamp: unset; line-clamp: unset; }
+.cc-ag-open .cc-ag-more .icon { transform: rotate(180deg); }
+.cc-ag-table tr:not(.cc-ag-open) .cc-ag-extra, .cc-ag-open .cc-ag-count { display: none; }
+.cc-ag-open-button:focus-visible, .cc-ag-more:focus-visible, .cc-ag-count:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 1px; }
+@media (min-width: 992px) {
+  .cc-list-bar:has(.cc-list-letters) .form-select { width: 9rem !important; }
+  .cc-ag-table { table-layout: fixed; }
+  .cc-ag-table .cc-list-letter { width: 2.25rem; }
+  .cc-ag-table th:nth-child(2) { width: 15%; }
+  .cc-ag-table th:nth-child(3) { width: 12%; }
+  .cc-ag-table th:nth-child(4) { width: 23%; }
+  .cc-ag-table th:nth-child(6) { width: 7rem; }
+  .cc-ag-table th:last-child { width: 6rem !important; }
+}
+/* Schmal: jede Zeile als Block mit Name und Status oben, darunter Genres und Beschreibung. */
+@media (max-width: 991.98px) {
+  .cc-ag-table thead { display: none; }
+  .cc-ag-table, .cc-ag-table tbody { display: block; }
+  .cc-ag-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.25rem 0.5rem; align-items: center; padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--tblr-border-color); }
+  .cc-ag-table tr.cc-list-todo { box-shadow: inset 3px 0 0 var(--tblr-yellow); }
+  .cc-ag-table tr > td { display: block; padding: 0 !important; border: 0; box-shadow: none; }
+  .cc-ag-table .cc-list-letter { display: none; }
+  .cc-ag-table .cc-ag-status { grid-row: 1; grid-column: 2; }
+  .cc-ag-table td:last-child { grid-row: 1; grid-column: 3; }
+  .cc-ag-primary, .cc-ag-secondary, .cc-ag-description { grid-column: 1 / -1; }
+}
 /* Artist-Identität: je Artist eine Zeile mit allen Schreibungen. */
 .cc-list-group { padding: 0.35rem 1rem; font-size: 0.8rem; font-weight: 600; color: var(--tblr-secondary); background: rgba(127, 140, 160, 0.07); border-bottom: 1px solid var(--tblr-border-color); }
 .cc-list-line { display: grid; grid-template-columns: 14rem minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 1rem; padding: 0.4rem 1rem; border-bottom: 1px solid var(--tblr-border-color); }
@@ -1251,8 +1286,9 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   .cc-list-bar .form-select { order: 3; flex: 1 1 40%; min-width: 0; max-width: 100%; }
   .cc-list-letters { flex: 1 1 0; }
   .cc-list-bar:has(.cc-list-letters) .form-select { flex: 0 0 9rem; }
-  .cc-list-bar:has(.cc-list-letters) .cc-list-pills { flex-basis: 100%; }
-  .cc-list-table tr[data-letter] { scroll-margin-top: 5.5rem; }
+  .cc-list-letters { order: 3; }
+  .cc-list-bar:has(.cc-list-letters) .form-select { order: 4; }
+  .cc-list-bar:has(.cc-list-letters) .cc-list-pills { order: 2; flex-basis: 100%; }
   .cc-list-line { grid-template-columns: minmax(0, 1fr) auto; padding: 0.4rem 0.6rem; }
   .cc-list-line > .cc-list-forms { grid-row: 2; grid-column: 1 / -1; }
 }

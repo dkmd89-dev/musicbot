@@ -13,8 +13,11 @@ GenreMappingPlan / ManualMappingSaveResult) — keine eigene Fachlogik.
 
 from __future__ import annotations
 
+from dataclasses import asdict
+
 from pydantic import BaseModel, Field
 
+from services.artist_genre_overview import ArtistRow, Overview
 from services.library_repair.genre import (
     GenreMappingEntry,
     GenreMappingPlan,
@@ -50,11 +53,36 @@ class GenreMappingResponse(BaseModel):
     known_genres: list[str]
 
 
-class GenreMappingListItemSchema(BaseModel):
+class ArtistIssueSchema(BaseModel):
+    code: str
+    severity: str  # info | warning | error
+    message: str
+    conflict: bool = False  # Widerspruch zwischen Quellen oder doppelter Artist
+
+
+class ArtistSourceSchema(BaseModel):
+    source: str  # manual | known-artists | overrides | case-preserve | auto-learn
+    filename: str
+    name: str
+    detail: str = ""
+
+
+class ArtistInfoSchema(BaseModel):
+    """Status und Herkunft eines Artists; gilt mit und ohne manuelle Zuordnung."""
+
     key: str
-    primary: str
+    display_name: str
+    status: str  # ok | info | warning | error
+    issues: list[ArtistIssueSchema]
+    sources: list[ArtistSourceSchema]
+    spellings: list[str]
+
+
+class GenreMappingListItemSchema(ArtistInfoSchema):
+    primary: str  # leer, wenn die Angabe in artist_genre.yaml fehlt
     secondary: list[str]
     description: str | None = None
+    description_missing: bool
     etag: str
 
 
@@ -62,6 +90,8 @@ class GenreMappingListResponse(BaseModel):
     entries: list[GenreMappingListItemSchema]
     total: int
     known_genres: list[str]
+    unmapped: list[ArtistInfoSchema]  # bekannte Artists ohne Eintrag in artist_genre.yaml
+    source_errors: list[str]  # nicht auswertbare Quellen: der Status ist dann unvollstaendig
 
 
 class GenreMappingDeleteBody(BaseModel):
@@ -105,6 +135,29 @@ def entry_to_schema(entry: GenreMappingEntry | None) -> GenreMappingEntrySchema 
     return GenreMappingEntrySchema(
         key=entry.key, primary=entry.primary, secondary=list(entry.secondary),
         description=None if entry.description is None else str(entry.description),
+    )
+
+
+def _artist_info(row: ArtistRow) -> dict:
+    return {
+        "key": row.key, "display_name": row.display_name, "status": row.status,
+        "issues": [asdict(issue) for issue in row.issues],
+        "sources": [asdict(source) for source in row.sources], "spellings": row.spellings,
+    }
+
+
+def overview_to_response(overview: Overview) -> GenreMappingListResponse:
+    entries = [
+        GenreMappingListItemSchema(
+            **_artist_info(row), **entry_to_schema(row.entry).model_dump(exclude={"key"}),
+            description_missing=row.description_missing, etag=row.etag,
+        )
+        for row in overview.rows
+    ]
+    return GenreMappingListResponse(
+        entries=entries, total=len(entries), known_genres=list(overview.known_genres),
+        unmapped=[ArtistInfoSchema(**_artist_info(row)) for row in overview.unmapped],
+        source_errors=list(overview.source_errors),
     )
 
 

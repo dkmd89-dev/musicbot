@@ -447,6 +447,8 @@ def list_genre_mappings(
 
     Fehlerhafte Eintraege werden nicht stillschweigend ausgelassen:
     Eine unvollstaendige Liste darf nicht als vollstaendig erscheinen.
+    Fehlt nur das Primary-Genre, bleibt der Eintrag mit leerem `primary`
+    enthalten, damit er in der Verwaltung sichtbar und korrigierbar ist.
     """
     mapping = _load_mapping(_mapping_file(mapping_dir))
     result = []
@@ -456,7 +458,7 @@ def list_genre_mappings(
                 "artist_genre.yaml enthaelt einen ungueltigen Artist-Key."
             )
         entry = _entry_from_raw(key, raw)
-        if entry is None or not entry.primary:
+        if entry is None:
             raise GenreMappingUnavailableError(
                 f"Ungueltiger Genre-Eintrag fuer Artist {key!r}."
             )

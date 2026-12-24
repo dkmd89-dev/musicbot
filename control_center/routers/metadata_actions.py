@@ -61,6 +61,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from config import Config
 from services.access_control import AccessLevel
 from logger import get_module_logger
+from services.artist_genre_overview import get_overview, unknown_genre_notes
 from services.library_repair.genre import (
     GenreDomainError,
     GenreMappingConflictError,
@@ -69,7 +70,6 @@ from services.library_repair.genre import (
     apply_manual_genre_mapping,
     delete_manual_genre_mapping,
     get_genre_mapping,
-    list_genre_mappings,
     known_genres,
     plan_manual_genre_mapping,
 )
@@ -87,13 +87,13 @@ from ..schemas.genre_mapping import (
     GenreMappingBody,
     GenreMappingDeleteBody,
     GenreMappingDeleteResponse,
-    GenreMappingListItemSchema,
     GenreMappingListResponse,
     GenreMappingPreviewResponse,
     GenreMappingResponse,
     GenreMappingSaveBody,
     GenreMappingSaveResponse,
     entry_to_schema,
+    overview_to_response,
     plan_to_preview,
     save_to_response,
 )
@@ -180,28 +180,12 @@ def _genre_mapping_http_error(e: GenreDomainError) -> HTTPException:
 
 @router.get("/artists/genre-mappings", response_model=GenreMappingListResponse)
 def get_all_artist_genre_mappings() -> GenreMappingListResponse:
-    """Gesamtliste fuer die eigenstaendige Artist-Genres-Verwaltung."""
+    """Gesamtliste mit Status und Herkunft fuer die Artist-Genres-Verwaltung."""
     try:
-        entries = list_genre_mappings(_mapping_dir())
-        known = known_genres(_mapping_dir() / "artist_genre.yaml")
+        overview = get_overview(_mapping_dir(), Path(Config.DATA_DIR) / "consistency_whitelist.json")
     except GenreDomainError as e:
         raise _genre_mapping_http_error(e) from e
-
-    items = [
-        GenreMappingListItemSchema(
-            key=entry.key,
-            primary=entry.primary,
-            secondary=list(entry.secondary),
-            description=(
-                None if entry.description is None else str(entry.description)
-            ),
-            etag=etag,
-        )
-        for entry, etag in entries
-    ]
-    return GenreMappingListResponse(
-        entries=items, total=len(items), known_genres=known
-    )
+    return overview_to_response(overview)
 
 
 @router.get("/artists/{artist}/genre-mapping", response_model=GenreMappingResponse)
@@ -230,7 +214,9 @@ def post_genre_mapping_preview(artist: str, body: GenreMappingBody) -> GenreMapp
         )
     except GenreDomainError as e:
         raise _genre_mapping_http_error(e) from e
-    return plan_to_preview(artist, plan)
+    preview = plan_to_preview(artist, plan)
+    preview.warnings += unknown_genre_notes(preview.added, _mapping_dir())
+    return preview
 
 
 @router.put(

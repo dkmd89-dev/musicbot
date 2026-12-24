@@ -182,8 +182,11 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 |---|---|
 | `GenreMappingDeleteResponse` | `artist: str`, `key: str`, `deleted: bool`, `bot_reload_required: bool`, `message: str` |
 | `GenreMappingEntrySchema` | `key: str`, `primary: str`, `secondary: list[str]`, `description: str`? |
-| `GenreMappingListItemSchema` | `key: str`, `primary: str`, `secondary: list[str]`, `description: str`?, `etag: str` |
-| `GenreMappingListResponse` | `entries: list[GenreMappingListItemSchema]`, `total: int`, `known_genres: list[str]` |
+| `ArtistIssueSchema` | `code: str`, `severity: str`, `message: str`, `conflict: bool` |
+| `ArtistSourceSchema` | `source: str`, `filename: str`, `name: str`, `detail: str` |
+| `ArtistInfoSchema` | `key: str`, `display_name: str`, `status: str`, `issues: list[ArtistIssueSchema]`, `sources: list[ArtistSourceSchema]`, `spellings: list[str]` |
+| `GenreMappingListItemSchema` | wie `ArtistInfoSchema`, dazu `primary: str`, `secondary: list[str]`, `description: str`?, `description_missing: bool`, `etag: str` |
+| `GenreMappingListResponse` | `entries: list[GenreMappingListItemSchema]`, `total: int`, `known_genres: list[str]`, `unmapped: list[ArtistInfoSchema]`, `source_errors: list[str]` |
 | `GenreMappingPreviewResponse` | `artist: str`, `artist_key: str`, `change: str`, `existing: GenreMappingEntrySchema`?, `primary: str`, `secondary: list[str]`, `description: str`?, `primary_changed: bool`, `added: list[str]`, `removed: list[str]`, `warnings: list[str]`, `etag: str` |
 | `GenreMappingResponse` | `artist: str`, `exists: bool`, `entry: GenreMappingEntrySchema`?, `etag: str`, `known_genres: list[str]` |
 | `GenreMappingSaveResponse` | erbt von `GenreMappingPreviewResponse`, `written: bool`, `unchanged: bool`, `new_etag: str`, `bot_reload_required: bool`, `message: str` |

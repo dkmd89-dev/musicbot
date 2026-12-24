@@ -298,25 +298,29 @@ Die Oberfläche dient der direkten Verwaltung der manuellen Künstler-Genre-Zuor
 
 Beim Öffnen der Seite wird die vollständige Liste der manuellen Artist-Genre-Zuordnungen über die API geladen.
 
-Die Liste zeigt:
+Jede Zeile zeigt:
 
-- Artist
-- Primäres Genre
-- Sekundäre Genres
-- Beschreibung (als Hinweis am Namen und im Seitenpanel)
+- Artist (Schreibweise aus Known Artists, Overrides, Case Preserve oder Auto Learn, sonst der gespeicherte Schlüssel)
+- Primary-Genre
+- Secondary-Genres, höchstens zwei, der Rest als „+N“; jede Bezeichnung nur einmal
+- Beschreibung aus `artist_genre.yaml`, auf zwei Zeilen gekürzt und in der Zeile aufklappbar. Fehlt sie oder steht dort nur der Platzhalter „Manuell gesetzt via …“, erscheint „Keine Beschreibung“.
+- Status
 
-Die Anzeige ist alphabetisch sortiert, zeigt alle Einträge ohne Blättern und hat eine Sprungleiste A–Z. Filterknöpfe gibt es für die vier häufigsten Primary-Genres und „Ohne Secondary“, alle übrigen Genres stehen im Auswahlfeld. Die Reihenfolge in der YAML-Datei ändert sich dadurch nicht.
+| Status | Bedeutung |
+|---|---|
+| OK | kein Hinweis |
+| Hinweis | Beschreibung fehlt, Genre ist nur ein Alias oder es gibt keine manuelle Zuordnung |
+| Warnung | Genre weder in der Hierarchie noch als Alias bekannt, Genre doppelt eingetragen oder offener Widerspruch |
+| Fehler | Primary-Genre fehlt oder Artist mehrfach eingetragen |
+| Konflikt | wie Warnung oder Fehler, wenn sich Quellen widersprechen oder der Artist doppelt vorkommt |
 
-Zusätzlich gibt es eine Suchfunktion.
+Den Status berechnet `services/artist_genre_overview.py` nur lesend. Widersprüche kommen aus der Konsistenzprüfung (`auto_learned_vs_manual`, `auto_learned_observed_with_manual`, `case_preserve_vs_overrides`); in der Whitelist bestätigte Befunde zählen nicht. Ist eine Nebenquelle nicht lesbar, bleibt die Liste nutzbar und nennt die Datei.
 
-Die Suche berücksichtigt:
+Filterknöpfe: Alle, Manuelle Zuordnung (voreingestellt), OK, Warnungen (mit Fehlern), Konflikte, Hinweise, Beschreibung fehlt, Primary fehlt; ein Tooltip erklärt jeden Knopf. Zusätzlich lässt sich nach Primary-Genre filtern. „Alle“ und „Primary fehlt“ enthalten auch Artists aus `known_artists.yaml` und `auto_learned_genre.json` ohne Eintrag in `artist_genre.yaml`. Gelernte Genres stehen bei ihnen nur im Panel unter „Quellen“; übernommen wird nichts.
 
-- Künstlernamen
-- Primäre Genres
-- Sekundäre Genres
-- Beschreibungen
+Die Suche berücksichtigt Namen, Schreibweisen, Genres und Beschreibungen. Die Anzeige ist alphabetisch sortiert, hat eine Sprungleiste A–Z und zeigt bis 500 Einträge ohne Blättern. Die Reihenfolge in der YAML-Datei ändert sich dadurch nicht. „Neu laden“ holt den aktuellen Stand.
 
-Zusätzlich lässt sich nach Primary-Genre filtern. „Neu laden“ holt den aktuellen Stand.
+Das Seitenpanel hat die Reiter „Details“ (Status mit Hinweisen, Beschreibung, Genres) und „Quellen“ (Herkunft mit Link zur jeweiligen Verwaltung, erkannte Schreibweisen). „Konsistenz prüfen“ berechnet den Status des gespeicherten Stands neu.
 
 ## 4.3 Neue Artists hinzufügen
 
@@ -339,7 +343,7 @@ Die Beschreibung ist optional und kann auch leer bleiben.
 
 Vor dem Speichern wird eine Vorschau der geplanten Änderung angefordert.
 
-Falls die Vorschau Hinweise enthält, kann der Benutzer die Änderung bewusst bestätigen oder abbrechen.
+Vor jedem Speichern fasst ein Dialog die Änderung zusammen und nennt Hinweise der Vorschau, etwa ein Genre, das weder Hierarchie noch Aliase kennen. Erst nach der Bestätigung wird geschrieben.
 
 Bereits vorhandene Artists werden nicht versehentlich als neue Einträge angelegt.
 
@@ -360,6 +364,8 @@ Der bestehende Artist-Key bleibt beim Bearbeiten unverändert.
 Das ist wichtig, damit die vorhandene Zuordnung nicht versehentlich unter einem abweichenden Namen neu angelegt wird.
 
 Auch die Beschreibung kann vollständig geändert oder geleert werden.
+
+Ein Eintrag ohne Primary-Genre erscheint mit Status „Fehler“ und lässt sich vervollständigen (bis 2026-12-24 war dann die ganze Liste nicht abrufbar).
 
 ## 4.5 Artists entfernen
 
@@ -424,7 +430,7 @@ Die Artist-Genres-API verwendet die vorhandenen Genre-Mapping-Routen und ergänz
 
 | Methode | Endpunkt | Funktion |
 |---|---|---|
-| GET | `/api/v1/library/artists/genre-mappings` | Alle manuellen Artist-Genre-Zuordnungen laden |
+| GET | `/api/v1/library/artists/genre-mappings` | Alle manuellen Artist-Genre-Zuordnungen mit Status, Hinweisen und Herkunft laden; dazu bekannte Artists ohne Zuordnung (`unmapped`) |
 | GET | `/api/v1/library/artists/{artist}/genre-mapping` | Einzelnen Artist laden |
 | POST | `/api/v1/library/artists/{artist}/genre-mapping/preview` | Änderung vorab prüfen |
 | PUT | `/api/v1/library/artists/{artist}/genre-mapping` | Artist anlegen oder bearbeiten |
