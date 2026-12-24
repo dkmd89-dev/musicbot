@@ -100,7 +100,7 @@
     }],
     notice: (data) => (data.available ? ""
       : `<div class="alert alert-warning" role="alert">${ccIcon("alert", "me-2")}<strong>Die Genre-Analyse ist deaktiviert.</strong>
-        <div class="mt-1 text-break">${esc(data.message)}</div></div>`),
+        <div class="mt-1 text-break">${esc(data.message)}</div></div>`) + bulkBar(data),
     head: ["<th>Genre</th>", wideHead("Verwendung"), wideHead("Status"), wideHead("Empfehlung")],
     row: (item) => [
       `<td class="text-break"><strong>${esc(item.genre)}</strong>${mobileLine(`${badges(item)}<div>${esc(usage(item))}</div><div>${esc(action(item))}</div>`)}</td>`,
@@ -210,9 +210,24 @@
     if (done) window.ccMappingRestart?.refresh();
   }
 
+  // Entfernen, einzeln oder gesammelt: Das Backend prüft Empfehlung und Begründung selbst und schreibt alles oder nichts.
+  async function planRemoval(genres) {
+    const url = `${MAPPINGS}/genre-hierarchy`;
+    const current = await ccApi("GET", url);
+    const entries = current.entries.filter((e) => !genres.includes(e.genre)).map((e) => ({ genre: e.genre, parent: e.parent }));
+    const preview = await ccApi("POST", `${url}/preview`, { entries });
+    return {
+      url, warnings: preview.warnings,
+      text: genres.length === 1 ? `„${genres[0]}“ wird aus der Hierarchie entfernt.`
+        : `Aus der Hierarchie entfernt werden: ${genres.map((g) => `„${g}“`).join(", ")}.`,
+      write: (reason) => ccApi("POST", `${API}/remove-genres`, { genres, etag: current.etag, reason }),
+    };
+  }
+
   // Liefert Vorschau und Schreibaufruf gegen den aktuellen Mapping-Stand.
   async function plan(item) {
     const { action: kind, target } = item.recommendation;
+    if (kind === "remove") return planRemoval([item.genre]);
     if (kind === "alias") {
       const url = `${MAPPINGS}/genre-aliases`;
       const query = `?key=${encodeURIComponent(item.genre)}`;
@@ -224,11 +239,10 @@
     }
     const url = `${MAPPINGS}/genre-hierarchy`;
     const current = await ccApi("GET", url);
-    let entries = current.entries.map((e) => ({ genre: e.genre, parent: e.parent }));
-    entries = kind === "remove" ? entries.filter((e) => e.genre !== item.genre) : [...entries, { genre: item.genre, parent: target }];
+    const entries = [...current.entries.map((e) => ({ genre: e.genre, parent: e.parent })), { genre: item.genre, parent: target }];
     const preview = await ccApi("POST", `${url}/preview`, { entries });
     return {
-      url, text: kind === "remove" ? `„${item.genre}“ wird aus der Hierarchie entfernt.` : `„${item.genre}“ wird Untergenre von „${target}“.`,
+      url, text: `„${item.genre}“ wird Untergenre von „${target}“.`,
       warnings: preview.warnings,
       // Der Stand vom Laden des Baums zählt: ändert er sich dazwischen, lehnt das Backend ab.
       write: (reason) => ccApi("PUT", url, { entries, etag: current.etag, reason }),
@@ -255,7 +269,10 @@
     } finally {
       panel.setBusy(false);
     }
-    const removes = item.recommendation.action === "remove";
+    await confirmAndWrite(prepared, item.recommendation.action === "remove");
+  }
+
+  async function confirmAndWrite(prepared, removes, reopen) {
     const reason = await ccPrompt({
       title: "Änderung übernehmen?", label: "Begründung", required: removes, danger: removes,
       text: [prepared.text, ...prepared.warnings.filter(Boolean), "Wirkt erst nach einem Bot-Neustart."].join(" "),
@@ -263,9 +280,74 @@
     });
     if (reason === null) return;
     const saved = await list.mutate(() => prepared.write(reason), {
-      ok: "Mapping gespeichert – Neustart erforderlich", fail: "Speichern fehlgeschlagen",
+      ok: "Mapping gespeichert – Neustart erforderlich", fail: "Speichern fehlgeschlagen", reopen,
       undo: (result) => result?.written && result.backup_version_id && (() => restore(prepared.url, result)),
     });
     if (saved) window.ccMappingRestart?.refresh();
   }
+
+  // ── Gesammelt entfernen ────────────────────────────────────────────────
+
+  const removable = (data) => data.rows.filter((r) => r.open && r.recommendation.action === "remove");
+  // Ausgewählte Genres; beim Öffnen leer, denn Entfernen wird nie vorausgewählt.
+  let picked = new Set();
+
+  // Einstieg über der Liste. Ein einzelnes Genre braucht ihn nicht, dafür gibt es „Prüfen“.
+  function bulkBar(data) {
+    const count = removable(data).length;
+    return count < 2 ? "" : `<div class="alert alert-info d-flex flex-wrap align-items-center gap-2">${ccIcon("info")}
+      <span><strong>${fmt(count)} ungenutzte Genres</strong> können aus der Hierarchie entfernt werden</span>
+      <button type="button" class="btn btn-sm btn-primary ms-auto" data-genre-bulk>Gesammelt prüfen</button></div>`;
+  }
+
+  function bulkHtml(rows) {
+    const box = (attrs, on, label, sub) => `<label class="list-group-item px-0 d-flex gap-2 align-items-start">
+      <input type="checkbox" class="form-check-input m-0 mt-1 flex-shrink-0" ${attrs}${on ? " checked" : ""}>
+      <span class="min-w-0"><strong class="d-block text-break">${esc(label)}</strong><span class="text-secondary small text-break">${esc(sub)}</span></span></label>`;
+    return `<p class="text-secondary">Diese Genres trägt kein Track, und weder Untergenres noch Aliase oder Zuordnungen hängen daran. Entfernt wird in einem Schreibvorgang: alles oder nichts.</p>
+      <div class="list-group list-group-flush">${box("data-genre-pick-all", picked.size === rows.length, "Alle auswählen", `${fmt(picked.size)} von ${fmt(rows.length)} ausgewählt`)}
+      ${rows.map((r) => box(`data-genre-pick="${esc(r.genre)}"`, picked.has(r.genre), r.genre,
+        `unter ${r.parent || "–"}${r.filtered ? " · steht im Genre-Filter" : ""} · Konfidenz ${percent(r.recommendation.confidence)}`)).join("")}</div>`;
+  }
+
+  function openBulk(notice) {
+    const rows = removable(list.data);
+    if (!rows.length) { panel.close(); return; }
+    picked = new Set();
+    panel.open({
+      sub: "Genre-Analyse", title: "Ungenutzte Genres entfernen", html: `<div id="genre-bulk-list">${bulkHtml(rows)}</div>`, notice, bulk: true,
+      saveLabel: "Ausgewählte entfernen …", save: removePicked,
+    });
+  }
+
+  async function removePicked() {
+    const genres = removable(list.data).map((r) => r.genre).filter((g) => picked.has(g));
+    if (!genres.length) { ccToast("warning", "Nichts ausgewählt", "Wähle mindestens ein Genre aus."); return; }
+    let prepared = null;
+    panel.setBusy(true);
+    try {
+      prepared = await planRemoval(genres);
+    } catch (err) {
+      if (err.status !== 401) ccToast("error", "Vorschau fehlgeschlagen", err.message || "Unbekannter Fehler");
+      return;
+    } finally {
+      panel.setBusy(false);
+    }
+    await confirmAndWrite(prepared, true, openBulk);
+  }
+
+  content.addEventListener("click", (event) => { if (event.target.closest("[data-genre-bulk]")) openBulk(); });
+  document.getElementById("list-panel-body")?.addEventListener("change", (event) => {
+    const { genrePick, genrePickAll } = event.target.dataset;
+    if (!panel.current?.bulk || (genrePick === undefined && genrePickAll === undefined)) return;
+    const rows = removable(list.data);
+    if (genrePick === undefined) picked = new Set(event.target.checked ? rows.map((r) => r.genre) : []);
+    else if (event.target.checked) picked.add(genrePick);
+    else picked.delete(genrePick);
+    const body = document.getElementById("genre-bulk-list");
+    body.innerHTML = bulkHtml(rows);
+    const again = genrePick === undefined ? body.querySelector("[data-genre-pick-all]")
+      : [...body.querySelectorAll("[data-genre-pick]")].find((el) => el.dataset.genrePick === genrePick);
+    again?.focus();
+  });
 })();

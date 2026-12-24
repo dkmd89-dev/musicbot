@@ -14,7 +14,7 @@
 |---|---|
 | Baseline | v16 (DRAFT, 2026-12-24) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | 9361 passed, 1 skipped, 11 subtests passed (2026-12-24, Stand PR #470, in drei parallelen Teilen) |
+| Letzte Full-Suite-Zahl | 9370 passed, 1 skipped, 11 subtests passed (2026-12-24, Stand PR #471, in drei parallelen Teilen) |
 
 ---
 
@@ -27,7 +27,8 @@
 | Genre/Control Center | PR #468, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 2: Konfliktursachen als Feld `conflict_kinds` und als Badge, Zusammenfassung oben im Seitenpanel |
 | Control Center | PR #469, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 3: Neustart-Banner aus dem vom Bot gemeldeten Ladestand, Neustart mit Bestätigung und Rückmeldung (keine neue API) |
 | Genre/Control Center | PR #470, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 4: Protokoll der Genre-Änderungen (`data/genre_audit.jsonl`, nur ergänzend) mit Begründung, gefüllt aus allen Schreibwegen des Control Centers |
-| Genre/Control Center | [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 5: „Rückgängig“ im Toast für Entscheidungen und übernommene Mappings; Speichern-Antworten von Genre-Aliasen und -Hierarchie nennen `backup_version_id` |
+| Genre/Control Center | PR #471, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 5: „Rückgängig“ im Toast für Entscheidungen und übernommene Mappings; Speichern-Antworten von Genre-Aliasen und -Hierarchie nennen `backup_version_id` |
+| Genre/Control Center | [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 6: ungenutzte Genres einzeln oder gesammelt entfernen über einen Endpunkt, der Empfehlung und Begründung selbst prüft und alles oder nichts schreibt |
 
 ## Zugehörige Dokumentationen
 

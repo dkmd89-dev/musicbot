@@ -2,7 +2,8 @@
 """API der Genre-Analyse und zum Entfernen einzelner Genre-Aliase (nur Admins).
 
 Die Analyse liest ausschliesslich. Geschrieben werden nur Entscheidungen zu
-Befunden (Whitelist) und, nach ausdruecklicher Anfrage, ein entfernter Alias.
+Befunden (Whitelist) und, nach ausdruecklicher Anfrage, entfernte Aliase und
+ungenutzte Hierarchie-Genres.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from services import genre_audit, mapping_backups
 from services.access_control import AccessLevel
 from services.genre_alias_removal import AliasDependencyError, preview_alias_removal, remove_alias
 from services.genre_analysis import GenreRow, get_report, record_decision, revoke_decision
+from services.genre_bulk_removal import remove_unused_genres
 from services.mapping_admin import MappingDomainError
 from services.mapping_check_actions import GENRE_ANALYSIS_CHECKS, WhitelistActionError
 
@@ -32,6 +34,8 @@ from ..schemas.genre_analysis import (
     GenreDecisionBody,
     GenreDecisionResponse,
     GenreFindingBody,
+    GenreRemovalBody,
+    GenreRemovalResponse,
     GenreRowResponse,
 )
 from ..schemas.mapping_admin import COMMENT_LOSS_WARNING
@@ -133,6 +137,33 @@ def post_genre_decision_remove(
             genre_audit.AREA_ANALYSIS, "reopened", genre=body.key, detail=_finding_label(body.check),
             ref=genre_audit.finding_ref(body.check, body.key))
     return result
+
+
+@router.post(
+    "/genre-analysis/remove-genres", response_model=GenreRemovalResponse,
+    dependencies=[Depends(verify_same_origin)],
+)
+def post_remove_genres(
+    body: GenreRemovalBody, user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
+):
+    try:
+        plan, result = remove_unused_genres(
+            _mapping_dir(), Config().NAVIDROME_DB_PATH, body.genres, **_paths(), reason=body.reason,
+            expected_etag=body.etag, backup_dir=mapping_backups.default_backup_dir(Config))
+    except MappingDomainError as exc:
+        raise _mapping_http_error(exc) from exc
+    removed = [change.genre for change in plan.changes]
+    _logger.info("[control_center] Ungenutzte Genres entfernt: %r user_id=%s", removed, user_id)
+    # Vollständig und ungekürzt: Das Protokoll ist die einzige Liste der entfernten Namen.
+    audit.mapping(
+        plan.mapping_id, "removed", plan, written=result.written,
+        detail=f"Entfernt: {', '.join(plan.removed)}", reason=body.reason.strip())
+    what = f"„{removed[0]}“ wurde" if len(removed) == 1 else f"{len(removed)} Genres wurden"
+    return GenreRemovalResponse(
+        removed=removed, written=result.written, new_etag=result.new_etag,
+        backup_version_id=result.backup_version_id,
+        message=f"{what} aus der Hierarchie entfernt. Wirkt erst nach einem Bot-Neustart.")
 
 
 @router.get(f"{_ALIASES}/removal-preview", response_model=AliasRemovalPreviewResponse)

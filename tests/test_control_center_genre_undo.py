@@ -7,7 +7,7 @@ import pytest
 from services.access_control import AccessLevel
 from tests.test_control_center_genre_analysis_api import _SAME_ORIGIN, env  # noqa: F401
 from tests.test_control_center_genre_analysis_ui import _row
-from tests.test_control_center_genre_audit_ui import _DECISION, _HIERARCHY, _LIST, _page
+from tests.test_control_center_genre_audit_ui import _DECISION, _HIERARCHY, _LIST, _REMOVE, _page
 from tests.test_control_center_mapping_list_pages import _NODE, _reads, _writes, ok
 
 _M = "/api/v1/admin/mappings"
@@ -84,7 +84,7 @@ def _remove_page(steps="", saved=None, restore=None):
     saved = {"message": "ok", "written": True, "backup_version_id": "v1", "new_etag": "e2", **(saved or {})}
     return _page(_APPLY + steps, rows=[_row(genre="Chillwave", status="UNUSED", recommendation=rec)], prompt="Grund", responses={
         f"GET {_HIERARCHY}": ok({"entries": [{"genre": "Chillwave", "parent": None}], "etag": "e1"}),
-        f"POST {_HIERARCHY}/preview": ok({"warnings": []}), f"PUT {_HIERARCHY}": ok(saved),
+        f"POST {_HIERARCHY}/preview": ok({"warnings": []}), _REMOVE: ok(saved),
         _RESTORE: restore or ok({"message": "wieder da", "written": True})})
 
 
