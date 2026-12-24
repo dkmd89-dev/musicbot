@@ -4,7 +4,7 @@
 
 **Dokumenttyp:** CURRENT  
 **Bereich:** MusicBot Control Center  
-**Stand:** 18.12.2026  
+**Stand:** 24.12.2026  
 **Betroffene Komponenten:** `control_center/`, `services/`, `artist_genre.yaml`, `auto_learned_genre.json`
 
 ---
@@ -600,6 +600,7 @@ Zusätzlich wurden JavaScript- und Python-Syntaxprüfungen sowie `git diff --che
 - `control_center/templates/_area_header.html`, `_list_panel.html`
 - `control_center/templates/_base.html`
 - `services/library_repair/genre.py`
+- `services/artist_genre_overview.py` (Status, Hinweise, Herkunft; nur lesend)
 
 ## Zugehörige Tests
 
@@ -625,6 +626,9 @@ Die Umsetzung ist in mehreren aufeinander aufbauenden Commits erfolgt.
 | `23a1ffd` | Zentrale Mapping-Prüfungsseite mit YAML-, JSON- und Konsistenzprüfungen sowie erster Learn-Genre-Integration |
 | `d092f7d` | OBSERVED- und LEARNED-Einträge vollständig bearbeitbar machen; kontrollierte Speicherung und Hochstufung |
 | `9d98bcb` | Eigenständige Artist-Genres-Verwaltung mit Anlegen, Bearbeiten, Löschen und Beschreibungsverwaltung |
+| `b90fecf` (PR #457) | Vier Verwaltungsbereiche mit Reitern, kompakte Listen, Genre-Konsistenzregeln |
+| `6b6b007` (PR #458) | Artist-Genres mit Beschreibung, Status und Quellen |
+| PR #459 | Artist-Identität als Zeilenliste, zu klärende Einträge zuerst |
 
 ---
 
@@ -667,7 +671,8 @@ Der Bot lädt die Dateien beim Start; Änderungen wirken erst nach einem Bot-Neu
 
 Je Unterseite: Übersicht aller Einträge ohne Blättern, Suche, Filterknöpfe, Anlegen, Bearbeiten (Zielwert und/oder Name), Löschen im Seitenpanel mit Bestätigung, die den exakten Eintrag nennt, Hinweise und „Neu prüfen“ (ruft die bestehende `GET /api/v1/admin/mapping-checks/all` auf und zeigt Syntax und Konsistenzbefunde zur Datei).
 
-- **Darstellung:** Artist Overrides und Case Preserve bündeln alle Schreibungen je Ziel-Artist in einer Zeile; ein Klick auf eine Schreibung öffnet sie, „+“ ergänzt eine weitere. Widersprüche stehen oben. Einträge, die nur die Groß-/Kleinschreibung festlegen (Feld `same_name`), stehen kompakt darunter.
+- **Darstellung:** wie Artist-Genres eine Zeile je Artist mit Status und Aktionen. Konflikte und Warnungen stehen zuerst („Zu klären“), danach alphabetisch mit Sprungleiste A–Z. „Anderer Name“ kennzeichnet Zeilen, die mehr als die Groß-/Kleinschreibung ändern. Artist Overrides und Case Preserve bündeln alle Schreibungen eines Artists (drei sichtbar, der Rest hinter „+N“); ein Klick auf eine Schreibung öffnet sie, „+“ ergänzt eine weitere, der Stift zeigt alle. Gespeichert wird immer eine Schreibung.
+- **Status:** OK, Hinweis (`also_override_key`), Warnung (`solo_group`) oder Konflikt (`case_preserve_differs`, `overrides_differs`). Die Filterknöpfe zählen Artists, nicht Schreibungen: Anderer Name, Nur Schreibweise (Feld `same_name`), OK, Konflikte, Solo → Gruppe, Auch Override. Es erscheinen nur Filter, die in der jeweiligen Datei vorkommen können.
 - **Duplikate:** normalisierter Vergleich (`2PAC` ≙ `2pac`, `Beyonce` ≙ `Beyoncé`); Anlegen und Umbenennen werden abgelehnt.
 - **Löschen/Ändern** identifiziert den Eintrag über den exakten gespeicherten Namen (kein Teiltreffer).
 - **Schreibweisen:** Namen und Zielwerte werden nur getrimmt, nie umgeschrieben. Ein `case_preserve`-Schlüssel mit Großbuchstaben wird mit Hinweis abgelehnt, nicht stillschweigend klein geschrieben (der Bot sucht per `name.lower()`).

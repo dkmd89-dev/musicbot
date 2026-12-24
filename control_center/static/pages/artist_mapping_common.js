@@ -9,42 +9,99 @@
 
   const CHECKS_API = "/api/v1/admin/mapping-checks/all";
 
+  // Weitere Schreibungen einer Zeile stehen hinter „+N“.
+  const MAX_CHIPS = 3;
+
   window.initArtistMappingPage = function (cfg) {
     const API = `/api/v1/admin/artist-mapping/${cfg.area}`;
-    const { panel, esc, field } = ccList;
+    const { panel, esc, fmt, field } = ccList;
     const hasValue = cfg.hasValue !== false;
     const url = (name) => `${API}?name=${encodeURIComponent(name)}`;
     let checks = null;
     let checking = false;
 
-    const conflict = (item) => item.warnings.includes(cfg.peer?.warning);
-    // Gleicher Name (nur die Schreibweise ist festgelegt) und nichts zu klären: Kurzform als Chip.
-    const compact = (item) => item.same_name && !conflict(item);
     const known = (item) => item.warnings.filter((w) => cfg.warnings[w]);
+    const conflict = (item) => item.warnings.includes(cfg.peer?.warning);
+    // Hinweise ohne Handlungsbedarf (cfg.hints) sind grau, alles andere ist zu prüfen.
+    const hint = (warning) => (cfg.hints || []).includes(warning);
+    const row = {
+      conflict: (group) => group.members.some(conflict),
+      warning: (group) => group.members.some((item) => known(item).some((w) => !hint(w))),
+      ok: (group) => !group.members.some((item) => known(item).length),
+    };
+
+    // Je Ziel-Artist eine Zeile mit allen Schreibungen: zu klärende zuerst, sonst alphabetisch.
+    function groups(data) {
+      if (!data.groups) {
+        const byArtist = new Map();
+        data.results.forEach((item) => {
+          const artist = hasValue ? item.value : item.name;
+          byArtist.set(artist, [...(byArtist.get(artist) || []), item]);
+        });
+        data.groups = [...byArtist].map(([artist, members]) => ({ artist, members, same: members.every((item) => item.same_name) }))
+          .sort((a, b) => row.warning(b) - row.warning(a) || a.artist.localeCompare(b.artist, "de"));
+      }
+      return data.groups;
+    }
+
+    const status = (group) => (row.conflict(group) ? ccStatusBadge("warn", "Konflikt")
+      : row.warning(group) ? ccStatusBadge("warn", "Warnung")
+        : row.ok(group) ? ccStatusBadge("ok", "OK") : ccStatusBadge("neutral", "Hinweis"));
+
     // Widerspricht der Eintrag der Nachbardatei (cfg.peer), lässt er sich gleich hier angleichen.
-    const peerButton = (item) => `<button type="button" class="btn btn-sm mt-1" data-list-action="peer" data-key="${esc(item.name)}"
+    const peerButton = (item) => `<button type="button" class="btn btn-sm ms-1" data-list-action="peer" data-key="${esc(item.name)}"
       aria-label="${esc(`${item.name}: ${cfg.peer.label} bearbeiten`)}">${ccIcon("edit", "icon-sm me-1")}${esc(cfg.peer.label)} bearbeiten</button>`;
+    const hintsHtml = (members, action) => members.map((item) => known(item).map((w) => `<div class="small mt-1 ${hint(w) ? "text-secondary" : "text-warning"}">
+      ${ccIcon(hint(w) ? "info" : "alert", "icon-sm me-1")}${hasValue ? `${esc(item.name)}: ` : ""}${esc(cfg.warnings[w])}
+      ${action && w === cfg.peer?.warning ? peerButton(item) : ""}</div>`).join("")).join("");
+
+    function chipsHtml(group) {
+      const more = group.members.length - MAX_CHIPS;
+      return `<div class="cc-list-chips">${group.members.map((item, index) => `<button type="button" class="cc-list-chip${index >= MAX_CHIPS ? " cc-ag-extra" : ""}"
+          data-list-action="edit" data-key="${esc(item.name)}" title="${esc(`${item.name} → ${item.value}`)}" aria-label="${esc(item.name)} bearbeiten">${esc(item.name)}</button>`).join("")}
+        ${more > 0 ? `<button type="button" class="badge bg-teal-lt border-0 cc-ag-count" data-list-action="expand" data-key="${esc(group.members[0].name)}" aria-expanded="false"
+          title="${esc(group.members.slice(MAX_CHIPS).map((item) => item.name).join("\n"))}" aria-label="${fmt(more)} weitere Schreibungen anzeigen">+${fmt(more)}</button>` : ""}
+        ${group.same ? "" : '<span class="badge bg-secondary-lt align-self-center">Anderer Name</span>'}</div>`;
+    }
 
     const list = ccList.create({
       content: "artist-mapping-content", refresh: "artist-mapping-refresh", title: cfg.title, api: API,
       note: `${cfg.restartNote} Änderungen wirken nach einem Bot-Neustart; vor jedem Schreiben entsteht ein Backup.`,
       showAll: true,
-      items: (data) => data.results,
-      key: (item) => item.name,
-      search: (item) => `${item.name} ${item.value || ""}`,
+      items: groups,
+      // Aktionen meinen immer eine einzelne Schreibung; eine Zeile steht für ihre erste.
+      key: (group) => group.members[0].name,
+      label: (group) => group.artist,
+      find: (data, name) => data.results.find((item) => item.name === name),
+      search: (group) => [group.artist, ...group.members.map((item) => item.name)].join(" "),
+      letter: (group) => group.artist,
+      pinned: row.warning,
+      searchHint: hasValue ? "Artist oder Schreibung …" : "Artist suchen …",
+      // Nur Filter, die in dieser Datei vorkommen können; ohne `peer` gibt es keinen Konflikt.
       pills: {
-        options: (data) => [
-          ...(hasValue ? [["other", "Anderer Name"], ["same", "Nur Schreibweise"]] : []),
-          ...Object.entries(cfg.pillLabels).filter(([w]) => data.results.some((item) => item.warnings.includes(w)))
-            .map(([w, label]) => [w, label, "yellow"]),
+        options: () => [
+          ...(hasValue ? [["other", "Anderer Name", "", "Mindestens eine Schreibung führt zu einem anderen Namen"],
+            ["same", "Nur Schreibweise", "", "Legt nur Groß-/Kleinschreibung fest"]] : []),
+          ["ok", "OK", "", "Einträge ohne Auffälligkeit"],
+          ...(cfg.peer ? [["conflict", "Konflikte", "red", `Konflikt: ${cfg.warnings[cfg.peer.warning]}`]] : []),
+          ...Object.entries(cfg.pillLabels).map(([w, label]) => [w, label, hint(w) ? "" : "yellow", `${hint(w) ? "Hinweis" : "Warnung"}: ${cfg.warnings[w]}`]),
         ],
-        test: (item, value) => (value === "same" ? item.same_name : value === "other" ? !item.same_name : item.warnings.includes(value)),
+        test: (group, value) => ({ same: group.same, other: !group.same, ok: row.ok(group), conflict: row.conflict(group) }[value]
+          ?? group.members.some((item) => item.warnings.includes(value))),
       },
-      unit: hasValue ? "Schreibungen" : "Artists",
-      info: (_data, found) => (hasValue ? `${ccList.fmt(new Set(found.map((item) => item.value)).size)} Artists` : ""),
-      body: bodyHtml,
+      unit: "Artists",
+      info: (_data, found) => (hasValue ? `${fmt(found.reduce((sum, group) => sum + group.members.length, 0))} Schreibungen` : ""),
+      tableClass: "cc-ag-table cc-am-table",
+      head: ["Artist", hasValue ? "Schreibungen" : "Hinweis", "Status"].map((label) => `<th>${label}</th>`),
+      rowClass: (group) => (row.warning(group) ? "cc-list-todo" : ""),
+      row: (group) => [
+        `<td class="cc-ag-name"><button type="button" class="cc-ag-open-button" data-list-action="open" data-key="${esc(group.members[0].name)}">${esc(group.artist)}</button></td>`,
+        `<td class="cc-ag-secondary">${hasValue ? chipsHtml(group) : ""}${hintsHtml(group.members, true)}</td>`,
+        `<td class="cc-ag-status">${status(group)}</td>`,
+      ],
+      actions: () => [...(hasValue ? [{ id: "add", icon: "plus", label: "Schreibung ergänzen" }] : []), { id: "open", icon: "edit", label: "Bearbeiten" }],
       create: { label: "Neuer Eintrag", run: () => openEditor(null) },
-      onAction: (action, item) => ({ edit: openEditor, add: addForm, peer: openPeer })[action](item),
+      onAction: (action, item) => ({ open: openGroup, edit: openEditor, add: addForm, peer: openPeer })[action](item),
       emptyText: "Die Datei enthält noch keine Einträge.",
       extra: renderCheckCard,
     });
@@ -53,37 +110,27 @@
       if (event.target.closest("#am-check")) runChecks();
     });
 
-    const chip = (item, text) => `<button type="button" class="cc-list-chip" data-list-action="edit" data-key="${esc(item.name)}"
-      title="${esc([hasValue ? `${item.name} → ${item.value}` : item.name, ...known(item).map((w) => cfg.warnings[w])].join("\n"))}"
-      aria-label="${esc(item.name)} bearbeiten">${known(item).length ? ccIcon("alert", "icon-sm text-warning me-1") : ""}${esc(text)}</button>`;
-
-    // Je Ziel-Artist eine Zeile mit allen Schreibungen; reine Schreibweisen darunter als Block.
-    function bodyHtml(items) {
-      const groups = new Map();
-      items.forEach((item) => {
-        const key = hasValue ? item.value : item.name;
-        groups.set(key, [...(groups.get(key) || []), item]);
-      });
-      const lines = [...groups].filter(([, members]) => !members.every(compact))
-        .sort((a, b) => b[1].some(conflict) - a[1].some(conflict) || b[1].length - a[1].length || a[0].localeCompare(b[0], "de"));
-      const spelling = [...groups].filter(([, members]) => members.every(compact)).sort((a, b) => a[0].localeCompare(b[0], "de"));
-      const line = ([artist, members]) => `<div class="cc-list-line${members.some(conflict) ? " cc-list-todo" : ""}"><strong class="text-break">${esc(artist)}</strong>
-        <div class="cc-list-forms"><div class="cc-list-chips">${members.map((item) => chip(item, item.name)).join("")}</div>
-          ${members.filter((item) => known(item).length).map((item) => known(item).map((w) => `<div class="text-warning small mt-1">${ccIcon("alert", "icon-sm me-1")}${esc(item.name)}: ${esc(cfg.warnings[w])}
-            ${w === cfg.peer?.warning ? peerButton(item) : ""}</div>`).join("")).join("")}</div>
-        <button type="button" class="btn btn-sm btn-icon btn-ghost-secondary" data-list-action="add" data-key="${esc(members[0].name)}"
-          title="Schreibung ergänzen" aria-label="Schreibung für ${esc(artist)} ergänzen">${ccIcon("plus")}</button></div>`;
-      return (lines.length ? `<div class="cc-list-group">Verschiedene Schreibungen → ein Artist</div>${lines.map(line).join("")}` : "")
-        + (spelling.length ? `${hasValue ? '<div class="cc-list-group">Nur Schreibweise festgelegt</div>' : ""}
-          <div class="cc-list-chips p-3">${spelling.map(([artist, members]) => members.map((item) => chip(item, artist)).join("")).join("")}</div>` : "");
-    }
-
     const addForm = (item) => openEditor(null, "", item.value);
+
+    // Mehrere Schreibungen: erst auswählen. Gespeichert wird je Schreibung einzeln, wie im Backend.
+    function openGroup(item) {
+      const group = groups(list.data).find((other) => other.members.includes(item));
+      if (group.members.length === 1) { openEditor(item); return; }
+      panel.open({
+        sub: cfg.title, title: group.artist,
+        html: `<div class="mb-3">${status(group)}${hintsHtml(group.members, true)}</div>
+          <h4>${fmt(group.members.length)} Schreibungen</h4><div class="text-secondary small">Zum Bearbeiten oder Löschen eine Schreibung wählen.</div>
+          <div class="list-group list-group-flush mb-3">${group.members.map((member) => `<button type="button" class="list-group-item list-group-item-action d-flex align-items-center px-0 py-2"
+            data-list-action="edit" data-key="${esc(member.name)}" aria-label="${esc(member.name)} bearbeiten"><span class="text-break">${esc(member.name)}</span>${ccIcon("edit", "icon-sm ms-auto")}</button>`).join("")}</div>
+          <button type="button" class="btn" data-list-action="add" data-key="${esc(item.name)}">${ccIcon("plus", "me-1")}Schreibung ergänzen</button>`,
+      });
+    }
 
     function openEditor(item, notice, presetValue) {
       panel.open({
         sub: cfg.title, title: item ? item.name : "Neuer Eintrag", notice,
-        html: field({ id: "am-name", label: cfg.nameLabel, value: item?.name, hint: cfg.nameHint })
+        html: (item ? `<div class="mb-3">${status({ members: [item] })}${hintsHtml([item])}</div>` : "")
+          + field({ id: "am-name", label: cfg.nameLabel, value: item?.name, hint: cfg.nameHint })
           + (hasValue ? field({ id: "am-value", label: cfg.valueLabel, value: item ? item.value : presetValue }) : ""),
         save: () => save(item),
         remove: item && { label: "Löschen", run: () => removeEntry(item) },

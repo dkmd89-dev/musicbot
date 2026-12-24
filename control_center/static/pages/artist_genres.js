@@ -61,21 +61,13 @@
       || muted("–");
   }
 
-  // Eine Zeile vollständig zeigen: ganze Beschreibung und alle Genres.
-  function toggleRow(button) {
-    const row = button.closest("tr");
-    if (!row) return;
-    const open = row.classList.toggle("cc-ag-open");
-    row.querySelectorAll('[data-list-action="expand"]').forEach((el) => el.setAttribute("aria-expanded", String(open)));
-  }
-
   const list = ccList.create({
     content: "artist-genres-content", refresh: "artist-genres-refresh", title: "Artist-Genres", api: API, showAll: true,
     note: "Änderungen wirken nach einem Bot-Neustart auf neue Downloads. Bereits getaggte Dateien bleiben unverändert.",
     items: rows,
     key: (item) => item.key,
     search: (item) => [item.key, item.display_name, item.primary, ...item.secondary, item.description, ...(item.spellings || [])].join(" "),
-    unit: "Artists",
+    unit: "Artists", searchHint: "Artist, Genre, Text …",
     letter: (item) => item.key,
     pills: {
       initial: "manual",
@@ -112,7 +104,7 @@
     ],
     actions: (item) => [item.manual ? { id: "edit", icon: "edit", label: "Bearbeiten" } : { id: "edit", icon: "plus", label: "Zuordnung anlegen" }],
     create: { label: "Artist hinzufügen", run: () => openEditor(null) },
-    onAction: (action, item, button) => ({ edit: openEditor, recheck, expand: () => toggleRow(button) })[action](item),
+    onAction: (action, item) => ({ edit: openEditor, recheck })[action](item),
     emptyText: "Du kannst einen neuen Artist hinzufügen.",
   });
 

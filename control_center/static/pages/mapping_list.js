@@ -12,6 +12,8 @@
   const PAGE_SIZE = 25;
   // Obergrenze für „alle Einträge“: Sehr große Listen werden geblättert, damit das Zeichnen schnell bleibt.
   const MAX_ROWS = 500;
+  // Marke der Einträge, die vor der alphabetischen Liste stehen.
+  const PINNED = "!";
   const esc = (value) => _escapeHtml(value == null ? "" : String(value));
   const fmt = (value) => Number(value || 0).toLocaleString("de-DE");
   const fold = (value) => String(value == null ? "" : value).toLocaleLowerCase("de-DE");
@@ -152,14 +154,24 @@
   // ── Liste ──────────────────────────────────────────────────────────────
 
   // cfg: { content, refresh, title, api, items(data), key(item), search(item), note,
+  //        find(data, key) und label(item), wenn eine Zeile mehrere Einträge bündelt,
   //        pills: { options(data): [[value, label, tone, hint]], test(item, value), initial }  Filterknöpfe mit Anzahl,
   //        filters: [{ id, label, options(data), test(item, value) }]           zusätzliche Auswahlfelder,
   //        exclusive (Knopf und Auswahlfeld ersetzen einander), info(data, gefundene) Text im Fuß, unit,
-  //        head: [html], row(item): [html], rowClass(item), tableClass   Tabelle, oder  body(items): html,
+  //        head: [html], row(item): [html], rowClass(item), tableClass,
   //        actions(item): [{ id, icon, label, tone, text }]  `text` zeigt die Beschriftung im Knopf,
-  //        letter(item) Sprungleiste A–Z, showAll (ohne Blättern bis MAX_ROWS),
+  //        letter(item) Sprungleiste A–Z, pinned(item) „Zu klären“ vor A–Z (items liefert diese zuerst),
+  //        searchHint Platzhalter der Suche, showAll (ohne Blättern bis MAX_ROWS),
   //        create: { label, run }, onAction(id, item, button), emptyText, notice(data), extra(data) }
   // Löschen gehört ins Bearbeiten-Panel (panel.open: `remove`), nicht in die Zeile.
+  // Eine Zeile vollständig zeigen: gekürzter Text und eingeklappte Badges.
+  function toggleRow(button) {
+    const row = button.closest("tr");
+    if (!row) return;
+    const open = row.classList.toggle("cc-ag-open");
+    row.querySelectorAll('[data-list-action="expand"]').forEach((el) => el.setAttribute("aria-expanded", String(open)));
+  }
+
   function create(cfg) {
     const content = $(cfg.content);
     const list = { data: null, busy: false, page: 1, query: "", pill: "", filter: {}, load, mutate, find, render };
@@ -170,7 +182,10 @@
     panel.note = cfg.note || "";
     const part = (name) => content.querySelector(`[data-part="${name}"]`);
 
-    function find(key) { return list.data ? cfg.items(list.data).find((item) => cfg.key(item) === key) : undefined; }
+    function find(key) {
+      if (list.data && cfg.find) return cfg.find(list.data, key);
+      return list.data ? cfg.items(list.data).find((item) => cfg.key(item) === key) : undefined;
+    }
 
     function visible() {
       const needle = fold(list.query.trim());
@@ -185,7 +200,7 @@
       content.innerHTML = `<div data-part="notice"></div>
         <div class="card"><h3 class="visually-hidden">${esc(cfg.title)}</h3><div class="cc-list-bar">
           <div class="input-icon cc-list-search"><span class="input-icon-addon">${ccIcon("search")}</span>
-            <input type="search" class="form-control" data-part="search" placeholder="Suchen …"
+            <input type="search" class="form-control" data-part="search" placeholder="${esc(cfg.searchHint || "Suchen …")}"
               aria-label="${esc(cfg.title)} durchsuchen" value="${esc(list.query)}"></div>
           <div class="cc-list-pills" data-part="pills" role="group" aria-label="Filter"></div>${filters}
           ${cfg.create ? `<button type="button" class="btn btn-primary cc-list-create" data-list-create aria-label="${esc(cfg.create.label)}">${ccIcon("plus")}<span>${esc(cfg.create.label)}</span></button>` : ""}
@@ -223,11 +238,12 @@
 
     function actionButtons(item) {
       return cfg.actions(item).map((a) => `<button type="button" class="btn btn-sm ${a.text ? `btn-outline-${a.tone || "secondary"}` : `btn-icon btn-ghost-${a.tone || "secondary"}`}"
-        data-list-action="${a.id}" data-key="${esc(cfg.key(item))}" title="${esc(a.label)}" aria-label="${esc(`${cfg.key(item)}: ${a.label}`)}"
+        data-list-action="${a.id}" data-key="${esc(cfg.key(item))}" title="${esc(a.label)}" aria-label="${esc(`${(cfg.label || cfg.key)(item)}: ${a.label}`)}"
         ${list.busy ? "disabled" : ""}>${ccIcon(a.icon, a.text ? "icon-sm me-1" : "")}${a.text ? esc(a.text) : ""}</button>`).join("");
     }
 
     const letterOf = (item) => {
+      if (cfg.pinned && cfg.pinned(item)) return PINNED;
       const first = String(cfg.letter(item)).normalize("NFD").charAt(0).toLocaleUpperCase("de-DE");
       return /[A-Z]/.test(first) ? first : "#";
     };
@@ -239,7 +255,7 @@
         const mark = letter !== last ? letter : "";
         last = letter;
         const cls = cfg.rowClass ? cfg.rowClass(item) : "";
-        return `<tr${cls ? ` class="${cls}"` : ""}${mark ? ` data-letter="${mark}"` : ""}>${cfg.letter ? `<td class="cc-list-letter">${mark}</td>` : ""}${cfg.row(item).join("")}
+        return `<tr${cls ? ` class="${cls}"` : ""}${mark ? ` data-letter="${mark}"` : ""}>${cfg.letter ? `<td class="cc-list-letter">${mark === PINNED ? '<span class="text-warning"><span class="d-none d-lg-inline">!</span><span class="d-lg-none">Zu klären</span></span>' : mark}</td>` : ""}${cfg.row(item).join("")}
           <td class="text-nowrap text-end">${actionButtons(item)}</td></tr>`;
       }).join("");
       return `<div class="table-responsive"><table class="table table-vcenter card-table cc-list-table${cfg.tableClass ? ` ${cfg.tableClass}` : ""}">
@@ -260,21 +276,22 @@
       foot.hidden = !found.length;
       if (cfg.letter) {
         part("letters").innerHTML = [...new Set(found.map(letterOf))].map((letter) =>
-          `<button type="button" data-list-letter="${letter}">${letter}</button>`).join("");
+          `<button type="button" data-list-letter="${letter}"${letter === PINNED ? ' class="text-warning" title="Zu klären" aria-label="Zu klären"' : ""}>${letter}</button>`).join("");
       }
       if (!found.length) {
         ccState.empty(part("body"), all.length ? "Keine Treffer" : cfg.emptyTitle || "Keine Einträge",
-          all.length ? "Kein Eintrag passt zu Suche und Filter." : cfg.emptyText || "");
+          all.length ? "Kein Eintrag passt zu Suche und Filter." : cfg.emptyText || "",
+          all.length ? '<button type="button" class="btn" data-list-reset>Filter zurücksetzen</button>' : "");
         return;
       }
       const from = (list.page - 1) * size;
       const slice = found.slice(from, from + size);
-      part("body").innerHTML = cfg.body ? cfg.body(slice) : tableHtml(slice);
+      part("body").innerHTML = tableHtml(slice);
       const info = cfg.info ? cfg.info(list.data, found) : "";
       const step = (to, icon, label, off) => `<button type="button" class="btn btn-sm btn-icon" data-list-page="${to}" aria-label="${label}" ${off ? "disabled" : ""}>${icon}</button>`;
       const unit = cfg.unit || "Einträge";
       const count = cfg.showAll && pages === 1
-        ? `${info ? `${esc(info)} · ` : ""}${fmt(found.length)} ${esc(unit)}`
+        ? `${fmt(found.length)}${found.length < all.length ? ` von ${fmt(all.length)}` : ""} ${esc(unit)}${info ? ` · ${esc(info)}` : ""}`
         : `${fmt(from + 1)}–${fmt(from + slice.length)} von ${fmt(found.length)}${info ? ` · ${esc(info)}` : ""}`;
       foot.innerHTML = `<div class="d-flex align-items-center"><span class="text-secondary small">${count}</span>
         ${pages > 1 ? `<div class="btn-list ms-auto flex-nowrap align-items-center">${step(list.page - 1, "‹", "Vorherige Seite", list.page <= 1)}
@@ -352,6 +369,14 @@
 
     content.addEventListener("click", (event) => {
       if (event.target.closest("[data-list-create]")) { cfg.create.run(); return; }
+      if (event.target.closest("[data-list-reset]")) {
+        list.query = part("search").value = "";
+        list.pill = "";
+        list.filter = {};
+        list.page = 1;
+        render();
+        return;
+      }
       const pill = event.target.closest("[data-list-pill]");
       if (pill) {
         list.pill = pill.dataset.listPill;
@@ -395,6 +420,7 @@
     function runAction(event) {
       const button = event.target.closest("[data-list-action]");
       if (!button || list.busy) return;
+      if (button.dataset.listAction === "expand") { toggleRow(button); return; }
       const item = find(button.dataset.key);
       if (item) cfg.onAction(button.dataset.listAction, item, button);
     }
