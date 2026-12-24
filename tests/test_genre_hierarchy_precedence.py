@@ -75,3 +75,35 @@ def test_adopted_subgenre_is_no_conflict_and_the_proposal_does_not_warn(tmp_path
     assert proposal.status == "POSSIBLE_SUBGENRE"
     assert not any("umgeschrieben" in text for text in proposal.recommendation.side_effects)
     assert (row(after).status, row(after).conflict_kinds) == ("MAPPED", [])
+
+
+ABBREVIATIONS = {"NDW": "Pop", "EDM": "Electronic", "UK Garage": "Electronic", "UK Drill": "Hip Hop"}
+
+
+@pytest.mark.parametrize("genre", ABBREVIATIONS)
+def test_external_tags_keep_the_spelling_of_the_hierarchy(tmp_path, genre):
+    processor = _processor(write_mappings(tmp_path / "m", hierarchy={**HIERARCHY, **ABBREVIATIONS}))
+    assert processor.normalize_genre_name(genre.lower()) == genre
+    assert processor.prioritize_genres([genre.lower()]) == (genre, [])
+
+
+def test_secondary_genres_keep_the_spelling_of_the_hierarchy(tmp_path):
+    hierarchy = {**HIERARCHY, "EDM": "Electronic", "UK Drill": "Drill", "Drill": "Hip Hop"}
+    processor = _processor(write_mappings(tmp_path / "m", hierarchy=hierarchy))
+    assert processor.prioritize_genres(["edm", "uk drill"]) == ("UK Drill", ["EDM"])
+
+
+def test_production_hierarchy_spelling_survives_external_tags():
+    resolver = GenreResolver(PRODUCTION_MAPPINGS)
+    changed = {}
+    for genre in resolver.hierarchy:
+        result = resolver.pipeline_primary(genre)
+        if result != genre and result.lower() == genre.lower():
+            changed[genre] = result
+    assert changed == {}
+
+
+def test_missing_hierarchy_file_keeps_the_builtin_genres(tmp_path):
+    mapping_dir = write_mappings(tmp_path / "m")
+    (mapping_dir / "genre_hierarchy.yaml").unlink()
+    assert _processor(mapping_dir).prioritize_genres(["berliner rap"]) == ("Berliner Rap", [])

@@ -72,7 +72,7 @@ erste zutreffende Regel gilt:
 
 1. exakter Alias aus `genre_aliases.yaml`
 2. eigenes Genre in `genre_hierarchy.yaml`: bleibt erhalten (`Indie Pop`
-   wird nicht zu `Indie`)
+   wird nicht zu `Indie`), in der Schreibweise der Datei (`NDW`, `UK Drill`)
 3. längster Alias, der als ganzes Wort vorkommt (`some hip hop music` →
    `Hip Hop`)
 4. sonst nur Großschreibung

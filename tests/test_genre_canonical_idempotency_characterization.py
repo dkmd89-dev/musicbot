@@ -221,9 +221,7 @@ class TestClassBFallbackCapitalizationResolvedByArch016:
                 continue
             if genre_processor.normalize_genre_name(v) != v:
                 fallback_only_unstable.append(v)
-        # Stand 2026-12-23: einziger bekannter Fall ist "Afro-Hip"
-        # (bewusst offen gelassen, siehe docs/FINDINGS_INDEX.md).
-        assert fallback_only_unstable == ["Afro-Hip"]
+        assert fallback_only_unstable == []
 
 
 class TestGenreMapperNotAffectedByClassA1(object):
@@ -279,5 +277,4 @@ class TestFullCanonicalValueIdempotencyInventory:
             for v in canonical_values
             if genre_processor.normalize_genre_name(v) != v
         }
-        # Stand 2026-12-23: nur der bekannte, offene Fall "Afro-Hip".
-        assert unstable == {"Afro-Hip": "Afro-hip"}
+        assert unstable == {}

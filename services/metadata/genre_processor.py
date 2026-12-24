@@ -48,6 +48,9 @@ class GenreProcessor:
         self.genre_mapper = genre_mapper
         self.logger = logger or get_module_logger("GenreProcessor")
 
+        # Schreibweise je Genre wie in genre_hierarchy.yaml ("ndw" → "NDW");
+        # wird zusammen mit den Prioritäten gefüllt.
+        self.HIERARCHY_NAMES: Dict[str, str] = {}
         # Hierarchie-basierte Prioritäten (aus genre_hierarchy.yaml berechnet)
         self.GENRE_PRIORITY: Dict[str, int] = (
             self._calculate_genre_priority_from_hierarchy()
@@ -397,7 +400,7 @@ class GenreProcessor:
             "deutscher trap": "Deutscher Trap",
             "deutscher drill": "Deutscher Drill",
         }
-        primary = correction_map.get(best_normalized, best_normalized.title())
+        primary = correction_map.get(best_normalized) or self._display_name(best_normalized)
 
         # Sekundär-Genres
         secondary = []
@@ -405,7 +408,7 @@ class GenreProcessor:
         for norm_tag, _ in tag_priorities[1:]:
             if norm_tag not in seen:
                 seen.add(norm_tag)
-                corrected = correction_map.get(norm_tag, norm_tag.title())
+                corrected = correction_map.get(norm_tag) or self._display_name(norm_tag)
                 secondary.append(corrected)
             if len(secondary) >= 5:
                 break
@@ -414,6 +417,10 @@ class GenreProcessor:
             f"🏷️ [PRIO] Ergebnis: primary={primary!r}, secondary={secondary!r}"
         )
         return primary, secondary
+
+    def _display_name(self, genre_lower: str) -> str:
+        """Schreibweise der Hierarchie, sonst jedes Wort mit großem Anfangsbuchstaben."""
+        return self.HIERARCHY_NAMES.get(genre_lower, genre_lower.title())
 
     def _is_recognized_genre(self, tag: str) -> bool:
         """True, wenn `tag` als echtes Genre erkennbar ist - entweder direkt
@@ -486,6 +493,13 @@ class GenreProcessor:
         if genre_lower in self.GENRE_NORMALIZATION:
             return self.GENRE_NORMALIZATION[genre_lower]
 
+        # Ein Genre mit eigenem Eintrag in der Hierarchie ist bereits
+        # eingeordnet: ein allgemeinerer Alias darin ("indie" in "indie pop")
+        # wuerde es durch ein flacheres Genre ersetzen. Umschreiben darf es
+        # nur ein exakter Alias (oben).
+        if genre_lower in self.GENRE_PRIORITY:
+            return self._display_name(genre_lower)
+
         # Teilstring-Match für zusammengesetzte Begriffe - nur an
         # Wortgrenzen (ARCH-013 Phase 5,
         # docs/archive/arch/MusicBot_ARCH-013_Genre_Alias_Decision.md, Abschnitt 5):
@@ -506,16 +520,10 @@ class GenreProcessor:
         # entscheidet die bereits vorhandene Hierarchie-Tiefe
         # (self.GENRE_PRIORITY, aus genre_hierarchy.yaml) als Tie-Breaker -
         # aktuell tritt dieser Fall bei keinem der 55 bekannten Paare auf.
-        #
-        # Ein Genre mit eigenem Eintrag in der Hierarchie ist bereits
-        # eingeordnet: ein allgemeinerer Alias darin ("indie" in "indie pop")
-        # wuerde es durch ein flacheres Genre ersetzen. Umschreiben darf es
-        # nur ein exakter Alias (oben).
         candidate_keys = [
             key
             for key in self.GENRE_NORMALIZATION
-            if genre_lower not in self.GENRE_PRIORITY
-            and self._contains_alias_as_whole_word(genre_lower, key)
+            if self._contains_alias_as_whole_word(genre_lower, key)
         ]
         if candidate_keys:
 
@@ -681,6 +689,8 @@ class GenreProcessor:
             normalized_priority = {
                 genre.lower(): depth for genre, depth in genre_depth.items()
             }
+
+            self.HIERARCHY_NAMES = {genre.lower(): genre for genre in genre_depth}
 
             self.logger.info(
                 f"🏷️ {len(normalized_priority)} Genre-Prioritäten aus "
