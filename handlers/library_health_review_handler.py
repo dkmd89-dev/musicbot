@@ -496,7 +496,7 @@ class LibraryHealthReviewHandler:
     # ── Akzeptierte Findings (Library-Closure-Phase) ─────────────────────
     #
     # "⚪ Akzeptiert" == Lifecycle-Status FALSE_POSITIVE (kein neuer Status,
-    # siehe docs/LIBRARY_HEALTH.md §1a). Diese Ansicht ist rein lesend, bis
+    # siehe docs/library/LIBRARY_HEALTH.md §1a). Diese Ansicht ist rein lesend, bis
     # der Nutzer explizit "↩️ Reaktivieren" tippt — dann unaccept_finding()
     # (→ OPEN), mit Stale-Revalidierung wie überall sonst in diesem Handler.
 

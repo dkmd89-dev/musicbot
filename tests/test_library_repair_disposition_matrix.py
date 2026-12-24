@@ -47,7 +47,7 @@ _EXECUTOR_CODE_SETS: dict[str, frozenset] = {
 
 # AUTO_REPAIR, aber ueber den angedockten, bereits gehaerteten
 # scripts/resolve_duplicates.py-Subprozess statt eines executor.py-Codesets
-# (docs/LIBRARY_REPAIR.md §6d — `library_repair.py --allow-delete --artist`).
+# (docs/library/LIBRARY_REPAIR.md §6d — `library_repair.py --allow-delete --artist`).
 _DUPLICATE_DOCKED_CODES = frozenset({"DUPLICATE_EXACT", "DUPLICATE_RECORDING"})
 
 _ALL_DISPOSITIONS = {
@@ -97,7 +97,7 @@ def test_disposition_partition_sizes_snapshot():
     (L2 METADATA_REPROCESSING entfernt) sind sieben der zehn frueheren
     L2-Codes MANUAL_REVIEW. Die drei Lyrics-Codes (LYRICS_MISSING/_EMPTY/
     _INVALID) waren zwischenzeitlich UNREPAIRABLE (19 / 29 / 5); seit dem
-    Lyrics-Executor (Level LYRICS, docs/LIBRARY_REPAIR.md §6e) sind sie
+    Lyrics-Executor (Level LYRICS, docs/library/LIBRARY_REPAIR.md §6e) sind sie
     AUTO_REPAIR. Aendert sich diese Verteilung, muss die Coverage-Matrix-
     Doku mit angepasst werden."""
     assert len(ALL_CODES) == 53

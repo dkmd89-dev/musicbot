@@ -306,5 +306,5 @@ WARNING yellow, ERROR/CRITICAL red). Inhalt weiterhin redigiert
 
 ## Zugehörige Dokumentationen
 
-[Control Center](CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) ·
-[Index](INDEX.md)
+[Control Center](../CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) ·
+[Index](../INDEX.md)

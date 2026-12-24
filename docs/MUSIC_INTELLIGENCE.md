@@ -70,8 +70,8 @@ aufgezeichnet ist.
 
 | Dokumentation | Inhalt |
 |---|---|
-| [BPM Analyzer](BPM_ANALYZER.md) | BPM analysieren und schreiben |
-| [BPM-Konsistenztest](BPM_CONSISTENCY_CHECK.md) | unabhängige Stichprobe |
+| [BPM Analyzer](music-intelligence/BPM_ANALYZER.md) | BPM analysieren und schreiben |
+| [BPM-Konsistenztest](music-intelligence/BPM_CONSISTENCY_CHECK.md) | unabhängige Stichprobe |
 | [Control Center](CONTROL_CENTER.md) | Web-Oberfläche |
-| [API-Referenz](API_REFERENCE.md) | Endpunkte |
+| [API-Referenz](control-center/API_REFERENCE.md) | Endpunkte |
 | [Index](INDEX.md) | Übersicht |

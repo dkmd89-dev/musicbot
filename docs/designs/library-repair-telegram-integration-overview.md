@@ -21,7 +21,7 @@ status: SUPERSEDED durch docs/MusicBot_ARCH-031_Library_Repair_Telegram_Integrat
 >
 > **Umsetzungsstand:** ARCH-032 (Library Maintenance Consolidation,
 > Phasen 1–4) ist COMPLETE, 2026-09-14 — siehe
-> [`docs/LIBRARY_REPAIR.md`](../LIBRARY_REPAIR.md) §11 für die finale
+> [`docs/LIBRARY_REPAIR.md`](../library/LIBRARY_REPAIR.md) §11 für die finale
 > Dokumentation. ARCH-033 (Telegram Level-2/Level-3 Repair) ist noch
 > nicht begonnen.
 

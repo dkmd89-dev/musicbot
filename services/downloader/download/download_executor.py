@@ -151,7 +151,7 @@ class DownloadExecutor:
         ungenutzten `Config.YTDL_BASE_OPTIONS`-Property unter dem Key
         "max_duration" gesetzt - das war kein echter yt-dlp-Options-Key UND
         `YTDL_BASE_OPTIONS` selbst hatte keinerlei Aufrufer im Repo (AE-05,
-        docs/MusicBot_ARCHITECTURE_EVOLUTION.md, entfernt). Die tatsächlich
+        docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md, entfernt). Die tatsächlich
         verwendeten Optionen kommen ausschließlich aus dieser Methode
         (`build_ydl_opts`), die `max_duration` bisher gar nicht kannte - das
         Limit war also komplett wirkungslos.

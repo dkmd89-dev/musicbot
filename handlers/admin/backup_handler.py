@@ -85,7 +85,7 @@ class BackupHandler:
         bot_backups = self._list_backups("bot")
         lib_backups = self._list_backups("library")
 
-        # INV-01 (docs/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 27, P1):
+        # INV-01 (docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 27, P1):
         # _dir_size() traversiert das komplette Quellverzeichnis (rglob+stat) -
         # real gemessen 9,46s fuer die Library dieser Umgebung. Ohne
         # run_in_executor() blockierte das den gesamten Event-Loop, obwohl der

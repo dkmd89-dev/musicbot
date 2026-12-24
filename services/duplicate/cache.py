@@ -166,7 +166,7 @@ class DuplicateCache:
         """
         Speichert beide Caches.
 
-        INV-02 (docs/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 27, P0-B):
+        INV-02 (docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 27, P0-B):
         vorher direktes open(mode="w") - ein Prozessabbruch waehrend
         json.dump() konnte url_duplicates.json/content_duplicates.json leeren
         oder korrumpieren. Jetzt: write-tmp + atomarer rename, analog zu

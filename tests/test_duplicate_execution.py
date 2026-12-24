@@ -11,7 +11,7 @@ Ein frueherer, noch nicht angepasster Test in tests/test_resolve_duplicates.py
 hat waehrend dieser Phase versehentlich `rd.main(["--execute"])` ohne
 Pfad-Scoping gegen die echte, geteilte Testbibliothek ausgefuehrt und 4
 reale Dateien geloescht (inhaltlich korrekt - siehe
-docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md Abschnitt 23 - aber
+docs/audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md Abschnitt 23 - aber
 ein prozeduraler Fehler). Alle Execute-Tests dieser Datei nutzen deshalb
 ausschliesslich einfache, synthetische Byte-Dateien in `tmp_path` - kein
 Bezug zur realen/geteilten Bibliothek.

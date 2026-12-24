@@ -1,6 +1,6 @@
 # Control Center — Navidrome
 
-[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](../API_REFERENCE.md) · [Index](../INDEX.md)
+[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) · [Index](../INDEX.md)
 
 ## Zweck
 `/navidrome`: Musik-Bereich mit Regalen, Suche, Detailseiten (Hash-Routing),
@@ -17,7 +17,7 @@ Favoriten, Playlists und Player.
 Status und Scan (Scan nur ADMIN); Artists, Alben, Genres, Songs; Suche, Zufall,
 Neuzugänge; Favoriten; Scrobble; Playlists anlegen, umbenennen, löschen, Songs
 hinzufügen; Cover und Audio-Stream (Range-fähig) als Proxy. Vollständige Routen:
-[API-Referenz](../API_REFERENCE.md).
+[API-Referenz](API_REFERENCE.md).
 
 ## Sicherheit
 Die Navidrome-Zugangsdaten bleiben serverseitig. Alle Nutzer arbeiten mit dem einen
@@ -36,4 +36,4 @@ Allgemeines Verhalten bei `401`/`403` und Netzwerkfehlern:
 ## Tests
 `tests/test_control_center_navidrome_*.py`
 
-Telegram-Gegenstück: [Navidrome-Menü](../MusicBot_NAVIDROME_MENU_ARCHITECTURE.md).
+Telegram-Gegenstück: [Navidrome-Menü](../telegram/NAVIDROME_MENU.md).

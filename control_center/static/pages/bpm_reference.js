@@ -1,7 +1,7 @@
 // Music Intelligence › BPM Analyzer › Referenz-Abgleich
 //
 // Zeigt die offenen Tracks neben externen BPM-Referenzwerten, die der Benutzer als
-// CSV bereitstellt (siehe docs/BPM_ANALYZER.md, Abschnitt Referenz-Abgleich).
+// CSV bereitstellt (siehe docs/music-intelligence/BPM_ANALYZER.md, Abschnitt Referenz-Abgleich).
 //   Import   POST /reference/import/preview, danach /commit (nach Bestätigung)
 //   Zuordnung POST /reference/link: Treffer bestätigen, ablehnen, zurücknehmen
 // Diese Seite schreibt nie in die Bibliothek und löst nie das BPM-Schreiben aus; ein

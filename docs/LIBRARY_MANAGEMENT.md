@@ -22,11 +22,11 @@ Library Health (read-only Report) → Findings → Repair-Plan → Ausführung �
 ## Zugehörige Dokumentationen
 | Dokumentation | Inhalt |
 |---|---|
-| [Library Health](LIBRARY_HEALTH.md) | Scanner, Issue-Codes, Score, Findings |
-| [Library Repair](LIBRARY_REPAIR.md) | Executoren, Backup/Rollback, Maintenance, Metadaten-Editor |
-| [Duplikat-Bereinigung](MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md) | Entscheidungsregeln (Audit mit historischem Codestand) |
-| [Metadata Reprocessing](METADATA_REPROCESSING.md) | **entfernt**, nur Historie |
-| [BPM Analyzer](BPM_ANALYZER.md) | BPM-Tags analysieren und schreiben |
+| [Library Health](library/LIBRARY_HEALTH.md) | Scanner, Issue-Codes, Score, Findings |
+| [Library Repair](library/LIBRARY_REPAIR.md) | Executoren, Backup/Rollback, Maintenance, Metadaten-Editor |
+| [Duplikat-Bereinigung](audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md) | Entscheidungsregeln (Audit mit historischem Codestand) |
+| [Metadata Reprocessing](archive/METADATA_REPROCESSING.md) | **entfernt**, nur Historie |
+| [BPM Analyzer](music-intelligence/BPM_ANALYZER.md) | BPM-Tags analysieren und schreiben |
 
 Architekturentscheidungen: [`adr/`](adr/), Übersicht Telegram-Integration:
 [`designs/`](designs/library-repair-telegram-integration-overview.md).

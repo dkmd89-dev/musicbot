@@ -181,7 +181,7 @@ scripts/
       Wartungs- und Analyse-Tools, die die bestehende Logik aus services/
       wiederverwenden statt sie zu duplizieren (Beispiel:
       library_repair.py, ohne --apply nur Dry-Run, siehe
-      docs/LIBRARY_REPAIR.md)
+      docs/library/LIBRARY_REPAIR.md)
 ```
 
 Ein Modul, das externe Netzwerk-/API-Kommunikation durchführt, gehört nach
@@ -1116,7 +1116,7 @@ Nicht jede einzelne triviale Funktion braucht eine seitenlange Beschreibung.
 
 ## Baseline-Pflege
 
-Aktuelle **eingefrorene** Baseline: `docs/MusicBot_ENGINEERING_BASELINE_v14.md`
+Aktuelle **eingefrorene** Baseline: `docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md`
 (Freeze 2026-12-23, 8930 passed / 0 failed, 1 umgebungsbedingt skipped,
 11 subtests passed; Freeze-Gate APPROVED, kein offener Datensicherheits-
 Befund). Referenziert von
@@ -1124,7 +1124,7 @@ Befund). Referenziert von
 `docs/archive/MusicBot_ENGINEERING_BASELINE_v13.md` (Freeze 2026-09-30, 7217
 passed) liegt unverändert unter `docs/archive/`.
 
-Eine DRAFT-`docs/MusicBot_ENGINEERING_BASELINE_v15.md` existiert seit
+Eine DRAFT-`docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` existiert seit
 2026-12-23 (Zwischenstand nach dem v14-Freeze, noch ohne Einträge).
 `docs/FINDINGS_INDEX.md` bleibt die lebende Findings-Quelle.
 

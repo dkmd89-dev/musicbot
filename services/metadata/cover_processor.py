@@ -1212,7 +1212,7 @@ class CoverProcessor:
             "timestamp": datetime.now().isoformat(),
         }
         meta_path = self._meta_path(cache_key)
-        # AE-03 (docs/MusicBot_ARCHITECTURE_EVOLUTION.md): vorher direktes
+        # AE-03 (docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md): vorher direktes
         # open(meta_path, "w") - ein Prozessabbruch/Fehler waehrend
         # json.dump() konnte die Metadaten-Datei leeren oder korrumpieren.
         # Jetzt: write-tmp + atomarer os.replace(), identisches Muster zu

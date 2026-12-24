@@ -196,7 +196,7 @@ def repair_statistics_to_response(stats: dict) -> RepairStatisticsResponse:
 
 def plan_to_artist_response(plan: RepairPlan) -> ArtistRepairPlanResponse:
     """Für die geplante Control-Center-Pendant-Ansicht zur Telegram-Pro-
-    Artist-Auswahl (ARCH-033 §12, `docs/LIBRARY_REPAIR.md`) — nutzt
+    Artist-Auswahl (ARCH-033 §12, `docs/library/LIBRARY_REPAIR.md`) — nutzt
     dieselbe reine Gruppierungsfunktion wie der Telegram-Handler
     (`services/library_repair/planner.py::group_candidates_by_artist()`,
     Default: nur L3/EXTERNAL_METADATA), bereits

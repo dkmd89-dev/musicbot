@@ -1,6 +1,6 @@
 # Control Center — Statistics
 
-[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](../API_REFERENCE.md) · [Index](../INDEX.md)
+[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) · [Index](../INDEX.md)
 
 ## Zweck
 `/statistics`: eigene Hörstatistiken, Genres, Music DNA, Timeline und Rückblick.

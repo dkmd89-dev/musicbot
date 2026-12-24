@@ -1,6 +1,6 @@
 # Control Center — Overview
 
-[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](../API_REFERENCE.md) · [Index](../INDEX.md)
+[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) · [Index](../INDEX.md)
 
 ## Zweck
 Startseite (`/`): Zustand von Library und System auf einen Blick, mit Sprüngen in die

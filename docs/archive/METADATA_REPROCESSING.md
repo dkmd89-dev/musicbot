@@ -19,7 +19,7 @@ Audiodateien eines Artists erneut durch die aktuelle MusicBot-Metadata-
 Pipeline laufen zu lassen — vollständig isoliert von der Produktion.
 
 Technische Referenz und erster, vollständig durchgeführter Validierungslauf:
-[`docs/archive/METADATA_REPROCESSING_TEST_CHAPO102.md`](archive/METADATA_REPROCESSING_TEST_CHAPO102.md).
+[`docs/archive/METADATA_REPROCESSING_TEST_CHAPO102.md`](METADATA_REPROCESSING_TEST_CHAPO102.md).
 
 ---
 
@@ -466,4 +466,4 @@ python3 -m pytest tests/test_reprocess_artist_metadata.py -q
 
 ## Zugehörige Dokumentationen
 
-[Library-Pflege](LIBRARY_MANAGEMENT.md) · [Index](INDEX.md)
+[Library-Pflege](../LIBRARY_MANAGEMENT.md) · [Index](../INDEX.md)

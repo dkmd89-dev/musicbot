@@ -3,7 +3,7 @@ Characterization-Tests fuer handlers/enhanced_status_handler.py
 (EnhancedStatusHandler).
 
 STATUS-MENU-CLOSURE — MASTER-PHASE "Complete Telegram System Status Menu"
-(siehe docs/MusicBot_STATUS_MENU_CLOSURE.md fuer die vollstaendige
+(siehe docs/telegram/STATUS_MENU.md fuer die vollstaendige
 Fall-A/B/C/D-Entscheidung je Callback):
 
 Vorherige Phase hatte 12 Buttons ohne Handler-Implementierung als

@@ -1,5 +1,5 @@
 """
-P1 (docs/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 27): BackupHandler._dir_size()
+P1 (docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 27): BackupHandler._dir_size()
 traversiert das komplette Quellverzeichnis (rglob + stat pro Datei) - real gegen
 die tatsaechliche Library dieser Umgebung gemessen: 9,46s fuer 2286 Dateien/9,0 GB.
 Trotz eines irrefuehrenden Kommentars ("nicht-blockierend schaetzen") lief der

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 CC-UI Library L3a — Artist-Detail-Seitengerüst nach
-docs/CONTROL_CENTER_UI_STANDARD.md (Nutzerentscheidung 2026-09-28):
+docs/control-center/UI_STANDARD.md (Nutzerentscheidung 2026-09-28):
 
 - Kopf mit Breadcrumb, Kennzahl-Karten statt .tiles
 - Alben/Tracks als Tabler-list-group statt row-list/select-row/row-count

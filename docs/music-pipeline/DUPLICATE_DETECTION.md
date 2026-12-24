@@ -30,8 +30,8 @@ denselben Link parallel laden ([Findings](../FINDINGS_INDEX.md)).
 
 ## Abgrenzung
 Die Bereinigung bereits vorhandener Duplikate ist ein eigener Ablauf:
-[Architektur](../MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md),
-`scripts/resolve_duplicates.py`, [Duplikat-Check](../LIBRARY_HEALTH.md).
+[Architektur](../audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md),
+`scripts/resolve_duplicates.py`, [Duplikat-Check](../library/LIBRARY_HEALTH.md).
 
 ## Tests
 `tests/test_duplicate*.py`

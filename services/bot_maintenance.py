@@ -5,7 +5,7 @@ MaintenanceModeStore – JSON-basierter Persistenz-Speicher für den
 Bot-Wartungsmodus ("🛠️ Ein-/Ausschalten über Telegram-Inline-Buttons",
 Folgeschritt zu handlers/admin/bot_restart_handler.py).
 
-Architektur-Hintergrund (siehe docs/MusicBot_TELEGRAM_MENU_SYSTEM.md):
+Architektur-Hintergrund (siehe docs/telegram/MENU_SYSTEM.md):
 Ein echtes Stoppen des Bot-Prozesses (systemctl stop) würde ihn für
 Telegram unerreichbar machen - es gäbe dann keine Möglichkeit, ihn per
 Inline-Button wieder einzuschalten, weil der Prozess, der den Klick

@@ -233,7 +233,7 @@ Datei direkt.
 | Technischer Nachweis | `test_run_scan_does_not_mutate_library` / `test_cli_subprocess_does_not_mutate_library`: SHA256 + `mtime_ns` + Größe + relative Pfade **vorher == nachher**, inkl. einer bewusst defekten Datei. |
 | Findings-Registry/-Review | `services/library_health/findings.py` schreibt ausschließlich die Registry-Datei außerhalb der Library (kein Rename/Move/Delete/Tag-/Cover-Schreiben/Re-Encode) — `test_real_review_action_does_not_touch_library_files` weist das auch für einen echten Review-Vorgang technisch nach. |
 
-Level `LYRICS` (docs/LIBRARY_REPAIR.md §6e) berührt den Scanner nicht:
+Level `LYRICS` (docs/library/LIBRARY_REPAIR.md §6e) berührt den Scanner nicht:
 die Genius-Suche und das `©lyr`-Schreiben laufen ausschließlich im
 Repair-Layer (`services/library_repair/`), der Scanner liest weiterhin
 nur. `tests/test_library_health_readonly_safety.py` bleibt unverändert
@@ -332,7 +332,7 @@ Fehlende **optionale** Felder sind `INFO`, kein Qualitätsmangel:
   makko-Katalog + Levin Liam + 2Pac.
 - `META_MB_*_MISSING`, `META_ISRC_MISSING`, `LYRICS_MISSING` → **INFO**.
   `LYRICS_MISSING`/`_EMPTY`/`_INVALID` sind seit Level `LYRICS`
-  (docs/LIBRARY_REPAIR.md §6e) reparierbar (Genius-Suche, `©lyr`-Tag) —
+  (docs/library/LIBRARY_REPAIR.md §6e) reparierbar (Genius-Suche, `©lyr`-Tag) —
   die Severity bleibt INFO, weil fehlende Lyrics kein Playback-Defekt
   sind; die Reparatur ist explizit auslösbar, nicht Teil von
   SAFE_AUTOMATIC.
@@ -401,7 +401,7 @@ Health-Score **nicht** (PR 3).
 `MULTI_ARTIST_INCONSISTENT`, `MULTI_ARTIST_DUPLICATE`, `GENRE_EMPTY`,
 `GENRE_INVALID`, `GENRE_DELIMITER_INCONSISTENT`.
 
-*(`LYRICS_*` sind seit Level `LYRICS` in docs/LIBRARY_REPAIR.md §6e
+*(`LYRICS_*` sind seit Level `LYRICS` in docs/library/LIBRARY_REPAIR.md §6e
 reparierbar — Scanner und Severity unverändert, nur das Planner-Mapping
 hat sich geändert.)*
 
@@ -583,14 +583,14 @@ Reihenfolge neueste-zuerst).
 
 ## 10. Duplikat-Check — höher-bitratige Duplikate (Chat-Charakterisierung 2026-09-15)
 
-Siehe `docs/LIBRARY_REPAIR.md` §13 für die vollständige Beschreibung —
+Siehe `docs/library/LIBRARY_REPAIR.md` §13 für die vollständige Beschreibung —
 nutzt die bereits bestehende, gehärtete Klassifikations-/Resolution-
 Engine aus `scripts/resolve_duplicates.py`
-(`docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md`), NICHT den
+(`docs/audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md`), NICHT den
 Health-Scanner selbst. Der Health-Scanner meldet Duplikate weiterhin nur
 als `DUPLICATE_EXACT`/`DUPLICATE_RECORDING`/`DUPLICATE_SUSPECTED`-Issues
 (Abschnitt 5) — unverändert.
 
 ## Zugehörige Dokumentationen
 
-[Library-Pflege](LIBRARY_MANAGEMENT.md) · [Library Repair](LIBRARY_REPAIR.md) · [Index](INDEX.md)
+[Library-Pflege](../LIBRARY_MANAGEMENT.md) · [Library Repair](LIBRARY_REPAIR.md) · [Index](../INDEX.md)

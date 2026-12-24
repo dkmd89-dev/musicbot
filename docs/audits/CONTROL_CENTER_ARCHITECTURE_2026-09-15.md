@@ -190,7 +190,7 @@ Getrennte Prozesse statt Einbettung in `bot.py` — Begründung: Lifecycle-Trenn
 
 ### Nachtrag (2026-09-20): Reverse-Proxy-Subpath
 
-Betrieb hinter nginx unter `/controlcenter/` ist umgesetzt (`X-Forwarded-Prefix` → `scope["root_path"]`, `base_path`/`apiUrl()`, Cookie-Path). Konfiguration, Pflicht-Header und Verifikationsumfang: [`docs/CONTROL_CENTER_REVERSE_PROXY.md`](../CONTROL_CENTER_REVERSE_PROXY.md).
+Betrieb hinter nginx unter `/controlcenter/` ist umgesetzt (`X-Forwarded-Prefix` → `scope["root_path"]`, `base_path`/`apiUrl()`, Cookie-Path). Konfiguration, Pflicht-Header und Verifikationsumfang: [`docs/CONTROL_CENTER_REVERSE_PROXY.md`](../infrastructure/REVERSE_PROXY.md).
 
 ### Nachtrag (2026-09-15, während Schritt 1 entdeckt): geteiltes Python-Environment mit `spotdl`
 

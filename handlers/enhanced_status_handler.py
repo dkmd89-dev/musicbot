@@ -33,7 +33,7 @@ from services.clients.navidrome_api import NavidromeAPI
 # unpaariges Vorkommen in dynamischen Daten (z.B. der Unterstrich in
 # "x86_64" oder "musik_bilder") lässt Telegram mit "Can't parse entities:
 # can't find end of the entity ..." ablehnen. Siehe
-# docs/MusicBot_STATUS_MENU_CLOSURE.md für die vollständige Analyse.
+# docs/telegram/STATUS_MENU.md für die vollständige Analyse.
 _MARKDOWN_V1_SPECIAL_CHARS = ("_", "*", "`", "[")
 
 
@@ -62,7 +62,7 @@ def _is_message_not_modified_error(exc: Exception) -> bool:
     Erkennt Telegrams Idempotenz-Fall: edit_message_text() wird mit
     exakt demselben Text/Keyboard erneut aufgerufen (z. B. "🔄
     Aktualisieren" ohne zwischenzeitliche Änderung der Werte). Das ist
-    kein echter Fehler, siehe docs/MusicBot_STATUS_MENU_CLOSURE.md,
+    kein echter Fehler, siehe docs/telegram/STATUS_MENU.md,
     Abschnitt "Message is not modified".
     """
     return isinstance(exc, TelegramError) and "message is not modified" in str(exc).lower()
@@ -96,7 +96,7 @@ def _find_partition_for_path(path: Path) -> Optional[Any]:
 # Health-Check-Funktion (es sind In-Prozess-Subsysteme ohne eigenen
 # "erreichbar/nicht erreichbar"-Zustand) - bewusst nicht simuliert, um
 # keine Fake-Daten zu erzeugen (siehe status_services_check/_detail in
-# docs/MusicBot_STATUS_MENU_CLOSURE.md).
+# docs/telegram/STATUS_MENU.md).
 _SERVICES_WITH_AUTOMATED_CHECK = frozenset({"navidrome"})
 
 
@@ -1337,7 +1337,7 @@ _Nur In-Memory seit Bot-Start (max. 60 Messungen), kein Langzeit-Archiv._"""
             # Snapshot-Persistenz). Eine "Verlauf"-Ansicht hätte hier
             # zwangsläufig Fake-Daten zeigen müssen - Button daher bewusst
             # aus dem UI entfernt statt als Platzhalter geführt (siehe
-            # docs/MusicBot_STATUS_MENU_CLOSURE.md, status_performance_history:
+            # docs/telegram/STATUS_MENU.md, status_performance_history:
             # REMOVED).
             keyboard = InlineKeyboardMarkup(
                 [
@@ -1415,7 +1415,7 @@ _Nur In-Memory seit Bot-Start (max. 60 Messungen), kein Langzeit-Archiv._"""
                 "Logs": self.config.LOG_DIR,
             }
 
-            # INV-01 (docs/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 27,
+            # INV-01 (docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 27,
             # P1): rglob()+stat() ueber 5 Verzeichnisse inkl. LIBRARY_DIR -
             # real gemessen 9,46s allein fuer die Library dieser Umgebung.
             # Ohne run_in_executor() blockierte das den gesamten Event-Loop
@@ -1658,7 +1658,7 @@ print(f"Operations/s: {perf['operations_per_second']}")
 ✅ Error-Rate-Monitoring
 ✅ Integration mit Error Handler
 ✅ Cache für Performance
-✅ Vollständige Menu-Integration (siehe docs/MusicBot_STATUS_MENU_CLOSURE.md
+✅ Vollständige Menu-Integration (siehe docs/telegram/STATUS_MENU.md
    für die vollständige Callback-Matrix - alle Callbacks IMPLEMENTED,
    REMOVED oder UNAVAILABLE_BY_DESIGN, keine unklaren/erreichbaren
    Zustände)
@@ -1693,5 +1693,5 @@ Alle [aktiv]-Einträge nutzen ausschließlich bereits vorhandene
 Datenquellen (SystemMonitor/BotStatusTracker/get_logging_stats()/
 NavidromeAPI.check_connection()/psutil) - keine Fake-Daten, keine
 Fake-History, keine Fake-Trends. Vollständige Fall-Entscheidung je
-Callback in docs/MusicBot_STATUS_MENU_CLOSURE.md.
+Callback in docs/telegram/STATUS_MENU.md.
 """

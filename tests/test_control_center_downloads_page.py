@@ -1,7 +1,7 @@
 # tests/test_control_center_downloads_page.py
 # -*- coding: utf-8 -*-
 """
-CC-UI Downloads — Darstellung nach docs/CONTROL_CENTER_UI_STANDARD.md.
+CC-UI Downloads — Darstellung nach docs/control-center/UI_STANDARD.md.
 
 Die echte static/pages/downloads.js läuft zusammen mit der echten
 static/common.js in node gegen einen Fake-DOM und eine Fake-API (Muster wie

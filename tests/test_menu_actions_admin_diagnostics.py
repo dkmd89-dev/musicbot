@@ -120,7 +120,7 @@ _ALL_REAL_STATUS_HANDLER_METHODS = (
         ("status_refresh", "show_status_menu"),
         # STATUS-MENU-CLOSURE (Master-Phase): 11 zuvor als Platzhalter
         # gefuehrte Callbacks sind jetzt auf echte Implementierungen
-        # geroutet - siehe docs/MusicBot_STATUS_MENU_CLOSURE.md.
+        # geroutet - siehe docs/telegram/STATUS_MENU.md.
         ("status_users", "show_users_status"),
         ("status_trends", "show_trends"),
         ("status_system_detail", "show_system_detail"),

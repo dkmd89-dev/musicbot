@@ -8,7 +8,7 @@ Tie-Breaker (Abschnitt 7.1/10-12), das Safety Gate (Abschnitt 15) und die
 Determinismus-Anforderung (Abschnitt 13) ab - inklusive des dokumentierten
 Badchieff-Realfalls (Auftrag Abschnitt 23) als Regressionstest, hier mit
 den exakt real gemessenen Tag-Werten (siehe
-docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md, Abschnitt 6.3)
+docs/audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md, Abschnitt 6.3)
 nachgebildet - kein Hardcoding der Pfad-Strings als Erkennungslogik,
 sondern derselbe allgemeine Code-Pfad wie für jeden anderen Fall.
 """
@@ -294,7 +294,7 @@ class TestDeterminism:
 class TestBadchieffRealCaseRegression:
     """Auftrag Abschnitt 23: der dokumentierte Badchieff-Fall als
     Regressionstest, mit den real gemessenen Tag-Werten (siehe
-    docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md Abschnitt 6.3)
+    docs/audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md Abschnitt 6.3)
     nachgebildet. Beweist die ALLGEMEINE Policy (Pfadstruktur schlaegt
     ©alb-Tag-Inhalt), kein Hardcoding auf den konkreten Dateinamen als
     Erkennungsmerkmal - derselbe classify_by_path()/resolve_group()-Code

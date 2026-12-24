@@ -7,8 +7,8 @@ gemergten Phase-3-Arbeit. Kein Plan, keine Ankündigung. Alle hier
 dokumentierten Ergebnisse sind auf `main` gemergt (PR #157–#163) und durch
 eine volle Testsuite verifiziert.
 
-Quellen für den aktuellen Gesamtstand: [`docs/FINDINGS_INDEX.md`](FINDINGS_INDEX.md)
-(lebendes Register), [`README.md`](../README.md). Dieses Dokument ergänzt beide
+Quellen für den aktuellen Gesamtstand: [`docs/FINDINGS_INDEX.md`](../FINDINGS_INDEX.md)
+(lebendes Register), [`README.md`](../../README.md). Dieses Dokument ergänzt beide
 um die vollständige technische Herleitung von Phase 3, ohne sie zu ersetzen.
 
 ---
@@ -20,8 +20,8 @@ um die vollständige technische Herleitung von Phase 3, ohne sie zu ersetzen.
 Phase 1 (Library Health Scanner, read-only) und Phase 2 (Smart Library
 Repair, 8 Executoren) waren zum Start von Phase 3 vollständig abgeschlossen
 und production-proven (Health-Score 98.0, siehe
-[`docs/LIBRARY_HEALTH.md`](LIBRARY_HEALTH.md) und
-[`docs/LIBRARY_REPAIR.md`](LIBRARY_REPAIR.md)). Ein externer Ideenkatalog
+[`docs/LIBRARY_HEALTH.md`](../library/LIBRARY_HEALTH.md) und
+[`docs/LIBRARY_REPAIR.md`](../library/LIBRARY_REPAIR.md)). Ein externer Ideenkatalog
 („Musicbot.md", außerhalb des Repositories) schlug eine Reihe von
 Erweiterungen unter dem Leitgedanken „Music Library Intelligence" vor: eine
 dauerhaft hochwertige, selbstprüfende und selbstreparierende Library.
@@ -43,7 +43,7 @@ Stufe eines "Bad Download Detectors".
 **Bewusst verworfen:**
 - **Audio-Fingerprinting** für die Duplicate-Erkennung — bereits vorher im
   Anti-Overengineering-Gate von
-  [`docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md`](MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md)
+  [`docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md`](../audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md)
   §16 explizit als `NOT JUSTIFIED` eingestuft — kein neuer Bedarf durch
   Phase-3-Research belegt (die real gescannte Produktionslibrary zeigt keinen
   Duplicate-Fall, den ein Fingerprint zusätzlich lösen würde).
@@ -227,7 +227,7 @@ siehe Abschnitt 4.
 
 > **Hinweis zur Einordnung:** Die folgenden Zahlen gehören technisch zu
 > **Phase 2** (Smart Library Repair, Loudness-Executor,
-> [`docs/LIBRARY_REPAIR.md`](LIBRARY_REPAIR.md) §6b), **nicht zu Phase 3**.
+> [`docs/LIBRARY_REPAIR.md`](../library/LIBRARY_REPAIR.md) §6b), **nicht zu Phase 3**.
 > Sie werden hier dokumentiert, weil sie thematisch zur „Music Quality"-Linie
 > gehören und im Rahmen dieser Konsolidierung explizit angefragt wurden —
 > nicht, um sie rückwirkend als Phase-3-Ergebnis umzudeklarieren. Phase 3
@@ -264,7 +264,7 @@ Dieser Stand ist **nicht** mit historischen Teststand-Angaben in anderen
 Dokumenten zu vermischen — insbesondere nicht mit Baseline v8s eingefrorenem
 Snapshot (1698 passed, Freeze 2026-09-02) oder dem Phase-2-Closure-Stand
 (2499 passed, 2026-09-04). Für den jeweils aktuellen Stand siehe
-[`README.md`](../README.md) bzw. [`docs/FINDINGS_INDEX.md`](FINDINGS_INDEX.md).
+[`README.md`](../../README.md) bzw. [`docs/FINDINGS_INDEX.md`](../FINDINGS_INDEX.md).
 
 Testebenen pro Bestandteil siehe Abschnitt 2 (jeweils eigener Absatz
 „Tests"). Volle Regressionssuite nach jedem einzelnen PR sowie erneut nach
@@ -277,13 +277,13 @@ in jedem Lauf.
 
 | Punkt | Status | Prio | Erklärung |
 |---|---|---|---|
-| **INV-01** (`services/duplicate/cache.py`) | **OPEN / DEFER** | **P2** | Synchrone Filesystem-Persistenz im Event-Loop-Thread. Nicht Teil von Phase 3, aus einem früheren Architektur-Audit ([`docs/audits/SERVICES_ARCHITECTURE_AUDIT_2026-09-01.md`](audits/SERVICES_ARCHITECTURE_AUDIT_2026-09-01.md) §22, ursprünglich [`docs/archive/MusicBot_ENGINEERING_BASELINE_v8.md`](archive/MusicBot_ENGINEERING_BASELINE_v8.md) §6/8, bestätigt weiterhin offen in [`docs/MusicBot_ENGINEERING_BASELINE_v9.md`](MusicBot_ENGINEERING_BASELINE_v9.md) §6) — hier zur Vollständigkeit referenziert, da im Repository weiterhin unverändert offen. „Mass conversion to async" bleibt laut Architecture-Evolution-Gate verboten. |
+| **INV-01** (`services/duplicate/cache.py`) | **OPEN / DEFER** | **P2** | Synchrone Filesystem-Persistenz im Event-Loop-Thread. Nicht Teil von Phase 3, aus einem früheren Architektur-Audit ([`docs/audits/SERVICES_ARCHITECTURE_AUDIT_2026-09-01.md`](../audits/SERVICES_ARCHITECTURE_AUDIT_2026-09-01.md) §22, ursprünglich [`docs/archive/MusicBot_ENGINEERING_BASELINE_v8.md`](MusicBot_ENGINEERING_BASELINE_v8.md) §6/8, bestätigt weiterhin offen in [`docs/MusicBot_ENGINEERING_BASELINE_v9.md`](MusicBot_ENGINEERING_BASELINE_v9.md) §6) — hier zur Vollständigkeit referenziert, da im Repository weiterhin unverändert offen. „Mass conversion to async" bleibt laut Architecture-Evolution-Gate verboten. |
 | **P2.3 Stufe B** (Bad Download Detector Reject-Gate) | **OPEN / DEFER** | **P2** | Stufe A (siehe Abschnitt 2) ist rein beobachtend/produktiv. Ein echter Reject vor der Metadaten-Pipeline erfordert zuerst eine reale Beobachtungsperiode mit den jetzt aktiven Log-Hinweisen aus `download_quality_guard.py`, daraus abgeleitete (nicht von den Health-Scanner-Werten übernommene) Reject-Schwellen, und ein separates, explizites Nutzer-Go. Bewusst zurückgestellt, solange reale Beobachtungsdaten fehlen — noch nicht begonnen. |
 | Metadata Confidence Score | **OPEN / DEFER** | — | Entscheidung aussstehend: bestehenden `file_/album_/artist_/library_health_score` (`services/library_health/scoring.py`) wiederverwenden (Option A, kein neuer Code) vs. separaten, feld-gewichteten Score bauen (Option B). Option B würde der Phase-1-Entscheidung widersprechen, fehlende MusicBrainz-IDs/Lyrics als `INFO` zu werten, und zwei unterschiedliche Zahlen für dieselbe Datei erzeugen. Keine Implementierung ohne diese Entscheidung. |
 | Enhanced-Metadata-Processor Schritt 15b (LUFS-Ziel verifizieren) | **OPEN / DEFER** | **P3** | Aus der Phase-2-Loudness-Arbeit übernommener, weiterhin unveränderter Punkt (siehe Abschnitt 3) — reine Verifikation, kein akuter Fehlerverdacht, noch nicht begonnen. |
 
 Vollständige, laufend gepflegte Liste inkl. aller Status-Details:
-[`docs/FINDINGS_INDEX.md`](FINDINGS_INDEX.md).
+[`docs/FINDINGS_INDEX.md`](../FINDINGS_INDEX.md).
 
 ---
 
@@ -304,12 +304,12 @@ oder explizit ein eigenes, künftiges Go voraussetzen (P2.3 Stufe B,
 Confidence-Score-Entscheidung).
 
 **Weiterführende Referenzen:**
-- [`docs/FINDINGS_INDEX.md`](FINDINGS_INDEX.md) — aktueller, lebender Stand
+- [`docs/FINDINGS_INDEX.md`](../FINDINGS_INDEX.md) — aktueller, lebender Stand
   aller offenen/zurückgestellten Punkte
-- [`README.md`](../README.md) — Nutzer-facing Feature-Übersicht,
+- [`README.md`](../../README.md) — Nutzer-facing Feature-Übersicht,
   Projektstruktur, aktueller Teststand
-- [`docs/LIBRARY_HEALTH.md`](LIBRARY_HEALTH.md) — Health-Scanner (Phase 1),
+- [`docs/LIBRARY_HEALTH.md`](../library/LIBRARY_HEALTH.md) — Health-Scanner (Phase 1),
   Grundlage für P1.1/P1.3
-- [`docs/LIBRARY_REPAIR.md`](LIBRARY_REPAIR.md) — Repair-Planner/-Executoren
+- [`docs/LIBRARY_REPAIR.md`](../library/LIBRARY_REPAIR.md) — Repair-Planner/-Executoren
   (Phase 2) inkl. §8 (Navidrome-Automation, P1.2) und §9 (MusicBot Doctor,
   P1.3), sowie §6b (Loudness, Abschnitt 3 dieses Dokuments)

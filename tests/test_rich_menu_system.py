@@ -21,7 +21,7 @@ gefixt):
 - Der "🗑️ Cleanup"-Button in enhanced_status_handler.py sendet
   callback_data="status_storage_cleanup", fuer den keine Handler-
   Implementierung existiert (repoweit verifiziert). STATUS-MENU-CLOSURE
-  (docs/MusicBot_STATUS_MENU_CLOSURE.md): admin_diagnostics_actions.
+  (docs/telegram/STATUS_MENU.md): admin_diagnostics_actions.
   handle_status_callback()'s routing_map kennt diesen Callback weiterhin
   nicht (kein Feature-Bau in dieser Phase), behandelt ihn aber seither
   bewusst als bekannten Platzhalter statt wie einen echten, unerwarteten
@@ -391,7 +391,7 @@ class TestStatusStorageCleanupIsKnownPlaceholder:
     (UNAVAILABLE_BY_DESIGN) - alle anderen 11 zuvor als Platzhalter
     gefuehrten Callbacks sind jetzt echt implementiert, siehe
     tests/test_menu_actions_admin_diagnostics.py und
-    docs/MusicBot_STATUS_MENU_CLOSURE.md."""
+    docs/telegram/STATUS_MENU.md."""
 
     def test_status_storage_cleanup_shows_placeholder_message(
         self, menu_system

@@ -385,4 +385,4 @@ Bei allen zukünftigen Änderungen an der Discogs-Integration gilt:
 
 ## Zugehörige Dokumentationen
 
-[Genre-System](GENRE_SYSTEM.md) · [Music Pipeline](MUSIC_PIPELINE.md) · [Auto Learn](control-center/AUTO_LEARN.md) · [Index](INDEX.md)
+[Genre-System](../GENRE_SYSTEM.md) · [Music Pipeline](../MUSIC_PIPELINE.md) · [Auto Learn](../control-center/AUTO_LEARN.md) · [Index](../INDEX.md)

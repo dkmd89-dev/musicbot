@@ -25,7 +25,7 @@ ein reproduzierbarer False-Positive-Vektor, kein reiner False Negative.
 Nicht in der aktuellen Testbibliothek (/tmp/musicbot_test/library) aktiv
 ausgelöst (keine der 5 realen Duplicate-Gruppen hängt aktuell an einem
 ISRC-Mismatch), aber strukturell jederzeit auslösbar - siehe
-docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md Abschnitt 22.
+docs/audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md Abschnitt 22.
 """
 
 from pathlib import Path

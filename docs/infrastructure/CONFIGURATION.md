@@ -1,6 +1,6 @@
 # MusicBot — Konfiguration
 
-[Index](INDEX.md) · Status: **CURRENT** · Quelle: `config.py`
+[Index](../INDEX.md) · Status: **CURRENT** · Quelle: `config.py`
 
 `config.py` lädt `.env` aus dem Projekt- oder Arbeitsverzeichnis. Beim Import legt
 `Config.init()` die Verzeichnisstruktur an.
@@ -54,7 +54,7 @@ Dateien außer Dokumentation; die gefundenen `getattr`-Zugriffe verwenden feste 
 `ESCAPE_DIR` kommt nur noch in `config_test.py` und Tests vor. Zugriffe über
 zusammengesetzte Namen wären so nicht sichtbar. Diese
 Schlüssel zu ändern hat nach diesem Befund **keine Wirkung**, auch wenn viele wie
-Schalter aussehen ([Findings](FINDINGS_INDEX.md), DOC-03).
+Schalter aussehen ([Findings](../FINDINGS_INDEX.md), DOC-03).
 
 | Bereich | Schlüssel |
 |---|---|

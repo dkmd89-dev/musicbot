@@ -280,7 +280,7 @@ class TestWriteTagsM4aGracefulFailure:
         self, writer, tmp_path
     ):
         """
-        AE-11 (docs/MusicBot_ARCHITECTURE_EVOLUTION.md): write_tags() darf
+        AE-11 (docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md): write_tags() darf
         einen fehlgeschlagenen Tagging-Vorgang nicht mehr als Erfolg
         erscheinen lassen (verschluckte Exception) - die Exception muss
         jetzt propagieren, damit der uebergeordnete FINDING-2-Cleanup

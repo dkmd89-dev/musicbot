@@ -23,7 +23,7 @@ blockiert (die Application läuft ohne concurrent_updates=True).
 
 Bewusst NUR SAFE_AUTOMATIC über diesen Weg erreichbar - alle externen/
 destruktiven Repair-Level (COVER/EXTERNAL_METADATA/
-LOUDNESS/DUPLICATE) bleiben CLI-only, siehe docs/LIBRARY_REPAIR.md §3.
+LOUDNESS/DUPLICATE) bleiben CLI-only, siehe docs/library/LIBRARY_REPAIR.md §3.
 """
 
 import html
@@ -223,7 +223,7 @@ class LibraryDoctorHandler:
             + "\n".join(section_lines) +
             "\n\n🔧 Sichere, verlustfreie Tag-/Dateinamen-Reparaturen können "
             "direkt angewendet werden. Cover/MusicBrainz/Lyrics/Loudness/"
-            "Duplikate bleiben bewusst CLI-only (siehe docs/LIBRARY_REPAIR.md)."
+            "Duplikate bleiben bewusst CLI-only (siehe docs/library/LIBRARY_REPAIR.md)."
         )
         keyboard = InlineKeyboardMarkup([
             [InlineKeyboardButton(
@@ -314,7 +314,7 @@ class LibraryDoctorHandler:
         await query.edit_message_text(
             "⚠️ <b>SAFE_AUTOMATIC jetzt anwenden?</b>\n\n"
             "Führt verlustfreie Tag-/Dateinamen-Fixes aus (Backup + "
-            "Journal + Verification-Scan, siehe docs/LIBRARY_REPAIR.md). "
+            "Journal + Verification-Scan, siehe docs/library/LIBRARY_REPAIR.md). "
             "Kein Netzwerk, kein Re-Encode, kein Löschen.",
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup([

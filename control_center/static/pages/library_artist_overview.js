@@ -1,7 +1,7 @@
 window.clear = window.clearTimeout; // Fix fuer 'clear is not defined'
 // control_center/static/pages/library_artist_overview.js
 // Artist-Detail: Kopf, Reiter und Übersicht nach dem Nutzer-Mockup vom
-// 2026-09-30 (docs/CONTROL_CENTER_UI_STANDARD.md). Reine Darstellung der
+// 2026-09-30 (docs/control-center/UI_STANDARD.md). Reine Darstellung der
 // bereits geladenen artists-overview/{artist}-Antwort; der Metadaten-Editor
 // (Offcanvas #md-editor) und der Track-Drawer bleiben in library_artist.js
 // und werden nur über openMetadataEditor()/_quickEditAlbumField() geöffnet.

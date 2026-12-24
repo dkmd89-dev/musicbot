@@ -474,7 +474,7 @@ class TestFormatL23ResultErweiterungen:
         """failed>0 gewinnt immer, auch wenn zusaetzlich success/skipped/
         unresolved > 0 sind - monotone Prioritaet failed > unresolved >
         success > skipped > leer (docs/FINDINGS_INDEX.md ARCH-033-F1,
-        docs/LIBRARY_REPAIR.md §12)."""
+        docs/library/LIBRARY_REPAIR.md §12)."""
         result = _result(
             status="FAILED", total=4, success=1, skipped=1, unresolved=1, failed=1,
         )

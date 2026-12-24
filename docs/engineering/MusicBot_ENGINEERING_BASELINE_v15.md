@@ -3,7 +3,7 @@
 > **Status: 🟡 DRAFT (angelegt 2026-12-23) — nicht eingefroren.**
 >
 > Zwischenstand nach dem v14-Freeze (2026-12-23, `main` = `7555674`).
-> Die eingefrorene `docs/MusicBot_ENGINEERING_BASELINE_v14.md` bleibt
+> Die eingefrorene `docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md` bleibt
 > unverändert. Der laufende Stand aller offenen/zurückgestellten Punkte
 > bleibt `docs/FINDINGS_INDEX.md`.
 
@@ -14,7 +14,7 @@
 | Feld | Wert |
 |---|---|
 | Baseline | v15 (DRAFT, 2026-12-23) |
-| Vorgänger | `docs/MusicBot_ENGINEERING_BASELINE_v14.md` (FROZEN 2026-12-23, 8930 passed / 1 skipped / 11 subtests passed / 0 failed) |
+| Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md` (FROZEN 2026-12-23, 8930 passed / 1 skipped / 11 subtests passed / 0 failed) |
 | v14-Freeze-Stand | `7555674` (2026-12-23) |
 | Stand `main` | `6d04c38` (2026-12-23, nach PR #440) |
 | Commits seit `7555674` | `86145ac` (Freeze-Commit PR #438: Doku und zwei Testdateien), `6eb6ec7` (nur Doku), `0231ad4` (PR #439: Doku und eine Zeile `.gitignore`), `6d04c38` (PR #440: nur Doku). Kein Produktivcode geändert. |
@@ -28,8 +28,9 @@
 |---|---|---|
 | **v14-Freeze und Nacharbeit** | PR #438 (2026-12-23) | v14 FROZEN, v13 nach `docs/archive/`, DRAFT-v15 angelegt. Im selben Zeitraum: Mapping-/Genre-Tests an die neue `genre_aliases.yaml` angepasst (#433), Genre-Override-Schicht entfernt (#437), Log-Secret-Check ohne Fund (#435), Top-Listen im Statistik-Tab zeigen 8 Einträge (#436). Live-Datei (git-ignoriert): `party schlager` → `Party-Schlager`; Konsistenz-Skript meldet 0 offen (zwei Alias-Hierarchie-Meldungen bestätigt) |
 | **Dokumentation neu geordnet** | 2026-12-23 | Hauptdokumente je Funktionsbereich, `control-center/`, `music-pipeline/`, API-/Konfigurations-/Test-Doku. Kein Code geändert. Bericht: `docs/audits/DOCUMENTATION_MODERNIZATION_REPORT_2026-12-23.md` |
-| **API-Antworten, Rollen, Fehler, UI-Abweichungen** | PR #440 (`6d04c38`) | Nur Markdown: `docs/API_RESPONSES.md` neu, API-Referenz und Control-Center-Detailseiten ergänzt |
-| **Dokumentationsabschluss** | 2026-12-23, noch nicht committet | Nur Markdown: Korrekturen aus dem Qualitätsaudit, Findings-Register verdichtet, neue Funde DOC-13 bis DOC-15. Abschlussprüfung: `docs/audits/DOCUMENTATION_FINAL_VERIFICATION_2026-12-23.md` |
+| **API-Antworten, Rollen, Fehler, UI-Abweichungen** | PR #440 (`6d04c38`) | Nur Markdown: `docs/control-center/API_RESPONSES.md` neu, API-Referenz und Control-Center-Detailseiten ergänzt |
+| **Dokumentationsabschluss** | PR #441, #442 (2026-12-24) | Nur Markdown: Korrekturen aus dem Qualitätsaudit, Findings-Register verdichtet, neue Funde DOC-13 bis DOC-15. Abschlussprüfung: `docs/audits/DOCUMENTATION_FINAL_VERIFICATION_2026-12-23.md` |
+| **Dokumentation in Themenordner verschoben** | 2026-12-24 | 20 Dokumente aus dem `docs/`-Root in Themenordner verschoben, neue Ordner `library/`, `music-intelligence/`, `infrastructure/`, `engineering/`. Verweise in Code und Tests nachgezogen (Kommentare, Docstrings und drei Bot-Texte, keine Logik). Alte Pfade: Umzugstabelle in `docs/INDEX.md` |
 
 ---
 
@@ -42,4 +43,4 @@
 
 ## Zugehörige Dokumentationen
 
-[Dokumentations-Index](INDEX.md) · [Findings-Index](FINDINGS_INDEX.md)
+[Dokumentations-Index](../INDEX.md) · [Findings-Index](../FINDINGS_INDEX.md)

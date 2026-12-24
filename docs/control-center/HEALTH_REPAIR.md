@@ -1,13 +1,13 @@
 # Control Center — Health & Repair
 
-[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](../API_REFERENCE.md) · [Index](../INDEX.md)
+[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) · [Index](../INDEX.md)
 
 ## Zweck
 `/health`: Health-Score und -Verlauf, offene und akzeptierte Findings, Reparaturpläne,
 Reparatur-Jobs, Historie und Album-Konsistenz.
 
-Fachlogik: [Library Health](../LIBRARY_HEALTH.md) und
-[Library Repair](../LIBRARY_REPAIR.md). Diese Seite beschreibt nur die Web-Anbindung.
+Fachlogik: [Library Health](../library/LIBRARY_HEALTH.md) und
+[Library Repair](../library/LIBRARY_REPAIR.md). Diese Seite beschreibt nur die Web-Anbindung.
 
 ## Implementierung
 `templates/health.html`, `static/pages/health.js`, `health_album.js`;

@@ -338,4 +338,4 @@ nicht mehr hierher.
 > Nachtrag 2026-09-08: `v10.md` ist als **DRAFT** angelegt (laufender
 > Zwischenstand seit diesem Freeze; erster Eintrag: Artist-Identity-
 > Resolution-Migration, PR #176). Findings weiterhin in
-> [`FINDINGS_INDEX.md`](FINDINGS_INDEX.md).
+> [`FINDINGS_INDEX.md`](../FINDINGS_INDEX.md).

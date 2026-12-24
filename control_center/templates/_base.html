@@ -8,7 +8,7 @@
   <script>
     /* CC-UI-1: Theme vor dem ersten Rendern setzen (kein Aufblitzen) -
        einzige bewusste Inline-Logik im Template, siehe
-       docs/CONTROL_CENTER_UI_STANDARD.md Abschnitt 2. Standard: dunkel. */
+       docs/control-center/UI_STANDARD.md Abschnitt 2. Standard: dunkel. */
     try {
       if (localStorage.getItem("cc-theme") === "light") {
         document.documentElement.setAttribute("data-bs-theme", "light");

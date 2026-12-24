@@ -45,7 +45,7 @@ Lücke (Master-Prompt Regel 39).
 
 Phase 3 (dieser Nachtrag): "repair_level3" (POST /repair-level3) —
 Pendant zu ARCH-033 §12 (Telegram Level-3-Reparatur, Pro-Artist,
-`docs/LIBRARY_REPAIR.md`). Der frühere Job-Typ "repair_level2"
+`docs/library/LIBRARY_REPAIR.md`). Der frühere Job-Typ "repair_level2"
 (METADATA_REPROCESSING) wurde in CC-LIB-FINAL ersatzlos entfernt: er
 hätte manuelle Metadaten-Änderungen durch eine Neuableitung
 überschreiben können. Bildet den bestehenden `l23rep:*`-Telegram-Subflow
@@ -1175,7 +1175,7 @@ def cancel_own_download_job(
 # run_genre_revalidation_subprocess() — keine eigene Fachlogik, keine zweite
 # Overturn-Regel. Zwei Job-Typen statt einem synchronen Request: der Lauf
 # ruft Last.fm auf und darf bis zu 60 s dauern (Reverse-Proxy-Timeout-Risiko,
-# siehe docs/CONTROL_CENTER_REVERSE_PROXY.md).
+# siehe docs/infrastructure/REVERSE_PROXY.md).
 #
 # WICHTIG (Semantik): eine Revalidierung veraendert KEINE Audio-Datei und NICHT
 # artist_genre.yaml. Sie schreibt hoechstens eine Beobachtung in

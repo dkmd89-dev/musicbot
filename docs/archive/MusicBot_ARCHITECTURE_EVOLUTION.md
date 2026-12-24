@@ -21,10 +21,10 @@ Keine Implementierung. Kein Refactoring. Keine Baseline v4.
 > AE-12 sind seither vollständig geschlossen (siehe Abschnitt 29, dort auch der
 > finale Freeze-Status dieses Dokuments selbst). Für den tatsächlich aktuellen
 > Projektstatus siehe:
-> - [`docs/FINDINGS_INDEX.md`](FINDINGS_INDEX.md) — lebendes Register aller
+> - [`docs/FINDINGS_INDEX.md`](../FINDINGS_INDEX.md) — lebendes Register aller
 >   aktuell offenen/zurückgestellten Punkte
-> - [`docs/MusicBot_ENGINEERING_BASELINE_v10.md`](archive/MusicBot_ENGINEERING_BASELINE_v10.md) — aktuelle Baseline (Freeze 2026-09-14; löst die zuvor hier verlinkte v9 ab, siehe `docs/archive/MusicBot_ENGINEERING_BASELINE_v9.md`)
-> - [`README.md`](../README.md)
+> - [`docs/MusicBot_ENGINEERING_BASELINE_v10.md`](MusicBot_ENGINEERING_BASELINE_v10.md) — aktuelle Baseline (Freeze 2026-09-14; löst die zuvor hier verlinkte v9 ab, siehe `docs/archive/MusicBot_ENGINEERING_BASELINE_v9.md`)
+> - [`README.md`](../../README.md)
 
 > **⚠️ Nachtrag (ARCH-026 Error Handler Integration Audit, 2026-09-13):**
 > Abschnitt 11 („Error Architecture") und Abschnitt 15 (`set_error_handler()`-
@@ -38,7 +38,7 @@ Keine Implementierung. Kein Refactoring. Keine Baseline v4.
 > `create_enhanced_error_handler()` — es existieren zwei unabhängige
 > Instanzen ohne Synchronisation, mit den entsprechenden Konsequenzen für
 > Admin-Monitoring und Recovery-Zähler. Vollständige Analyse:
-> [`docs/archive/arch/MusicBot_ARCH-026_Error_Handler_Integration_Audit.md`](archive/arch/MusicBot_ARCH-026_Error_Handler_Integration_Audit.md).
+> [`docs/archive/arch/MusicBot_ARCH-026_Error_Handler_Integration_Audit.md`](arch/MusicBot_ARCH-026_Error_Handler_Integration_Audit.md).
 > Die ursprüngliche Analyse unten bleibt als historische Argumentation zum
 > damaligen Codestand erhalten.
 

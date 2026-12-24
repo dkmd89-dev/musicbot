@@ -22,7 +22,7 @@ Statistics Menu UX & Output Optimization: `ChartRenderer` (matplotlib-
 Balkendiagramme) samt `create_chart()`-Wrapper entfernt - die Telegram-
 Rückblicke/Rankings senden keine PNG-Bilder mehr, `create_chart()` hatte
 danach 0 verbleibende Aufrufer im gesamten Projekt (verifiziert). Siehe
-docs/MusicBot_TELEGRAM_MENU_SYSTEM.md Abschnitt 10.
+docs/telegram/MENU_SYSTEM.md Abschnitt 10.
 """
 
 from typing import Any, Dict, List, Optional

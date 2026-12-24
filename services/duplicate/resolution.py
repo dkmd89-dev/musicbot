@@ -3,7 +3,7 @@
 """
 Duplicate Resolution Phase 1 — Resolution Engine.
 
-Basis: docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md, Abschnitt 18,
+Basis: docs/audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md, Abschnitt 18,
 Schritt 2. Erhält bereits erkannte Kandidaten-Gruppen (siehe
 classification.py::group_candidates_by_identity()) und entscheidet
 ausschließlich anhand der im Architecture Audit (Abschnitt 7/8/9/10/15)

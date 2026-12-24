@@ -6,7 +6,7 @@
 Telegram-Oberfläche für services/library_repair/duplicate_runner.py, das
 seinerseits scripts/resolve_duplicates.py als Subprozess aufruft (bereits
 gehärtete Klassifikations-/Resolution-/Safety-Gate-Engine, siehe
-docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md) - kein eigener
+docs/audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md) - kein eigener
 Dateisystemzugriff, keine eigene Duplikat-Erkennung hier (CLAUDE.md §4
 Schichtgrenzen).
 

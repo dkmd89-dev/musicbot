@@ -217,7 +217,7 @@ class TestPrivilegedMenuItemsAreGatedTGPERM001:
     # gated - entweder zentral ueber _ADMIN_ONLY_PREFIXES oder durch einen
     # eigenen Admin-/Owner-Check im jeweiligen "_handle_*_callback()"
     # (erradmin:/restart:/maint:/doctor:/review:/repair:/
-    # libmaint:, siehe docs/MusicBot_TELEGRAM_MENU_SYSTEM.md). "dl:" ist
+    # libmaint:, siehe docs/telegram/MENU_SYSTEM.md). "dl:" ist
     # bewusst NICHT gelistet - es ist absichtlich ungegated
     # (chat_id-skopiert, siehe CLAUDE.md/Telegram-Menue-Doku), traegt
     # aber ohnehin nie access_level > USER.

@@ -523,4 +523,4 @@ und Journal-Eintrag an. Referenz und Percival sind keine Ground Truth, vorher St
 
 ## Zugehörige Dokumentationen
 
-[Music Intelligence](MUSIC_INTELLIGENCE.md) · [BPM-Konsistenztest](BPM_CONSISTENCY_CHECK.md) · [Index](INDEX.md)
+[Music Intelligence](../MUSIC_INTELLIGENCE.md) · [BPM-Konsistenztest](BPM_CONSISTENCY_CHECK.md) · [Index](../INDEX.md)

@@ -1,6 +1,6 @@
 # Control Center — API-Referenz
 
-[Hauptdokumentation: Control Center](CONTROL_CENTER.md) · [Index](INDEX.md)
+[Hauptdokumentation: Control Center](../CONTROL_CENTER.md) · [Index](../INDEX.md)
 
 Alle HTTP-Endpunkte des Web-Control-Centers, aus den Routern in
 `control_center/routers/` ausgelesen. Request- und Response-Modelle stehen in
@@ -27,7 +27,7 @@ Die Antwortfelder stehen in [API-Antworten](API_RESPONSES.md). Erfolgsstatus ist
   `403 ORIGIN_CHECK_FAILED` und `422` (Parametervalidierung durch FastAPI).
 
 Die HTML-Seiten-Routen (`routers/ui.py`) sind unter
-[Control Center](CONTROL_CENTER.md#seiten) beschrieben.
+[Control Center](../CONTROL_CENTER.md#seiten) beschrieben.
 
 Stand: 196 API-Endpunkte, davon 97 schreibend.
 

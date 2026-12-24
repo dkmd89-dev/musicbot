@@ -619,7 +619,7 @@ def batch_review_category(
 # Abschnitt 15-22)
 #
 # Vokabular des Closure-Auftrags <-> bestehendes Lifecycle-Modell (bewusste
-# Entscheidung, kein neuer Status — siehe docs/LIBRARY_HEALTH.md §1a):
+# Entscheidung, kein neuer Status — siehe docs/library/LIBRARY_HEALTH.md §1a):
 #
 #   🔴 OPEN      == STATUS_OPEN
 #   🟢 REPARIERT == STATUS_RESOLVED           (Behebung bestaetigt)

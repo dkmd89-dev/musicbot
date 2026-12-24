@@ -1,5 +1,5 @@
 """
-P1 (docs/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 27): EnhancedStatusHandler.
+P1 (docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 27): EnhancedStatusHandler.
 show_storage_status() traversierte 5 Verzeichnisse (rglob + stat pro Datei)
 inklusive LIBRARY_DIR direkt inline im Event-Loop-Thread - real gegen die
 tatsaechliche Library dieser Umgebung gemessen: 9,46s allein fuer die Library.

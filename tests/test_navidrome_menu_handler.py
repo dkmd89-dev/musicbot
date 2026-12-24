@@ -1129,7 +1129,7 @@ class TestPlaylistDetailNavF5:
 
 class TestMyPlaylistsCharacterization:
     """Schliesst eine bisherige Testlücke (siehe
-    docs/MusicBot_NAVIDROME_MENU_ARCHITECTURE.md, „Bekannte
+    docs/telegram/NAVIDROME_MENU.md, „Bekannte
     Testlücken"): handle_my_playlists() hatte bisher 0 direkte Tests."""
 
     def test_empty_playlists_shows_no_playlists_message(self):

@@ -1,7 +1,7 @@
 # tests/test_cover_processor_best_cover_meta_atomic_write.py
 # -*- coding: utf-8 -*-
 """
-AE-03 (docs/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 19): anders als
+AE-03 (docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 19): anders als
 CoverProcessor._cache_set() (bereits per RES-02 atomar, siehe
 tests/test_cover_processor_cache_atomic_write.py) schrieb
 _cache_best_cover() die Metadaten-JSON-Datei (Score/Aufloesung/Quelle des

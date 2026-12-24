@@ -21,10 +21,10 @@ Schichtgrenzen).
 SAFE_AUTOMATIC (Level 1) bleibt der primäre, ohne Vorschau-Umweg direkt
 über "Reparaturvorschläge" ausführbare Weg - identische Sicherheitsgrenze
 wie MusicBot Doctor (siehe handlers/library_doctor_handler.py,
-docs/LIBRARY_REPAIR.md §3). Seit ARCH-033 sind zusätzlich Level 2
+docs/library/LIBRARY_REPAIR.md §3). Seit ARCH-033 sind zusätzlich Level 2
 Level 3 (EXTERNAL_METADATA: MusicBrainz-IDs/ISRC) über Telegram
 erreichbar - aber bewusst NUR pro Artist, mit eigener Vorschau und
-eigener Bestätigung je Artist (ADR-0003, docs/LIBRARY_REPAIR.md §12) über
+eigener Bestätigung je Artist (ADR-0003, docs/library/LIBRARY_REPAIR.md §12) über
 den separaten "🛠️ L3-Reparaturen (nach Artist)"-Sub-Flow
 (`l23rep:*`-Callbacks unten; das Präfix ist historisch, Level 2
 METADATA_REPROCESSING wurde in CC-LIB-FINAL entfernt). COVER/LOUDNESS/DUPLICATE bleiben weiterhin
@@ -136,7 +136,7 @@ def _exit_code_warning(result) -> Optional[str]:
 # Erweiterungspunkt fuer zukuenftige, EIGENE ARCH-Phasen (ARCH-034/035) -
 # COVER, LOUDNESS und DUPLICATE bleiben bis dahin bewusst CLI-only (siehe
 # RepairLevel in services/library_repair/models.py sowie
-# docs/LIBRARY_REPAIR.md §12). Eine kuenftige Phase wuerde hier lediglich
+# docs/library/LIBRARY_REPAIR.md §12). Eine kuenftige Phase wuerde hier lediglich
 # einen weiteren "lX": "..."-Eintrag in JEDEM der drei _L23REP_*-Dicts
 # oben ergaenzen (plus einen passenden execute_level<N>_repair() in
 # repair_service.py, analog zu Phase 1) - kein neuer Executor, kein
@@ -333,7 +333,7 @@ class RepairMusicBotHandler:
         if other_actionable:
             lines.append("")
             lines.append(f"{len(other_actionable)} weitere Reparatur(en) — 🟡 REVIEW "
-                         "(nur über die CLI ausführbar, siehe docs/LIBRARY_REPAIR.md)")
+                         "(nur über die CLI ausführbar, siehe docs/library/LIBRARY_REPAIR.md)")
             if l3_count:
                 lines.append(
                     f"  davon {l3_count}× L3 — jetzt auch pro Artist über "

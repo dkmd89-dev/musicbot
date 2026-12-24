@@ -1,7 +1,7 @@
 # tests/test_control_center_navidrome_page.py
 # -*- coding: utf-8 -*-
 """
-CC-UI Navidrome N1 — Musik-Bereich nach docs/CONTROL_CENTER_UI_STANDARD.md §15.
+CC-UI Navidrome N1 — Musik-Bereich nach docs/control-center/UI_STANDARD.md §15.
 
 Die echte static/pages/navidrome.js läuft zusammen mit der echten
 static/common.js in node gegen einen Fake-DOM und Fake-fetch (gleiches Muster

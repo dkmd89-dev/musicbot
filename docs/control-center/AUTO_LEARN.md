@@ -1,6 +1,6 @@
 # MusicBot – Auto Learn im Control Center
 
-[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](../API_REFERENCE.md) · [Index](../INDEX.md)
+[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) · [Index](../INDEX.md)
 
 **Betroffene Komponenten:** `control_center/routers/auto_learn.py`, `services/auto_learn_admin.py`,
 `services/learn_genre_actions.py`, `services/metadata/auto_learn.py`, `static/pages/auto_learn_*.js`
@@ -78,7 +78,7 @@ Bot-Start geladen, Änderungen gelten also erst **nach einem Bot-Neustart**. Die
 
 ## 4a. Discogs Artist
 
-Zeigt `discogs_artist_ids.json` (vom `DiscogsArtistIdResolver` befüllt, siehe `docs/DISCOGS_INTEGRATION.md`):
+Zeigt `discogs_artist_ids.json` (vom `DiscogsArtistIdResolver` befüllt, siehe `docs/music-pipeline/DISCOGS_INTEGRATION.md`):
 Status (bestätigt, ungeklärt, mehrdeutig), Rolle (Main/Featured), Discogs-ID mit Link, Suchweg (Release/Master),
 Ablehnungsgrund und die Genre-Evidenz (Genres/Styles mit Release-Anzahl). Filter nach Status und Rolle, Suche nach Namen.
 

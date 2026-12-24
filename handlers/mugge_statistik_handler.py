@@ -57,7 +57,7 @@ class StatistikHandler:
 
     Statistics Menu UX & Output Optimization: PNG-Chart-Generierung
     entfernt (reiner Text-Output, siehe
-    docs/MusicBot_TELEGRAM_MENU_SYSTEM.md Abschnitt 10).
+    docs/telegram/MENU_SYSTEM.md Abschnitt 10).
 
     KEIN error_handler integriert (bewusste, geschlossene Entscheidung,
     siehe docs/FINDINGS_INDEX.md) - anders als die übrigen Telegram-

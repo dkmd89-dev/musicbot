@@ -107,7 +107,7 @@ def build_menu_tree(system) -> MenuItem:
     # Position im Baum und ihre sichtbaren Button-Titel ändern sich.
     # stats_timeline/stats_library_overview bleiben direkte Kinder von
     # "stats" (Timeline ist konzeptionell kein Rückblick/Ranking, siehe
-    # docs/MusicBot_TELEGRAM_MENU_SYSTEM.md).
+    # docs/telegram/MENU_SYSTEM.md).
     stats_reviews_menu = MenuItem(
         id="stats_reviews",
         title="Rückblicke",
@@ -365,7 +365,7 @@ def build_menu_tree(system) -> MenuItem:
     # handler=, kein eigenes callback_data noetig, automatisch
     # "menu:<id>", bereits durch das generische "^menu:"-Pattern in
     # RichMenuHandler.get_telegram_handlers() abgedeckt, siehe
-    # docs/MusicBot_TELEGRAM_MENU_SYSTEM.md Abschnitt 6 - kein neuer
+    # docs/telegram/MENU_SYSTEM.md Abschnitt 6 - kein neuer
     # CallbackQueryHandler noetig). Duplikat-Verwaltung und
     # Benutzerverwaltung bleiben bewusst direkte Administration-Kinder
     # (CLAUDE.md Abschnitt 5/15: Duplicate Detection ist eine eigene
@@ -856,7 +856,7 @@ def build_menu_tree(system) -> MenuItem:
     )
     # NAV-F4: kein eigener "nav_browse_playlists"-STUB mehr hier - war ein
     # Duplikat zum bereits realen "nav_playlists" (Top-Level, "Meine
-    # Playlists"), siehe docs/MusicBot_NAVIDROME_MENU_ARCHITECTURE.md.
+    # Playlists"), siehe docs/telegram/NAVIDROME_MENU.md.
 
     # Suche-Menü
     search_menu = MenuItem(

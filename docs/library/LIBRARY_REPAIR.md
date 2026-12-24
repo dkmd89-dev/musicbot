@@ -254,7 +254,7 @@ lässt `SUCCESS` unangetastet.
   Finding über sein eigenes Rescan-Gate weiterhin **nicht** als `RESOLVED`.
 
 Die vollständige Code→Disposition→Executor→Verifikations-Abdeckung:
-[`docs/audits/LIBRARY_CLOSURE_COVERAGE_MATRIX_2026-09-09.md`](audits/LIBRARY_CLOSURE_COVERAGE_MATRIX_2026-09-09.md)
+[`docs/audits/LIBRARY_CLOSURE_COVERAGE_MATRIX_2026-09-09.md`](../audits/LIBRARY_CLOSURE_COVERAGE_MATRIX_2026-09-09.md)
 (maschinell gepinnt in `tests/test_library_repair_disposition_matrix.py`).
 
 ## 5a. Cover-Executor (implementiert)
@@ -567,7 +567,7 @@ True Peak > 0 dBFS), fast ausschließlich der makko-Katalog (89) + Levin Liam
 `library_repair.py` dockt als Subprozess an das bereits gehärtete
 `scripts/resolve_duplicates.py` an (Klassifikation/Resolution-Matrix/
 Zwei-Stufen-Execute-Sicherheit dort unverändert, siehe
-`docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md`). Läuft **unabhängig**
+`docs/audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md`). Läuft **unabhängig**
 vom Health-Report/Planner — `resolve_duplicates.py` führt seine eigene
 Duplicate-Erkennung (normalisierter Artist+Titel, Album-vs-Single-Priorität
 über die Pfadstruktur) durch, nicht die des Health-Scanners.
@@ -700,7 +700,7 @@ CLI-Pfad und **nicht** an diese Automatik angeschlossen.
 
 ## 9. MusicBot Doctor — Telegram-Integration (Phase 3, P1.3, implementiert)
 
-Macht Health-Scan (`docs/LIBRARY_HEALTH.md`) und den `SAFE_AUTOMATIC`-Level
+Macht Health-Scan (`docs/library/LIBRARY_HEALTH.md`) und den `SAFE_AUTOMATIC`-Level
 dieses Dokuments über einen Admin-only Telegram-Menüpunkt
 („🩺 MusicBot Doctor" unter „⚙️ Administration") nutzbar, statt nur per CLI.
 
@@ -770,7 +770,7 @@ ausschließlich der jeweilige Fehler geloggt, nie eine der Erfolgsmeldungen.
 ## 10. Repair MusicBot — Telegram-Integration (implementiert)
 
 **Abgrenzung der drei Verantwortlichkeiten** (bewusst getrennt gehalten,
-siehe auch `docs/LIBRARY_HEALTH.md` §1a):
+siehe auch `docs/library/LIBRARY_HEALTH.md` §1a):
 
 ```text
 Library Health           = erkennt und bewertet Probleme
@@ -1242,7 +1242,7 @@ bestehende, tatsächlich bitrate-vergleichende Engine ist eine völlig
 andere, bereits vorhandene Komponente:
 `scripts/resolve_duplicates.py`/`services/duplicate/{classification,
 resolution,execution}.py`
-(`docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md`) — inkl. eigenem
+(`docs/audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md`) — inkl. eigenem
 Safety-Gate (Dauer-/MusicBrainz-/ISRC-Konsistenz, Album-Context-Risiko).
 Diese Phase baut **keine neue Erkennung**, sondern macht die bereits
 gehärtete Engine über Telegram sichtbar.
@@ -1790,4 +1790,4 @@ Der BPM Analyzer (`BPM_ANALYZER.md`) nutzt die Repair-Infrastruktur, ohne einen 
 
 ## Zugehörige Dokumentationen
 
-[Library-Pflege](LIBRARY_MANAGEMENT.md) · [Library Health](LIBRARY_HEALTH.md) · [Index](INDEX.md)
+[Library-Pflege](../LIBRARY_MANAGEMENT.md) · [Library Health](LIBRARY_HEALTH.md) · [Index](../INDEX.md)

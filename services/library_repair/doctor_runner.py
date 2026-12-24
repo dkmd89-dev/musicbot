@@ -119,7 +119,7 @@ async def _run_subprocess(
 
 async def run_health_scan(timeout: float = DEFAULT_TIMEOUT_SECONDS) -> DoctorScanResult:
     """Startet scripts/library_health_check.py als Subprozess (read-only,
-    siehe docs/LIBRARY_HEALTH.md) und persistiert den vollstaendigen,
+    siehe docs/library/LIBRARY_HEALTH.md) und persistiert den vollstaendigen,
     bestehenden JSON-Report am selben, bereits etablierten Pfad wie die
     CLI selbst und die Library-Statistics-Ansicht
     (handlers/mugge_statistik_handler.py::handle_library_overview()):
@@ -193,7 +193,7 @@ async def run_safe_automatic_repair(
 ) -> DoctorRepairResult:
     """Startet scripts/library_repair.py --level SAFE_AUTOMATIC --apply als
     Subprozess - bewusst NUR dieser eine, verlustfreie Level (siehe
-    docs/LIBRARY_REPAIR.md §3: kein Netzwerk, kein Re-Encode). Alle
+    docs/library/LIBRARY_REPAIR.md §3: kein Netzwerk, kein Re-Encode). Alle
     externen/destruktiven Level (COVER/EXTERNAL_METADATA/
     LOUDNESS/DUPLICATE) bleiben ueber diesen Weg
     bewusst unerreichbar - das ist keine Vereinfachung, sondern dieselbe
@@ -299,7 +299,7 @@ async def run_cover_repair(
         mit issue_code:  --level COVER --cover-artwork-only --issue <CODE> --apply
 
     `--cover-artwork-only` schaltet Album-Cover-Unify und den abschliessenden
-    Verification-Scan der CLI ab (docs/LIBRARY_REPAIR.md §5a). Der Subprozess
+    Verification-Scan der CLI ab (docs/library/LIBRARY_REPAIR.md §5a). Der Subprozess
     bleibt die Ausfuehrungsgrenze; apply_cover_repairs() laeuft nie im
     Control-Center-Prozess. Ein ungueltiger issue_code wird abgelehnt, bevor
     ein Prozess gestartet wird."""

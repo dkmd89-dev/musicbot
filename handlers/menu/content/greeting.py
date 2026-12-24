@@ -16,7 +16,7 @@ parallele Menüdarstellung mit eigener Access-Filterung über
 user_context.FEATURES/get_available_features(), inhaltlich redundant
 zum zentralen Hauptmenü (gleiche Funktionen, gleiche Buttons). Das
 widersprach der Architekturregel "eine zentrale Main-Menu-Definition,
-eine zentrale Navigation" (siehe docs/MusicBot_TELEGRAM_MENU_SYSTEM.md).
+eine zentrale Navigation" (siehe docs/telegram/MENU_SYSTEM.md).
 
 send_start_message() erzeugt jetzt nur noch einen kurzen
 Begrüßungstext (Name + optionale Rollenzeile) und übergibt ihn als

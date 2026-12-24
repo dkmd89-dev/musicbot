@@ -4,7 +4,7 @@
 """
 Duplicate Resolution — Dry-Run/Execute-CLI für die isolierte Testbibliothek.
 
-Basis: docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md, Abschnitt 18,
+Basis: docs/audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md, Abschnitt 18,
 Schritt 5. Nutzt AUSSCHLIESSLICH die reine Domain-Logik aus
 services/duplicate/classification.py, services/duplicate/resolution.py und
 (ab Phase 3) services/duplicate/execution.py (keine eigene Klassifikations-/

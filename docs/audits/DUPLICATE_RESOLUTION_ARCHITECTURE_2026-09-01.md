@@ -7,7 +7,7 @@
 
 > **Historischer Stand (Audit vom 2026-09-01).** Code- und Zeilenangaben geben den
 > damaligen Stand wieder. `scripts/reprocess_artist_metadata.py` und der zugehörige
-> Test wurden am 2026-09-27 entfernt ([Library Repair](LIBRARY_REPAIR.md) §6a).
+> Test wurden am 2026-09-27 entfernt ([Library Repair](../library/LIBRARY_REPAIR.md) §6a).
 
 ---
 
@@ -969,4 +969,4 @@ Abschnitt 24.2 behobenen `build_candidates()`-Fehler).
 
 ## Zugehörige Dokumentationen
 
-[Library-Pflege](LIBRARY_MANAGEMENT.md) · [Duplikat-Erkennung](music-pipeline/DUPLICATE_DETECTION.md) · [Index](INDEX.md)
+[Library-Pflege](../LIBRARY_MANAGEMENT.md) · [Duplikat-Erkennung](../music-pipeline/DUPLICATE_DETECTION.md) · [Index](../INDEX.md)

@@ -3,7 +3,7 @@
 > **HISTORICAL — Stand 2026-12-23 unverändert archiviert.** Dies ist der frühere Inhalt von
 > `docs/MusicBot_TELEGRAM_MENU_SYSTEM.md` mit allen Phasenprotokollen, damaligen Testzahlen und
 > inzwischen entfernten Funktionen (u. a. Metadata-Reprocessing, §5). Er beschreibt **nicht**
-> den heutigen Stand. Aktuelle Referenz: [Menü-System](../MusicBot_TELEGRAM_MENU_SYSTEM.md).
+> den heutigen Stand. Aktuelle Referenz: [Menü-System](../telegram/MENU_SYSTEM.md).
 > Abschnittsnummern in Code-Kommentaren („Abschnitt 6“, „Abschnitt 10“) beziehen sich auf dieses Dokument.
 
 ---
@@ -2018,7 +2018,7 @@ ergänzt). Thematische Suite (`-k "statistik or statistics or menu or stats"`,
   [`archive/MusicBot_ENGINEERING_BASELINE_v9.md`](MusicBot_ENGINEERING_BASELINE_v9.md)
   durch [`MusicBot_ENGINEERING_BASELINE_v10.md`](MusicBot_ENGINEERING_BASELINE_v10.md)
   (Freeze 2026-09-14) als aktuelle Baseline abgelöst).
-- [`docs/METADATA_REPROCESSING.md`](../METADATA_REPROCESSING.md) — Doku des
+- [`docs/METADATA_REPROCESSING.md`](METADATA_REPROCESSING.md) — Doku des
   in CC-LIB-FINAL (2026-09-27) entfernten Reprocessing-Tools, als
   historische Referenz erhalten (Sicherheitsmodell, CLI, Abschnitt 2a
   zum Subprozess-Aufrufmodell).

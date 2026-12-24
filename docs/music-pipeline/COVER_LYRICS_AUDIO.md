@@ -33,7 +33,7 @@ dem Hauptartist, dann mit Feature-Artists. Cache `cache/lyrics_cache/`, 90 Tage
 
 ## Nachträgliche Reparatur
 Cover, Lyrics und ReplayGain für bestehende Dateien:
-[Library Repair](../LIBRARY_REPAIR.md) §5a, §6b, §6e.
+[Library Repair](../library/LIBRARY_REPAIR.md) §5a, §6b, §6e.
 
 ## Tests
 `tests/test_cover_*.py`, `tests/test_lyrics_*.py`, `tests/test_genius_*.py`

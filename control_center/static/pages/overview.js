@@ -1,7 +1,7 @@
 // control_center/static/pages/overview.js
 // Overview beantwortet die Leitfrage:
 // "Wie geht es meinem MusicBot gerade und was braucht Aufmerksamkeit?"
-// Darstellung nach docs/CONTROL_CENTER_UI_STANDARD.md (CC-UI Overview).
+// Darstellung nach docs/control-center/UI_STANDARD.md (CC-UI Overview).
 //
 // Hinweis: Es gibt KEINEN leichtgewichtigen Repair-Summary-Endpunkt.
 // GET /api/v1/library/repair-plan loest einen vollen Library-Scan aus

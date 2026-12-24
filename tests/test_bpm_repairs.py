@@ -5,7 +5,7 @@ Analyse (Plausibilitaet, Half-/Double-Time, Unsicherheit) und die Entscheidung,
 ob und wie ein Vorschlag entsteht.
 
 Die Eingangswerte der Analyse-Tests stammen aus der read-only Kalibrierung an
-echten Tracks (Essentia multifeature + Percival, siehe docs/BPM_ANALYZER.md)."""
+echten Tracks (Essentia multifeature + Percival, siehe docs/music-intelligence/BPM_ANALYZER.md)."""
 
 import math
 

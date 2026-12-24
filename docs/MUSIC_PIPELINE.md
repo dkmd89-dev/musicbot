@@ -57,5 +57,5 @@ Die YAML-/JSON-Dateien steuern Artist-Namen, Genres und Spezialkanäle. Sie sind
 | [Duplikat-Erkennung](music-pipeline/DUPLICATE_DETECTION.md) | Prüfstufen beim Download |
 | [Cover, Lyrics, Audio](music-pipeline/COVER_LYRICS_AUDIO.md) | Quellen und Verarbeitung |
 | [Genre-System](GENRE_SYSTEM.md) | Genre-Bestimmung |
-| [Discogs](DISCOGS_INTEGRATION.md) | Artist-IDs und Secondary-Genres |
-| [Duplikat-Bereinigung](MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md) | Duplikate in der bestehenden Library |
+| [Discogs](music-pipeline/DISCOGS_INTEGRATION.md) | Artist-IDs und Secondary-Genres |
+| [Duplikat-Bereinigung](audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md) | Duplikate in der bestehenden Library |

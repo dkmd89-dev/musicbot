@@ -1,6 +1,6 @@
 # MusicBot – Mapping-Prüfungen und Artist-Genres-Verwaltung im Control Center
 
-[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](../API_REFERENCE.md) · [Index](../INDEX.md)
+[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) · [Index](../INDEX.md)
 
 **Dokumenttyp:** CURRENT  
 **Bereich:** MusicBot Control Center  
@@ -624,7 +624,7 @@ Die folgenden Regeln gelten für weitere Arbeiten an diesen Bereichen:
 9. Schreibvorgänge müssen atomar und gegen parallele Prozesse abgesichert sein.
 10. Die Oberfläche darf keinen erfolgreichen Schreib- oder Reload-Zustand vortäuschen.
 11. Änderungen an Mapping-Dateien dürfen nicht als automatische Aktualisierung bereits vorhandener Musikdateien dargestellt werden.
-12. Neue Control-Center-Seiten müssen den verbindlichen UI-Standard unter `docs/CONTROL_CENTER_UI_STANDARD.md` einhalten.
+12. Neue Control-Center-Seiten müssen den verbindlichen UI-Standard unter `docs/control-center/UI_STANDARD.md` einhalten.
 
 ---
 

@@ -605,7 +605,7 @@ def render_artist_detail(
     # bekannt (man befindet sich schon in der Artist-Detail-Ansicht), daher
     # bewusst als Button HIER statt als eigener Freitext-Prompt im
     # "Entdecken"-Menü (kleinerer Diff, kein neuer Text-Workflow nötig,
-    # siehe docs/MusicBot_NAVIDROME_MENU_ARCHITECTURE.md). Callback trägt
+    # siehe docs/telegram/NAVIDROME_MENU.md). Callback trägt
     # die ID statt des Namens (Telegram callback_data-Längenlimit,
     # konsistent zu allen übrigen nav_artist_*-Buttons) -
     # handle_top_songs() löst den Namen selbst per getArtist auf, analog

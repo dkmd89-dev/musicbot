@@ -528,7 +528,7 @@ class NavidromeMenuHandler:
         self, update: Update, context: ContextTypes.DEFAULT_TYPE, album_id: str
     ):
         """Zeigt Details eines Albums mit Tracklist (schließt den bisherigen
-        `nav_album_<id>`-STUB, siehe docs/MusicBot_NAVIDROME_MENU_ARCHITECTURE.md
+        `nav_album_<id>`-STUB, siehe docs/telegram/NAVIDROME_MENU.md
         NAV-F9). Bewusst OHNE „weitere Songs anzeigen"-Pagination (Tracklist
         auf 25 Songs gedeckelt, für praktisch jedes reale Album ausreichend)
         - vermeidet eine weitere STUB-/Prefix-Kollisions-Fehlerquelle wie
@@ -709,7 +709,7 @@ Du hast {len(playlists)} Playlist\\(s\\) verfügbar:
         `nav_playlist_<id>`-Dead-Route - die Buttons in `handle_my_playlists()`
         erzeugten diesen Callback bereits, es existierte aber kein
         Dispatcher-Zweig dafür, siehe
-        docs/MusicBot_NAVIDROME_MENU_ARCHITECTURE.md NAV-F5). Tracklist
+        docs/telegram/NAVIDROME_MENU.md NAV-F5). Tracklist
         analog zu `handle_album_detail()` bewusst auf 25 Songs gedeckelt
         (keine neue Pagination-Button-Fehlerquelle, siehe NAV-F2/NAV-F11).
 
@@ -1269,7 +1269,7 @@ Die Suche ist nicht case\\-sensitiv\\!
     ) -> bool:
         """Verarbeitet eine Genre-Suchanfrage (schließt den bisherigen
         `nav_search_genres`-STUB, siehe
-        docs/MusicBot_NAVIDROME_MENU_ARCHITECTURE.md NAV-F7). Subsonic hat
+        docs/telegram/NAVIDROME_MENU.md NAV-F7). Subsonic hat
         keine dedizierte Genre-Such-API - filtert stattdessen die bereits
         in `handle_browse_genres()` verwendete `getGenres()`-Liste per
         case-insensitive Teilstring-Match. Zeigt Treffer als
@@ -1407,7 +1407,7 @@ Kontaktiere den Administrator\\!
         Der schnelle, rein lokale `_check_connection()`-Vorab-Check vor
         den übrigen 8 Browse-/Such-Methoden bleibt BEWUSST unverändert -
         kein `ping` vor jedem einzelnen Klick (Latenz-Trade-off, siehe
-        docs/MusicBot_NAVIDROME_MENU_ARCHITECTURE.md, NAV-F6). Nur der
+        docs/telegram/NAVIDROME_MENU.md, NAV-F6). Nur der
         explizit vom Nutzer ausgelöste "🔄 Erneut versuchen"-Klick
         rechtfertigt einen echten Netzwerk-Request. `connection_status`
         wird bei fehlgeschlagenem Ping auf False gesetzt, damit der
