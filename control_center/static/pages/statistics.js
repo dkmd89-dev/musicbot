@@ -38,9 +38,10 @@ function _statsRankedList(items, valueFn, suffix, withRank = true) {
     return '<div class="mb-3">'
       + '<div class="d-flex align-items-center gap-2 mb-1">'
       + (withRank ? `<span class="text-secondary flex-shrink-0">${i + 1}.</span>` : "")
-      + `<span class="flex-fill min-w-0"><span class="d-block text-truncate">${_escapeHtml(item.label)}</span>`
-      + (item.sub ? `<span class="d-block text-secondary small text-truncate">${_escapeHtml(item.sub)}</span>` : "")
-      + "</span>"
+      + (item.sub
+        ? `<span class="flex-fill min-w-0"><span class="d-block text-truncate">${_escapeHtml(item.label)}</span>`
+          + `<span class="d-block text-secondary small text-truncate">${_escapeHtml(item.sub)}</span></span>`
+        : `<span class="flex-fill text-truncate">${_escapeHtml(item.label)}</span>`)
       + `<span class="fw-semibold flex-shrink-0">${_escapeHtml(value)}${suffix || ""}</span>`
       + "</div>"
       + _statsBar(max > 0 ? (value / max) * 100 : 0)
