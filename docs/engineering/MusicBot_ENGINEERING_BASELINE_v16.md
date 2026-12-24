@@ -22,7 +22,7 @@
 
 | Bereich | Referenz | Beschreibung |
 |---|---|---|
-| Genre/Control Center | [Mappings](../control-center/MAPPINGS.md) 2.5/2.6 | Genre-Analyse (nur lesend, neue Variable `NAVIDROME_DB_PATH`) und Entfernen einzelner Genre-Aliase mit Vorschau |
+| Genre/Control Center | PR #466, [Mappings](../control-center/MAPPINGS.md) 2.5/2.6 | Genre-Analyse (nur lesend, neue Variable `NAVIDROME_DB_PATH`) und Entfernen einzelner Genre-Aliase mit Vorschau |
 
 ## Zugehörige Dokumentationen
 
