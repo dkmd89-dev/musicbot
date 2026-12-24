@@ -2,7 +2,7 @@
 
 Privat entwickelter Telegram-Bot für Musik-Download (YouTube), automatische Metadaten-Anreicherung (Artist, Genre, Cover, Lyrics), Library-Organisation und Steuerung eines [Navidrome](https://www.navidrome.org/)-Servers.
 
-Historisch organisch gewachsenes Hobbyprojekt — siehe [`CLAUDE.md`](CLAUDE.md) für die Engineering-Leitlinien und [`docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md`](docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md) für den eingefrorenen technischen Referenzpunkt (der Stand danach wird in der noch nicht eingefrorenen [`v15-DRAFT`](docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md) gesammelt; Freeze 2026-12-23 — Architektur, Testabdeckung, Security, Technical Debt; löst [`docs/archive/MusicBot_ENGINEERING_BASELINE_v13.md`](docs/archive/MusicBot_ENGINEERING_BASELINE_v13.md) ab). Der laufende Stand aller offenen/zurückgestellten Punkte steht in [`docs/FINDINGS_INDEX.md`](docs/FINDINGS_INDEX.md).
+Historisch organisch gewachsenes Hobbyprojekt — siehe [`CLAUDE.md`](CLAUDE.md) für die Engineering-Leitlinien und [`docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md`](docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md) für den eingefrorenen technischen Referenzpunkt (der Stand danach wird in der noch nicht eingefrorenen [`v16-DRAFT`](docs/engineering/MusicBot_ENGINEERING_BASELINE_v16.md) gesammelt; Freeze 2026-12-24; löst [`docs/archive/MusicBot_ENGINEERING_BASELINE_v14.md`](docs/archive/MusicBot_ENGINEERING_BASELINE_v14.md) ab). Der laufende Stand aller offenen/zurückgestellten Punkte steht in [`docs/FINDINGS_INDEX.md`](docs/FINDINGS_INDEX.md).
 
 ---
 
@@ -68,7 +68,7 @@ Ausführlicher, mit Datenfluss/Fehlerbehandlung pro Bereich: [`CLAUDE.md`](CLAUD
 | `utils/` | Wiederverwendbare Bausteine: `genre_map.py`, `artist_map.py`, `filenamefixer.py`, `helpers.py`, Caches (`lyrics_cache.py` u. a.), Singleton-Basisklasse, sowie lokale technische Runner ohne Telegram-/API-Kopplung (`navidrome_scan_trigger.py`, `audio_enhancer.py`) |
 | `mapping/` | YAML-/JSON-Dateien mit Fachlogik (Genre-/Artist-Regeln) — **keine belanglose Konfiguration**, siehe unten |
 | `scripts/` | Eigenständige Wartungs-Tools, die außerhalb des Bot-Laufzeitbetriebs auf isolierten Testdaten bzw. (mit expliziten Sicherheitsgates) gegen die Produktions-Library arbeiten, z. B. `library_health_check.py` (read-only Health-Report) und `library_repair.py` (Reparatur-Plan/-Ausführung aus dem Health-Report, Details: [`docs/library/LIBRARY_REPAIR.md`](docs/library/LIBRARY_REPAIR.md)) |
-| `tests/` | 8930 Tests (pytest), 0 bekannte Fehlschläge, 1 umgebungsbedingt übersprungen, 11 subtests passed (Stand 2026-12-23, v14-Freeze — Details: [`docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md`](docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md)) — Characterization-Tests für die Produktionsklassen |
+| `tests/` | 9245 Tests (pytest), 0 bekannte Fehlschläge, 1 umgebungsbedingt übersprungen, 11 subtests passed (Stand 2026-12-24, v15-Freeze — Details: [`docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md`](docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md)) — Characterization-Tests für die Produktionsklassen |
 | `docs/` | Technische Dokumentation; Einstieg: [`docs/INDEX.md`](docs/INDEX.md) |
 
 ## Setup
@@ -136,7 +136,7 @@ Danach `http://127.0.0.1:8420/` öffnen — mit gesetztem `CONTROL_CENTER_DEV_AU
 python -m pytest tests/ -q
 ```
 
-`pytest-asyncio` (siehe `requirements-dev.txt`) wird für die `@pytest.mark.asyncio`-Tests in `tests/test_suite.py` benötigt. Aktueller Teststand siehe [`docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md`](docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md).
+`pytest-asyncio` (siehe `requirements-dev.txt`) wird für die `@pytest.mark.asyncio`-Tests in `tests/test_suite.py` benötigt. Aktueller Teststand siehe [`docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md`](docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md).
 
 ## Mapping-Dateien
 
@@ -144,4 +144,4 @@ Die YAML-/JSON-Dateien in `mapping/` (Genre-Aliase, Genre-Hierarchie, Genre-Filt
 
 ## Entwicklung
 
-Dieses Projekt wird nicht neu geschrieben, sondern kontrolliert weiterentwickelt: bestehendes Verhalten zuerst verstehen und mit Characterization-Tests absichern, dann verbessern. Die verbindlichen Arbeitsregeln stehen in [`CLAUDE.md`](CLAUDE.md). [`docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md`](docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md) ist der eingefrorene technische Referenzpunkt zum Freeze-Zeitpunkt 2026-12-23 (8930 passed/0 failed — löst [`docs/archive/MusicBot_ENGINEERING_BASELINE_v13.md`](docs/archive/MusicBot_ENGINEERING_BASELINE_v13.md), eingefrorener Stand vom 2026-09-30 mit 7217 passed/0 failed, ab; ältere Baselines bleiben unter [`docs/archive/`](docs/archive/) unverändert bestehen). Der tatsächlich *aktuelle* Stand aller offenen/zurückgestellten Punkte steht laufend gepflegt in [`docs/FINDINGS_INDEX.md`](docs/FINDINGS_INDEX.md). Ältere Architektur-Analysen (ARCH-xxx/POST-ARCH-xxx) liegen vollständig erhalten unter [`docs/archive/`](docs/archive/), siehe [`docs/INDEX.md`](docs/INDEX.md).
+Dieses Projekt wird nicht neu geschrieben, sondern kontrolliert weiterentwickelt: bestehendes Verhalten zuerst verstehen und mit Characterization-Tests absichern, dann verbessern. Die verbindlichen Arbeitsregeln stehen in [`CLAUDE.md`](CLAUDE.md). [`docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md`](docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md) ist der eingefrorene technische Referenzpunkt zum Freeze-Zeitpunkt 2026-12-23 (8930 passed/0 failed — löst [`docs/archive/MusicBot_ENGINEERING_BASELINE_v13.md`](docs/archive/MusicBot_ENGINEERING_BASELINE_v13.md), eingefrorener Stand vom 2026-09-30 mit 7217 passed/0 failed, ab; ältere Baselines bleiben unter [`docs/archive/`](docs/archive/) unverändert bestehen). Der tatsächlich *aktuelle* Stand aller offenen/zurückgestellten Punkte steht laufend gepflegt in [`docs/FINDINGS_INDEX.md`](docs/FINDINGS_INDEX.md). Ältere Architektur-Analysen (ARCH-xxx/POST-ARCH-xxx) liegen vollständig erhalten unter [`docs/archive/`](docs/archive/), siehe [`docs/INDEX.md`](docs/INDEX.md).
