@@ -1102,8 +1102,28 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 .cc-st-img { position: relative; overflow: hidden; flex-shrink: 0; }
 .cc-st-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cc-st-ring { width: 9rem; height: 9rem; }
-.cc-st-chart { position: relative; min-height: 220px; color: var(--tblr-primary); }
-.cc-st-chart svg { display: block; width: 100%; }
+/* Kompakter, einzeiliger Kartenkopf. */
+.cc-stats .card-header { min-height: 3rem; padding: 0.5rem 1rem; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
+.cc-stats .card-header .card-actions { margin: 0 0 0 auto; padding: 0; }
+.cc-stats .card-header .card-header-tabs { margin: 0 0 -0.5rem; padding: 0; background: none; }
+.cc-stats .min-w-0 { min-width: 0; }
+.cc-st-sub { color: var(--tblr-secondary); font-size: 0.8rem; }
+/* Ranglisten: feste Rangbreite, damit die Bilder ab Platz 10 fluchten. */
+.cc-st-row { margin-bottom: 0.6rem; }
+.cc-st-rank { min-width: 1.4rem; }
+#music-timeline .cc-st-row { margin-bottom: 0.3rem; }
+.cc-st-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; }
+.cc-st-facts > * { min-width: 0; }
+/* Das SVG liegt absolut: Die Karte bestimmt die Höhe, nicht umgekehrt. */
+.cc-st-chart { position: relative; flex: 1 1 auto; min-height: 220px; color: var(--tblr-primary); }
+.cc-st-chart > svg { position: absolute; inset: 0; width: 100%; }
+/* Sprungmarken bleiben beim Scrollen oben stehen. */
+.cc-st-jump {
+  position: sticky; top: 0; z-index: 10; display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none;
+  padding: 0.5rem 0; margin-bottom: 0.5rem; background: var(--tblr-body-bg);
+}
+.cc-st-jump .btn { flex-shrink: 0; }
+.cc-stats [id*="-card-"] { scroll-margin-top: 3.5rem; }
 .cc-st-chart text { fill: var(--tblr-secondary); font-size: 12px; }
 .cc-st-grid { stroke: var(--tblr-border-color); stroke-width: 1; }
 .cc-st-slot { fill: transparent; }
@@ -1114,10 +1134,14 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   color: var(--tblr-body-color); background: var(--tblr-bg-surface);
   border: 1px solid var(--tblr-border-color); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
-.cc-st-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 1rem 0.5rem; }
+.cc-st-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 0.75rem 0.5rem; }
+@media (max-width: 767.98px) {
+  .cc-st-more:not(.open) .cc-st-second { display: none; }
+}
 @media (max-width: 576px) {
+  .cc-stats .row-cards { --tblr-gutter-x: 0.5rem; --tblr-gutter-y: 0.5rem; }
   /* Sub-Tabs teilen sich die Breite, statt aus dem Bild zu laufen. */
   .cc-st-subtabs .nav-item { flex: 1 1 0; }
-  .cc-st-subtabs .nav-link { flex-direction: column; justify-content: center; padding: 0.5rem 0.25rem; font-size: 0.8rem; }
+  .cc-st-subtabs .nav-link { flex-direction: column; justify-content: center; padding: 0.3rem 0.25rem; font-size: 0.8rem; }
   .cc-st-subtabs .icon { margin: 0 0 0.15rem !important; }
 }

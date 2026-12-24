@@ -17,6 +17,12 @@ function _stShare(count, total) {
   return total > 0 ? (count / total) * 100 : null;
 }
 
+// Frühe Einträge im Verlauf haben keine Songdauer. "Gehört, aber 0 Sekunden"
+// heißt deshalb: nicht aufgezeichnet - nicht: keine Hörzeit.
+function _stNoDuration(entry) {
+  return entry.plays > 0 && !entry.listening_seconds;
+}
+
 function _stHours(seconds) {
   return typeof seconds === "number" ? Math.round(seconds / 360) / 10 : null;
 }
@@ -75,13 +81,21 @@ async function _stLoadArtistCovers() {
 
 // --- Karten und Listen --------------------------------------------------------
 
+// Einzeiliger Kopf: Titel, Bezug klein daneben, Bedienelemente rechts.
+// chart: Karteninhalt streckt sich, damit Diagramme die Zeilenhöhe füllen.
 function _stCard(icon, title, body, opts) {
   const o = opts || {};
-  return `<div class="card h-100${o.cls ? ` ${o.cls}` : ""}"><div class="card-header"><div class="min-w-0">`
+  return `<div class="card card-sm h-100${o.cls ? ` ${o.cls}` : ""}"${o.id ? ` id="${o.id}"` : ""}><div class="card-header">`
     + `<h3 class="card-title">${ccIcon(icon, "me-2 text-teal")}${title}</h3>`
-    + (o.sub ? `<div class="card-subtitle mt-1">${_escapeHtml(o.sub)}</div>` : "")
-    + `</div>${o.actions ? `<div class="card-actions">${o.actions}</div>` : ""}</div>`
-    + `<div class="card-body">${body}</div></div>`;
+    + (o.sub ? `<span class="cc-st-sub">${_escapeHtml(o.sub)}</span>` : "")
+    + `${o.actions ? `<div class="card-actions">${o.actions}</div>` : ""}</div>`
+    + `<div class="card-body${o.chart ? " d-flex flex-column" : ""}">${body}</div></div>`;
+}
+
+// Sprungmarken für lange Bereiche, nur ohne mehrspaltiges Raster sichtbar.
+function _stJump(links) {
+  return '<nav class="cc-st-jump d-xl-none" aria-label="Zu Abschnitt springen">'
+    + links.map(([id, label]) => `<a class="btn btn-sm btn-pill" href="#${id}">${label}</a>`).join("") + "</nav>";
 }
 
 function _stKpi(icon, label, value, sub) {
@@ -104,23 +118,29 @@ function _stIconBox(icon) {
   return `<span class="avatar avatar-sm bg-teal-lt">${ccIcon(icon)}</span>`;
 }
 
-// Zeigt `limit` Einträge und den Rest hinter "Mehr anzeigen".
-function _stMore(parts, limit) {
-  const max = limit || _ST_TOP;
-  if (parts.length <= max) return parts.join("");
-  return parts.slice(0, max).join("")
-    + `<div class="cc-recap-scroll" hidden>${parts.slice(max).join("")}</div>`
-    + `<button type="button" class="btn btn-sm btn-ghost-secondary mt-2" data-st-more aria-expanded="false">`
-    + `Mehr anzeigen (${parts.length - max})</button>`;
+// Zeigt `limit` Einträge, der Rest erscheint auf Knopfdruck. Mit `cols` stehen
+// die Plätze 1-5 und 6-10 nebeneinander; auf dem Handy bleiben es zunächst fünf.
+function _stMore(parts, limit, cols) {
+  const max = cols ? 2 * _ST_TOP : limit || _ST_TOP;
+  if (parts.length <= (cols ? _ST_TOP : max)) return parts.join("");
+  const row = (left, right, cls) => `<div class="row gx-4"><div class="col-md-6">${left.join("")}</div>`
+    + `<div class="col-md-6${cls}">${right.join("")}</div></div>`;
+  const rest = parts.slice(max), half = Math.ceil(rest.length / 2);
+  const label = `Alle ${parts.length} anzeigen`;
+  return '<div class="cc-st-more">'
+    + (cols ? row(parts.slice(0, _ST_TOP), parts.slice(_ST_TOP, max), " cc-st-second") : parts.slice(0, max).join(""))
+    + `<div class="cc-recap-scroll" hidden>${cols ? row(rest.slice(0, half), rest.slice(half), "") : rest.join("")}</div>`
+    + `<button type="button" class="btn btn-sm btn-ghost-secondary${rest.length ? "" : " d-md-none"}"`
+    + ` data-st-more="${label}" aria-expanded="false">${label}</button></div>`;
 }
 
 document.addEventListener("click", (event) => {
   const btn = event.target.closest && event.target.closest("[data-st-more]");
   if (!btn) return;
-  const rest = btn.previousElementSibling;
-  rest.hidden = !rest.hidden;
-  btn.setAttribute("aria-expanded", String(!rest.hidden));
-  btn.textContent = rest.hidden ? `Mehr anzeigen (${rest.children.length})` : "Weniger anzeigen";
+  const open = btn.parentElement.classList.toggle("open");
+  btn.previousElementSibling.hidden = !open;
+  btn.setAttribute("aria-expanded", String(open));
+  btn.textContent = open ? "Weniger anzeigen" : btn.dataset.stMore;
 });
 
 // Rangliste. items: {label, count, sub?, image?, share?}. Der Balken bezieht
@@ -129,8 +149,8 @@ function _stRanked(items, opts) {
   const o = opts || {};
   if (!items.length) return `<p class="text-secondary mb-0">${o.empty || "Keine Daten."}</p>`;
   const max = Math.max(0, ...items.map((i) => i.count));
-  return _stMore(items.map((item, i) => '<div class="d-flex align-items-center gap-2 mb-3">'
-    + (o.noRank ? "" : `<span class="text-secondary flex-shrink-0">${i + 1}.</span>`)
+  return _stMore(items.map((item, i) => '<div class="d-flex align-items-center gap-2 cc-st-row">'
+    + (o.noRank ? "" : `<span class="text-secondary flex-shrink-0 cc-st-rank">${i + 1}.</span>`)
     + (item.image || "")
     + '<div class="flex-fill min-w-0"><div class="d-flex align-items-baseline gap-2 mb-1">'
     + `<span class="flex-fill text-truncate">${_escapeHtml(item.label)}</span>`
@@ -139,7 +159,7 @@ function _stRanked(items, opts) {
       ? `<span class="text-secondary small flex-shrink-0">${_stPct(item.share)}</span>` : "")
     + "</div>"
     + (item.sub ? `<div class="text-secondary small text-truncate mb-1">${_escapeHtml(item.sub)}</div>` : "")
-    + `${_statsBar(max > 0 ? (item.count / max) * 100 : 0)}</div></div>`), o.limit);
+    + `${_statsBar(max > 0 ? (item.count / max) * 100 : 0)}</div></div>`), o.limit, o.cols);
 }
 
 // Ring für EINEN Anteil. Genres überschneiden sich (ein Song hat mehrere),
@@ -175,8 +195,8 @@ function _stTicks(min, max) {
 
 // points: {label, value|null}; null bleibt eine sichtbare Lücke.
 // type: "bars" und "area" beginnen bei 0, "line" zeigt den Wertebereich.
-function _stChartSvg(spec, width) {
-  const H = 220, L = 44, R = 10, T = 12, B = 26;
+function _stChartSvg(spec, width, height) {
+  const H = height || 220, L = 44, R = 10, T = spec.showValues ? 24 : 12, B = 26;
   const values = spec.points.map((p) => p.value).filter((v) => typeof v === "number");
   const max = Math.max(...values), min = spec.type === "line" ? Math.min(...values) : 0;
   const ticks = _stTicks(min, max > min ? max : min + 1);
@@ -216,12 +236,14 @@ function _stChartSvg(spec, width) {
         + r.map(([px, py]) => `<circle cx="${f(px)}" cy="${f(py)}" r="4" fill="currentColor"/>`).join("");
     }).join("");
   }
+  const numbers = spec.showValues ? spec.points.map((p, i) => (typeof p.value === "number"
+    ? `<text x="${f(x(i))}" y="${f(y(p.value) - 6)}" text-anchor="middle">${_stNum(p.value)}</text>` : "")).join("") : "";
   const slots = spec.points.map((p, i) => `<rect class="cc-st-slot" data-slot="${i}" x="${f(L + slot * i)}" y="${T}"`
     + ` width="${f(slot)}" height="${H - T - B}"/>`).join("");
   const text = spec.points.filter((p) => typeof p.value === "number")
     .map((p) => `${p.label}: ${_stNum(p.value)}`).join(", ");
   return `<svg viewBox="0 0 ${width} ${H}" height="${H}" role="img" aria-label="${_escapeHtml(`${spec.title}. ${text}`)}">`
-    + `${grid}${marks}${labels}${slots}</svg>`;
+    + `${grid}${marks}${labels}${numbers}${slots}</svg>`;
 }
 
 // Zeichnet passend zur Breite des Elements und bei jeder Größenänderung neu -
@@ -236,9 +258,10 @@ function _stChart(id, spec) {
   }
   const draw = () => {
     const width = Math.round(host.clientWidth || 0);
-    if (width) host.innerHTML = _stChartSvg(spec, width);
+    if (width) host.innerHTML = _stChartSvg(spec, width, Math.round(host.clientHeight));
   };
-  host.onpointermove = (event) => {
+  // pointerdown: auf dem Handy zeigt ein Tippen den Wert.
+  host.onpointermove = host.onpointerdown = (event) => {
     const slot = event.target.closest && event.target.closest("[data-slot]");
     let tip = host.querySelector(".cc-st-tip");
     if (!slot) { if (tip) tip.remove(); return; }
@@ -278,21 +301,27 @@ function _stPeakTime(values) {
 
 // Hörprofil. Übersicht (gesamter Verlauf) und Rückblick (gewählter Zeitraum)
 // nutzen dieselbe Darstellung. d: {genres:[{label,share}], artist, artistShare,
-// times, timesTotal, repeat, songs, plays}
-function _stDnaBody(d) {
+// times, timesTotal, repeat, songs, plays}. Mit `detail` kommen Genre-Verteilung
+// und Repeat-Rate dazu; in der Übersicht stehen beide schon in eigenen Karten.
+function _stDnaBody(d, detail) {
   const top = d.genres[0];
   const peak = _stPeakTime(d.times);
   const genres = d.genres.map((g) => ({ label: g.label, count: g.share, share: g.share }));
-  return '<div class="row g-4 align-items-center">'
-    + `<div class="col-12 col-sm-auto text-center">${top ? _stRing(top.share, top.label) : ""}</div>`
-    + `<div class="col-12 col-sm min-w-0">${_stRanked(genres, { shareOnly: true, noRank: true, empty: "Keine Genre-Daten." })}`
-    + '<div class="text-secondary small">Anteil der Plays mit Genre-Angabe. Songs haben oft mehrere Genres, '
-    + "die Summe liegt deshalb über 100 %.</div></div>"
-    + '<div class="col-12 col-xl-4"><div class="d-flex flex-column gap-3">'
-    + _stFact(d.artist ? _stArtistImg(d.artist) : _stIconBox("flame"), "Heavy Rotation", d.artist || "–",
-      d.artist ? `${_stPct(d.artistShare)} der Plays` : "keine Daten")
-    + _stFact(_stIconBox(peak ? peak[2] : "clock"), "Lieblingszeit", peak ? peak[1] : "–",
-      peak ? `${_stPct(_stShare(d.times[peak[0]], d.timesTotal))} der Plays` : "keine Daten")
-    + _stFact(_stIconBox("repeat"), "Repeat-Rate", _stPct(d.repeat), `${_stNum(d.songs)} Songs, ${_stNum(d.plays)} Plays`)
-    + "</div></div></div>";
+  const ring = `<div class="col-12 col-sm-auto text-center">${top ? _stRing(top.share, top.label) : ""}</div>`;
+  const facts = [
+    _stFact(d.artist ? _stArtistImg(d.artist) : _stIconBox("flame"), "Heavy Rotation", d.artist || "–",
+      d.artist ? `${_stPct(d.artistShare)} der Plays` : "keine Daten"),
+    _stFact(_stIconBox(peak ? peak[2] : "clock"), "Lieblingszeit", peak ? peak[1] : "–",
+      peak ? `${_stPct(_stShare(d.times[peak[0]], d.timesTotal))} der Plays` : "keine Daten"),
+  ];
+  if (!detail) {
+    return `<div class="row g-3 align-items-center my-auto">${ring}`
+      + `<div class="col-12 col-sm min-w-0"><div class="cc-st-facts">${facts.join("")}</div></div></div>`;
+  }
+  facts.push(_stFact(_stIconBox("repeat"), "Repeat-Rate", _stPct(d.repeat), `${_stNum(d.songs)} Songs`));
+  return `<div class="row g-3 align-items-center">${ring}`
+    + `<div class="col-12 col-sm min-w-0">${_stRanked(genres, { shareOnly: true, noRank: true, empty: "Keine Genre-Daten." })}</div></div>`
+    + `<div class="cc-st-facts cc-st-facts-row border-top pt-3 mt-3">${facts.join("")}</div>`
+    + '<div class="text-secondary small mt-2">Genre-Anteile an Plays mit Genre-Angabe. Songs haben oft mehrere Genres, '
+    + "die Summe liegt über 100 %.</div>";
 }

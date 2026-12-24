@@ -26,8 +26,17 @@ Die Seite hat zwei Reiter mit eigenem Filter im Seitenkopf:
 - Veränderungen und Jahresvergleich erscheinen nur, wenn die Vorperiode
   vollständig aufgezeichnet ist.
 - Monate ohne Aufzeichnung bleiben im Diagramm eine Lücke.
+- Verlaufseinträge aus der Anfangszeit haben keine Songdauer. Monate mit Plays,
+  aber ohne Dauer gelten als „Hörzeit nicht aufgezeichnet“, nicht als 0 h.
 - Uhrzeiten sind der Moment, in dem der Poller den Play erkannt hat, nicht der
   sekundengenaue Start.
+
+### Layout
+Bento-Raster aus kompakten Karten (`card-sm`, einzeiliger Kopf). Ab `xl` stehen
+Karten nebeneinander, darunter meist einspaltig. Übersicht und Musikprofil haben
+unterhalb von `xl` eine mitlaufende Leiste mit Sprungmarken (`.cc-st-jump`).
+Jede Angabe steht nur einmal ausführlich: Genre-Balken in der Übersicht unter
+„Top Genres“, im Rückblick in der Music DNA und den Lieblingsgenres.
 
 ### Bilder
 Der Verlauf kennt Artist, Titel und Album nur als Text. `CoverIndex`

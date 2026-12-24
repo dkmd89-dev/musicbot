@@ -176,8 +176,8 @@ async def test_recap_is_a_sub_tab_of_statistics(client):
     assert "card-header-tabs" in js and "if (request !== _recapState.request) return;" in js
     for pane in ("recap-summary", "recap-profile", "recap-trends"):
         assert f'href="#{pane}"' in html and f'id="{pane}"' in html
-    # BPM kommt nach Tempo sortiert: Balken am größten Wert skalieren, ohne Rang.
+    # Tageszeiten sind nicht nach Größe sortiert: Balken am größten Wert skalieren.
     widgets = (await client.get("/static/pages/statistics_widgets.js")).text
     details = (await client.get("/static/pages/statistics_recap_details.js")).text
     assert "Math.max(0, ...items.map((i) => i.count))" in widgets
-    assert 'noRank: true, limit: 20, empty: "Keine BPM-Daten."' in details
+    assert 'type: "bars", title: "Plays je Tempobereich in BPM"' in details
