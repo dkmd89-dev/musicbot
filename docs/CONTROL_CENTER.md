@@ -66,7 +66,7 @@ Nutzdaten; die Daten kommen über die geschützte API.
 | `/library/{artist}` | Artist-Detail | [Artist](control-center/LIBRARY_ARTIST.md) |
 | `/statistics` | Statistiken | [Statistics](control-center/STATISTICS.md) |
 | `/navidrome` | Musik-Bereich | [Navidrome](control-center/NAVIDROME.md) |
-| `/bpm-analyzer`, `/discovery`, `/smart-playlists` | Music Intelligence | [Music Intelligence](MUSIC_INTELLIGENCE.md), [BPM Analyzer](music-intelligence/BPM_ANALYZER.md) |
+| `/bpm-analyzer`, `/discover` (`/discovery` und `/smart-playlists` leiten dorthin um) | Music Intelligence | [Music Intelligence](MUSIC_INTELLIGENCE.md), [BPM Analyzer](music-intelligence/BPM_ANALYZER.md) |
 | `/health` | Health und Reparatur | [Health & Repair](control-center/HEALTH_REPAIR.md) |
 | `/mappings`, `/mapping-checks…`, `/artist-genres` | Mapping-Verwaltung | [Mappings](control-center/MAPPINGS.md) |
 | `/auto-learn/…` | Auto Learn | [Auto Learn](control-center/AUTO_LEARN.md) |

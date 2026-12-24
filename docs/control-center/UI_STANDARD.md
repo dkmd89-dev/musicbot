@@ -91,7 +91,7 @@ Feste Zuordnung (Auszug, erweiterbar im Sprite):
   bräuchten auf jeder Seite zusätzliche API-Abfragen. Eine Seite darf sie später
   nur ergänzen, wenn der Wert bereits aus einer vorhandenen API kommt.
 - **Mappings** (`/mappings`, Icon `i-tag`) ist ein eigener Eintrag in der Gruppe *Maintenance* direkt nach Health — kein Unterpunkt von Administration. Seitenkopf-Pretitle „Wartung“ (wie Health).
-- **Music Intelligence** ist eine eigene Gruppe (Überschrift wie *Maintenance*) mit **BPM Analyzer** (`/bpm-analyzer`, Icon `i-metronome`, Pretitle „Music Intelligence“), **Discovery** (`/discovery`, `i-shuffle`) und **Smart Playlists** (`/smart-playlists`, `i-playlist`). BPM ist kein Health-Reiter.
+- **Music Intelligence** ist eine eigene Gruppe (Überschrift wie *Maintenance*) mit **BPM Analyzer** (`/bpm-analyzer`, Icon `i-metronome`, Pretitle „Music Intelligence“), **Discover** (`/discover`, `i-compass`; Reiter Empfehlungen, Smart Playlists, Artist Intelligence). BPM ist kein Health-Reiter.
 - Administration unten abgesetzt (`mt-3`).
 - Header (auf dem Handy einzeilig: Menü, Theme, Abmelden; Titel und Benutzer erst ab `md`/`sm`): links Kontext „Control Center“, rechts Theme-Umschalter,
   Benutzer (Avatar + Name + Rollen-Badge `bg-purple-lt`), Abmelden
@@ -290,10 +290,11 @@ WARNING yellow, ERROR/CRITICAL red). Inhalt weiterhin redigiert
 
    | Seite / Block | Route | Skript | Besonderheit |
    |---|---|---|---|
-   | Smart Playlists | `/smart-playlists` | `smart_playlists.js` | Vorlagen als Buttons (`aria-pressed`), Chips, „Weitere Filter“, Link zur gespeicherten Playlist, Deep-Links `?similar_to=` / `?artist=` |
-   | Discovery | `/discovery` | `discovery.js` | `list-group`, Aktionen „Ähnliche Playlist“ (`btn-primary`) / „Artist ansehen“, Zustände je Datenbereich (Laden, Leer, Fehlerkarte, 403) |
+   | Discover (Rahmen) | `/discover?tab=…` | `discover.js` | Reiter als Links, Zustand in der Adresse (Zurück, Neu laden, Kopieren); gemeinsame Fehleranzeige `_dsError()`, Künstler-Galerie; Bausteine und `.cc-stats`-Karten aus Statistics. Galerien und Vorlagen auf dem Handy seitlich wischbar |
+   | Discover → Empfehlungen | `?tab=recommendations` | `discovery.js` | drei große Künstlerkarten, Listen nebeneinander, Begründungen statt Match-Prozenten |
+   | Discover → Smart Playlists | `?tab=smart-playlists` | `smart_playlists.js` | Vorlagen als Kacheln (`aria-pressed`), Chips, „Weitere Filter“ mit Anzahl aktiver Filter, Vorschau mit Cover, „Deine Playlists“, Deep-Links `&similar_to=` / `&artist=` |
    | Statistics (Übersicht und Rückblick) | `/statistics` (Reiter „Rückblick“ lädt beim ersten Öffnen) | `statistics_widgets.js`, `statistics.js`, `statistics_recap.js`, `statistics_recap_details.js` | Sub-Tabs als `nav-pills` (mobil gleich breit, Icon über Text); Ranglisten mit Bild und „Mehr anzeigen“; eigene SVG-Diagramme `_stChart()` (eine Farbe, Tooltip, Lücken bleiben Lücken); Karten mit Türkis-Verlauf nur unter `.cc-stats`. Bento-Raster mit einzeiligem Kartenkopf (`.cc-st-sub` für den Bezug), Diagramme füllen die Zeilenhöhe, Sprungmarken `.cc-st-jump` unterhalb von `xl`. Regeln: [Statistics](STATISTICS.md) |
-   | Artist Intelligence | `/library/<name>` (Karte) | `library_artist_intelligence.js` | steht vor `#md-editor`; ähnliche Artists als `list-group` |
+   | Discover → Artist Intelligence | `?tab=artist-intelligence&artist=` | `artist_intelligence.js` | reine Analyse: Kopfkarte, Kennzahlen, Genre-/BPM-/Jahresverteilung, gemeinsame Tracks; `/library/<name>` verlinkt hierher |
    | Bibliothek-Kennzahlen | `/overview` (Block) | `overview_library.js` | `ccKpi`, `list-group` |
 
 ## 16. Schreibende Requests und Sicherheit (Ist-Stand)

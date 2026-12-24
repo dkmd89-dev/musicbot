@@ -283,12 +283,13 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | Modell | Felder |
 |---|---|
 | `ArtistCoversResponse` | `artists: dict[str, str]` (Name in Kleinschreibung → Cover-ID) |
-| `ArtistProfileResponse` | `name: str`, `description: str`, `genres: list[str]`, `genre_source: Literal['mapping', 'tracks']`, `own_tracks: int`, `appearances: int`, `albums: int`, `plays: int`, `median_bpm: int`?, `bpm_distribution: list[CountedName]`, `years: list[CountedName]`, `collaborators: list[CountedName]`, `similar: list[ArtistSuggestion]`, `discogs: DiscogsEvidence`? |
+| `ArtistProfileResponse` | `name: str`, `description: str`, `genres: list[str]`, `genre_source: Literal['mapping', 'tracks']`, `genre_distribution: list[CountedName]`, `own_tracks: int`, `appearances: int`, `albums: int`, `plays: int`, `median_bpm: int`?, `bpm_distribution: list[CountedName]`, `years: list[CountedName]`, `collaborators: list[CountedName]`, `similar: list[ArtistSuggestion]`, `discogs: DiscogsEvidence`? |
 | `ArtistSuggestion` | `name: str`, `score: float`, `reasons: list[str]`, `own_tracks: int`, `appearances: int`, `plays: int`, `genres: list[str]`, `genre_source: Literal['mapping', 'tracks', 'shared_tracks']`, `bpm: int`?, `sample_tracks: list[str]` |
 | `CountedName` | `name: str`, `count: int` |
 | `DiscogsEvidence` | `genres: list[CountedName]`, `styles: list[CountedName]`, `release_count: int` |
-| `DiscoveryResponse` | `history_available: bool`, `favorites: list[ArtistSuggestion]`, `new_artists: list[ArtistSuggestion]`, `rediscover: list[ArtistSuggestion]`, `artists: list[str]` |
+| `DiscoveryResponse` | `history_available: bool`, `favorites: list[ArtistSuggestion]`, `new_artists: list[ArtistSuggestion]`, `rediscover: list[ArtistSuggestion]`, `long_unplayed: list[LongUnplayed]`, `artists: list[str]` |
 | `LibrarySummaryResponse` | `tracks: int`, `artists: int`, `albums: int`, `genres: list[CountedName]`, `bpm_distribution: list[CountedName]`, `recently_added: list[RecentTrack]` |
+| `LongUnplayed` | `kind: Literal['artist', 'track']`, `name: str`, `artist: str`, `cover_id: str`?, `bpm: int`?, `plays: int`, `last_played: str` |
 | `PlaylistOptionsResponse` | `total_tracks: int`, `history_available: bool`, `genres: list[CountedName]`, `artists: list[CountedName]`, `presets: list[dict]` |
 | `PlaylistPreviewResponse` | `tracks: list[PreviewTrack]`, `matched: int`, `duplicates_removed: int`, `duration: int`, `history_available: bool` |
 | `PlaylistSaveResponse` | `success: bool`, `playlist_id: str`, `song_count: int` |
