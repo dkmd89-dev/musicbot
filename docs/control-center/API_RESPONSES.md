@@ -57,6 +57,15 @@ statisch nicht erkennbar sind. Die Listen können unvollständig sein.
 | `GET /api/v1/navidrome/cover/{cover_id}` | Binärdaten (Bild) | — |
 | `GET /api/v1/navidrome/stream/{song_id}` | Audio-Stream (Range-fähig) | — |
 
+Sammelübernahme (`…/genre-mappings/alias-replacements[/preview]`): Body `items` mit `artist`,
+`etag` und `replace` (Liste aus `role`, `value`); den Ersatz bestimmt das Backend. Antwort:
+`changes` (je Artist `before`/`after` mit `primary`, `secondary`), `changed_artists`,
+`replacements`, `removed_duplicates`, `written`, `message`. Ein veralteter ETag oder ein nicht
+mehr gemeldeter Hinweis ergibt `409 GENRE_MAPPING_CHANGED`, eine leere oder fehlerhafte Anfrage
+`422 GENRE_INPUT_INVALID`; in beiden Fällen wird nichts geschrieben.
+
+Artist-Genres (`GET /api/v1/library/artists/genre-mappings`): Alias-Hinweise in `issues` tragen zusätzlich `role` (`primary`/`secondary`), `value` und `replacement`; bei anderen Hinweisen sind die Felder `null`.
+
 `genre-filters`: Die Liste liefert zusätzlich `categories` (Namen in Dateireihenfolge),
 `value_categories` (je Wert aus `values` der Name oder `null`) und `hierarchy_genres`
 (Genre in Kleinschreibung → Eltern-Genre, `null` = Wurzel). Vorschau und Speichern

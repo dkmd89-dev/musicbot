@@ -326,6 +326,10 @@ Hat ein Eintrag Hinweise, ist der Status ein Knopf: Die Texte klappen unter der 
 
 **Genre-Filter (Regel-Manager):** Kategorien links (unter `lg` als Auswahl), je Wert ein Prüfstatus („Gültig“, „Root-Genre“, „Untergenre von …“), Suche, 25 Werte je Seite. Anlegen (mit Hinweis bei Duplikat oder Hierarchie-Genre), Entfernen und Verschieben werden nur vorgemerkt; „Prüfen und speichern“ zeigt die Vorschau und schreibt nach Bestätigung mit ETag. Hat sich die Datei inzwischen geändert, wird neu geladen und die Vormerkungen gelten für den neuen Stand. Vormerkungen überstehen den Wechsel des Typs, nicht das Neuladen der Seite (der Browser fragt nach). Kategorien stammen aus den Überschriften der Datei.
 
+**Alias-Hinweise übernehmen:** Bei „… ist nur eine andere Bezeichnung für …“ steht unter der Zeile und im Panel „Übernehmen“, bei mehreren zusätzlich „Alle … übernehmen“ (je Artist). Der Name wird ersetzt, Doppelte und das Primary-Genre fallen aus den Secondary-Genres. Gespeichert wird erst nach Vorschau und Bestätigung, mit dem ETag der Liste.
+
+**Alias-Hinweise gesammelt:** Über der Liste steht „N Alias-Hinweise bei M Artists · Gesammelt prüfen“. Die Ansicht gruppiert nach Regel (Alt → Neu, aufklappbar je Artist) oder nach Artist, mit Suche und Filter „Schreibweise“ / „Anderer Name“. Vorausgewählt sind nur reine Schreibweisen. Das Ergebnis kommt aus der Vorschau des Backends. Gespeichert wird in `services/artist_genre_bulk.py` mit ETag-Prüfung je Artist, **einer** Sicherung und **einem** atomaren Schreibvorgang: Ist ein Eintrag veraltet, wird nichts geschrieben. Beschreibungen bleiben unverändert.
+
 Das Seitenpanel hat die Reiter „Details“ (Status mit Hinweisen, Beschreibung, Genres) und „Quellen“ (Herkunft mit Link zur jeweiligen Verwaltung, erkannte Schreibweisen). „Konsistenz prüfen“ berechnet den Status des gespeicherten Stands neu.
 
 ## 4.3 Neue Artists hinzufügen

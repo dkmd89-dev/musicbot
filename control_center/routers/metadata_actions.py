@@ -61,6 +61,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from config import Config
 from services.access_control import AccessLevel
 from logger import get_module_logger
+from services.artist_genre_bulk import apply_alias_replacements, plan_alias_replacements
 from services.artist_genre_overview import get_overview, unknown_genre_notes
 from services.library_repair.genre import (
     GenreDomainError,
@@ -84,6 +85,9 @@ from services.mapping_backups import default_backup_dir
 from ..dependencies import get_current_user_id, require_min_access_level, verify_same_origin
 from ..schemas.errors import ErrorDetail
 from ..schemas.genre_mapping import (
+    AliasBulkBody,
+    AliasBulkResponse,
+    bulk_to_response,
     GenreMappingBody,
     GenreMappingDeleteBody,
     GenreMappingDeleteResponse,
@@ -186,6 +190,38 @@ def get_all_artist_genre_mappings() -> GenreMappingListResponse:
     except GenreDomainError as e:
         raise _genre_mapping_http_error(e) from e
     return overview_to_response(overview)
+
+
+@router.post(
+    "/artists/genre-mappings/alias-replacements/preview",
+    response_model=AliasBulkResponse,
+    dependencies=[Depends(verify_same_origin)],
+)
+def post_alias_replacements_preview(body: AliasBulkBody) -> AliasBulkResponse:
+    """Reine Vorschau (schreibt nichts) fuer das gesammelte Uebernehmen."""
+    try:
+        plan = plan_alias_replacements(body.model_dump()["items"], _mapping_dir())
+    except GenreDomainError as e:
+        raise _genre_mapping_http_error(e) from e
+    return bulk_to_response(plan)
+
+
+@router.post(
+    "/artists/genre-mappings/alias-replacements",
+    response_model=AliasBulkResponse,
+    dependencies=[Depends(verify_same_origin)],
+)
+def post_alias_replacements(body: AliasBulkBody, user_id: int = Depends(get_current_user_id)) -> AliasBulkResponse:
+    try:
+        plan = apply_alias_replacements(
+            body.model_dump()["items"], _mapping_dir(), backup_dir=default_backup_dir(Config),
+        )
+    except GenreDomainError as e:
+        raise _genre_mapping_http_error(e) from e
+    _logger.info(
+        f"🎭 [control_center] {plan.replacements} Alias-Ersetzungen bei {len(plan.changes)} Artists von User {user_id}"
+    )
+    return bulk_to_response(plan, written=True)
 
 
 @router.get("/artists/{artist}/genre-mapping", response_model=GenreMappingResponse)

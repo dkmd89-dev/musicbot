@@ -56,6 +56,10 @@ class Issue:
     severity: str
     message: str
     conflict: bool = False
+    # Nur bei Alias-Hinweisen: welcher Name in welcher Rolle wodurch ersetzt werden kann.
+    role: str | None = None  # primary | secondary
+    value: str | None = None
+    replacement: str | None = None
 
 
 @dataclass(frozen=True)
@@ -116,7 +120,8 @@ class _GenreLookup:
         if canonical is None:
             return Issue("genre_unknown", "warning",
                          f"{role} „{name}“ ist weder in der Genre-Hierarchie noch als Alias bekannt.")
-        return Issue("genre_alias", "info", f"{role} „{name}“ ist nur eine andere Bezeichnung für „{canonical}“.")
+        return Issue("genre_alias", "info", f"{role} „{name}“ ist nur eine andere Bezeichnung für „{canonical}“.",
+                     role="primary" if role.startswith("Primary") else "secondary", value=name, replacement=canonical)
 
 
 class _Reader:
@@ -162,6 +167,13 @@ def unknown_genre_notes(names: list[str], mapping_dir: Path) -> list[str]:
     lookup = _genre_lookup(_Reader(), Path(mapping_dir))
     issues = (lookup.issue(name, "Genre") for name in names)
     return [issue.message for issue in issues if issue and issue.code == "genre_unknown"]
+
+
+def alias_replacements(entry: GenreMappingEntry, mapping_dir: Path) -> dict[tuple[str, str], str]:
+    """Ersetzbare Namen eines Eintrags: (Rolle, Name) -> Zielgenre, wie in den Hinweisen."""
+    lookup = _genre_lookup(_Reader(), Path(mapping_dir))
+    return {(issue.role, issue.value): issue.replacement
+            for issue in _entry_issues(entry, lookup) if issue.replacement}
 
 
 def _entry_issues(entry: GenreMappingEntry, lookup: _GenreLookup) -> list[Issue]:

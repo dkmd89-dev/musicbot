@@ -1381,3 +1381,15 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   .cc-rm-catselect { display: block; width: 100%; margin-bottom: 0.5rem; }
   #mappings-pane .cc-rm th, #mappings-pane .cc-rm td { padding-left: 0.5rem; padding-right: 0.5rem; }
 }
+
+/* Artist-Genres: gesammelte Alias-Hinweise. */
+.cc-bulk { --tblr-offcanvas-width: min(46rem, 100vw); }
+.cc-bulk-tools, .cc-bulk-footer { padding: 0.6rem 1rem; border-bottom: 1px solid var(--tblr-border-color); }
+.cc-bulk-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; border-top: 1px solid var(--tblr-border-color); border-bottom: 0; }
+.cc-bulk-tools .btn-group .btn.active { color: var(--tblr-primary); background: rgba(var(--tblr-primary-rgb), 0.16); border-color: var(--tblr-primary); }
+.cc-bulk-kind { max-width: 13rem; }
+.cc-bulk-rule { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-height: 2rem; padding: 0; text-align: left; color: inherit; background: none; border: 0; }
+.cc-bulk-rule[aria-expanded="true"] > .icon { transform: rotate(180deg); }
+.cc-bulk-rule:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
+.cc-bulk-sub { margin-left: 1.6rem; }
+.cc-bulk-grow { flex: 1; min-width: 0; }

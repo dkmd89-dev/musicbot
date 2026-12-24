@@ -651,6 +651,39 @@ def delete_manual_genre_mapping(
     return entry
 
 
+def apply_genre_updates(
+    updates: List[Tuple[str, str, List[str], str]], mapping_dir: Path, *, backup_dir: Path,
+) -> None:
+    """Schreibt mehrere Artists auf einmal: (Key, Primary, Secondary, erwarteter Etag).
+
+    Alle Etags werden unter demselben Lock geprueft; danach folgen genau eine
+    Sicherung und ein atomarer Schreibvorgang. Beschreibungen und uebrige
+    Eintraege bleiben unveraendert. Bei Konflikt oder Backup-Fehler wird nichts
+    geschrieben."""
+    import yaml
+
+    path = _mapping_file(mapping_dir)
+    with _MAPPING_WRITE_LOCK, cross_process_lock(path):
+        _load_mapping(path)  # prueft Vorhandensein und Aufbau
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        mapping = document["ARTIST_GENRE_MAP"]
+        for key, primary, secondary, expected_etag in updates:
+            entry = _entry_from_raw(key, mapping[key]) if key in mapping else None
+            if entry is None or genre_mapping_etag(entry, key) != expected_etag:
+                raise GenreMappingConflictError(
+                    "Ein Mapping-Eintrag wurde zwischenzeitlich geaendert — bitte neu laden."
+                )
+            raw = mapping[key] if isinstance(mapping[key], dict) else {"description": entry.description}
+            mapping[key] = {**raw, "primary": primary, "secondary": list(secondary)}
+        try:
+            snapshot_mapping_file(Path(backup_dir), "artist-genre", path)
+            atomic_write_text(path, yaml.safe_dump(document, allow_unicode=True, sort_keys=False))
+        except OSError as e:
+            raise GenreMappingUnavailableError(
+                f"Genre-Mappings konnten nicht sicher gespeichert werden: {e}"
+            ) from e
+
+
 def known_artist_keys(mapping_path: Path) -> List[str]:
     """Bekannte Artist-Keys aus artist_genre.yaml, sortiert — fuer
     Fehlermeldungen, wenn ein Artist nicht gefunden wird. Identische

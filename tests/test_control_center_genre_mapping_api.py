@@ -508,3 +508,45 @@ async def test_new_endpoints_require_authentication(mapping_dir, monkeypatch):
                 json={"etag": "x"},
             )
         ).status_code == 401
+
+
+# ── Alias-Hinweise gesammelt übernehmen ────────────────────────────────
+
+_BULK = f"{BASE}/genre-mappings/alias-replacements"
+
+
+async def _bulk_body(client, mapping_dir) -> dict:
+    (mapping_dir / "genre_hierarchy.yaml").write_text(
+        "GENRE_HIERARCHY:\n  Hip Hop: null\n  Deutschrap: Hip Hop\n  Trap: Hip Hop\n", encoding="utf-8")
+    (mapping_dir / "genre_aliases.yaml").write_text("GENRE_ALIASES:\n  german rap: Deutschrap\n", encoding="utf-8")
+    text = (mapping_dir / "artist_genre.yaml").read_text(encoding="utf-8")
+    (mapping_dir / "artist_genre.yaml").write_text(text.replace("- Deutschrap", "- German Rap"), encoding="utf-8")
+    entries = (await client.get(f"{BASE}/genre-mappings")).json()["entries"]
+    etag = next(e["etag"] for e in entries if e["key"] == "apache 207")
+    return {"items": [{"artist": "apache 207", "etag": etag, "replace": [{"role": "secondary", "value": "German Rap"}]}]}
+
+
+@pytest.mark.asyncio
+async def test_alias_replacements_preview_then_apply(client, mapping_dir):
+    body = await _bulk_body(client, mapping_dir)
+    preview = await client.post(f"{_BULK}/preview", json=body, headers=_SAME_ORIGIN)
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["changes"][0]["after"]["secondary"] == ["Deutschrap", "Trap"]
+    assert preview.json()["written"] is False and _map(mapping_dir)["apache 207"]["secondary"] == ["German Rap", "Trap"]
+
+    saved = await client.post(_BULK, json=body, headers=_SAME_ORIGIN)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["written"] is True and "Neustart" in saved.json()["message"]
+    assert _map(mapping_dir)["apache 207"] == {"primary": "Hip Hop", "secondary": ["Deutschrap", "Trap"], "description": "Rapper"}
+
+    again = await client.post(_BULK, json=body, headers=_SAME_ORIGIN)
+    assert again.status_code == 409 and "GENRE_MAPPING_CHANGED" in again.text
+
+
+@pytest.mark.asyncio
+async def test_alias_replacements_require_same_origin_and_items(client, mapping_dir):
+    body = await _bulk_body(client, mapping_dir)
+    before = (mapping_dir / "artist_genre.yaml").read_bytes()
+    assert (await client.post(_BULK, json=body, headers={"Origin": "http://evil.example"})).status_code == 403
+    assert (await client.post(_BULK, json={"items": []}, headers=_SAME_ORIGIN)).status_code == 422
+    assert (mapping_dir / "artist_genre.yaml").read_bytes() == before
