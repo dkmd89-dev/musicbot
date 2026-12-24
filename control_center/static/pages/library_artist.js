@@ -2582,7 +2582,14 @@ document.getElementById("artist-content").addEventListener("click", (event) => {
   if (track) openTrackDrawer(track);
 });
 
+// Analyse in Discover. Der Name kommt wie überall auf dieser Seite aus dem Pfad.
+function _initDiscoverLink() {
+  const link = document.getElementById("artist-discover-link");
+  if (link) link.href = apiUrl(`/discover?tab=artist-intelligence&artist=${encodeURIComponent(currentArtistFromPath())}`);
+}
+
 function initPage() {
+  _initDiscoverLink();
   checkAuth().then((who) => {
     if (!who) return;
     // Buttons nur sichtbar fuer Admin (Auftrag CC-AC-2-Scope, fuer die

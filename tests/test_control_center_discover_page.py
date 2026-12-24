@@ -86,8 +86,21 @@ async def test_all_playlist_rules_are_still_offered(client):
 @pytest.mark.asyncio
 async def test_library_links_to_the_analysis_and_keeps_its_editor(client):
     html = (await client.get("/library/Lugatti%20%26%209ine")).text
-    assert "/discover?tab=artist-intelligence&amp;artist=Lugatti%20%26%209ine" in html
+    assert 'id="artist-discover-link" href="/discover?tab=artist-intelligence"' in html
     assert 'id="md-editor"' in html and "library_artist_overview.js" in html
+
+
+@needs_node
+def test_library_link_carries_the_artist_from_the_path():
+    """Der Server rendert die Seite für jeden Künstler gleich, der Name kommt im Browser dazu."""
+    js = (PAGES / "library_artist.js").read_text(encoding="utf-8")
+    parts = [re.search(rf"^function {name}\(.*?^}}", js, re.M | re.S).group(0)
+             for name in ("currentArtistFromPath", "_initDiscoverLink")]
+    code = """const link = {}; const window = { location: { pathname: "/cc/library/Lugatti%20%26%209ine" } };
+      const document = { getElementById: () => link }; const apiUrl = (p) => "/cc" + p;""" + "\n".join(parts)
+    out = subprocess.run(["node", "-e", code + "_initDiscoverLink(); console.log(link.href);"],
+                         capture_output=True, text=True, timeout=30, check=True)
+    assert out.stdout.strip() == "/cc/discover?tab=artist-intelligence&artist=Lugatti%20%26%209ine"
 
 
 def test_discover_is_read_only_for_mappings_and_metadata():

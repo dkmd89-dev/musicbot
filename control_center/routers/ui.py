@@ -92,7 +92,7 @@ def library_artist_detail_page(request: Request, artist: str) -> HTMLResponse:
     eines Server-Renderfehlers). `page_id="library"` hält den
     Sidebar-Eintrag „📚 Library" aktiv markiert, identisches Prinzip wie
     Unterseiten in anderen Bereichen dieses Control Centers."""
-    return _render(request, "library_artist_detail.html", "library", artist=artist)
+    return _render(request, "library_artist_detail.html", "library")
 
 
 @router.get("/metadata")
