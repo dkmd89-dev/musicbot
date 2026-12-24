@@ -18,7 +18,7 @@ const fs = require("fs");
 const data = JSON.parse(process.argv[3]);
 let cfg, panel;
 const same = (v) => String(v);
-global.document = { getElementById: () => ({ dataset: { checkTab: "genres" } }) };
+global.document = { getElementById: () => ({ dataset: { checkTab: "genres" }, addEventListener() {} }) };
 global.ccList = { create: (c) => { cfg = c; return {}; }, esc: same, fmt: same, mobileLine: same, wide: same, wideHead: same,
                   panel: { open: (o) => { panel = o; } } };
 global.ccQueryParam = () => "";

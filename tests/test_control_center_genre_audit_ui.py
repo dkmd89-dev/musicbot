@@ -8,6 +8,7 @@ from tests.test_control_center_mapping_list_pages import _run, _writes, ok, pyte
 _LIST = "GET /api/v1/admin/genre-analysis"
 _AUDIT = f"{_LIST}/audit"
 _DECISION = "POST /api/v1/admin/genre-analysis/decision"
+_REMOVE = "POST /api/v1/admin/genre-analysis/remove-genres"
 _HIERARCHY = "/api/v1/admin/mappings/genre-hierarchy"
 _OPEN = 'await els["genre-audit-open"].fire("click", {});'
 
@@ -55,12 +56,12 @@ def test_removing_a_genre_requires_a_reason():
     rec = {**_row()["recommendation"], "action": "remove", "target": None}
     rows = [_row(genre="Chillwave", status="UNUSED", recommendation=rec)]
     responses = {f"GET {_HIERARCHY}": ok({"entries": [{"genre": "Chillwave", "parent": None}], "etag": "e"}),
-                 f"POST {_HIERARCHY}/preview": ok({"warnings": []}), f"PUT {_HIERARCHY}": ok({"message": "ok"})}
+                 f"POST {_HIERARCHY}/preview": ok({"warnings": []}), _REMOVE: ok({"message": "ok"})}
     steps = 'await act("review", "Chillwave"); await save(); for (let i = 0; i < 40; i += 1) await tick();'
 
-    def puts(prompt):
-        return [c for c in _writes(_page(steps, rows=rows, prompt=prompt, responses=responses)) if c["call"].startswith("PUT")]
+    def sent(prompt):
+        return [c for c in _writes(_page(steps, rows=rows, prompt=prompt, responses=responses)) if c["call"] == _REMOVE]
 
-    assert puts("") == []
-    [call] = puts("Nie genutzt")
-    assert call["body"] == {"entries": [], "etag": "e", "reason": "Nie genutzt"}
+    assert sent("") == []
+    [call] = sent("Nie genutzt")
+    assert call["body"] == {"genres": ["Chillwave"], "etag": "e", "reason": "Nie genutzt"}

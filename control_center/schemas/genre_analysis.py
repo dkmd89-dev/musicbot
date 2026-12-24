@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from services.genre_bulk_removal import MAX_GENRES
 
 
 class _FromService(BaseModel):
@@ -74,6 +76,21 @@ class GenreDecisionBody(GenreFindingBody):
 
 class GenreDecisionResponse(BaseModel):
     changed: bool
+    message: str
+
+
+class GenreRemovalBody(BaseModel):
+    genres: List[Annotated[str, Field(min_length=1, max_length=200)]] = Field(min_length=1, max_length=MAX_GENRES)
+    etag: str = Field(min_length=1, max_length=64)
+    # Leer erlaubt das Modell; der Service lehnt es mit einer lesbaren Meldung ab.
+    reason: str = Field(default="", max_length=1000)
+
+
+class GenreRemovalResponse(BaseModel):
+    removed: List[str]
+    written: bool
+    new_etag: str
+    backup_version_id: Optional[str]
     message: str
 
 
