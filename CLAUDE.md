@@ -1057,6 +1057,19 @@ Keine neue parallele Logik bauen, wenn vorhandene Logik erweitert werden kann.
 
 ---
 
+# 27.A Bei Änderungen an der Control-Center-UI
+
+Vor jeder Änderung an `control_center/templates/` oder `control_center/static/`
+(HTML, CSS, JavaScript):
+
+1. den Skill `musicbot-control-center-ui` laden
+2. `docs/control-center/UI_STANDARD.md` beachten (normativ)
+
+Allgemeine Frontend-Skills ersetzen diesen Skill nicht. Ist er nicht
+verfügbar, gilt der UI-Standard allein; das im Bericht erwähnen.
+
+---
+
 # 28. Bei Mapping-/Regeländerungen
 
 Immer konkrete Beispiele verwenden.
