@@ -1,0 +1,1237 @@
+<!doctype html>
+<!-- Entwurf, keine Produktionsdatei: Genre-Analyse mit Anleitung je Befund. Direkt im Browser öffnen; Stil und Bausteine kommen aus control_center/static. -->
+<html lang="de" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="cc-base" content="">
+  <title>Genre-Analyse mit Anleitung</title>
+  <meta name="claude:search" content="Klickbarer Prototyp des Reiters Genre-Analyse im MusicBot Control Center. Er erklärt jeden offenen Befund: was das Problem ist, was heute passiert und welche Schritte es lösen. Dunkle Verwaltungsoberfläche mit Tabelle, Seitenpanel und Bestätigungsdialogen.">
+  <script>
+    try {
+      if (localStorage.getItem("cc-theme") === "light") {
+        document.documentElement.setAttribute("data-bs-theme", "light");
+      }
+    } catch (e) { /* Storage gesperrt: Standard bleibt dunkel */ }
+  </script>
+  <link rel="stylesheet" href="../../../control_center/static/vendor/tabler/css/tabler.min.css">
+  <link rel="stylesheet" href="../../../control_center/static/common.css">
+<style>
+/* Nur Ergänzungen des Entwurfs; alles andere kommt aus tabler.min.css und common.css. */
+.gp-bar { position: sticky; top: 0; z-index: 1020; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .4rem .75rem; font-size: .8125rem; background: var(--tblr-bg-surface-secondary); border-bottom: 1px dashed var(--tblr-border-color); }
+.gp-bar .form-select { width: auto; max-width: 100%; }
+.gp-next { border-left: 3px solid var(--gp-tone, var(--tblr-primary)); }
+.gp-next .btn-list { flex-shrink: 0; }
+.gp-rule { height: 100%; padding: .75rem; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius); }
+.gp-option { padding: 1rem; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius); }
+.gp-option + .gp-option { margin-top: .75rem; }
+.gp-option.is-best { border-color: var(--tblr-primary); background: rgba(var(--tblr-primary-rgb), .07); }
+.gp-option ol { padding-left: 1.25rem; margin-bottom: .5rem; }
+.gp-option .btn { min-height: 2.75rem; }
+.gp-more { border-top: 1px solid var(--tblr-border-color); }
+.gp-more > summary { display: flex; align-items: center; min-height: 2.75rem; }
+.gp-more > summary:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
+.cc-prompt-text { white-space: pre-line; }
+/* Aufgabenbezug der Filterknöpfe: nur bei Treffern (dann hat der Knopf eine Farbe) und mit genug Platz. */
+@media (min-width: 992px) {
+  [data-list-chip="conflict"].text-red::after { content: " – jetzt lösen"; }
+  [data-list-chip="decision"].text-yellow::after { content: " – bitte entscheiden"; }
+  [data-list-chip="stale"].text-secondary::after { content: " – nur Info"; }
+}
+/* Zeilenknöpfe auf dem Handy untereinander, damit der Name Platz behält. */
+@media (max-width: 767.98px) {
+  .cc-list-table td:last-child { white-space: normal !important; width: 8.5rem; }
+  .cc-list-table td:last-child .btn { min-height: 2.5rem; }
+  .cc-list-table td:last-child .btn-icon { display: none; }
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="d-none" aria-hidden="true">
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-music" viewBox="0 0 24 24"><path d="M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M9 17v-13h10v13"/><path d="M9 8h10"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-menu" viewBox="0 0 24 24"><path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l16 0"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-home" viewBox="0 0 24 24"><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-download" viewBox="0 0 24 24"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-books" viewBox="0 0 24 24"><path d="M5 5a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/><path d="M9 5a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/><path d="M5 8h4"/><path d="M9 16h4"/><path d="M13.803 4.56l2.184 -.53c.562 -.135 1.133 .19 1.282 .732l3.695 13.418a1.02 1.02 0 0 1 -.634 1.219l-.133 .041l-2.184 .53c-.562 .135 -1.133 -.19 -1.282 -.732l-3.695 -13.418a1.02 1.02 0 0 1 .634 -1.219l.133 -.041z"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-chart" viewBox="0 0 24 24"><path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M4 20h14"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-headphones" viewBox="0 0 24 24"><path d="M4 15a2 2 0 0 1 2 -2h1a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-1a2 2 0 0 1 -2 -2l0 -3"/><path d="M15 15a2 2 0 0 1 2 -2h1a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-1a2 2 0 0 1 -2 -2l0 -3"/><path d="M4 15v-3a8 8 0 0 1 16 0v3"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-health" viewBox="0 0 24 24"><path d="M19.5 13.572l-7.5 7.428l-2.896 -2.868m-6.117 -8.104a5 5 0 0 1 9.013 -3.022a5 5 0 1 1 7.5 6.572"/><path d="M3 13h2l2 3l2 -6l1 3h3"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-logs" viewBox="0 0 24 24"><path d="M5 7l5 5l-5 5"/><path d="M12 19l7 0"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-adjustments" viewBox="0 0 24 24"><path d="M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M6 4v4"/><path d="M6 12v8"/><path d="M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M12 4v10"/><path d="M12 18v2"/><path d="M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M18 4v1"/><path d="M18 9v11"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-settings" viewBox="0 0 24 24"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .827 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.827 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.827 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .827 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-x" viewBox="0 0 24 24"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5l10 -10"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z"/><path d="M12 16h.01"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-info" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-search" viewBox="0 0 24 24"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-link" viewBox="0 0 24 24"><path d="M9 15l6 -6"/><path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464"/><path d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-moon" viewBox="0 0 24 24"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-sun" viewBox="0 0 24 24"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-tag" viewBox="0 0 24 24"><path d="M6.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3z"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-copy" viewBox="0 0 24 24"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-history" viewBox="0 0 24 24"><path d="M12 8l0 4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-logout" viewBox="0 0 24 24"><path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2"/><path d="M9 12h12l-3 -3"/><path d="M18 15l3 -3"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-inbox" viewBox="0 0 24 24"><path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M4 13h3l3 3h4l3 -3h3"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-lock" viewBox="0 0 24 24"><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6z"/><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></symbol>
+<symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-cpu" viewBox="0 0 24 24"><path d="M5 6a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1z"/><path d="M9 9h6v6h-6z"/><path d="M3 10h2"/><path d="M3 14h2"/><path d="M10 3v2"/><path d="M14 3v2"/><path d="M21 10h-2"/><path d="M21 14h-2"/><path d="M14 21v-2"/><path d="M10 21v-2"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-memory" viewBox="0 0 24 24"><path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-disk" viewBox="0 0 24 24"><path d="M4 6a8 3 0 1 0 16 0a8 3 0 1 0 -16 0"/><path d="M4 6v6a8 3 0 0 0 16 0v-6"/><path d="M4 12v6a8 3 0 0 0 16 0v-6"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-robot" viewBox="0 0 24 24"><path d="M6 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"/><path d="M12 2v2"/><path d="M9 12v9"/><path d="M15 12v9"/><path d="M5 16l4 -2"/><path d="M15 14l4 2"/><path d="M9 18h6"/><path d="M10 8v.01"/><path d="M14 8v.01"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-server" viewBox="0 0 24 24"><path d="M3 7a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3z"/><path d="M3 15a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3z"/><path d="M7 8l0 .01"/><path d="M7 16l0 .01"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-minus" viewBox="0 0 24 24"><path d="M5 12l14 0"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-tool" viewBox="0 0 24 24"><path d="M7 10h3v-3l-3.5 -3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1 -3 3l-6 -6a6 6 0 0 1 -8 -8l3.5 3.5"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-archive" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10"/><path d="M10 12l4 0"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-users" viewBox="0 0 24 24"><path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-trash" viewBox="0 0 24 24"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-dna" viewBox="0 0 24 24"><path d="M14.828 14.828a4 4 0 1 0 -5.656 -5.656a4 4 0 0 0 5.656 5.656z"/><path d="M9.172 20.485a4 4 0 1 0 -5.657 -5.657"/><path d="M14.828 3.515a4 4 0 0 0 5.657 5.657"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-disc" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M7 12a5 5 0 0 1 5 -5"/><path d="M12 17a5 5 0 0 0 5 -5"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-repeat" viewBox="0 0 24 24"><path d="M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-flame" viewBox="0 0 24 24"><path d="M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.621 -2.333 5.588c0 3.704 3.134 6.706 7 6.706s7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-clock" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-heart" viewBox="0 0 24 24"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-sunrise" viewBox="0 0 24 24"><path d="M3 17h1m16 0h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7m-9.7 5.7a4 4 0 0 1 8 0"/><path d="M3 21l18 0"/><path d="M12 9v-6l3 3m-6 0l3 -3"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-sunset" viewBox="0 0 24 24"><path d="M3 17h1m16 0h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7m-9.7 5.7a4 4 0 0 1 8 0"/><path d="M3 21l18 0"/><path d="M12 3v6l3 -3m-6 0l3 3"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-microphone" viewBox="0 0 24 24"><path d="M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3z"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M8 21l8 0"/><path d="M12 17l0 4"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-edit" viewBox="0 0 24 24"><path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1"/><path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.415 -8.415z"/><path d="M16 5l3 3"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-filter" viewBox="0 0 24 24"><path d="M4 4h16v2.172a2 2 0 0 1 -.586 1.414l-4.414 4.414v7l-6 2v-8.5l-4.48 -4.928a2 2 0 0 1 -.52 -1.345v-2.227z"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-scan" viewBox="0 0 24 24"><path d="M4 7v-1a2 2 0 0 1 2 -2h2"/><path d="M4 17v1a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v1"/><path d="M16 20h2a2 2 0 0 0 2 -2v-1"/><path d="M5 12l14 0"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-arrow-left" viewBox="0 0 24 24"><path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 5l0 14"/><path d="M18 11l-6 -6"/><path d="M6 11l6 -6"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5l0 14"/><path d="M18 13l-6 6"/><path d="M6 13l6 6"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-hierarchy" viewBox="0 0 24 24"><path d="M10 3h4v4h-4z"/><path d="M3 17h4v4h-4z"/><path d="M17 17h4v4h-4z"/><path d="M7 17l5 -4l5 4"/><path d="M12 7l0 6"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-code" viewBox="0 0 24 24"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-plus" viewBox="0 0 24 24"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-shuffle" viewBox="0 0 24 24"><path d="M18 4l3 3l-3 3"/><path d="M18 20l3 -3l-3 -3"/><path d="M3 7h3a5 5 0 0 1 5 5a5 5 0 0 0 5 5h5"/><path d="M21 7h-5a4.978 4.978 0 0 0 -3 1m-4 8a4.984 4.984 0 0 1 -3 1h-3"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-playlist" viewBox="0 0 24 24"><path d="M14 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M17 17v-13h4"/><path d="M13 5h-10"/><path d="M3 9l10 0"/><path d="M9 13h-6"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-player-play" viewBox="0 0 24 24"><path d="M7 4v16l13 -8z"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-player-pause" viewBox="0 0 24 24"><path d="M6 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/><path d="M14 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-skip-back" viewBox="0 0 24 24"><path d="M20 5v14l-12 -7z"/><path d="M4 5l0 14"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-skip-forward" viewBox="0 0 24 24"><path d="M4 5v14l12 -7z"/><path d="M20 5l0 14"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-repeat-once" viewBox="0 0 24 24"><path d="M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"/><path d="M11 11l1 -1v4"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-volume" viewBox="0 0 24 24"><path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6l6 -6"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-info-circle" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-dots" viewBox="0 0 24 24"><path d="M5 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M19 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></symbol>
+  <symbol fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-star-filled" viewBox="0 0 24 24"><path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873z"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-star" viewBox="0 0 24 24"><path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/>
+</symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M9 6l6 6l-6 6"/>
+</symbol>
+<symbol id="i-arrow-up__skip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 5l0 14"/><path d="M18 11l-6 -6"/><path d="M6 11l6 -6"/>
+</symbol>
+<symbol id="i-arrow-down__skip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 5l0 14"/><path d="M18 13l-6 6"/><path d="M6 13l6 6"/>
+</symbol>
+<symbol id="i-chart__skip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 3v18h18"/><path d="M7 15l4 -4l3 3l5 -6"/>
+</symbol>
+<symbol id="i-dots-vertical" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>
+</symbol>
+<symbol id="i-alert-triangle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z"/><path d="M12 16h.01"/>
+</symbol>
+<symbol id="i-device-floppy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2"/><path d="M12 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M14 4l0 4l-6 0l0 -4"/>
+</symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-compass" viewBox="0 0 24 24"><path d="M8 16l2 -6l6 -2l-2 6l-6 2"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 3v2"/><path d="M12 19v2"/><path d="M3 12h2"/><path d="M19 12h2"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-barbell" viewBox="0 0 24 24"><path d="M2 12h1"/><path d="M6 8h-2a1 1 0 0 0 -1 1v6a1 1 0 0 0 1 1h2"/><path d="M6 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1z"/><path d="M9 12h6"/><path d="M15 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1z"/><path d="M18 8h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2"/><path d="M22 12h-1"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-car" viewBox="0 0 24 24"><path d="M5 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-metronome" viewBox="0 0 24 24"><path d="M14.153 8.188l-.72 -3.236a2.493 2.493 0 0 0 -4.867 0l-3.025 13.614a2 2 0 0 0 1.952 2.434h7.014a2 2 0 0 0 1.952 -2.434l-.372 -1.673"/><path d="M12 14l7 -10"/><path d="M14 17a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-calendar" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-trending-up" viewBox="0 0 24 24"><path d="M3 17l6 -6l4 4l8 -8"/><path d="M14 7l7 0l0 7"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3 8l4 -16l3 8h4"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-sparkles" viewBox="0 0 24 24"><path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-trophy" viewBox="0 0 24 24"><path d="M8 21l8 0"/><path d="M12 17l0 4"/><path d="M7 4l10 0"/><path d="M17 4v8a5 5 0 0 1 -10 0v-8"/><path d="M3 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="i-layout-grid" viewBox="0 0 24 24"><path d="M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/></symbol>
+</svg>
+  <div class="page">
+    <aside class="navbar navbar-vertical navbar-expand-md" id="sidebar" data-bs-theme="dark">
+  <div class="container-fluid d-flex flex-column h-100">
+    <h1 class="navbar-brand navbar-brand-autodark">
+      <a href="/" class="d-flex align-items-center">
+        <span class="avatar avatar-sm bg-teal-lt me-2"><svg class="icon"><use href="#i-music"/></svg></span>MusicBot
+      </a>
+    </h1>
+    <div class="navbar-nav pt-lg-3 flex-grow-1 w-100">
+      <div class="nav-item mb-2">
+        <a
+          href="/"
+          class="nav-link"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-home"/></svg>
+          </span>
+          <span class="nav-link-title">Overview</span>
+        </a>
+      </div>
+      <div class="mt-2 mb-1 px-3">
+        <div class="text-secondary text-uppercase small">
+          Music
+        </div>
+      </div>
+      <div class="nav-item">
+        <a
+          href="/downloads"
+          class="nav-link"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-download"/></svg>
+          </span>
+          <span class="nav-link-title">Downloads</span>
+        </a>
+      </div>
+      <div class="nav-item">
+        <a
+          href="/library"
+          class="nav-link"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-books"/></svg>
+          </span>
+          <span class="nav-link-title">Library</span>
+        </a>
+      </div>
+      <div class="nav-item">
+        <a
+          href="/statistics"
+          class="nav-link"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-chart"/></svg>
+          </span>
+          <span class="nav-link-title">Statistics</span>
+        </a>
+      </div>
+      <div class="nav-item">
+        <a
+          href="/navidrome"
+          class="nav-link"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-headphones"/></svg>
+          </span>
+          <span class="nav-link-title">Navidrome</span>
+        </a>
+      </div>
+      <div class="mt-3 mb-1 px-3">
+        <div class="text-secondary text-uppercase small">
+          Music Intelligence
+        </div>
+      </div>
+      <div class="nav-item">
+        <a
+          href="/bpm-analyzer"
+          class="nav-link"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-metronome"/></svg>
+          </span>
+          <span class="nav-link-title">BPM Analyzer</span>
+        </a>
+      </div>
+      <div class="nav-item">
+        <a
+          href="/discover"
+          class="nav-link"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-compass"/></svg>
+          </span>
+          <span class="nav-link-title">Discover</span>
+        </a>
+      </div>
+      <div class="mt-3 mb-1 px-3">
+        <div class="text-secondary text-uppercase small">
+          Maintenance
+        </div>
+      </div>
+      <div class="nav-item">
+        <a
+          href="/health"
+          class="nav-link"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-health"/></svg>
+          </span>
+          <span class="nav-link-title">Health</span>
+        </a>
+      </div>
+      <div class="nav-item">
+        <a
+          href="/mappings"
+          class="nav-link"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-tag"/></svg>
+          </span>
+          <span class="nav-link-title">Genre-Verwaltung</span>
+        </a>
+      </div>
+      <div class="nav-item">
+        <a
+          href="/artist-identity"
+          class="nav-link"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-users"/></svg>
+          </span>
+          <span class="nav-link-title">Artist-Identität</span>
+        </a>
+      </div>
+      <div class="nav-item">
+        <a
+          href="/auto-learn"
+          class="nav-link"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-dna"/></svg>
+          </span>
+          <span class="nav-link-title">Auto Learn</span>
+        </a>
+      </div>
+      <div class="nav-item">
+        <a
+          href="/mapping-checks"
+          class="nav-link active"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-check"/></svg>
+          </span>
+          <span class="nav-link-title">Mapping Checks</span>
+        </a>
+      </div>
+      <div class="mt-3 mb-1 px-3">
+        <div class="text-secondary text-uppercase small">
+          System
+        </div>
+      </div>
+      <div class="nav-item">
+        <a
+          href="/logs"
+          class="nav-link"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-logs"/></svg>
+          </span>
+          <span class="nav-link-title">Logs</span>
+        </a>
+      </div>
+      <div class="nav-item mt-auto pt-3">
+        <a
+          href="/admin"
+          class="nav-link"
+        >
+          <span class="nav-link-icon">
+            <svg class="icon"><use href="#i-settings"/></svg>
+          </span>
+          <span class="nav-link-title">Administration</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</aside>
+    <div id="sidebar-backdrop" aria-hidden="true"></div>
+    <div class="page-wrapper">
+<div class="gp-bar" role="region" aria-label="Prototyp"><strong>Prototyp</strong><span class="text-secondary">Es wird nichts gespeichert.</span>
+  <label for="gp-scenario" class="ms-md-auto">Daten</label><select id="gp-scenario" class="form-select form-select-sm">
+  <option value="today">Dein Stand vom 24.12. (2 offen)</option><option value="many">Viele offene Punkte (Beispieldaten)</option>
+  <option value="done">Alles erledigt</option><option value="offline">Navidrome nicht lesbar</option></select>
+  <button type="button" class="btn btn-sm" id="gp-reset">Zurücksetzen</button></div>
+
+      <header class="navbar navbar-expand-md d-print-none">
+        <div class="container-xl flex-nowrap">
+          <button id="sidebar-toggle" type="button" class="btn btn-icon btn-ghost-secondary d-md-none me-2"
+                  aria-label="Menü öffnen" aria-controls="sidebar" aria-expanded="false">
+            <svg class="icon"><use href="#i-menu"/></svg>
+          </button>
+          <div class="navbar-nav d-none d-md-flex">
+            <div class="nav-item">
+              <span class="navbar-text">
+                MusicBot Control Center
+              </span>
+            </div>
+          </div>
+          <div class="navbar-nav flex-row align-items-center ms-auto">
+            <div class="nav-item me-2">
+              <button id="theme-toggle" type="button" class="btn btn-icon btn-ghost-secondary"
+                      title="Hell/Dunkel umschalten" aria-label="Hell/Dunkel umschalten">
+                <svg class="icon"><use href="#i-sun"/></svg>
+              </button>
+            </div>
+            <div id="current-user" class="nav-item d-none d-sm-block text-truncate"></div>
+            <div class="nav-item ms-2">
+              <button id="logout-btn" type="button" class="btn btn-sm btn-ghost-secondary" hidden><svg class="icon me-1"><use href="#i-logout"/></svg>Abmelden</button>
+            </div>
+          </div>
+        </div>
+      </header>
+      <main class="page-body">
+        <div class="container-fluid">
+          <div id="loading-view" class="text-secondary">
+            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Lädt …
+          </div>
+          <div id="login-view" hidden>
+            <p>Anmeldung über Telegram oder mit deinem Navidrome-Konto.</p>
+              <p class="hint">
+                <code>BOT_USERNAME</code> ist serverseitig nicht konfiguriert —
+                das Telegram-Login-Widget kann nicht angezeigt werden.<br>
+                Für lokale Entwicklung stattdessen
+                <code>CONTROL_CENTER_DEV_AUTH_BYPASS=true</code> setzen.
+              </p>
+            <form id="navidrome-login-form" class="mt-4" style="max-width: 22rem;" autocomplete="on">
+              <div class="fw-medium mb-2">Mit Navidrome-Konto anmelden</div>
+              <input id="navidrome-login-username" class="form-control mb-2" type="text"
+                     name="username" autocomplete="username" placeholder="Navidrome-Benutzer" required maxlength="128">
+              <input id="navidrome-login-password" class="form-control mb-2" type="password"
+                     name="password" autocomplete="current-password" placeholder="Passwort" required maxlength="1024">
+              <button id="navidrome-login-btn" type="submit" class="btn btn-primary">Anmelden</button>
+              <div id="navidrome-login-message" class="mt-2 small text-danger" role="alert"></div>
+            </form>
+          </div>
+          <div id="error-view" hidden></div>
+          <div id="dashboard-view" hidden>
+<div class="page-header d-print-none mb-3 cc-area-head">
+  <div class="row g-2 align-items-center flex-nowrap">
+    <div class="col min-w-0">
+      <h2 class="page-title"><svg class="icon me-2 text-teal"><use href="#i-check"/></svg>Mapping Checks</h2>
+      <div class="text-secondary mt-1 cc-area-text">Prüft die Mapping-Dateien, ohne sie zu verändern. Nur Bestätigungen und Entscheidungen werden in der Whitelist gespeichert.</div>
+    </div>
+    <div class="col-auto"><div class="btn-list">
+<button id="genre-audit-open" type="button" class="btn" aria-label="Protokoll öffnen">
+  <svg class="icon"><use href="#i-history"/></svg><span class="cc-area-label">Protokoll</span>
+</button>
+<button id="mapping-checks-refresh" type="button" class="btn btn-primary" aria-label="Prüfung starten">
+  <svg class="icon"><use href="#i-refresh"/></svg><span class="cc-area-label">Prüfung starten</span>
+</button>
+</div></div>
+  </div>
+  <ul class="nav nav-tabs cc-st-subtabs cc-area-tabs mt-2" id="area-subnav" aria-label="Mapping Checks">
+    <li class="nav-item">
+      <a href="/mapping-checks?tab=yaml" class="nav-link">
+        <svg class="icon me-1"><use href="#i-code"/></svg>YAML-Prüfung
+      </a>
+    </li>
+    <li class="nav-item">
+      <a href="/mapping-checks?tab=json" class="nav-link">
+        <svg class="icon me-1"><use href="#i-copy"/></svg>JSON-Prüfung
+      </a>
+    </li>
+    <li class="nav-item">
+      <a href="/mapping-checks?tab=consistency" class="nav-link">
+        <svg class="icon me-1"><use href="#i-scan"/></svg>Konsistenzprüfung
+      </a>
+    </li>
+    <li class="nav-item">
+      <a href="/mapping-checks?tab=genres" class="nav-link active" aria-current="page">
+        <svg class="icon me-1"><use href="#i-hierarchy"/></svg>Genre-Analyse
+      </a>
+    </li>
+  </ul>
+</div>
+<div id="mapping-restart-banner" aria-live="polite"></div>
+<div id="mapping-checks-content" class="cc-stats" data-check-tab="genres">
+  <div class="card"><div class="card-body placeholder-glow" aria-busy="true">
+    <div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div>
+  </div></div>
+</div>
+<aside class="offcanvas offcanvas-end cc-mapping-editor" tabindex="-1" id="list-panel" aria-labelledby="list-panel-title">
+  <div class="offcanvas-header">
+    <div class="min-w-0">
+      <div class="text-secondary small" id="list-panel-sub"></div>
+      <h3 class="offcanvas-title text-break" id="list-panel-title"></h3>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Schließen"></button>
+  </div>
+  <form id="list-panel-form" class="d-flex flex-column flex-fill overflow-hidden" autocomplete="off" novalidate>
+    <div class="offcanvas-body" id="list-panel-body"></div>
+    <div class="cc-mapping-footer p-3 d-flex flex-wrap gap-2 align-items-center">
+      <button type="button" class="btn btn-ghost-danger" id="list-panel-remove" hidden>
+        <svg class="icon me-1"><use href="#i-trash"/></svg><span id="list-panel-remove-label"></span>
+      </button>
+      <span class="text-secondary small me-auto" id="list-panel-status" role="status"></span>
+      <button type="button" class="btn" data-bs-dismiss="offcanvas">Schließen</button>
+      <button type="submit" class="btn btn-primary" id="list-panel-save">
+        <svg class="icon me-1"><use href="#i-device-floppy"/></svg><span id="list-panel-save-label">Speichern</span>
+      </button>
+    </div>
+  </form>
+</aside>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="../../../control_center/static/vendor/tabler/js/tabler.min.js"></script>
+  <script src="../../../control_center/static/common.js"></script>
+<script>
+const GP_ROWS = [
+{"genre":"Deutschrap","status":"MAPPED","tracks":803,"albums":209,"artists":53,"primary_tracks":196,"alias":"Deutschrap","in_hierarchy":true,"recommendation":{"action":"none","confidence":1.0},"n_manual":64},
+{"genre":"Hip Hop","status":"MAPPED","flags":["VARIANT"],"tracks":759,"albums":207,"artists":52,"primary_tracks":587,"alias":"Hip Hop","in_hierarchy":true,"filtered":true,"recommendation":{"action":"none","confidence":1.0},"n_manual":61},
+{"genre":"Pop","status":"MAPPED","tracks":345,"albums":78,"artists":25,"primary_tracks":267,"alias":"Pop","in_hierarchy":true,"filtered":true,"recommendation":{"action":"none","confidence":1.0},"n_manual":25},
+{"genre":"Alternative Hip Hop","status":"MAPPED","tracks":306,"albums":63,"artists":8,"alias":"Alternative Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":13},
+{"genre":"Cloud Rap","status":"MAPPED","tracks":303,"albums":82,"artists":16,"primary_tracks":7,"alias":"Cloud Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":19},
+{"genre":"Pop Rap","status":"MAPPED","tracks":251,"albums":65,"artists":18,"primary_tracks":1,"alias":"Pop Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":27},
+{"genre":"Indie Pop","status":"MAPPED","tracks":228,"albums":63,"artists":15,"primary_tracks":2,"in_hierarchy":true,"parent":"Pop","recommendation":{"action":"none","confidence":1.0},"n_manual":22},
+{"genre":"Deutschpop","status":"MAPPED","flags":["STALE_TAG","VARIANT"],"tracks":192,"albums":43,"artists":10,"alias":"Deutscher Pop","normalized":"Deutscher Pop","recommendation":{"action":"tags_stale","target":"Deutscher Pop","confidence":1.0}},
+{"genre":"Trap","status":"MAPPED","tracks":191,"albums":74,"artists":23,"alias":"Trap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":37},
+{"genre":"Emo Rap","status":"MAPPED","tracks":145,"albums":37,"artists":6,"alias":"Emo Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":8},
+{"genre":"Melodic Rap","status":"MAPPED","tracks":140,"albums":43,"artists":13,"alias":"Melodic Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":22},
+{"genre":"Rock","status":"MAPPED","tracks":139,"albums":19,"artists":7,"primary_tracks":39,"alias":"Rock","in_hierarchy":true,"filtered":true,"recommendation":{"action":"none","confidence":1.0},"n_manual":4},
+{"genre":"Singer-Songwriter","status":"MAPPED","tracks":116,"albums":34,"artists":8,"alias":"Singer-Songwriter","in_hierarchy":true,"parent":"Folk","recommendation":{"action":"none","confidence":1.0},"n_manual":11},
+{"genre":"Lo-Fi","status":"MAPPED","tracks":96,"albums":14,"artists":1,"alias":"Lo-Fi","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"none","confidence":1.0},"n_manual":2},
+{"genre":"Electronic","status":"MAPPED","tracks":76,"albums":41,"artists":14,"primary_tracks":20,"alias":"Electronic","in_hierarchy":true,"filtered":true,"recommendation":{"action":"none","confidence":1.0},"n_manual":16},
+{"genre":"Piano Pop","status":"MAPPED","tracks":73,"albums":14,"artists":3,"alias":"Piano Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"none","confidence":1.0},"n_manual":3},
+{"genre":"R&B","status":"MAPPED","tracks":54,"albums":19,"artists":8,"primary_tracks":3,"alias":"R&B","in_hierarchy":true,"filtered":true,"recommendation":{"action":"none","confidence":1.0},"n_manual":10},
+{"genre":"Indie Rock","status":"MAPPED","tracks":52,"albums":22,"artists":5,"alias":"Indie Rock","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"none","confidence":1.0},"n_manual":8},
+{"genre":"Alternative R&B","status":"MAPPED","flags":["STALE_TAG"],"tracks":46,"albums":12,"artists":2,"alias":"R&B","normalized":"R&B","recommendation":{"action":"tags_stale","target":"R&B","confidence":1.0}},
+{"genre":"Alternative Rock","status":"MAPPED","tracks":44,"albums":10,"artists":4,"alias":"Alternative Rock","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"none","confidence":1.0},"n_manual":5},
+{"genre":"Elektropop","status":"MAPPED","flags":["STALE_TAG"],"tracks":43,"albums":7,"artists":1,"alias":"Electropop","normalized":"Electropop","recommendation":{"action":"tags_stale","target":"Electropop","confidence":1.0}},
+{"genre":"Contemporary Hip Hop","status":"MAPPED","tracks":39,"albums":4,"artists":2,"alias":"Contemporary Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":8},
+{"genre":"Deutschrock","status":"MAPPED","tracks":39,"albums":9,"artists":3,"primary_tracks":3,"alias":"Deutschrock","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"none","confidence":1.0},"n_manual":3},
+{"genre":"Mainstream Pop","status":"MAPPED","flags":["STALE_TAG"],"tracks":38,"albums":3,"artists":1,"alias":"Pop","normalized":"Pop","recommendation":{"action":"tags_stale","target":"Pop","confidence":1.0}},
+{"genre":"Dancehall","status":"MAPPED","tracks":34,"albums":13,"artists":3,"alias":"Dancehall","in_hierarchy":true,"parent":"Reggae","recommendation":{"action":"none","confidence":1.0},"n_manual":2},
+{"genre":"Gangsta Rap","status":"MAPPED","tracks":34,"albums":7,"artists":2,"alias":"Gangsta Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":5},
+{"genre":"Hyperpop","status":"MAPPED","tracks":32,"albums":9,"artists":3,"primary_tracks":4,"alias":"Hyperpop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"none","confidence":1.0},"n_manual":4},
+{"genre":"Alternative Pop","status":"MAPPED","tracks":29,"albums":7,"artists":3,"alias":"Alternative Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"none","confidence":1.0},"n_manual":5},
+{"genre":"Underground Rap","status":"MAPPED","tracks":26,"albums":8,"artists":2,"alias":"Underground Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":3},
+{"genre":"Contemporary R&B","status":"MAPPED","tracks":24,"albums":5,"artists":1,"alias":"Contemporary R&B","in_hierarchy":true,"parent":"R&B","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Dance","status":"MAPPED","tracks":23,"albums":20,"artists":5,"primary_tracks":8,"alias":"Dance","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"none","confidence":1.0},"n_manual":3},
+{"genre":"Emo Rock","status":"MAPPED","tracks":22,"albums":7,"artists":1,"alias":"Emo Rock","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Soul","status":"MAPPED","tracks":20,"albums":3,"artists":2,"alias":"Soul","in_hierarchy":true,"parent":"R&B","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Newschool Hip Hop","status":"MAPPED","tracks":18,"albums":6,"artists":1,"alias":"Newschool Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Alternative","status":"MAPPED","tracks":17,"albums":8,"artists":2,"primary_tracks":17,"in_hierarchy":true,"filtered":true,"recommendation":{"action":"none","confidence":1.0}},
+{"genre":"Afrobeat","status":"MAPPED","flags":["STALE_TAG"],"tracks":14,"albums":5,"artists":2,"alias":"Afrobeats","normalized":"Afrobeats","recommendation":{"action":"tags_stale","target":"Afrobeats","confidence":1.0}},
+{"genre":"Indie Rap","status":"MAPPED","tracks":14,"albums":5,"artists":1,"alias":"Indie Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Techno","status":"MAPPED","tracks":13,"albums":13,"artists":5,"alias":"Techno","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"none","confidence":1.0},"n_manual":5},
+{"genre":"Rap Rock","status":"MAPPED","tracks":12,"albums":1,"artists":1,"alias":"Rap Rock","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"none","confidence":1.0},"n_manual":3},
+{"genre":"Street Rap","status":"MAPPED","tracks":12,"albums":1,"artists":1,"alias":"Street Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"House","status":"MAPPED","tracks":11,"albums":8,"artists":5,"primary_tracks":3,"alias":"House","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"none","confidence":1.0}},
+{"genre":"Pop Rock","status":"MAPPED","flags":["VARIANT"],"tracks":11,"albums":7,"artists":4,"alias":"Pop Rock","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"none","confidence":1.0},"n_manual":10},
+{"genre":"Synth Pop","status":"MAPPED","flags":["STALE_TAG"],"tracks":10,"albums":10,"artists":2,"primary_tracks":9,"alias":"Synthpop","normalized":"Synthpop","recommendation":{"action":"tags_stale","target":"Synthpop","confidence":1.0}},
+{"genre":"New Wave Pop","status":"MAPPED","tracks":9,"albums":9,"artists":1,"in_hierarchy":true,"parent":"Pop","recommendation":{"action":"none","confidence":1.0},"n_manual":2},
+{"genre":"EDM","status":"MAPPED","tracks":8,"albums":5,"artists":2,"alias":"EDM","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"none","confidence":1.0}},
+{"genre":"Indie","status":"MAPPED","tracks":8,"albums":8,"artists":4,"primary_tracks":1,"alias":"Indie","in_hierarchy":true,"recommendation":{"action":"none","confidence":1.0},"n_manual":2},
+{"genre":"Pop Punk","status":"MAPPED","tracks":8,"albums":5,"artists":3,"alias":"Pop Punk","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"none","confidence":1.0},"n_manual":3},
+{"genre":"Pop-Rock","status":"MAPPED","flags":["STALE_TAG","VARIANT"],"tracks":8,"albums":8,"artists":3,"alias":"Pop Rock","normalized":"Pop Rock","recommendation":{"action":"tags_stale","target":"Pop Rock","confidence":1.0}},
+{"genre":"Schlager","status":"MAPPED","tracks":8,"albums":8,"artists":3,"primary_tracks":8,"alias":"Schlager","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"none","confidence":1.0},"n_manual":4},
+{"genre":"Turkish Hip Hop","status":"MAPPED","tracks":7,"albums":7,"artists":2,"alias":"Turkish Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Alternative Rap","status":"MAPPED","tracks":6,"albums":6,"artists":2,"in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"New Wave","status":"MAPPED","flags":["STALE_TAG"],"tracks":6,"albums":6,"artists":1,"alias":"New Wave Pop","normalized":"New Wave Pop","recommendation":{"action":"tags_stale","target":"New Wave Pop","confidence":1.0}},
+{"genre":"Synthiepop","status":"MAPPED","flags":["STALE_TAG"],"tracks":6,"albums":6,"artists":1,"primary_tracks":6,"alias":"Synthpop","normalized":"Synthpop","recommendation":{"action":"tags_stale","target":"Synthpop","confidence":1.0}},
+{"genre":"Acoustic Pop","status":"MAPPED","tracks":5,"albums":5,"artists":3,"alias":"Acoustic Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"none","confidence":1.0},"n_manual":4},
+{"genre":"New Rock","status":"MAPPED","tracks":5,"albums":1,"artists":1,"primary_tracks":5,"alias":"New Rock","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Rave","status":"MAPPED","tracks":5,"albums":5,"artists":1,"alias":"Rave","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"none","confidence":1.0},"n_manual":3},
+{"genre":"Dance-Schlager","status":"MAPPED","flags":["STALE_TAG"],"tracks":4,"albums":4,"artists":1,"alias":"Schlager","normalized":"Schlager","recommendation":{"action":"tags_stale","target":"Schlager","confidence":1.0}},
+{"genre":"Emo Trap","status":"MAPPED","tracks":4,"albums":1,"artists":1,"primary_tracks":4,"alias":"Emo Trap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Hip-Hop","status":"MAPPED","flags":["STALE_TAG","VARIANT"],"tracks":4,"albums":4,"artists":3,"primary_tracks":2,"alias":"Hip Hop","normalized":"Hip Hop","recommendation":{"action":"tags_stale","target":"Hip Hop","confidence":1.0}},
+{"genre":"Jazz","status":"MAPPED","tracks":4,"albums":4,"artists":1,"alias":"Jazz","in_hierarchy":true,"filtered":true,"recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Nu Metal","status":"MAPPED","tracks":4,"albums":1,"artists":1,"alias":"Nu Metal","in_hierarchy":true,"parent":"Metal","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Party-Schlager","status":"MAPPED","flags":["STALE_TAG"],"tracks":4,"albums":4,"artists":1,"alias":"Partyschlager","normalized":"Partyschlager","recommendation":{"action":"tags_stale","target":"Partyschlager","confidence":1.0}},
+{"genre":"Trance","status":"MAPPED","tracks":4,"albums":4,"artists":2,"alias":"Trance","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"none","confidence":1.0},"n_manual":2},
+{"genre":"Boom Bap","status":"MAPPED","tracks":3,"albums":3,"artists":2,"alias":"Boom Bap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":3},
+{"genre":"Dance Pop","status":"MAPPED","flags":["STALE_TAG"],"tracks":3,"albums":3,"artists":1,"alias":"Dance-Pop","normalized":"Dance-Pop","recommendation":{"action":"tags_stale","target":"Dance-Pop","confidence":1.0}},
+{"genre":"Darkwave","status":"MAPPED","tracks":3,"albums":3,"artists":1,"alias":"Darkwave","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Deep House","status":"MAPPED","tracks":3,"albums":3,"artists":1,"alias":"Deep House","in_hierarchy":true,"parent":"House","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Deutsch Pop","status":"CONFLICT","flags":["VARIANT"],"tracks":3,"albums":3,"artists":1,"primary_tracks":3,"alias":"Deutscher Pop","in_hierarchy":true,"parent":"Pop","normalized":"Deutscher Pop","conflict_kinds":["runtime"],"check":"genre_analysis_conflict","open":true,"recommendation":{"action":"manual_review","confidence_reason":"Widersprüchliche Regeln: keine automatische Einordnung."},"n_manual":1,"top_artists":[{"name":"LILITH","tracks":3}],"sample_tracks":["LILITH – Also lass´ ich es los","LILITH – Bus fahren","LILITH – Inferno"]},
+{"genre":"Dub","status":"MAPPED","tracks":3,"albums":3,"artists":1,"alias":"Dub","in_hierarchy":true,"parent":"Reggae","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Elektronisch","status":"MAPPED","flags":["STALE_TAG"],"tracks":3,"albums":3,"artists":1,"alias":"Electronic","normalized":"Electronic","recommendation":{"action":"tags_stale","target":"Electronic","confidence":1.0}},
+{"genre":"Eurodance","status":"MAPPED","tracks":3,"albums":3,"artists":1,"in_hierarchy":true,"parent":"Dance","recommendation":{"action":"none","confidence":1.0},"n_manual":2},
+{"genre":"Gothic Rock","status":"MAPPED","tracks":3,"albums":3,"artists":1,"alias":"Gothic Rock","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Grime","status":"MAPPED","flags":["STALE_TAG"],"tracks":3,"albums":3,"artists":1,"alias":"Hip Hop","normalized":"Hip Hop","recommendation":{"action":"tags_stale","target":"Hip Hop","confidence":1.0},"n_manual":1},
+{"genre":"Latin","status":"MAPPED","tracks":3,"albums":3,"artists":2,"alias":"Latin","in_hierarchy":true,"filtered":true,"recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Progressive House","status":"MAPPED","tracks":3,"albums":3,"artists":1,"alias":"Progressive House","in_hierarchy":true,"parent":"House","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Rage Rap","status":"MAPPED","tracks":3,"albums":3,"artists":1,"alias":"Rage Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Straßenrap","status":"MAPPED","tracks":3,"albums":3,"artists":3,"alias":"Straßenrap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":4},
+{"genre":"Tropical House","status":"MAPPED","tracks":3,"albums":3,"artists":1,"alias":"Tropical House","in_hierarchy":true,"parent":"House","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Conscious Rap","status":"MAPPED","tracks":2,"albums":2,"artists":1,"alias":"Conscious Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":3},
+{"genre":"Cumbia","status":"MAPPED","tracks":2,"albums":2,"artists":2,"alias":"Cumbia","in_hierarchy":true,"parent":"Latin","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Downtempo","status":"MAPPED","tracks":2,"albums":2,"artists":2,"alias":"Downtempo","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"none","confidence":1.0},"n_manual":2},
+{"genre":"Folk Pop","status":"MAPPED","tracks":2,"albums":2,"artists":2,"primary_tracks":1,"alias":"Folk Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"none","confidence":1.0},"n_manual":3},
+{"genre":"German Pop","status":"MAPPED","flags":["STALE_TAG"],"tracks":2,"albums":2,"artists":1,"alias":"Deutscher Pop","normalized":"Deutscher Pop","recommendation":{"action":"tags_stale","target":"Deutscher Pop","confidence":1.0}},
+{"genre":"Hard Rock","status":"MAPPED","tracks":2,"albums":2,"artists":1,"alias":"Hard Rock","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Hardcore Hip Hop","status":"MAPPED","tracks":2,"albums":2,"artists":1,"alias":"Hardcore Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Horrorcore","status":"MAPPED","tracks":2,"albums":2,"artists":1,"alias":"Horrorcore","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Indie Folk","status":"MAPPED","tracks":2,"albums":2,"artists":2,"primary_tracks":1,"alias":"Indie Folk","in_hierarchy":true,"parent":"Folk","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Poetry","status":"MAPPED","tracks":2,"albums":2,"artists":1,"alias":"Poetry","in_hierarchy":true,"parent":"Spoken Word","recommendation":{"action":"none","confidence":1.0}},
+{"genre":"Pop Soul","status":"MAPPED","flags":["STALE_TAG"],"tracks":2,"albums":2,"artists":1,"alias":"R&B","normalized":"R&B","recommendation":{"action":"tags_stale","target":"R&B","confidence":1.0}},
+{"genre":"Punk","status":"MAPPED","tracks":2,"albums":2,"artists":1,"alias":"Punk","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Rap","status":"MAPPED","flags":["STALE_TAG"],"tracks":2,"albums":2,"artists":1,"alias":"Hip Hop","filtered":true,"normalized":"Hip Hop","recommendation":{"action":"tags_stale","target":"Hip Hop","confidence":1.0}},
+{"genre":"Spoken Word","status":"MAPPED","tracks":2,"albums":2,"artists":1,"alias":"Spoken Word","in_hierarchy":true,"recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Underground Hip Hop","status":"MAPPED","tracks":2,"albums":2,"artists":1,"alias":"Underground Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Deutscher Pop","status":"MAPPED","tracks":1,"albums":1,"artists":1,"alias":"Deutscher Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"none","confidence":1.0},"n_manual":16},
+{"genre":"Deutscher Straßenrap","status":"MAPPED","flags":["STALE_TAG"],"tracks":1,"albums":1,"artists":1,"primary_tracks":1,"alias":"Deutscher Street Rap","normalized":"Deutscher Street Rap","recommendation":{"action":"tags_stale","target":"Deutscher Street Rap","confidence":1.0}},
+{"genre":"Dream Pop","status":"MAPPED","tracks":1,"albums":1,"artists":1,"alias":"Dream Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Drill","status":"MAPPED","tracks":1,"albums":1,"artists":1,"alias":"Drill","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Drum & Bass","status":"MAPPED","tracks":1,"albums":1,"artists":1,"primary_tracks":1,"in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"none","confidence":1.0}},
+{"genre":"Elektro","status":"MAPPED","flags":["STALE_TAG"],"tracks":1,"albums":1,"artists":1,"alias":"Electronic","normalized":"Electronic","recommendation":{"action":"tags_stale","target":"Electronic","confidence":1.0}},
+{"genre":"Gangsterrap","status":"MAPPED","flags":["STALE_TAG"],"tracks":1,"albums":1,"artists":1,"alias":"Gangsta Rap","normalized":"Gangsta Rap","recommendation":{"action":"tags_stale","target":"Gangsta Rap","confidence":1.0}},
+{"genre":"Hardcore","status":"MAPPED","tracks":1,"albums":1,"artists":1,"primary_tracks":1,"alias":"Hardcore","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"none","confidence":1.0}},
+{"genre":"Hardcore Rap","status":"MAPPED","tracks":1,"albums":1,"artists":1,"alias":"Hardcore Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Indie Dark Pop","status":"MAPPED","tracks":1,"albums":1,"artists":1,"primary_tracks":1,"in_hierarchy":true,"parent":"Indie","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Indie Poprock","status":"POSSIBLE_ALIAS","tracks":1,"albums":1,"artists":1,"primary_tracks":1,"normalized":"Pop Rock","check":"genre_analysis_alias","open":true,"recommendation":{"action":"alias","target":"Pop Rock","confidence":0.5,"confidence_reason":"Nur ein Teilwort-Treffer eines Alias."},"top_artists":[{"name":"Katha Pauer","tracks":1}],"sample_tracks":["Katha Pauer – heimweg"]},
+{"genre":"J-Pop","status":"MAPPED","tracks":1,"albums":1,"artists":1,"alias":"J-Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"none","confidence":1.0}},
+{"genre":"Offbeat Pop","status":"MAPPED","tracks":1,"albums":1,"artists":1,"alias":"Offbeat Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"none","confidence":1.0},"n_manual":1},
+{"genre":"Acid Jazz","status":"UNUSED","alias":"Acid Jazz","in_hierarchy":true,"parent":"Jazz","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Acoustic","status":"UNUSED","alias":"Acoustic","in_hierarchy":true,"parent":"Folk","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Afro","status":"UNUSED","in_hierarchy":true,"recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Afro House","status":"UNUSED","alias":"Afro House","in_hierarchy":true,"parent":"House","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Afro-Hip","status":"UNUSED","in_hierarchy":true,"parent":"Afro","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Afrobeats","status":"UNUSED","alias":"Afrobeats","in_hierarchy":true,"parent":"Afro","recommendation":{"action":"keep","confidence":1.0},"n_manual":2},
+{"genre":"Afropop","status":"UNUSED","alias":"Afropop","in_hierarchy":true,"parent":"Afro","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Aggro Deutschrap","status":"UNUSED","alias":"Aggro Deutschrap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Amapiano","status":"UNUSED","alias":"Amapiano","in_hierarchy":true,"parent":"Afro","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Ambient","status":"UNUSED","alias":"Ambient","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Americana","status":"UNUSED","alias":"Americana","in_hierarchy":true,"parent":"Country","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Andes Step","status":"UNUSED","alias":"Andes Step","in_hierarchy":true,"parent":"Downtempo","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Art Pop","status":"UNUSED","alias":"Art Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Bachata","status":"UNUSED","alias":"Bachata","in_hierarchy":true,"parent":"Latin","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Baroque Pop","status":"UNUSED","alias":"Baroque Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Bass House","status":"UNUSED","alias":"Bass House","in_hierarchy":true,"parent":"House","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Bass Music","status":"UNUSED","alias":"Bass Music","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Battle Rap","status":"UNUSED","alias":"Battle Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Bebop","status":"UNUSED","alias":"Bebop","in_hierarchy":true,"parent":"Jazz","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Berlin Techno","status":"UNUSED","alias":"Berlin Techno","in_hierarchy":true,"parent":"Techno","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Berliner Rap","status":"UNUSED","alias":"Berliner Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Big Band","status":"UNUSED","alias":"Big Band","in_hierarchy":true,"parent":"Jazz","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Big Beat","status":"UNUSED","alias":"Big Beat","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Big Room","status":"UNUSED","alias":"Big Room","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Black Metal","status":"UNUSED","alias":"Black Metal","in_hierarchy":true,"parent":"Metal","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Blues","status":"UNUSED","alias":"Blues","in_hierarchy":true,"filtered":true,"recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Blues Rock","status":"UNUSED","alias":"Blues Rock","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Bossa Nova","status":"UNUSED","alias":"Bossa Nova","in_hierarchy":true,"parent":"Latin","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Breakbeat","status":"UNUSED","alias":"Breakbeat","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Breakcore","status":"UNUSED","alias":"Breakcore","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Bremer Rap","status":"UNUSED","alias":"Bremer Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Britpop","status":"UNUSED","alias":"Britpop","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"C-Pop","status":"UNUSED","alias":"C-Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Chamber Pop","status":"UNUSED","alias":"Chamber Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Chanson","status":"UNUSED","alias":"Chanson","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Chicago Blues","status":"UNUSED","alias":"Chicago Blues","in_hierarchy":true,"parent":"Blues","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Chicago Drill","status":"UNUSED","alias":"Chicago Drill","in_hierarchy":true,"parent":"Drill","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Classic Rock","status":"UNUSED","alias":"Classic Rock","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Cloud Pop","status":"UNUSED","alias":"Cloud Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Club Rap","status":"UNUSED","alias":"Club Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Comedy Rap","status":"UNUSED","alias":"Comedy Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Country","status":"UNUSED","alias":"Country","in_hierarchy":true,"filtered":true,"recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Country Pop","status":"UNUSED","alias":"Country Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Country Rock","status":"UNUSED","alias":"Country Rock","in_hierarchy":true,"parent":"Country","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Dance-Pop","status":"UNUSED","alias":"Dance-Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0},"n_manual":2},
+{"genre":"Dark Pop","status":"UNUSED","alias":"Dark Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Death Metal","status":"UNUSED","alias":"Death Metal","in_hierarchy":true,"parent":"Metal","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Delta Blues","status":"UNUSED","alias":"Delta Blues","in_hierarchy":true,"parent":"Blues","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Detroit Rap","status":"UNUSED","alias":"Detroit Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Detroit Techno","status":"UNUSED","alias":"Detroit Techno","in_hierarchy":true,"parent":"Techno","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Deutscher Battle Rap","status":"UNUSED","alias":"Deutscher Battle Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Deutscher Cloud Rap","status":"UNUSED","alias":"Deutscher Cloud Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Deutscher Conscious Rap","status":"UNUSED","alias":"Deutscher Conscious Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Deutscher Drill","status":"UNUSED","alias":"Deutscher Drill","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Deutscher Emo Rap","status":"UNUSED","alias":"Deutscher Emo Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Deutscher Melodischer Rap","status":"UNUSED","alias":"Deutscher Melodischer Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Deutscher Rage Rap","status":"UNUSED","alias":"Deutscher Rage Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Deutscher Street Rap","status":"UNUSED","alias":"Deutscher Street Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Deutscher Trap","status":"UNUSED","alias":"Deutscher Trap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Disco","status":"UNUSED","alias":"Disco","in_hierarchy":true,"recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Dortmunder Rap","status":"UNUSED","alias":"Dortmunder Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Dresdner Rap","status":"UNUSED","alias":"Dresdner Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Dubstep","status":"UNUSED","alias":"Dubstep","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Dutch Hip Hop","status":"UNUSED","alias":"Dutch Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Düsseldorfer Rap","status":"UNUSED","alias":"Düsseldorfer Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Early Hardstyle","status":"UNUSED","alias":"Early Hardstyle","in_hierarchy":true,"parent":"Hardstyle","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"East Coast Hip Hop","status":"UNUSED","alias":"East Coast Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Electro House","status":"UNUSED","alias":"Electro House","in_hierarchy":true,"parent":"House","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Electronic Hip Hop","status":"UNUSED","alias":"Electronic Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0},"n_manual":2},
+{"genre":"Electronica","status":"UNUSED","alias":"Electronica","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Electropop","status":"UNUSED","alias":"Electropop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0},"n_manual":2},
+{"genre":"Emo","status":"UNUSED","alias":"Emo","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Essener Rap","status":"UNUSED","alias":"Essener Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Euphoric Hardstyle","status":"UNUSED","alias":"Euphoric Hardstyle","in_hierarchy":true,"parent":"Hardstyle","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Experimental","status":"UNUSED","alias":"Experimental","in_hierarchy":true,"recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Experimental Hip Hop","status":"UNUSED","alias":"Experimental Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Folk","status":"UNUSED","alias":"Folk","in_hierarchy":true,"filtered":true,"recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Folk Rock","status":"UNUSED","alias":"Folk Rock","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Footwork","status":"UNUSED","alias":"Footwork","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Frankfurter Rap","status":"UNUSED","alias":"Frankfurter Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Frenchcore","status":"UNUSED","alias":"Frenchcore","in_hierarchy":true,"parent":"Hardcore","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Funk","status":"UNUSED","alias":"Funk","in_hierarchy":true,"parent":"R&B","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Future Bass","status":"UNUSED","alias":"Future Bass","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Future House","status":"UNUSED","alias":"Future House","in_hierarchy":true,"parent":"House","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"G-Funk","status":"UNUSED","alias":"G-Funk","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"G-House","status":"UNUSED","alias":"G-House","in_hierarchy":true,"parent":"House","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Gabber","status":"UNUSED","alias":"Gabber","in_hierarchy":true,"parent":"Hardcore","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Gospel","status":"UNUSED","alias":"Gospel","in_hierarchy":true,"recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Grunge","status":"UNUSED","alias":"Grunge","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Hamburger Rap","status":"UNUSED","alias":"Hamburger Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Hamburger Schule","status":"UNUSED","alias":"Hamburger Schule","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Hannoveraner Rap","status":"UNUSED","alias":"Hannoveraner Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Happy Hardcore","status":"UNUSED","alias":"Happy Hardcore","in_hierarchy":true,"parent":"Hardcore","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Hard Dance","status":"UNUSED","alias":"Hard Dance","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0},"n_manual":2},
+{"genre":"Hard Techno","status":"UNUSED","alias":"Hard Techno","in_hierarchy":true,"parent":"Techno","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Hardstyle","status":"UNUSED","alias":"Hardstyle","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Heavy Metal","status":"UNUSED","alias":"Heavy Metal","in_hierarchy":true,"parent":"Metal","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Indie Dance","status":"UNUSED","alias":"Indie Dance","in_hierarchy":true,"parent":"House","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Industrial Hardstyle","status":"UNUSED","alias":"Industrial Hardstyle","in_hierarchy":true,"parent":"Hardstyle","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Industrial Techno","status":"UNUSED","alias":"Industrial Techno","in_hierarchy":true,"parent":"Techno","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Instrumental","status":"UNUSED","alias":"Instrumental","in_hierarchy":true,"parent":"Klassik","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Jazz Fusion","status":"UNUSED","alias":"Jazz Fusion","in_hierarchy":true,"parent":"Jazz","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Juke","status":"UNUSED","alias":"Juke","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Jumpstyle","status":"UNUSED","alias":"Jumpstyle","in_hierarchy":true,"parent":"Hardstyle","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"K-Pop","status":"UNUSED","alias":"K-Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Kindermusik","status":"UNUSED","alias":"Kindermusik","in_hierarchy":true,"recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Klassik","status":"UNUSED","alias":"Klassik","in_hierarchy":true,"recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Kölsch Rap","status":"UNUSED","alias":"Kölsch Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Latin Pop","status":"UNUSED","alias":"Latin Pop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Latin Trap","status":"UNUSED","alias":"Latin Trap","in_hierarchy":true,"parent":"Latin","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Leftfield","status":"UNUSED","alias":"Leftfield","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Leipziger Rap","status":"UNUSED","alias":"Leipziger Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Liquid Drum & Bass","status":"UNUSED","in_hierarchy":true,"parent":"Drum & Bass","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Mainstage House","status":"UNUSED","alias":"Mainstage House","in_hierarchy":true,"parent":"House","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Melancholic Pop","status":"UNUSED","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Melodic House","status":"UNUSED","alias":"Melodic House","in_hierarchy":true,"parent":"House","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Melodic Techno","status":"UNUSED","alias":"Melodic Techno","in_hierarchy":true,"parent":"Techno","recommendation":{"action":"keep","confidence":1.0},"n_manual":2},
+{"genre":"Merengue","status":"UNUSED","alias":"Merengue","in_hierarchy":true,"parent":"Latin","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Metal","status":"UNUSED","alias":"Metal","in_hierarchy":true,"filtered":true,"recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Minimal Techno","status":"UNUSED","alias":"Minimal Techno","in_hierarchy":true,"parent":"Techno","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Münchner Rap","status":"UNUSED","alias":"Münchner Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"NDW","status":"UNUSED","alias":"NDW","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Neo Soul","status":"UNUSED","alias":"Neo Soul","in_hierarchy":true,"parent":"R&B","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Neurofunk","status":"UNUSED","alias":"Neurofunk","in_hierarchy":true,"parent":"Drum & Bass","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"New Wave Rap","status":"UNUSED","alias":"New Wave Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"New York Drill","status":"UNUSED","alias":"New York Drill","in_hierarchy":true,"parent":"Drill","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Nu-Style","status":"UNUSED","alias":"Nu-Style","in_hierarchy":true,"parent":"Hardstyle","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Nürnberger Rap","status":"UNUSED","alias":"Nürnberger Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Old School Hip Hop","status":"UNUSED","alias":"Old School Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Oper","status":"UNUSED","in_hierarchy":true,"parent":"Klassik","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Outlaw Country","status":"UNUSED","alias":"Outlaw Country","in_hierarchy":true,"parent":"Country","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Partyschlager","status":"UNUSED","alias":"Partyschlager","in_hierarchy":true,"parent":"Schlager","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Polish Hip Hop","status":"UNUSED","alias":"Polish Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Post-Rock","status":"UNUSED","alias":"Post-Rock","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Power Metal","status":"UNUSED","alias":"Power Metal","in_hierarchy":true,"parent":"Metal","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Progressive Rock","status":"UNUSED","alias":"Progressive Rock","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Psy Hardstyle","status":"UNUSED","alias":"Psy Hardstyle","in_hierarchy":true,"parent":"Hardstyle","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Punk Rock","status":"UNUSED","alias":"Punk Rock","in_hierarchy":true,"parent":"Rock","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Rawstyle","status":"UNUSED","alias":"Rawstyle","in_hierarchy":true,"parent":"Hardstyle","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Reggae","status":"UNUSED","alias":"Reggae","in_hierarchy":true,"filtered":true,"recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Reggaeton","status":"UNUSED","alias":"Reggaeton","in_hierarchy":true,"parent":"Latin","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Reverse Bass","status":"UNUSED","alias":"Reverse Bass","in_hierarchy":true,"parent":"Hardstyle","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Roots Reggae","status":"UNUSED","alias":"Roots Reggae","in_hierarchy":true,"parent":"Reggae","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Ruhrpott Rap","status":"UNUSED","alias":"Ruhrpott Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Salsa","status":"UNUSED","alias":"Salsa","in_hierarchy":true,"parent":"Latin","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Schweizer Rap","status":"UNUSED","alias":"Schweizer Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Smooth Jazz","status":"UNUSED","alias":"Smooth Jazz","in_hierarchy":true,"parent":"Jazz","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Soulful Hip Hop","status":"UNUSED","alias":"Soulful Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Soundtrack","status":"UNUSED","alias":"Soundtrack","in_hierarchy":true,"recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Southern Hip Hop","status":"UNUSED","alias":"Southern Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Stuttgarter Rap","status":"UNUSED","alias":"Stuttgarter Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Swing","status":"UNUSED","alias":"Swing","in_hierarchy":true,"parent":"Jazz","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Symphonic Metal","status":"UNUSED","alias":"Symphonic Metal","in_hierarchy":true,"parent":"Metal","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Synthpop","status":"UNUSED","alias":"Synthpop","in_hierarchy":true,"parent":"Pop","recommendation":{"action":"keep","confidence":1.0},"n_manual":3},
+{"genre":"Synthwave","status":"UNUSED","alias":"Synthwave","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Tech House","status":"UNUSED","alias":"Tech House","in_hierarchy":true,"parent":"House","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Technical Rap","status":"UNUSED","alias":"Technical Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Tekk","status":"UNUSED","alias":"Tekk","in_hierarchy":true,"parent":"Hardcore","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"Thrash Metal","status":"UNUSED","alias":"Thrash Metal","in_hierarchy":true,"parent":"Metal","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Trip Hop","status":"UNUSED","alias":"Trip Hop","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0},"n_manual":1},
+{"genre":"UK Drill","status":"UNUSED","alias":"UK Drill","in_hierarchy":true,"parent":"Drill","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"UK Garage","status":"UNUSED","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0},"n_manual":2},
+{"genre":"UK Hardcore","status":"UNUSED","alias":"UK Hardcore","in_hierarchy":true,"parent":"Hardcore","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"UK Rap","status":"UNUSED","alias":"UK Rap","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Vaporwave","status":"UNUSED","alias":"Vaporwave","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Vocal Jazz","status":"UNUSED","alias":"Vocal Jazz","in_hierarchy":true,"parent":"Jazz","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"West Coast Hip Hop","status":"UNUSED","alias":"West Coast Hip Hop","in_hierarchy":true,"parent":"Hip Hop","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Wonky","status":"UNUSED","alias":"Wonky","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
+{"genre":"Österreichischer Rap","status":"UNUSED","alias":"Österreichischer Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}}
+];
+// Ersetzt das Backend: alle Daten liegen im Speicher dieser Seite, nichts verlässt den Browser.
+const gpClone = (value) => JSON.parse(JSON.stringify(value));
+const gpRec = (action, target, confidence, reason, extra = {}) =>
+  ({ action, target, confidence, confidence_reason: reason, reasons: [], sources: [], side_effects: [], ...extra });
+const gpRow = (genre, status, recommendation, extra = {}) => ({
+  genre, key: genre.toLowerCase(), status, recommendation, flags: [], tracks: 0, albums: 0, artists: 0, primary_tracks: 0,
+  top_artists: [], sample_tracks: [], alias: null, in_hierarchy: false, parent: null, filtered: false, manual_artists: [],
+  n_manual: 0, normalized: genre, topics: [], decision: null, conflict_kinds: [], check: "x", open: true, ...extra });
+
+// Beispielbefunde: je Art der Empfehlung mindestens einer.
+const GP_EXAMPLES = [
+  gpRow("Indie Pop", "CONFLICT", gpRec("manual_review", null, 0, ""), { conflict_kinds: ["runtime"], alias: "Indie", normalized: "Indie",
+    in_hierarchy: true, parent: "Pop", tracks: 228, albums: 96, artists: 41, primary_tracks: 201, n_manual: 12, manual_artists: ["Beispiel-Artist A", "Beispiel-Artist B"], topics: ["alias", "hierarchy"] }),
+  gpRow("Deep House", "CONFLICT", gpRec("manual_review", null, 0, ""), { conflict_kinds: ["filter"], in_hierarchy: true, parent: "House",
+    filtered: true, tracks: 17, albums: 9, artists: 6, primary_tracks: 4, topics: ["hierarchy"] }),
+  gpRow("Hip-Hop", "POSSIBLE_DUPLICATE", gpRec("alias", "Hip Hop", 0.95, "Gleich bis auf Leer- und Satzzeichen."),
+    { tracks: 31, albums: 14, artists: 8, primary_tracks: 30, normalized: "Hip Hop", topics: ["alias"] }),
+  gpRow("Bedroom Pop", "POSSIBLE_SUBGENRE", gpRec("subgenre", "Pop", 0.6, "Der Name endet auf ein Genre der Hierarchie."),
+    { tracks: 12, albums: 7, artists: 5, primary_tracks: 12, normalized: "Pop", topics: ["hierarchy"] }),
+  gpRow("Hörspiel", "UNMAPPED", gpRec("manual_review", null, 0, "Zu wenig Information für eine Einordnung."), { tracks: 6, albums: 2, artists: 2, primary_tracks: 6 }),
+  ...[["Witch House", "House"], ["Chillwave", "Electronic"], ["Nerdcore", "Hip Hop"]].map(([genre, parent]) =>
+    gpRow(genre, "UNUSED", gpRec("remove", null, 0.7, "Kein Track, keine Untergenres, keine Referenz."), { in_hierarchy: true, parent, topics: ["hierarchy"] })),
+];
+
+const gp = {
+  scenario: "today", rows: [], pending: [], started: "2026-12-24T20:00:00Z", audit: [],
+  reset(name) {
+    this.scenario = name;
+    this.pending = [];
+    this.audit = [];
+    let rows = gpClone(GP_ROWS).map((r) => ({ ...gpRow(r.genre, r.status, null), open: false, check: null, ...r,
+      recommendation: gpRec(r.recommendation.action, r.recommendation.target || null, r.recommendation.confidence || 0, r.recommendation.confidence_reason || "") }));
+    if (name === "many") {
+      const names = new Set(GP_EXAMPLES.map((r) => r.key));
+      rows = [...gpClone(GP_EXAMPLES), ...rows.filter((r) => !names.has(r.key))];
+    }
+    if (name === "done") rows = rows.map((r) => (r.open ? { ...r, open: false, decision: "deferred" } : r));
+    this.rows = name === "offline" ? [] : rows;
+  },
+  log(area, action, genre, detail, reason) {
+    this.audit.unshift({ ts: new Date().toISOString(), area, action, genre, detail, reason, user_id: 1, role: "ADMIN", reverted: false });
+  },
+};
+
+window.fetch = async (url, options = {}) => {
+  const path = String(url);
+  let body = {};
+  if (path.includes("/auth/whoami")) body = { user_id: 1, access_level: "ADMIN" };
+  else if (path.includes("/genre-analysis/audit")) body = { entries: gp.audit, total: gp.audit.length };
+  else if (path.includes("/genre-analysis")) {
+    body = gp.scenario === "offline"
+      ? { available: false, message: "Die Navidrome-Datenbank ist nicht lesbar. Bitte NAVIDROME_DB_PATH prüfen.", rows: [] }
+      : { available: true, message: "", rows: gpClone(gp.rows) };
+  } else if (path.includes("/mappings/status")) {
+    body = { bot_running: true, bot_started_at: gp.started, statuses: gp.pending.map((id) => ({ mapping_id: id, state: "pending_restart", filename: id })) };
+  } else if (path.includes("/system/restart")) {
+    gp.pending = [];
+    gp.started = new Date().toISOString();
+  }
+  await new Promise((resolve) => { setTimeout(resolve, 180); });
+  return new Response(JSON.stringify(body), { status: 200 });
+};
+gp.reset("today");
+</script>
+<script src="../../../control_center/static/pages/mapping_list.js"></script>
+<script src="../../../control_center/static/pages/mapping_restart_banner.js"></script>
+<script>
+// Genre-Analyse mit Anleitung: Zu jedem Befund steht da, was los ist, was heute passiert und wie man es löst.
+(function () {
+  "use strict";
+
+  const API = "/api/v1/admin/genre-analysis";
+  const { esc, fmt, mobileLine, wide, wideHead, panel } = ccList;
+  const q = (name) => `„${name}“`;
+  const count = (value, one, many) => `${fmt(value)} ${value === 1 ? one : many}`;
+  const tracks = (n) => count(n, "Track", "Tracks");
+  const percent = (value) => `${Math.round(value * 100)} %`;
+  const rowOf = (name) => gp.rows.find((r) => r.key === String(name).toLowerCase());
+
+  const STATUS = {
+    CONFLICT: ["error", "Konflikt"], UNMAPPED: ["warn", "Ohne Zuordnung"], POSSIBLE_DUPLICATE: ["warn", "Schreibvariante"],
+    POSSIBLE_ALIAS: ["warn", "Möglicher Alias"], POSSIBLE_SUBGENRE: ["warn", "Mögliches Subgenre"],
+    UNUSED: ["neutral", "Ungenutzt"], MAPPED: ["ok", "Zugeordnet"],
+  };
+  const CONFLICTS = { runtime: "Laufzeit-Konflikt", filter: "Filter-Konflikt" };
+  const FLAGS = { STALE_TAG: "Alter Tag", VARIANT: "Mehrere Schreibweisen" };
+  const DECISIONS = { rejected: "Bleibt so", ignored: "Ignoriert", deferred: "Zurückgestellt", confirmed: "Als Ausnahme bestätigt" };
+  const badges = (item) => [
+    ...(item.conflict_kinds.length ? item.conflict_kinds.map((k) => ["error", CONFLICTS[k]]) : [STATUS[item.status]]),
+    ...item.flags.map((f) => ["neutral", FLAGS[f]]),
+    ...(item.decision ? [["ok", DECISIONS[item.decision]]] : []),
+  ].map((badge) => ccStatusBadge(...badge)).join(" ");
+  const isStale = (item) => item.flags.includes("STALE_TAG");
+  const groupOf = (item) => (item.status === "CONFLICT" && item.open ? "conflict" : item.open ? "decision" : "info");
+  const usage = (item) => (item.tracks ? `${tracks(item.tracks)} · ${count(item.albums, "Album", "Alben")}` : "Nicht verwendet");
+
+  // ── Änderungen (nur im Speicher) ───────────────────────────────────────
+
+  const done = (item, patch) => Object.assign(rowOf(item.genre), { open: false, conflict_kinds: [], check: null }, patch);
+  const rec = (action, target = null) => gpRec(action, target, 1, "");
+  const pending = (...ids) => { gp.pending = [...new Set([...gp.pending, ...ids])]; };
+  const asAlias = (item, target) => done(item, {
+    status: "MAPPED", flags: ["STALE_TAG"], recommendation: rec("tags_stale", target), alias: target, normalized: target,
+    in_hierarchy: false, parent: null, manual_artists: [], n_manual: 0,
+  });
+  const drop = (genres) => { gp.rows = gp.rows.filter((r) => !genres.includes(r.genre)); };
+
+  // ── Anleitung je Befund ────────────────────────────────────────────────
+  // { short, todo, title, rules: [[Titel, Text]], today: [Text], question, options: [Lösung] }
+  // Lösung: { id, title, button, steps, after, why, best, danger, confirm, area, audit, run() }
+
+  const artistNames = (item) => (item.genre === "Deutsch Pop" ? "LILITH" : count(item.n_manual, "Artist", "Artists"));
+
+  function runtimeGuide(item) {
+    const target = item.alias;
+    const other = rowOf(target);
+    const manual = item.n_manual;
+    const support = (row) => `${tracks(row?.tracks || 0)}, ${count(row?.n_manual || 0, "Artist-Zuordnung", "Artist-Zuordnungen")}`;
+    // Was öfter bewusst zugeordnet ist, spricht für dieses Genre; das ist nur ein Hinweis.
+    const mergeFits = (other?.n_manual || 0) + (other?.tracks || 0) >= manual + item.tracks;
+    return {
+      short: `Der Alias macht daraus ${q(target)}, in der Hierarchie steht ${q(item.genre)} aber noch als eigenes Genre.`,
+      todo: `Entscheiden: ${q(target)} oder ${q(item.genre)}?`,
+      title: "Zwei Regeln widersprechen sich",
+      rules: [["Genre-Aliase", `${q(item.genre)} wird zu ${q(target)}`],
+        ["Genre-Hierarchie", `${q(item.genre)} ist ein eigenes Genre${item.parent ? ` unter ${q(item.parent)}` : ""}`]],
+      today: [`Kommt ${q(item.genre)} von MusicBrainz oder Last.fm, gewinnt der Alias: Der Track bekommt ${q(target)}.`,
+        ...(manual ? [`Ausnahme ${artistNames(item)}: manuell ${q(item.genre)} zugeordnet. Diese Zuordnung geht am Alias vorbei, neue Downloads bekommen weiter ${q(item.genre)}.`] : [])],
+      question: "Welches Genre soll gelten?",
+      options: [{
+        id: "merge", title: `${q(target)} – beides zusammenführen`, button: "Zusammenführen …", best: mergeFits, danger: true,
+        why: `Bisher: ${support(other)}`,
+        steps: [...(manual ? [`${artistNames(item)}: Zuordnung von ${q(item.genre)} auf ${q(target)} ändern`] : []),
+          `${q(item.genre)} aus der Genre-Hierarchie entfernen`],
+        after: `Neue Downloads bekommen einheitlich ${q(target)}.${item.tracks ? ` ${tracks(item.tracks)} ${item.tracks === 1 ? "behält" : "behalten"} den alten Tag ${q(item.genre)}.` : ""}`,
+        confirm: `${q(item.genre)} mit ${q(target)} zusammenführen?`, area: "genre-hierarchy", audit: "removed",
+        run() { asAlias(item, target); if (other) other.n_manual += manual; pending("genre-hierarchy"); },
+      }, {
+        id: "separate", title: `${q(item.genre)} – als eigenes Genre behalten`, button: "Alias entfernen …", best: !mergeFits, danger: true,
+        why: `Bisher: ${support(item)}`,
+        steps: [`Den Alias ${q(item.genre)} → ${q(target)} entfernen`],
+        after: `Neue Downloads behalten ${q(item.genre)}. ${q(target)} bleibt daneben bestehen.`,
+        confirm: `Alias ${q(item.genre)} entfernen?`, area: "genre-aliases", audit: "removed",
+        run() { done(item, { status: "MAPPED", recommendation: rec("none"), alias: null, normalized: item.genre }); pending("genre-aliases"); },
+      }],
+    };
+  }
+
+  function filterGuide(item) {
+    return {
+      short: "Steht in der Hierarchie, wird vom Genre-Filter aber als Nebengenre verworfen.",
+      todo: "Entscheiden: verwenden oder ausfiltern?",
+      title: "Hierarchie und Filter widersprechen sich",
+      rules: [["Genre-Hierarchie", `${q(item.genre)} ist ein eigenes Genre unter ${q(item.parent)}`],
+        ["Genre-Filter", `${q(item.genre)} wird als Nebengenre verworfen`]],
+      today: [`Als Hauptgenre ist ${q(item.genre)} möglich, als Nebengenre verschwindet es.`],
+      question: `Möchtest du ${q(item.genre)} verwenden?`,
+      options: [{
+        id: "unfilter", title: "Ja, verwenden", button: "Aus dem Filter nehmen …", best: item.tracks > 0, why: `Bisher: ${tracks(item.tracks)}`,
+        steps: [`${q(item.genre)} aus dem Genre-Filter entfernen`], after: `${q(item.genre)} bleibt auch als Nebengenre erhalten.`,
+        confirm: `${q(item.genre)} aus dem Filter nehmen?`, area: "genre-filters", audit: "saved",
+        run() { done(item, { status: "MAPPED", recommendation: rec("none"), filtered: false }); pending("genre-filters"); },
+      }, {
+        id: "unlist", title: "Nein, ausfiltern", button: "Aus der Hierarchie entfernen …", danger: true,
+        steps: [`${q(item.genre)} aus der Genre-Hierarchie entfernen`], after: `${q(item.genre)} wird nicht mehr als eigenes Genre erkannt.`,
+        confirm: `${q(item.genre)} aus der Hierarchie entfernen?`, area: "genre-hierarchy", audit: "removed",
+        run() { drop([item.genre]); pending("genre-hierarchy"); },
+      }],
+    };
+  }
+
+  function guide(item) {
+    const { action, target, confidence, confidence_reason: basis } = item.recommendation;
+    const sure = `Konfidenz ${percent(confidence)} – ${basis}`;
+    if (item.status === "CONFLICT" && item.open) return item.conflict_kinds[0] === "filter" ? filterGuide(item) : runtimeGuide(item);
+    if (item.open && action === "alias") {
+      const already = item.normalized === target;
+      return {
+        short: `Hat keinen eigenen Eintrag. Vermutlich ist ${q(target)} gemeint.`, todo: `Prüfen, ob ${q(target)} gemeint ist`,
+        title: "Dieses Genre ist noch nicht zugeordnet",
+        today: [already ? `Neue Downloads werden schon jetzt zu ${q(target)}, aber nur, weil ein anderer Alias auf einen Teil des Namens passt.`
+          : `Für ${q(item.genre)} gibt es noch keine Regel.`],
+        question: `Ist ${q(target)} gemeint?`,
+        options: [{
+          id: "alias", title: `Ja, ${q(target)}`, button: "Als Alias anlegen …", best: true, why: sure,
+          steps: [`Alias ${q(item.genre)} → ${q(target)} anlegen`],
+          after: `Neue Downloads bekommen fest ${q(target)}. ${tracks(item.tracks)} ${item.tracks === 1 ? "behält" : "behalten"} den alten Tag.`,
+          confirm: "Alias anlegen?", area: "genre-aliases", audit: "saved",
+          run() { asAlias(item, target); pending("genre-aliases"); },
+        }],
+      };
+    }
+    if (item.open && action === "subgenre") return {
+      short: `Fehlt in der Hierarchie. Der Name passt als Untergenre zu ${q(target)}.`, todo: `Unter ${q(target)} einordnen`,
+      title: "Dieses Genre fehlt in der Hierarchie",
+      today: [`${q(item.genre)} wird bisher nicht als eigenes Genre erkannt.`],
+      question: `Soll ${q(item.genre)} ein eigenes Genre werden?`,
+      options: [{
+        id: "subgenre", title: `Ja, unter ${q(target)}`, button: "Als Subgenre einordnen …", best: true, why: sure,
+        steps: [`${q(item.genre)} in der Hierarchie unter ${q(target)} eintragen`],
+        after: `Neue Downloads können ${q(item.genre)} bekommen. Es hat dann Vorrang vor ${q(target)}.`,
+        confirm: "Als Subgenre einordnen?", area: "genre-hierarchy", audit: "saved",
+        run() { done(item, { status: "MAPPED", recommendation: rec("none"), in_hierarchy: true, parent: target, normalized: item.genre }); pending("genre-hierarchy"); },
+      }],
+    };
+    if (item.open && action === "remove") return {
+      short: "Kein Track nutzt dieses Genre, und nichts verweist darauf.", todo: "Aus der Hierarchie entfernen",
+      title: "Dieses Genre wird nicht gebraucht",
+      today: ["Es stört nicht, macht die Hierarchie aber unübersichtlicher."],
+      question: "Kann es weg?",
+      options: [{
+        id: "remove", title: "Ja, entfernen", button: "Entfernen …", best: true, danger: true, why: sure,
+        steps: [`${q(item.genre)} aus der Genre-Hierarchie entfernen`], after: `Tags mit ${q(item.genre)} werden danach nicht mehr als eigenes Genre erkannt.`,
+        confirm: `${q(item.genre)} entfernen?`, area: "genre-hierarchy", audit: "removed",
+        run() { drop([item.genre]); pending("genre-hierarchy"); },
+      }],
+    };
+    if (item.open) return {
+      short: "Keine Regel passt, und einen Vorschlag gibt es nicht.", todo: "Selbst einordnen oder ignorieren",
+      title: "Für dieses Genre gibt es keine Regel",
+      today: ["Der Tag wird keinem Genre deiner Hierarchie zugeordnet."],
+      question: "Was ist das für ein Genre?",
+      options: [
+        { id: "link-alias", title: "Eine andere Schreibweise eines vorhandenen Genres", button: "Genre-Aliase öffnen", link: true, steps: [`Alias für ${q(item.genre)} anlegen und das richtige Genre als Ziel wählen`] },
+        { id: "link-tree", title: "Ein eigenes Genre", button: "Genre-Hierarchie öffnen", link: true, steps: [`${q(item.genre)} unter dem passenden Genre eintragen`] }],
+    };
+    if (item.decision) return { todo: "Nichts zu tun", title: "Dazu hast du schon entschieden", today: [`Vermerkt als: ${DECISIONS[item.decision]}. An den Mappings hat das nichts geändert.`], options: [] };
+    if (action === "tags_stale") return {
+      todo: "Nichts zu tun", title: "Hier musst du nichts tun",
+      today: [`Neue Downloads mit diesem Tag bekommen ${q(target)}. ${tracks(item.tracks)} ${item.tracks === 1 ? "trägt" : "tragen"} noch den alten Tag; das ist kein Fehler.`,
+        ...(item.n_manual ? [`Ausnahme: ${count(item.n_manual, "Artist ist", "Artists sind")} manuell ${q(item.genre)} zugeordnet und ${item.n_manual === 1 ? "bekommt" : "bekommen"} weiter diesen Tag.`] : [])],
+      options: [],
+    };
+    return {
+      todo: "Nichts zu tun", title: "Hier musst du nichts tun", options: [],
+      today: [action === "keep" ? "Kein Track nutzt dieses Genre, aber andere Regeln brauchen es." : `${q(item.genre)} steht in deiner Genre-Hierarchie.`],
+    };
+  }
+
+  // ── Nächster Schritt über der Liste ────────────────────────────────────
+
+  const RANK = { conflict: 0, alias: 1, subgenre: 1, manual_review: 1, remove: 2 };
+  const rank = (item) => (item.status === "CONFLICT" ? 0 : RANK[item.recommendation.action] ?? 1);
+  const removable = () => gp.rows.filter((r) => r.open && r.recommendation.action === "remove");
+
+  function nextBar(data) {
+    const open = data.rows.filter((r) => r.open).sort((a, b) => rank(a) - rank(b) || b.tracks - a.tracks);
+    if (!open.length) return "";
+    const first = open[0];
+    const kind = rank(first);
+    const same = open.filter((r) => rank(r) === kind).length;
+    const lead = [count(same, "Konflikt wartet auf deine Entscheidung", "Konflikte warten auf deine Entscheidung"),
+      count(same, "Genre wartet auf eine Einordnung", "Genres warten auf eine Einordnung"),
+      count(same, "ungenutztes Genre kann weg", "ungenutzte Genres können weg")][kind];
+    const bulk = removable().length;
+    const rest = open.length - same;
+    const bulkButton = (tone) => `<button type="button" class="btn ${tone}" data-gp-bulk>${fmt(bulk)} ungenutzte Genres prüfen</button>`;
+    const main = kind === 2 && bulk > 1 ? bulkButton("btn-primary")
+      : `<button type="button" class="btn btn-primary" data-list-action="review" data-key="${esc(first.genre)}">${ccIcon("arrow-right", "me-1")}${esc(q(first.genre))} ${kind === 0 ? "lösen" : "prüfen"}</button>`;
+    return `<div class="card gp-next mb-3" style="--gp-tone: var(--tblr-${["red", "yellow", "secondary"][kind]})"><div class="card-body d-flex flex-column flex-lg-row gap-3 align-items-lg-center">
+      <div class="flex-fill min-w-0"><h3 class="mb-1">${esc(lead)}</h3>
+        <div class="text-break">${same > 1 && !(kind === 2) ? "Beginne mit " : ""}<strong>${esc(first.genre)}</strong> (${esc(first.tracks ? tracks(first.tracks) : "kein Track")}): ${esc(guide(first).short)}</div>
+        ${rest ? `<div class="text-secondary small mt-1">Danach ${rest === 1 ? "bleibt 1 weiterer offener Punkt" : `bleiben ${fmt(rest)} weitere offene Punkte`}.</div>` : ""}</div>
+      <div class="btn-list">${main}${kind !== 2 && bulk > 1 ? bulkButton("") : ""}</div></div></div>`;
+  }
+
+  // ── Liste ──────────────────────────────────────────────────────────────
+
+  const LABELS = { alias: ["check", "Als Alias anlegen"], subgenre: ["hierarchy", "Als Subgenre einordnen"], remove: ["trash", "Entfernen"] };
+  const list = ccList.create({
+    content: "mapping-checks-content", refresh: "mapping-checks-refresh", title: "Genres", api: API, unit: "Genres",
+    items: (data) => data.rows, key: (item) => item.genre,
+    search: (item) => `${item.genre} ${item.recommendation.target || ""} ${item.alias || ""}`,
+    pills: {
+      initial: "open",
+      options: () => [["open", "Offen", "", "Hier musst du etwas entscheiden."], ["", "Alle"], ["decided", "Entschieden"]],
+      test: (item, value) => (value === "open" ? item.open : !!item.decision),
+    },
+    chips: {
+      options: () => [["conflict", "Konflikte", "red"], ["decision", "Entscheidungen", "yellow"], ["stale", "Alte Tags", "secondary"], ["unused", "Ungenutzt"]],
+      test: (item, value) => (value === "stale" ? isStale(item) : value === "unused" ? item.status === "UNUSED" : groupOf(item) === value),
+    },
+    groups: {
+      options: [["conflict", "Konflikte – bitte lösen", "red"], ["decision", "Entscheidungen – bitte einordnen", "yellow"],
+        ["info", "Info – kein Handlungsbedarf", "secondary", true]],
+      of: groupOf,
+    },
+    sorts: [["tracks", "Tracks", (a, b) => b.tracks - a.tracks || a.genre.localeCompare(b.genre, "de")], ["name", "Name", (a, b) => a.genre.localeCompare(b.genre, "de")]],
+    pageSizes: [25, 50, 100], slashSearch: true, searchHint: "Genres durchsuchen …",
+    notice: (data) => (data.available ? nextBar(data)
+      : `<div class="alert alert-warning" role="alert">${ccIcon("alert", "me-2")}<strong>Die Genre-Analyse ist deaktiviert.</strong><div class="mt-1">${esc(data.message)}</div></div>`),
+    head: ["<th>Genre</th>", wideHead("Verwendung"), wideHead("Status"), wideHead("Was ist zu tun?")],
+    row: (item) => {
+      const { short, todo } = guide(item);
+      const todoHtml = `<div class="${item.open ? "fw-bold" : "text-secondary"}">${esc(todo)}</div>${short ? `<div class="text-secondary small">${esc(short)}</div>` : ""}`;
+      return [
+        `<td class="text-break"><strong>${esc(item.genre)}</strong>${mobileLine(`<div class="my-1">${badges(item)}</div>${esc(usage(item))}<div class="text-body mt-1">${esc(todo)}</div>`)}</td>`,
+        wide(`<span class="text-secondary small">${esc(usage(item))}</span>`, "text-nowrap"), wide(badges(item)), wide(todoHtml)];
+    },
+    actions: (item) => {
+      const review = { id: "review", icon: "eye", label: "Details ansehen" };
+      if (!item.open) return [review];
+      if (item.status === "CONFLICT") return [{ id: "review", icon: "arrow-right", label: "Konflikt lösen", text: "Lösen", tone: "danger" }];
+      const direct = LABELS[item.recommendation.action];
+      return direct ? [{ id: `do:${item.recommendation.action}`, icon: direct[0], label: direct[1], text: direct[1], tone: "primary" }, review]
+        : [{ id: "review", icon: "eye", label: "Prüfen", text: "Prüfen", tone: "primary" }];
+    },
+    onAction: (id, item) => {
+      if (id === "review") openDetail(item);
+      else if (id === "reopen") reopen(item);
+      else if (id.startsWith("do:")) solve(item, id.slice(3));
+      else decide(item, id);
+    },
+    emptyTitle: "Keine Daten", emptyText: "Ohne Navidrome-Daten lässt sich nichts bewerten.",
+  });
+
+  // Leere Liste bei „Offen“ ohne weitere Eingrenzung heißt: alles erledigt, nicht „Keine Treffer“.
+  const plainEmpty = ccState.empty;
+  ccState.empty = (el, ...args) => {
+    const finished = el?.dataset.part === "body" && list.data?.available && list.pill === "open"
+      && !list.query.trim() && !list.chip && !list.data.rows.some((r) => r.open);
+    if (!finished) { plainEmpty(el, ...args); return; }
+    el.innerHTML = `<div class="empty"><div class="empty-icon text-green">${ccIcon("check")}</div>
+      <p class="empty-title">Keine offenen Punkte</p><p class="empty-subtitle text-secondary">Alle Genres sind zugeordnet oder entschieden. Du musst nichts tun.</p>
+      <div class="empty-action btn-list justify-content-center"><button type="button" class="btn btn-primary" data-list-pill="">Alle Genres ansehen</button>
+        <button type="button" class="btn" data-gp-audit>${ccIcon("history", "me-1")}Protokoll öffnen</button></div></div>`;
+  };
+
+  // ── Seitenpanel ────────────────────────────────────────────────────────
+
+  const more = (title, html) => (html ? `<details class="gp-more"><summary class="cc-summary fw-medium">${esc(title)}</summary><div class="pb-3">${html}</div></details>` : "");
+  const facts = (rows) => `<dl class="row mb-0">${rows.map(([k, v]) => `<dt class="col-5 text-secondary fw-normal">${esc(k)}</dt><dd class="col-7 text-break mb-1">${esc(v)}</dd>`).join("")}</dl>`;
+
+  function optionHtml(item, option) {
+    const attrs = option.link ? `data-gp-dead="${esc(option.button)}"` : `data-list-action="do:${option.id}" data-key="${esc(item.genre)}"`;
+    return `<div class="gp-option${option.best ? " is-best" : ""}"><div class="d-flex flex-wrap gap-2 align-items-center mb-1"><strong class="text-break">${esc(option.title)}</strong>
+        ${option.best ? `<span class="badge bg-teal-lt">${ccIcon("check", "icon-sm me-1")}Empfohlen</span>` : ""}</div>
+      ${option.why ? `<div class="text-secondary small mb-2">${esc(option.why)}</div>` : ""}
+      ${option.steps.length > 1 ? `<ol>${option.steps.map((s) => `<li class="text-break">${esc(s)}</li>`).join("")}</ol>` : `<div class="mb-2 text-break">${esc(option.steps[0])}.</div>`}
+      ${option.after ? `<div class="text-break mb-3"><span class="text-secondary">Danach:</span> ${esc(option.after)}</div>` : ""}
+      <button type="button" class="btn ${option.best ? "btn-primary" : ""}" ${attrs}>${esc(option.button)}</button></div>`;
+  }
+
+  function detailHtml(item) {
+    const info = guide(item);
+    const button = (id, label, hint) => `<button type="button" class="btn" data-list-action="${id}" data-key="${esc(item.genre)}" title="${esc(hint)}">${label}</button>`;
+    const later = item.open
+      ? `<h4 class="mt-4 mb-1">Nichts ändern</h4><div class="text-secondary small mb-2">Der Befund zählt dann nicht mehr als offen. Die Regeln bleiben, wie sie sind.</div>
+        <div class="d-flex flex-wrap gap-2 cc-genre-actions">${button("rejected", "So lassen", "Bewusste Ausnahme, nicht mehr melden")}${button("ignored", "Ignorieren", "Für dich nicht wichtig")}${button("deferred", "Später", "Zurückstellen und später entscheiden")}</div>`
+      : item.decision && item.decision !== "confirmed" ? `<div class="d-flex mt-3 cc-genre-actions">${button("reopen", "Wieder öffnen", "Als offenen Punkt zurückholen")}</div>` : "";
+    return `<div>${badges(item)}</div><div class="text-secondary mt-2">${esc(usage(item))}${item.tracks ? ` · ${esc(count(item.artists, "Artist", "Artists"))}` : ""}</div>
+      <h3 class="mt-3 mb-2">${esc(info.title)}</h3>
+      ${info.rules ? `<div class="row g-2 mb-3">${info.rules.map(([name, text]) => `<div class="col-sm-6"><div class="gp-rule"><div class="text-secondary small">${esc(name)}</div><div class="text-break">${esc(text)}</div></div></div>`).join("")}</div>` : ""}
+      ${item.open ? "<h4 class=\"mb-1\">Was passiert heute?</h4>" : ""}${info.today.map((t) => `<p class="mb-2 text-break">${esc(t)}</p>`).join("")}
+      ${info.options.length ? `<h4 class="mt-3 mb-2">${esc(info.question)}</h4>${info.options.map((o) => optionHtml(item, o)).join("")}` : ""}
+      ${later}<div class="mt-4">
+      ${more("Verwendung in Navidrome", item.tracks && facts([["Als erstes Genre", tracks(item.primary_tracks)],
+        ...(item.top_artists.length ? [["Häufigste Artists", item.top_artists.map((a) => `${a.name} (${a.tracks})`).join(", ")]] : []),
+        ...(item.sample_tracks.length ? [["Beispiel-Tracks", item.sample_tracks.join("; ")]] : [])]))}
+      ${more("Abhängigkeiten", facts([["Alias auf", item.alias || "–"], ["Hierarchie", item.in_hierarchy ? (item.parent ? `unter ${item.parent}` : "Wurzel") : "nicht enthalten"],
+        ["Genre-Filter", item.filtered ? "enthalten" : "–"], ["Artists (manuell)", item.n_manual ? fmt(item.n_manual) : "–"]]))}
+      ${more("Technische Details", facts([["Externe Tags werden zu", item.normalized], ["Status", item.status]]))}</div>`;
+  }
+
+  function openDetail(item) {
+    panel.open({ sub: item.open ? "Offener Punkt" : "Genre", title: item.genre, html: detailHtml(item) });
+  }
+
+  // ── Aktionen ───────────────────────────────────────────────────────────
+
+  // Ein Schreibvorgang mit „Rückgängig“. Wie im echten Backend gilt: Gab es danach eine weitere Änderung, wird nichts zurückgesetzt.
+  let version = 0;
+  async function commit(ok, message, change) {
+    const before = gpClone({ rows: gp.rows, pending: gp.pending });
+    let mine = 0;
+    let entry = null;
+    const undo = async () => {
+      if (mine !== version) {
+        ccToast("warning", "Rückgängig nicht möglich", "Danach wurde schon etwas anderes geändert. Es wurde nichts überschrieben.");
+        return;
+      }
+      await list.mutate(async () => {
+        Object.assign(gp, before);
+        entry.reverted = true;
+        version += 1;
+        return { message: "Der vorherige Stand gilt wieder." };
+      }, { ok: "Änderung zurückgenommen", fail: "Rückgängig fehlgeschlagen" });
+      window.ccMappingRestart?.refresh();
+    };
+    const saved = await list.mutate(async () => { change(); entry = gp.audit[0]; mine = version += 1; return { message }; },
+      { ok, fail: "Speichern fehlgeschlagen", undo: () => undo });
+    if (saved) window.ccMappingRestart?.refresh();
+  }
+
+  let asking = false;
+  async function ask(options) {
+    if (asking) return null;
+    asking = true;
+    try { return await ccPrompt(options); } finally { asking = false; }
+  }
+
+  async function solve(item, id) {
+    const option = guide(item).options.find((o) => o.id === id);
+    if (!option) return;
+    const steps = option.steps.map((s, i) => (option.steps.length > 1 ? `${i + 1}. ${s}` : s)).join("\n");
+    const sure = option.why?.startsWith("Konfidenz") ? `\n${option.why}` : "";
+    const reason = await ask({
+      title: option.confirm, label: "Begründung", required: !!option.danger, danger: !!option.danger, confirmLabel: option.button.replace(" …", ""),
+      text: `${steps}\n\nDanach: ${option.after}${sure}\n\nWirkt erst nach einem Bot-Neustart.`,
+    });
+    if (reason === null) return;
+    commit("Gespeichert – Neustart erforderlich", option.steps.join(". ") + ".", () => {
+      option.run();
+      gp.log(option.area, option.audit, item.genre, option.steps.join("; "), reason);
+    });
+  }
+
+  async function decide(item, kind) {
+    const title = { rejected: "So lassen?", ignored: "Befund ignorieren?", deferred: "Später entscheiden?" }[kind];
+    if (!title) return;
+    const note = await ask({ title, label: "Begründung", confirmLabel: "Speichern", text: `${q(item.genre)} zählt danach nicht mehr als offen. An den Regeln ändert sich nichts.` });
+    if (note === null) return;
+    commit("Entscheidung gespeichert", "Du findest den Punkt unter „Entschieden“.", () => {
+      Object.assign(rowOf(item.genre), { open: false, decision: kind });
+      gp.log("genre-analysis", kind, item.genre, "", note);
+    });
+  }
+
+  function reopen(item) {
+    list.mutate(async () => {
+      version += 1;
+      Object.assign(rowOf(item.genre), { open: true, decision: null });
+      gp.log("genre-analysis", "reopened", item.genre, "", "");
+      return {};
+    }, { ok: "Punkt wieder offen", fail: "Aktion fehlgeschlagen" });
+  }
+
+  function openBulk() {
+    const rows = removable();
+    panel.open({
+      sub: "Genre-Analyse", title: "Ungenutzte Genres entfernen", saveLabel: "Ausgewählte entfernen …",
+      html: `<p>Kein Track nutzt diese Genres, und nichts verweist darauf. Wähle aus, was weg kann.</p><div class="list-group list-group-flush">${rows.map((r) =>
+        `<label class="list-group-item px-0 d-flex gap-2"><input type="checkbox" class="form-check-input m-0 mt-1" data-gp-pick="${esc(r.genre)}"><span><strong class="d-block">${esc(r.genre)}</strong>
+          <span class="text-secondary small">unter ${esc(r.parent)}</span></span></label>`).join("")}</div>`,
+      async save() {
+        const picked = [...document.querySelectorAll("[data-gp-pick]:checked")].map((el) => el.dataset.gpPick);
+        if (!picked.length) { ccToast("warning", "Nichts ausgewählt", "Wähle mindestens ein Genre aus."); return; }
+        const reason = await ask({ title: `${count(picked.length, "Genre", "Genres")} entfernen?`, label: "Begründung", required: true, danger: true,
+          confirmLabel: "Entfernen", text: `Aus der Hierarchie entfernt werden: ${picked.map(q).join(", ")}.\n\nWirkt erst nach einem Bot-Neustart.` });
+        if (reason === null) return;
+        commit("Gespeichert – Neustart erforderlich", `${count(picked.length, "Genre wurde", "Genres wurden")} entfernt.`, () => {
+          drop(picked);
+          pending("genre-hierarchy");
+          gp.log("genre-hierarchy", "removed", "", `Entfernt: ${picked.join(", ")}`, reason);
+        });
+      },
+    });
+  }
+
+  // ── Bedienung des Prototyps ────────────────────────────────────────────
+
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("[data-gp-bulk]")) openBulk();
+    if (event.target.closest("[data-gp-audit]")) document.getElementById("genre-audit-open").click();
+    const dead = event.target.closest("[data-gp-dead], a[href]");
+    if (!dead) return;
+    event.preventDefault();
+    ccToast("warning", "Im Prototyp nicht verfügbar", `${dead.dataset.gpDead || dead.textContent.trim()} gehört nicht zu diesem Entwurf.`);
+  });
+  const load = (name) => {
+    gp.reset(name);
+    version += 1;
+    Object.assign(list, { pill: "open", chip: "", query: "", page: 1, filter: {} });
+    const search = document.querySelector('[data-part="search"]');
+    if (search) search.value = "";
+    panel.close();
+    list.load();
+    window.ccMappingRestart?.refresh();
+  };
+  const scenario = document.getElementById("gp-scenario");
+  scenario.addEventListener("change", () => load(scenario.value));
+  document.getElementById("gp-reset").addEventListener("click", () => load(scenario.value));
+})();
+</script>
+<script src="../../../control_center/static/pages/genre_analysis_audit.js"></script>
+</body>
+</html>
