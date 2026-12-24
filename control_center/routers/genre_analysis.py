@@ -14,19 +14,21 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from config import Config
-from services import mapping_backups
+from services import genre_audit, mapping_backups
 from services.access_control import AccessLevel
 from services.genre_alias_removal import AliasDependencyError, preview_alias_removal, remove_alias
 from services.genre_analysis import GenreRow, get_report, record_decision, revoke_decision
 from services.mapping_admin import MappingDomainError
-from services.mapping_check_actions import WhitelistActionError
+from services.mapping_check_actions import GENRE_ANALYSIS_CHECKS, WhitelistActionError
 
 from ..dependencies import get_current_user_id, require_min_access_level, verify_same_origin
+from ..genre_audit import GenreAudit, get_genre_audit
 from ..schemas.errors import ErrorDetail
 from ..schemas.genre_analysis import (
     AliasRemovalPreviewResponse,
     AliasRemovalResponse,
     GenreAnalysisResponse,
+    GenreAuditResponse,
     GenreDecisionBody,
     GenreDecisionResponse,
     GenreFindingBody,
@@ -66,6 +68,10 @@ def _action_error(exc: WhitelistActionError) -> HTTPException:
     )
 
 
+def _finding_label(check: str) -> str:
+    return f"Befund: {GENRE_ANALYSIS_CHECKS.get(check, check).removeprefix('Genre-Analyse — ')}"
+
+
 def _row(row: GenreRow) -> GenreRowResponse:
     data = asdict(row)
     data["top_artists"] = [{"name": name, "tracks": tracks} for name, tracks in row.top_artists]
@@ -79,11 +85,20 @@ def get_genre_analysis():
         available=report.available, message=report.message, rows=[_row(r) for r in report.rows])
 
 
+@router.get("/genre-analysis/audit", response_model=GenreAuditResponse)
+def get_genre_audit_log(limit: int = Query(default=50, ge=1, le=500)):
+    entries, total = genre_audit.read_entries(genre_audit.audit_path(Config.DATA_DIR), limit)
+    return GenreAuditResponse(entries=entries, total=total)
+
+
 @router.post(
     "/genre-analysis/decision", response_model=GenreDecisionResponse,
     dependencies=[Depends(verify_same_origin)],
 )
-def post_genre_decision(body: GenreDecisionBody, user_id: int = Depends(get_current_user_id)):
+def post_genre_decision(
+    body: GenreDecisionBody, user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
+):
     try:
         result = record_decision(
             _mapping_dir(), Config().NAVIDROME_DB_PATH, **_paths(),
@@ -93,6 +108,9 @@ def post_genre_decision(body: GenreDecisionBody, user_id: int = Depends(get_curr
     if result["changed"]:
         _logger.info("[control_center] Genre-Befund vermerkt: check=%s key=%r reason=%s user_id=%s",
                      body.check, body.key, body.reason, user_id)
+        audit.record(
+            genre_audit.AREA_ANALYSIS, body.reason, genre=body.key, detail=_finding_label(body.check),
+            reason=body.note.strip(), ref=genre_audit.finding_ref(body.check, body.key))
     return result
 
 
@@ -100,7 +118,10 @@ def post_genre_decision(body: GenreDecisionBody, user_id: int = Depends(get_curr
     "/genre-analysis/decision/remove", response_model=GenreDecisionResponse,
     dependencies=[Depends(verify_same_origin)],
 )
-def post_genre_decision_remove(body: GenreFindingBody, user_id: int = Depends(get_current_user_id)):
+def post_genre_decision_remove(
+    body: GenreFindingBody, user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
+):
     try:
         result = revoke_decision(_paths()["whitelist_path"], body.check, body.key)
     except WhitelistActionError as exc:
@@ -108,6 +129,9 @@ def post_genre_decision_remove(body: GenreFindingBody, user_id: int = Depends(ge
     if result["changed"]:
         _logger.info("[control_center] Genre-Entscheidung zurückgenommen: check=%s key=%r user_id=%s",
                      body.check, body.key, user_id)
+        audit.record(
+            genre_audit.AREA_ANALYSIS, "reopened", genre=body.key, detail=_finding_label(body.check),
+            ref=genre_audit.finding_ref(body.check, body.key))
     return result
 
 
@@ -128,6 +152,7 @@ def delete_alias(
     etag: str = Query(min_length=1, max_length=64),
     acknowledged: bool = False,
     user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
 ):
     try:
         result = remove_alias(
@@ -142,6 +167,8 @@ def delete_alias(
         raise _mapping_http_error(exc) from exc
     _logger.info("[control_center] Genre-Alias entfernt: key=%r canonical=%r outcome=%s user_id=%s",
                  result.impact.key, result.impact.canonical, result.impact.outcome, user_id)
+    audit.record(
+        "genre-aliases", "removed", genre=result.impact.key, detail=f"Alias-Ziel war „{result.impact.canonical}“")
     return AliasRemovalResponse(
         removed=result.removed, new_etag=result.new_etag,
         message=f"Alias „{result.impact.key}“ wurde entfernt. Wirkt erst nach einem Bot-Neustart.")

@@ -26,6 +26,7 @@ from services.mapping_backups import default_backup_dir
 from services.mapping_restore import apply_restore, list_backup_versions, plan_restore
 
 from ..dependencies import get_current_user_id, require_min_access_level, verify_same_origin
+from ..genre_audit import GenreAudit, get_genre_audit
 from ..schemas.mapping_backups import (
     BackupListResponse,
     RestoreBody,
@@ -80,6 +81,7 @@ def post_restore_preview(mapping_id: str, version_id: str):
 def post_restore(
     mapping_id: str, version_id: str, body: RestoreBody,
     user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
 ):
     try:
         plan, result = apply_restore(
@@ -91,4 +93,5 @@ def post_restore(
         f"[control_center] {mapping_id} restore {version_id} von User {user_id} "
         f"(geschrieben={result.written})"
     )
+    audit.mapping(mapping_id, "restored", plan, written=result.written)
     return result_to_response(plan, result)

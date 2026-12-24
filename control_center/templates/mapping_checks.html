@@ -10,6 +10,9 @@
 ] %}
 {% set area_text = "Prüft die Mapping-Dateien, ohne sie zu verändern. Nur Bestätigungen und Entscheidungen werden in der Whitelist gespeichert." %}
 {% set area_actions %}
+{% if check_tab == "genres" %}<button id="genre-audit-open" type="button" class="btn" aria-label="Protokoll öffnen">
+  <svg class="icon"><use href="#i-history"/></svg><span class="cc-area-label">Protokoll</span>
+</button>{% endif %}
 <button id="mapping-checks-refresh" type="button" class="btn btn-primary" aria-label="Prüfung starten">
   <svg class="icon"><use href="#i-refresh"/></svg><span class="cc-area-label">Prüfung starten</span>
 </button>
@@ -29,4 +32,5 @@
 {% endif %}<script src="{{ base_path }}/static/pages/mapping_checks.js"></script>
 {% if check_tab == "genres" %}<script src="{{ base_path }}/static/pages/mapping_restart_banner.js"></script>
 <script src="{{ base_path }}/static/pages/genre_analysis.js"></script>
+<script src="{{ base_path }}/static/pages/genre_analysis_audit.js"></script>
 {% endif %}{% endblock %}

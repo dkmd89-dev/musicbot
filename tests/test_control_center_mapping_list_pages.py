@@ -47,7 +47,8 @@ global.document = {
   createElement: () => mkEl("created"), addEventListener(t, f) { (docListeners[t] = docListeners[t] || []).push(f); }, documentElement: { getAttribute: () => "dark", setAttribute() {} },
   body: { appendChild() {}, classList: { toggle() {}, remove() {}, contains: () => false } },
 };
-global.window = { addEventListener() {}, location: { pathname: "/", search: sc.search || "" }, confirm: (text) => { confirms.push(text); return sc.confirm !== false; } };
+global.window = { addEventListener() {}, location: { pathname: "/", search: sc.search || "" }, confirm: (text) => { confirms.push(text); return sc.confirm !== false; },
+  prompt: () => (sc.prompt === undefined ? "" : sc.prompt) };
 // Im Browser ist window.ccList zugleich ein globaler Name.
 Object.defineProperty(global, "ccList", { get: () => window.ccList });
 global.fetch = async (url, opts) => {

@@ -22,6 +22,7 @@ from services.mapping_admin import MappingDomainError
 from services.mapping_yaml import MAX_RAW_BYTES, apply_raw_update, plan_raw_update, read_raw
 
 from ..dependencies import get_current_user_id, require_min_access_level, verify_same_origin
+from ..genre_audit import GenreAudit, get_genre_audit
 from ..schemas.errors import ErrorDetail
 from ..schemas.mapping_yaml import (
     RawBody,
@@ -75,7 +76,10 @@ def post_yaml_preview(mapping_id: str, body: RawBody):
 
 
 @router.put("/{mapping_id}/yaml", response_model=RawSaveResponse, dependencies=[Depends(_limit_body), Depends(verify_same_origin)])
-def put_yaml(mapping_id: str, body: RawSaveBody, user_id: int = Depends(get_current_user_id)):
+def put_yaml(
+    mapping_id: str, body: RawSaveBody, user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
+):
     try:
         plan, result = apply_raw_update(
             mapping_id, body.text, _mapping_dir(), expected_etag=body.etag, backup_dir=_backup_dir(),
@@ -86,4 +90,5 @@ def put_yaml(mapping_id: str, body: RawSaveBody, user_id: int = Depends(get_curr
     _logger.info(
         f"[control_center] {mapping_id} yaml {plan.change} von User {user_id} (geschrieben={result.written})"
     )
+    audit.mapping(mapping_id, "saved", plan, written=result.written)
     return result_to_response(plan, result)
