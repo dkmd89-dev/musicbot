@@ -36,10 +36,14 @@ function _statsRenderActivity() {
     btn.classList.toggle("btn-primary", on);
     btn.setAttribute("aria-pressed", String(on));
   });
+  const activity = _statsState.month?.activity || [];
+  const note = hours ? _stDurationNote(_stSum(activity, "plays_with_duration"), _stSum(activity, "plays")) : "";
+  document.getElementById("stats-activity-period").textContent = _STATS_PERIOD_TEXT[_statsPeriod()] + (note ? `, ${note}` : "");
   _stChart("stats-activity", {
     type: "bars", title: hours ? "Hörzeit in Stunden" : "Plays", unit: hours ? "h" : "Plays",
-    points: (_statsState.month?.activity || []).map((a) => ({
+    points: activity.map((a) => ({
       label: a.label, value: !hours ? a.plays : _stNoDuration(a) ? null : _stHours(a.listening_seconds),
+      note: hours ? _stDurationNote(a.plays_with_duration, a.plays) : "",
       tip: _statsPeriod() === "month" ? `${a.label}. des Monats` : a.label,
     })),
   });

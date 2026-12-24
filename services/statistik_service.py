@@ -119,11 +119,12 @@ class StatistikService:
         period: str = "month",
         navidrome_username: str = None,
         now=None,
+        duration_lookup=None,
     ) -> Optional[Dict[str, Any]]:
         """`now` optional injizierbar (Statistics Menu UX & Architecture
         Optimization) - für deterministische Tests, durchgereicht an
         StatisticsCalculator.generate_stats()."""
-        return self._calculator.generate_stats(period, navidrome_username, now=now)
+        return self._calculator.generate_stats(period, navidrome_username, now=now, duration_lookup=duration_lookup)
 
     def generate_year_stats(
         self, navidrome_username: str = None, now=None
@@ -168,9 +169,11 @@ class StatistikService:
         Dimensionen (Jahrzehnt, Skip-Rate, Favoriten-Abgleich)."""
         return self._calculator.generate_music_dna(navidrome_username, top_n=top_n)
 
-    def generate_recap(self, navidrome_username: str = None, year=None, month=None, bpm_lookup=None):
+    def generate_recap(self, navidrome_username: str = None, year=None, month=None, bpm_lookup=None,
+                       duration_lookup=None):
         return self._calculator.generate_recap(
-            navidrome_username, year=year, month=month, bpm_lookup=bpm_lookup
+            navidrome_username, year=year, month=month, bpm_lookup=bpm_lookup,
+            duration_lookup=duration_lookup,
         )
 
     def export_stats_to_json(

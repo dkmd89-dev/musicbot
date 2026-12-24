@@ -54,6 +54,7 @@ from services.access_control import AccessLevel
 from logger import get_module_logger
 from services.music_intelligence import catalog as catalog_service
 from services.music_intelligence.covers import CoverIndex
+from services.music_intelligence.durations import DurationIndex
 from services.statistik_service import StatistikService
 from services.user_data import get_navidrome_user, load_user_data
 
@@ -97,6 +98,31 @@ def _resolve_own_navidrome_username(user_id: int) -> str:
     return navidrome_username
 
 
+def _catalog_or_none():
+    """Ohne Navidrome erscheint die Statistik trotzdem, nur ohne
+    Tempo-Auswertung, Cover und ergänzte Songdauern."""
+    try:
+        return catalog_service.get_catalog()
+    except catalog_service.CatalogError as err:
+        _logger.warning(f"Statistik ohne Katalogdaten: {err}")
+        return None
+
+
+def _lazy_duration_lookup():
+    """Lädt den Katalog erst beim ersten Play ohne Dauer - bei neueren
+    Zeiträumen also gar nicht."""
+    index = None
+
+    def lookup(track):
+        nonlocal index
+        if index is None:
+            catalog = _catalog_or_none()
+            index = DurationIndex(catalog).lookup if catalog else (lambda _track: None)
+        return index(track)
+
+    return lookup
+
+
 @router.get("/me", response_model=StatisticsResponse)
 def get_my_statistics(
     period: Literal["week", "month", "year"] = Query(default="month"),
@@ -104,7 +130,9 @@ def get_my_statistics(
 ) -> StatisticsResponse:
     navidrome_username = _resolve_own_navidrome_username(user_id)
     service = StatistikService()
-    stats = service.generate_stats(period=period, navidrome_username=navidrome_username)
+    stats = service.generate_stats(
+        period=period, navidrome_username=navidrome_username, duration_lookup=_lazy_duration_lookup(),
+    )
     return stats_to_response(navidrome_username, stats)
 
 
@@ -140,16 +168,6 @@ def get_my_timeline(
     return timeline_to_response(stats)
 
 
-def _catalog_or_none():
-    """Ohne Navidrome erscheint der Rückblick trotzdem, nur ohne
-    Tempo-Auswertung und Cover."""
-    try:
-        return catalog_service.get_catalog()
-    except catalog_service.CatalogError as err:
-        _logger.warning(f"Rückblick ohne BPM und Cover: {err}")
-        return None
-
-
 def _bpm_lookup(catalog):
     """BPM je Verlaufs-Track aus dem Katalog."""
     if catalog is None:
@@ -168,6 +186,7 @@ def get_my_recap(
     catalog = _catalog_or_none()
     recap = StatistikService().generate_recap(
         navidrome_username, year=year, month=month, bpm_lookup=_bpm_lookup(catalog),
+        duration_lookup=DurationIndex(catalog).lookup if catalog else None,
     )
     return recap_to_response(recap, CoverIndex(catalog) if catalog else None)
 
@@ -182,5 +201,7 @@ def get_user_statistics(
     period: Literal["week", "month", "year"] = Query(default="month"),
 ) -> StatisticsResponse:
     service = StatistikService()
-    stats = service.generate_stats(period=period, navidrome_username=navidrome_username)
+    stats = service.generate_stats(
+        period=period, navidrome_username=navidrome_username, duration_lookup=_lazy_duration_lookup(),
+    )
     return stats_to_response(navidrome_username, stats)

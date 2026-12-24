@@ -93,16 +93,18 @@ function _recapRenderProfile(data) {
 
 const _RECAP_METRICS = {
   plays: { label: "Plays", unit: "Plays", value: (m) => m.plays },
-  hours: { label: "Hörzeit", unit: "h", value: (m) => (_stNoDuration(m) ? null : _stHours(m.listening_seconds)) },
+  hours: { label: "Hörzeit", unit: "h", value: (m) => (_stNoDuration(m) ? null : _stHours(m.listening_seconds)),
+    note: (m) => _stDurationNote(m.plays_with_duration, m.plays) },
   artists: { label: "Neue Artists", unit: "neue Artists", value: (m) => m.new_artists },
 };
 const _recapTrends = { metric: "plays", month: 0 };
 
 // Immer zwölf Monate; ohne Aufzeichnung oder in der Zukunft bleibt eine Lücke.
-function _recapMonthPoints(data, value) {
+function _recapMonthPoints(data, value, note) {
   const byMonth = new Map(data.months.map((m) => [m.month, m]));
   return _RECAP_MONTHS.map((name, i) => ({
     label: name.slice(0, 3), tip: name, value: byMonth.has(i + 1) ? value(byMonth.get(i + 1)) ?? null : null,
+    note: note && byMonth.has(i + 1) ? note(byMonth.get(i + 1)) : "",
   }));
 }
 
@@ -110,8 +112,10 @@ function _recapDrawTrend(data) {
   const metric = _RECAP_METRICS[_recapTrends.metric];
   _stChart("recap-chart-months", {
     type: "area", title: `${metric.label} je Monat ${data.year}`, unit: metric.unit,
-    points: _recapMonthPoints(data, metric.value),
+    points: _recapMonthPoints(data, metric.value, metric.note),
   });
+  const note = metric.note ? _stDurationNote(data.plays_with_duration, data.total_plays) : "";
+  document.getElementById("recap-trend-note").textContent = `je Monat${note ? `, ${note}` : ""}`;
   document.querySelectorAll("[data-trend]").forEach((btn) => {
     const on = btn.dataset.trend === _recapTrends.metric;
     btn.classList.toggle("btn-primary", on);
@@ -126,7 +130,7 @@ function _recapMonthTable(months) {
     + '<th class="d-none d-md-table-cell">Top-Genres</th><th class="d-none d-md-table-cell text-end">Neue Artists</th>'
     + '<th class="d-none d-md-table-cell text-end">BPM (Median)</th></tr></thead><tbody>'
     + months.map((m) => `<tr><td>${_escapeHtml(m.name)}</td><td class="text-end">${_stNum(m.plays)}</td>`
-      + `<td class="text-end">${_stNoDuration(m) ? "–" : `${_stNum(_stHours(m.listening_seconds))} h`}</td><td>${_escapeHtml(names(m.top_artists))}</td>`
+      + `<td class="text-end">${_stNoDuration(m) ? "–" : `${_stNum(_stHours(m.listening_seconds))} h`}${m.plays_with_duration > 0 && m.plays_with_duration < m.plays ? `<div class="text-secondary small">${_stNum(m.plays_with_duration)} von ${_stNum(m.plays)} Plays</div>` : ""}</td><td>${_escapeHtml(names(m.top_artists))}</td>`
       + `<td class="d-none d-md-table-cell">${_escapeHtml(names(m.top_genres))}</td>`
       + `<td class="d-none d-md-table-cell text-end">${_stNum(m.new_artists)}</td>`
       + `<td class="d-none d-md-table-cell text-end">${m.median_bpm ?? "–"}</td></tr>`).join("")
@@ -140,7 +144,8 @@ function _recapYearComparison(data) {
       + "Der Jahresvergleich erscheint, sobald ein Vorjahr vollständig aufgezeichnet ist.</div>";
   }
   const hours = (seconds) => `${_stNum(Math.round(seconds / 3600))} h`;
-  const items = [["Plays", "total_plays", _stNum], ["Hörzeit", "listening_seconds", hours],
+  const partly = data.plays_with_duration < data.total_plays || data.previous.plays_with_duration < data.previous.total_plays;
+  const items = [["Plays", "total_plays", _stNum], [partly ? "Hörzeit (unvollständig)" : "Hörzeit", "listening_seconds", hours],
     ["Artists", "total_artists", _stNum], ["Alben", "total_albums", _stNum]];
   return _stCard("calendar", "Jahresvergleich", '<div class="row g-3">' + items.map(([label, field, format]) =>
     `<div class="col-6 col-md-3"><div class="subheader">${label}</div><div class="h2 mb-0">${format(data[field])}</div>`
@@ -180,7 +185,7 @@ function _recapRenderTrends(data) {
     + "</select>";
   el.innerHTML = '<div class="row row-cards">'
     + `<div class="col-xl-8">${_stCard("trending-up", `Entwicklung ${data.year}`, '<div class="cc-st-chart" id="recap-chart-months"></div>',
-      { chart: true, sub: "je Monat", actions: toggle })}</div>`
+      { chart: true, sub: "je Monat", subId: "recap-trend-note", actions: toggle })}</div>`
     + `<div class="col-xl-4">${_stCard("metronome", "BPM-Median", '<div class="cc-st-chart" id="recap-chart-bpm"></div>',
       { chart: true, sub: "je Monat, Skala nicht ab 0" })}</div>`
     + `<div class="col-12">${_stCard("trophy", "Top des Monats", '<div id="recap-month-lists"></div>', { actions: monthSelect })}</div>`

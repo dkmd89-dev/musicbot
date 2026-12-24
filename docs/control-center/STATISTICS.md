@@ -26,8 +26,14 @@ Die Seite hat zwei Reiter mit eigenem Filter im Seitenkopf:
 - Veränderungen und Jahresvergleich erscheinen nur, wenn die Vorperiode
   vollständig aufgezeichnet ist.
 - Monate ohne Aufzeichnung bleiben im Diagramm eine Lücke.
-- Verlaufseinträge aus der Anfangszeit haben keine Songdauer. Monate mit Plays,
-  aber ohne Dauer gelten als „Hörzeit nicht aufgezeichnet“, nicht als 0 h.
+- Verlaufseinträge aus der Anfangszeit haben keine Songdauer. Sie wird beim
+  Auswerten aus dem Navidrome-Katalog ergänzt (`DurationIndex`,
+  `services/music_intelligence/durations.py`): über die Song-ID, sonst über Artist
+  und Titel. Der Verlauf bleibt unverändert. Mehrdeutige und fehlende Treffer
+  bleiben ohne Dauer.
+- Die Hörzeit nennt, für wie viele Plays sie gilt (`plays_with_duration`), sobald
+  Dauern fehlen. Monate ganz ohne Dauer bleiben eine Lücke. Mit der Vorperiode
+  wird die Hörzeit nur verglichen, wenn beide vollständig sind.
 - Uhrzeiten sind der Moment, in dem der Poller den Play erkannt hat, nicht der
   sekundengenaue Start.
 

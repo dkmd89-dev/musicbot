@@ -51,6 +51,9 @@ GERMAN_MONTHS = [
     "Juli", "August", "September", "Oktober", "November", "Dezember",
 ]
 
+# Verlaufs-Track -> Songdauer in Sekunden; None = unbekannt.
+DurationLookup = Callable[[Dict[str, Any]], Optional[float]]
+
 # Achsenbeschriftung der Höraktivität, Montag zuerst (datetime.weekday()).
 _WEEKDAYS_SHORT = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
@@ -131,12 +134,24 @@ class StatisticsCalculator:
         return start, start.replace(year=start.year + 1)
 
     @staticmethod
+    def _play_seconds(
+        track: Dict[str, Any], duration_lookup: Optional[DurationLookup]
+    ) -> Optional[float]:
+        """Aufgezeichnete Dauer; nur wenn sie fehlt, die nachgeschlagene."""
+        duration = track.get("duration")
+        if isinstance(duration, (int, float)) and duration > 0:
+            return duration
+        return duration_lookup(track) if duration_lookup else None
+
+    @classmethod
     def _activity_buckets(
+        cls,
         period: str,
         start: datetime,
         end: datetime,
         now: datetime,
         entries: List[Tuple[datetime, Dict[str, Any]]],
+        duration_lookup: Optional[DurationLookup] = None,
     ) -> List[Dict[str, Any]]:
         """Plays und Hörzeit je Tag (week/month) bzw. je Monat (year).
 
@@ -154,16 +169,20 @@ class StatisticsCalculator:
 
         plays = [0] * len(starts)
         seconds = [0.0] * len(starts)
+        with_duration = [0] * len(starts)
         for when, track in entries:
             index = when.month - 1 if period == "year" else (when.date() - start.date()).days
             plays[index] += 1
-            if isinstance(track.get("duration"), (int, float)):
-                seconds[index] += track["duration"]
+            duration = cls._play_seconds(track, duration_lookup)
+            if duration:
+                seconds[index] += duration
+                with_duration[index] += 1
         return [
             {
                 "label": label,
                 "plays": plays[i] if starts[i].date() <= now.date() else None,
                 "listening_seconds": int(seconds[i]) if starts[i].date() <= now.date() else None,
+                "plays_with_duration": with_duration[i] if starts[i].date() <= now.date() else None,
             }
             for i, label in enumerate(labels)
         ]
@@ -298,6 +317,7 @@ class StatisticsCalculator:
         period: str = "month",
         navidrome_username: str = None,
         now: Optional[datetime] = None,
+        duration_lookup: Optional[DurationLookup] = None,
     ) -> Optional[Dict[str, Any]]:
         """
         Generiert Wiedergabestatistiken für eine ECHTE Kalenderperiode
@@ -338,6 +358,9 @@ class StatisticsCalculator:
             _split_artists() VOR der Aggregation angewendet - ein Play mit
             "A • B" zählt für BEIDE Artists, die Summe kann daher >
             total_plays sein (siehe _split_artists()-Docstring).
+
+        `duration_lookup` liefert die Songdauer für Plays, die ohne Dauer
+        aufgezeichnet wurden (nur für die Hörzeit in `activity`).
         """
         if not navidrome_username:
             self.logger.error(
@@ -409,7 +432,7 @@ class StatisticsCalculator:
             ],
             "top_artists_split": top_artists_split_ranked,
             "activity": self._activity_buckets(
-                period, period_start, period_end, now, in_period
+                period, period_start, period_end, now, in_period, duration_lookup
             ),
             "navidrome_username": navidrome_username,
         }
@@ -1077,6 +1100,7 @@ class StatisticsCalculator:
         month: Optional[int] = None,
         bpm_lookup: Optional[Callable[[Dict[str, Any]], Optional[int]]] = None,
         now: Optional[datetime] = None,
+        duration_lookup: Optional[DurationLookup] = None,
     ) -> Optional[Dict[str, Any]]:
         """Rückblick auf ein Kalenderjahr oder einen Monat, für Jahre zusätzlich
         mit der Entwicklung je Monat.
@@ -1090,6 +1114,9 @@ class StatisticsCalculator:
 
         `bpm_lookup` liefert das Tempo eines Verlaufs-Tracks (der Calculator
         greift selbst auf keine Library zu); ohne ihn fehlt die BPM-Auswertung.
+        `duration_lookup` ergänzt ebenso die Dauer von Plays, die ohne Dauer
+        aufgezeichnet wurden. `plays_with_duration` nennt, für wie viele Plays
+        die Hörzeit gilt.
 
         `None`, wenn es für den Nutzer keinen Verlauf gibt.
         """
@@ -1120,7 +1147,7 @@ class StatisticsCalculator:
                 first_seen_artist.setdefault(artist, when)
 
         in_period = [(w, t) for w, t in entries if start <= w < end]
-        summary = self._summarize_plays(in_period, bpm_lookup)
+        summary = self._summarize_plays(in_period, bpm_lookup, duration_lookup)
         new_artists = [a for a, when in first_seen_artist.items() if start <= when < end]
         play_counts = dict(summary["artists"])
         new_artists.sort(key=lambda a: (-play_counts.get(a, 0), a.casefold()))
@@ -1131,12 +1158,13 @@ class StatisticsCalculator:
                 in_month = [(w, t) for w, t in in_period if w.month == number]
                 if not in_month:
                     continue
-                part = self._summarize_plays(in_month, bpm_lookup)
+                part = self._summarize_plays(in_month, bpm_lookup, duration_lookup)
                 months.append({
                     "month": number,
                     "name": GERMAN_MONTHS[number - 1],
                     "plays": part["total_plays"],
                     "listening_seconds": part["listening_seconds"],
+                    "plays_with_duration": part["plays_with_duration"],
                     "top_artists": part["artists"][:3],
                     "top_genres": part["genres"][:3],
                     "plays_with_genre": part["plays_with_genre"],
@@ -1153,11 +1181,12 @@ class StatisticsCalculator:
         previous = None
         if first_entry <= previous_start:
             before = self._summarize_plays(
-                [(w, t) for w, t in entries if previous_start <= w < start], None
+                [(w, t) for w, t in entries if previous_start <= w < start], None, duration_lookup
             )
             previous = {
                 "total_plays": before["total_plays"],
                 "listening_seconds": before["listening_seconds"],
+                "plays_with_duration": before["plays_with_duration"],
                 "total_artists": len(before["artists"]),
                 "total_albums": len(before["albums"]),
             }
@@ -1167,6 +1196,7 @@ class StatisticsCalculator:
             "month": month,
             "total_plays": summary["total_plays"],
             "listening_seconds": summary["listening_seconds"],
+            "plays_with_duration": summary["plays_with_duration"],
             "total_songs": len(summary["tracks"]),
             "total_artists": len(summary["artists"]),
             "total_albums": len(summary["albums"]),
@@ -1199,6 +1229,7 @@ class StatisticsCalculator:
         self,
         entries: List[Tuple[datetime, Dict[str, Any]]],
         bpm_lookup: Optional[Callable[[Dict[str, Any]], Optional[int]]],
+        duration_lookup: Optional[DurationLookup] = None,
     ) -> Dict[str, Any]:
         artists: Dict[str, int] = defaultdict(int)
         tracks: Dict[Tuple[str, str], int] = defaultdict(int)
@@ -1207,6 +1238,7 @@ class StatisticsCalculator:
         tempos: List[int] = []
         time_of_day = {"morgens": 0, "nachmittags": 0, "abends": 0, "nachts": 0}
         plays_with_genre = 0
+        plays_with_duration = 0
         seconds = 0
         for when, track in entries:
             time_of_day[self._time_of_day_bucket(when.hour)] += 1
@@ -1219,8 +1251,10 @@ class StatisticsCalculator:
             plays_with_genre += bool(names)
             for genre in names:
                 genres[genre] += 1
-            if isinstance(track.get("duration"), (int, float)):
-                seconds += track["duration"]
+            duration = self._play_seconds(track, duration_lookup)
+            if duration:
+                seconds += duration
+                plays_with_duration += 1
             bpm = bpm_lookup(track) if bpm_lookup else None
             if bpm:
                 tempos.append(bpm)
@@ -1234,6 +1268,7 @@ class StatisticsCalculator:
         return {
             "total_plays": len(entries),
             "listening_seconds": int(seconds),
+            "plays_with_duration": plays_with_duration,
             "time_of_day": time_of_day,
             "artists": ranked(artists),
             "tracks": ranked(tracks),

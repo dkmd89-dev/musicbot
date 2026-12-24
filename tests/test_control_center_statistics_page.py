@@ -142,7 +142,7 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
   const out = { calls, probe: global.probe };
   for (const id of ["kpi-plays", "kpi-plays-scope", "kpi-songs", "kpi-repeat", "kpi-genres", "kpi-genres-sub",
                     "monthly-artists", "monthly-artists-period", "all-time-genres", "music-dna-content", "music-timeline", "music-timeline-total",
-                    "stats-activity", "recap-state", "recap-summary", "recap-profile", "recap-trends", "recap-coverage"]) {
+                    "stats-activity", "stats-activity-period", "recap-state", "recap-summary", "recap-profile", "recap-trends", "recap-coverage"]) {
     out[id] = String(g(id).innerHTML || g(id).textContent);
   }
   process.stdout.write(JSON.stringify(out) + "\n", () => process.exit(0));
@@ -177,8 +177,8 @@ _DNA = {
 _MONTH = {"has_data": True, "navidrome_username": "robin", "period": "monat", "total_plays": 321,
           "top_artists": [{"label": "Cro • Nina Chuba", "count": 20}],
           "top_artists_split": [{"label": "Cro", "count": 40}, {"label": "Nina Chuba", "count": 20}],
-          "activity": [{"label": "1", "plays": 300, "listening_seconds": 7200},
-                       {"label": "2", "plays": 21, "listening_seconds": 60},
+          "activity": [{"label": "1", "plays": 300, "listening_seconds": 7200, "plays_with_duration": 300},
+                       {"label": "2", "plays": 21, "listening_seconds": 60, "plays_with_duration": 1},
                        {"label": "3", "plays": None, "listening_seconds": None}]}
 _GENRES = {"has_data": True, "navidrome_username": "robin", "total_plays_with_genre": 900,
            "top_genres": [{"label": "Deutschrap", "count": 500}, {"label": "Pop", "count": 250}]}
@@ -280,13 +280,13 @@ def test_server_error_shows_error_with_retry(tmp_path):
 # ---------------------------------------------------------------------------
 
 def _month(number, name, plays, bpm):
-    return {"month": number, "name": name, "plays": plays, "listening_seconds": 3600,
+    return {"month": number, "name": name, "plays": plays, "listening_seconds": 3600, "plays_with_duration": plays,
             "top_artists": [{"name": "Cro", "count": plays}], "top_genres": [], "new_artists": 1, "median_bpm": bpm}
 
 
 _RECAP = {
     "has_data": True, "year": 2026, "month": None, "total_plays": 100, "total_songs": 40,
-    "total_artists": 14, "total_albums": 9, "listening_seconds": 7200, "median_bpm": 120,
+    "total_artists": 14, "total_albums": 9, "listening_seconds": 7200, "plays_with_duration": 100, "median_bpm": 120,
     "previous": None, "previous_total_plays": None, "available_years": [2026],
     "first_entry": "2026-01-02T10:00:00", "missing_months": ["Februar"],
     "plays_with_genre": 50, "plays_with_bpm": 100, "new_artist_count": 14, "new_artists_reliable": False,
@@ -324,22 +324,33 @@ def test_recap_sub_tabs_share_one_request(tmp_path):
 
 @needs_node
 def test_recap_change_needs_a_complete_previous_period(tmp_path):
-    previous = {"total_plays": 80, "listening_seconds": 7200, "total_artists": 0, "total_albums": 9}
+    previous = {"total_plays": 80, "listening_seconds": 3600, "plays_with_duration": 80, "total_artists": 0, "total_albums": 9}
     out = _run_recap(tmp_path, {**_RECAP, "previous": previous})
     assert "+25 % zu Vorjahr" in out["recap-summary"]
+    assert "+100 % zu Vorjahr" in out["recap-summary"]
+    partly = {**previous, "plays_with_duration": 10}
+    out = _run_recap(tmp_path, {**_RECAP, "previous": partly})
+    assert "+100 % zu Vorjahr" not in out["recap-summary"], "Hörzeit nur vollständig vergleichen"
     assert "2025: 80" in out["recap-trends"]
 
 
 @needs_node
 def test_plays_without_duration_are_not_shown_as_zero_hours(tmp_path):
     """Alte Verlaufseinträge haben keine Songdauer: Lücke und Hinweis statt 0 h."""
-    months = [{**_month(1, "Januar", 60, 100), "listening_seconds": 0}, _month(3, "März", 40, 120)]
-    out = _run_recap(tmp_path, {**_RECAP, "months": months})
-    assert "unvollständig aufgezeichnet" in out["recap-summary"]
-    assert "Hörzeit fehlt für: Januar." in out["recap-coverage"]
-    assert "0 h</td>" not in out["recap-trends"]
-    out = _run_recap(tmp_path, {**_RECAP, "listening_seconds": 0})
+    months = [{**_month(1, "Januar", 60, 100), "listening_seconds": 0, "plays_with_duration": 0},
+              {**_month(3, "März", 40, 120), "plays_with_duration": 15}]
+    out = _run_recap(tmp_path, {**_RECAP, "months": months, "plays_with_duration": 15})
+    assert "Dauer für 15 von 100 Plays" in out["recap-summary"]
+    assert "Hörzeit liegt für 15 von 100 Plays vor, gar nicht für Januar." in out["recap-coverage"]
+    assert "0 h</td>" not in out["recap-trends"] and "15 von 40 Plays" in out["recap-trends"]
+    out = _run_recap(tmp_path, {**_RECAP, "listening_seconds": 0, "plays_with_duration": 0})
     assert "nicht aufgezeichnet" in out["recap-summary"]
+
+
+@needs_node
+def test_activity_hours_name_their_coverage(tmp_path):
+    out = _run(tmp_path, _FULL, append="_statsState.metric = 'hours';")
+    assert out["stats-activity-period"] == "Dieser Monat, Dauer für 301 von 321 Plays"
 
 
 @needs_node
