@@ -1,11 +1,13 @@
 # MusicBot Engineering Baseline v15
 
-> **Status: 🟡 DRAFT (angelegt 2026-12-23) — nicht eingefroren.**
+> **Status: 🟢 FROZEN (2026-12-24) — Freeze-Gate APPROVED.**
 >
-> Zwischenstand nach dem v14-Freeze (2026-12-23, `main` = `7555674`).
-> Die eingefrorene `docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md` bleibt
-> unverändert. Der laufende Stand aller offenen/zurückgestellten Punkte
-> bleibt `docs/FINDINGS_INDEX.md`.
+> Eingefrorener technischer Referenzpunkt nach dem v14-Freeze (2026-12-23,
+> `main` = `7555674`). Die Vorgängerin
+> `docs/archive/MusicBot_ENGINEERING_BASELINE_v14.md` bleibt unverändert. Der
+> laufende Stand aller offenen/zurückgestellten Punkte bleibt
+> `docs/FINDINGS_INDEX.md`; Nachträge gehören in
+> `docs/engineering/MusicBot_ENGINEERING_BASELINE_v16.md` (DRAFT).
 
 ---
 
@@ -13,12 +15,12 @@
 
 | Feld | Wert |
 |---|---|
-| Baseline | v15 (DRAFT, 2026-12-23) |
-| Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md` (FROZEN 2026-12-23, 8930 passed / 1 skipped / 11 subtests passed / 0 failed) |
-| v14-Freeze-Stand | `7555674` (2026-12-23) |
-| Stand `main` | 2026-12-24, nach PR #461 `0434bcb` (Vorgänger PR #460) |
-| Commits seit `7555674` | `86145ac` (Freeze-Commit PR #438: Doku und zwei Testdateien), `6eb6ec7` (nur Doku), `0231ad4` (PR #439: Doku und eine Zeile `.gitignore`), `6d04c38` (PR #440: nur Doku), danach Doku (#441 bis #446) und Produktivcode: #447 (Discovery), #448, #449, #452, #453, #455 (Statistics), #456 (Discover), #457 (Verwaltungsbereiche), #458 (Artist-Genres), #459 (Artist-Identität). |
-| Letzte Full-Suite-Zahl | 9218 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-24, Codestand PR #461 `0434bcb`, drei Teile nacheinander). Davor: 9186 passed (2026-12-24, Codestand PR #459 `18ad643`, vom Nutzer freigegebener Lauf in drei parallelen Teilen; der reihenfolgeabhängige Fund zu `test_control_center_repair_api.py` bleibt offen, beide Dateien liefen in getrennten Teilen) |
+| Baseline | v15 (FROZEN, 2026-12-24) |
+| Vorgänger | `docs/archive/MusicBot_ENGINEERING_BASELINE_v14.md` (FROZEN 2026-12-23, 8930 passed / 1 skipped / 11 subtests passed / 0 failed) |
+| Stand `main` | `00d9a83` (2026-12-24) plus die Zählzahl in `test_genre_specificity_characterization.py` aus dem Freeze-PR; 27 Commits seit `7555674` |
+| Letzte Full-Suite-Zahl | **9243 passed, 1 skipped, 11 subtests passed, 1 failed** (2026-12-24, `00d9a83`, drei Teile nacheinander, ca. 20 min, von Claude auf Anweisung des Nutzers). Der Fund ist behoben, Nachlauf der Mapping-/Genre-Tests: 2513 passed (Abschnitt 5) |
+| Geänderte Testdateien seit v14 | 63, davon 7 neu |
+| ARCH-Phasen | keine eigene ARCH-Nummer; Feature- und Fix-Arbeit am Control Center |
 
 ---
 
@@ -37,16 +39,64 @@
 | **Artist-Genres mit Beschreibung und Status** | PR #458 (2026-12-24) | Beschreibung, Secondary-Genres und Status direkt in der Liste, Panel mit Details und Quellen, Speichern nur nach Zusammenfassung. Neuer lesender Service `services/artist_genre_overview.py`; additive API-Felder in `GET …/genre-mappings`. Behoben: ein Eintrag ohne Primary-Genre machte die ganze Liste unbenutzbar; die A–Z-Sprungleiste ließ die Zielzeile unter der Leiste verschwinden. Keine Mapping-Änderung. |
 | **Artist-Identität als Zeilenliste** | Branch `feat/artist-identitaet-zeilen` (2026-12-24, noch nicht gemergt) | Artist Overrides, Known Artists und Case Preserve zeigen wie Artist-Genres eine Zeile je Artist mit Schreibungen, Status und Hinweis statt Chip-Blöcken; zu klärende Einträge zuerst, danach Sprungleiste A–Z. Schmal: Buchstaben als Trennzeilen (auch Artist-Genres). Alle Verwaltungslisten: „Filter zurücksetzen“ ohne Treffer. Nur Oberfläche, keine API- oder Mapping-Änderung. |
 | **Genre-Verwaltung modernisiert** | PR #461 (2026-12-24) | Mapping-Typen als Tab-Leiste, Verwerfen-Schutz im Editor, Schutz vor veralteten Ladeantworten, sichtbare Backend-Hinweise; Artist-Genres mit aufklappbaren Warnungen, Feldvalidierung, flacher Filterleiste und Tablet-Layout. Genre-Filter als Regel-Manager mit Kategorien aus den Kommentar-Überschriften (`services/genre_filter_categories.py`); Speichern erhält die Kommentare, API nur additiv erweitert. Keine Änderung an Genre-Auflösung oder Mapping-Dateien. |
-| **Alias-Hinweise übernehmen** | PR #463 (2026-12-24) | Alias-Hinweise in Artist-Genres einzeln oder gesammelt übernehmen; neuer Service `services/artist_genre_bulk.py` und zwei additive Endpunkte (eine Sicherung, ein Schreibvorgang). Geprüft mit 1112 Tests der betroffenen Funktionen; Vollsuite für diesen Stand noch offen. |
+| **Alias-Hinweise übernehmen** | PR #463 (2026-12-24) | Alias-Hinweise in Artist-Genres einzeln oder gesammelt übernehmen; neuer Service `services/artist_genre_bulk.py` und zwei additive Endpunkte (eine Sicherung, ein Schreibvorgang). Geprüft mit 1112 Tests der betroffenen Funktionen und dem Volllauf zum Freeze. |
 
 ---
 
-## 3. Offen vor einem Freeze
+## 3. Technical Debt (Schnappschuss, Stand 2026-12-24)
 
-- [x] Vollsuite nach dem Freeze (2026-12-24: 9186 passed, Abschnitt 1); vor dem Freeze-Gate mit dem dann aktuellen Stand wiederholen
-- [ ] Control Center und Bot neu starten (Genre-Änderungen wirken erst danach)
-- [ ] Freeze-Gate-Audit (Abschnitt 6 nach v14-Vorbild) und Statuswechsel auf FROZEN
-- [ ] Referenzen in `README.md`, `docs/INDEX.md`, `CLAUDE.md` §30 auf v15 umstellen, v14 nach `docs/archive/`
+Maßgeblich bleibt `docs/FINDINGS_INDEX.md`. Seit v14 neu oder verändert, alle P3:
+
+| Punkt | Anmerkung |
+|---|---|
+| Mapping Checks | 5 offene Befunde (vorher 8): Aliase `melancholic pop`, `eurodance`, `uk garage` verdecken gleichnamige Genres; `Nu-Disco` in zwei Kanälen. Nutzerentscheidung |
+| Mapping-Tests hängen an Live-Dateien | `mapping/` ist git-ignoriert; Änderungen im Control Center verschieben die Zählzahl der Spezifitäts-Paare (heute 171 → 173) |
+| Testreihenfolge | `test_album_consistency.py` vor `test_control_center_repair_api.py` lässt dort zwei Tests scheitern |
+| Seitenleiste 768–991 px | fest eingeblendet, DEFER |
+
+Unverändert aus v14: AR-4, AR-5, AR-6, `Afro-Hip`, Statistik-Poller, Mapping-Admin-Lücken.
+
+---
+
+## 4. Security- und Datensicherheits-Hinweise
+
+| Punkt | Befund |
+|---|---|
+| Stilles Überschreiben in Artist-Genres (ETag aus der Vorschau) | gefunden und behoben (PR #457) |
+| Neue Schreibwege | Alias-Sammelspeichern: ADMIN, Same-Origin, ETag je Artist, eine Sicherung, atomar (PR #463) |
+| Log-Secret-Check | seit v14 nicht erneut durchgeführt; kein neuer Fund bekannt |
+| `POST /api/v1/admin/debug-log` ohne Same-Origin-Prüfung | offen (DOC-06, P3) |
+
+---
+
+## 5. Architecture Freeze
+
+```
+🟢 ARCHITECTURE FREEZE — APPROVED (2026-12-24)
+```
+
+| Kriterium | Ergebnis |
+|---|---|
+| Offene P0/P1-Findings | **0** (maschinell gegen `docs/FINDINGS_INDEX.md` geprüft, 289 Tabellenzeilen) |
+| Vollständige Testsuite | 9243 passed, 1 skipped, 11 subtests passed, **1 failed**. Ursache: Die Live-Datei `genre_aliases.yaml` wurde im Control Center geändert (`soul`: `R&B` → `Soul`), dadurch 173 statt 171 Spezifitäts-Paare (`blue-eyed soul`, `pop soul`); beide lösen auf den spezifischen Wert auf. Zählzahl nachgezogen; Nachlauf aller Mapping-/Genre-Tests 2513 passed bei unveränderten Mappings. Kein zweiter Volllauf |
+| Mappings während des Volllaufs | einmal durch den Nutzer geändert (`genre_hierarchy.yaml`, 12:43); durch den Nachlauf abgedeckt |
+| Genre-Konsistenz | `scripts/check_genre_consistency.py`: Offen 0 |
+| Bekannte Regressionen | keine |
+| Schichtgrenzen-Verletzungen | keine (`tests/test_services_layer_boundary.py` im Volllauf grün) |
+| Produktions-Datensicherheit | **PASS** (Abschnitt 4); keine Mapping-Datei durch Claude geändert |
+
+---
+
+## Nach dem Freeze (Betrieb)
+
+Control Center und Bot neu starten: Genre-Änderungen wirken im Bot erst danach.
+
+---
+
+## Baseline Frozen (2026-12-24)
+
+**Diese Datei ist damit abgeschlossen.** Nachträge gehören in
+`MusicBot_ENGINEERING_BASELINE_v16.md`, der laufende Finding-Stand in `docs/FINDINGS_INDEX.md`.
 
 ## Zugehörige Dokumentationen
 

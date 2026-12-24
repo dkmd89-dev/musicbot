@@ -3,7 +3,7 @@
 Einstiegspunkt für die Dokumentation. Die drei wichtigsten Quellen:
 
 - **[README](../README.md)** – Was ist MusicBot?
-- **[Engineering Baseline v14](engineering/MusicBot_ENGINEERING_BASELINE_v14.md)** – Wie war der eingefrorene technische Zustand?
+- **[Engineering Baseline v15](engineering/MusicBot_ENGINEERING_BASELINE_v15.md)** – Wie war der eingefrorene technische Zustand?
 - **[Findings-Index](FINDINGS_INDEX.md)** – Was ist gerade offen, was ist geschlossen?
 
 **Ablageregeln:**
@@ -40,8 +40,8 @@ Status: CURRENT, soweit nicht anders vermerkt.
 |---|---|---|
 | [CLAUDE.md](../CLAUDE.md) | CURRENT | Arbeitsregeln, Schichtgrenzen |
 | [Testen](engineering/TESTING.md) | CURRENT | Testaufruf, Aufbau, Regeln |
-| [Baseline v15](engineering/MusicBot_ENGINEERING_BASELINE_v15.md) | **BASELINE — DRAFT 2026-12-23** | Zwischenstand nach dem v14-Freeze, nicht eingefroren |
-| [Baseline v14](engineering/MusicBot_ENGINEERING_BASELINE_v14.md) | **BASELINE — FROZEN 2026-12-23, Freeze-Gate APPROVED** | Aktueller eingefrorener Referenzpunkt (127 Commits seit v13). Vollsuite: 8930 passed / 1 skipped / 11 subtests passed / 0 failed |
+| [Baseline v16](engineering/MusicBot_ENGINEERING_BASELINE_v16.md) | **BASELINE — DRAFT 2026-12-24** | Zwischenstand nach dem v15-Freeze, nicht eingefroren |
+| [Baseline v15](engineering/MusicBot_ENGINEERING_BASELINE_v15.md) | **BASELINE — FROZEN 2026-12-24, Freeze-Gate APPROVED** | Aktueller eingefrorener Referenzpunkt (27 Commits seit v14). Vollsuite: 9243 passed / 1 skipped / 1 failed, Fund behoben, Nachlauf 2513 passed |
 
 ---
 
@@ -146,6 +146,7 @@ Alles hier ist abgeschlossen und nicht als aktueller Zustand zu lesen. Einzelne 
 
 | Baseline | Freeze | Vollsuite |
 |---|---|---|
+| [v14](archive/MusicBot_ENGINEERING_BASELINE_v14.md) | 2026-12-23 | 8930 passed |
 | [v13](archive/MusicBot_ENGINEERING_BASELINE_v13.md) | 2026-09-30 | 7217 passed |
 | [v12](archive/MusicBot_ENGINEERING_BASELINE_v12.md) | 2026-09-29 | 6576 passed |
 | [v11](archive/MusicBot_ENGINEERING_BASELINE_v11.md) | 2026-09-28 | 6160 passed |
@@ -204,7 +205,7 @@ Historische Dokumente nennen weiterhin die alten Pfade. Ihr Text bleibt unverän
 | `docs/METADATA_REPROCESSING.md` | [archive/METADATA_REPROCESSING.md](archive/METADATA_REPROCESSING.md) | 2026-12-24 |
 | `docs/MusicBot_ARCHITECTURE_EVOLUTION.md` | [archive/MusicBot_ARCHITECTURE_EVOLUTION.md](archive/MusicBot_ARCHITECTURE_EVOLUTION.md) | 2026-12-24 |
 | `docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md` | [audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md](audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md) | 2026-12-24 |
-| `docs/MusicBot_ENGINEERING_BASELINE_v14.md` | [engineering/MusicBot_ENGINEERING_BASELINE_v14.md](engineering/MusicBot_ENGINEERING_BASELINE_v14.md) | 2026-12-24 |
+| `docs/MusicBot_ENGINEERING_BASELINE_v14.md` | [archive/MusicBot_ENGINEERING_BASELINE_v14.md](archive/MusicBot_ENGINEERING_BASELINE_v14.md) | 2026-12-24 |
 | `docs/MusicBot_ENGINEERING_BASELINE_v15.md` | [engineering/MusicBot_ENGINEERING_BASELINE_v15.md](engineering/MusicBot_ENGINEERING_BASELINE_v15.md) | 2026-12-24 |
 | `docs/MusicBot_NAVIDROME_MENU_ARCHITECTURE.md` | [telegram/NAVIDROME_MENU.md](telegram/NAVIDROME_MENU.md) | 2026-12-24 |
 | `docs/MusicBot_STATUS_MENU_CLOSURE.md` | [telegram/STATUS_MENU.md](telegram/STATUS_MENU.md) | 2026-12-24 |

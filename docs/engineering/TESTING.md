@@ -14,7 +14,7 @@ Die **Vollsuite führt der Nutzer aus**.
 
 ## Stand
 Letzte Full-Suite-Zahl und Freeze-Stand: aktuelle
-[Engineering Baseline](MusicBot_ENGINEERING_BASELINE_v14.md).
+[Engineering Baseline](MusicBot_ENGINEERING_BASELINE_v15.md).
 
 ## Aufbau
 | Muster | Bereich |
