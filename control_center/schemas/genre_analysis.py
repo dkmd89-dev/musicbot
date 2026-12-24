@@ -52,6 +52,7 @@ class GenreRowResponse(_FromService):
     check: Optional[str]
     key: str
     decision: Optional[str]
+    conflict_kinds: List[str]
     open: bool
 
 

@@ -17,11 +17,24 @@
     POSSIBLE_DUPLICATE: ["warn", "Schreibvariante"], POSSIBLE_ALIAS: ["warn", "Möglicher Alias"],
     POSSIBLE_SUBGENRE: ["warn", "Mögliches Subgenre"], UNUSED: ["neutral", "Ungenutzt"], MAPPED: ["ok", "Zugeordnet"],
   };
+  // Ursachen eines Konflikts; sie ersetzen das allgemeine „Konflikt“.
+  const CONFLICTS = { runtime: "Laufzeit-Konflikt", filter: "Filter-Konflikt" };
   const FLAGS = { STALE_TAG: "Alter Tag", VARIANT: "Mehrere Schreibweisen" };
   const DECISIONS = { rejected: "Eigenständig behalten", ignored: "Ignoriert", deferred: "Zurückgestellt", confirmed: "Als Ausnahme bestätigt" };
   const APPLICABLE = ["alias", "subgenre", "remove"];
 
   const status = (item) => STATUS[item.status] || ["neutral", item.status];
+  // [Art, Text] je Badge: Status oder Konfliktursachen, dann Zusätze und Entscheidung.
+  const badgeList = (item) => {
+    const kinds = item.status === "CONFLICT" ? item.conflict_kinds || [] : [];
+    return [
+      ...(kinds.length ? kinds.map((k) => ["error", CONFLICTS[k] || "Konflikt"]) : [status(item)]),
+      // „Ungenutzt“ ist als Status bereits das erste Badge.
+      ...(item.status === "CONFLICT" && !item.tracks ? [["neutral", "Ungenutzt"]] : []),
+      ...item.flags.map((f) => ["neutral", FLAGS[f] || f]),
+      ...(item.decision ? [["ok", DECISIONS[item.decision] || item.decision]] : [])];
+  };
+  const badges = (item) => badgeList(item).map((badge) => ccStatusBadge(...badge)).join(" ");
   const action = (item) => {
     const { action: kind, target } = item.recommendation;
     return {
@@ -89,15 +102,12 @@
       : `<div class="alert alert-warning" role="alert">${ccIcon("alert", "me-2")}<strong>Die Genre-Analyse ist deaktiviert.</strong>
         <div class="mt-1 text-break">${esc(data.message)}</div></div>`),
     head: ["<th>Genre</th>", wideHead("Verwendung"), wideHead("Status"), wideHead("Empfehlung")],
-    row: (item) => {
-      const badges = `${ccStatusBadge(...status(item))}${item.flags.map((f) => ` ${ccStatusBadge("neutral", FLAGS[f] || f)}`).join("")}${item.decision ? ` ${ccStatusBadge("ok", DECISIONS[item.decision] || item.decision)}` : ""}`;
-      return [
-        `<td class="text-break"><strong>${esc(item.genre)}</strong>${mobileLine(`${badges}<div>${esc(usage(item))}</div><div>${esc(action(item))}</div>`)}</td>`,
-        wide(`<span class="text-secondary small">${esc(usage(item))}</span>`, "text-nowrap"),
-        wide(badges),
-        wide(esc(action(item))),
-      ];
-    },
+    row: (item) => [
+      `<td class="text-break"><strong>${esc(item.genre)}</strong>${mobileLine(`${badges(item)}<div>${esc(usage(item))}</div><div>${esc(action(item))}</div>`)}</td>`,
+      wide(`<span class="text-secondary small">${esc(usage(item))}</span>`, "text-nowrap"),
+      wide(badges(item)),
+      wide(esc(action(item))),
+    ],
     actions: () => [{ id: "review", icon: "eye", label: "Prüfen", tone: "primary" }],
     onAction: (id, item) => {
       if (id === "review") openDetail(item);
@@ -114,6 +124,15 @@
   const facts = (rows) => `<dl class="row mb-0">${rows.filter(([, v]) => v !== "" && v !== null).map(([k, v]) =>
     `<dt class="col-5 text-secondary fw-normal">${esc(k)}</dt><dd class="col-7 text-break mb-1">${esc(v)}</dd>`).join("")}</dl>`;
   const names = (values) => (values.length ? `${values.slice(0, 15).join(", ")}${values.length > 15 ? ` (+${values.length - 15})` : ""}` : "–");
+
+  // Kopf des Panels: was ist los, wie viel hängt daran, warum. Die Abschnitte darunter wiederholen das nicht.
+  function summaryHtml(item) {
+    const { reasons } = item.recommendation;
+    const figures = [["Tracks", item.tracks], ["Alben", item.albums], ["Artists", item.artists]].map(([label, value]) =>
+      `<div class="col-4"><div class="h2 mb-0">${esc(fmt(value))}</div><div class="text-secondary small">${label}</div></div>`).join("");
+    return `<div>${badges(item)}</div><div class="row g-2 text-center my-2">${figures}</div>`
+      + (reasons.length === 1 ? `<div class="text-break">${esc(reasons[0])}</div>` : bullets(reasons));
+  }
 
   function detailHtml(item) {
     const rec = item.recommendation;
@@ -135,15 +154,14 @@
     const group = (html) => (html ? `<div class="d-flex flex-wrap gap-2 cc-genre-actions">${html}</div>` : "");
     const actions = decision || links
       ? `<div class="mt-4">${group(decision)}${decision && links ? '<hr class="my-3">' : ""}${group(links)}</div>` : "";
-    return `<div>${ccStatusBadge(...status(item))}${item.flags.map((f) => ` ${ccStatusBadge("neutral", FLAGS[f] || f)}`).join("")}${item.decision ? ` ${ccStatusBadge("ok", DECISIONS[item.decision] || item.decision)}` : ""}</div>`
+    return summaryHtml(item)
       + section("Empfehlung", `<div class="fw-bold text-break">${esc(action(item))}</div>
-        <div class="text-secondary small mb-2">Konfidenz ${esc(percent(rec.confidence))} – ${esc(rec.confidence_reason)}</div>${bullets(rec.reasons)}`)
+        <div class="text-secondary small">Konfidenz ${esc(percent(rec.confidence))} – ${esc(rec.confidence_reason)}</div>`)
       + section("Mögliche Nebenwirkungen", bullets(rec.side_effects))
       + section("Verwendung in Navidrome", item.tracks ? facts([
-        ["Tracks", fmt(item.tracks)], ["Als erstes Genre", fmt(item.primary_tracks)], ["Alben", fmt(item.albums)], ["Artists", fmt(item.artists)],
+        ["Als erstes Genre", count(item.primary_tracks, "Track", "Tracks")],
         ["Häufigste Artists", item.top_artists.map((a) => `${a.name} (${a.tracks})`).join(", ")],
-      ]) + (item.sample_tracks.length ? `<div class="text-secondary small mt-2">Beispiel-Tracks</div>${bullets(item.sample_tracks)}` : "")
-        : '<div class="text-secondary">Kein Track trägt dieses Genre.</div>')
+      ]) + (item.sample_tracks.length ? `<div class="text-secondary small mt-2">Beispiel-Tracks</div>${bullets(item.sample_tracks)}` : "") : "")
       + section("Abhängigkeiten", facts([
         ["Alias auf", item.alias || "–"],
         ["Hierarchie", item.in_hierarchy ? (item.parent ? `unter ${item.parent} (Tiefe ${item.depth})` : "Wurzel") : "nicht enthalten"],

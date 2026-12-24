@@ -73,6 +73,7 @@ class GenreRow:
     check: Optional[str] = None
     key: str = ""
     decision: Optional[str] = None  # rejected | ignored | deferred | confirmed
+    conflict_kinds: List[str] = field(default_factory=list)  # nur bei CONFLICT: runtime | filter
 
     @property
     def open(self) -> bool:
@@ -119,18 +120,29 @@ def _contradictions(resolver: GenreResolver, name: str, refs: GenreRefs) -> List
     return result
 
 
+def _conflict_kinds(resolver: GenreResolver, genre: str) -> List[str]:
+    """Ursachen eines Widerspruchs: `runtime` (Laufzeit schreibt um), `filter` (Untergenre im Filter)."""
+    kinds = []
+    if resolver.normalize(genre).lower() != genre.lower():
+        kinds.append("runtime")
+    if genre.lower() in resolver.filters and resolver.hierarchy.get(genre) is not None:
+        kinds.append("filter")
+    return kinds
+
+
 def _conflict_reasons(resolver: GenreResolver, genre: str) -> Tuple[List[str], List[str]]:
     """Widersprueche eines Hierarchie-Genres: (Begruendungen, Quellen)."""
     reasons, sources = [], []
-    normalized = resolver.normalize(genre)
-    if normalized.lower() != genre.lower():
+    kinds = _conflict_kinds(resolver, genre)
+    if "runtime" in kinds:
+        normalized = resolver.normalize(genre)
         deeper = ""
         target = resolver.by_lower.get(normalized.lower())
         if target is not None and _depth(resolver, target) < _depth(resolver, genre):
             deeper = " und damit durch ein flacheres Genre ersetzt"
         reasons.append(f"Externe Tags '{genre}' werden zur Laufzeit zu '{normalized}' umgeschrieben{deeper}.")
         sources += ["genre_aliases.yaml", "genre_hierarchy.yaml"]
-    if genre.lower() in resolver.filters and resolver.hierarchy.get(genre) is not None:
+    if "filter" in kinds:
         reasons.append(f"'{genre}' ist ein Untergenre der Hierarchie und steht zugleich im Genre-Filter.")
         sources += ["genre_filters.yaml", "genre_hierarchy.yaml"]
     return reasons, sources
@@ -256,7 +268,8 @@ def _row(resolver: GenreResolver, name: str, status: str, flags: List[str],
         parent=resolver.hierarchy.get(genre) if genre else None,
         depth=_depth(resolver, genre) if genre else None, filtered=name.lower() in resolver.filters,
         manual_artists=refs.manual_artists, learned_artists=refs.learned_artists, channels=refs.channels,
-        topics=topics, check=check, key=name.lower(), **counts)
+        topics=topics, check=check, key=name.lower(),
+        conflict_kinds=_conflict_kinds(resolver, genre) if status == "CONFLICT" and genre else [], **counts)
 
 
 def _confirmed_entries(path: Optional[Path]) -> List[dict]:

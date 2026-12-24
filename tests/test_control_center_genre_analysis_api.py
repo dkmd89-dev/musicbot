@@ -70,6 +70,13 @@ async def test_writing_requires_same_origin(env, method, path, body):
 
 
 @pytest.mark.asyncio
+async def test_rows_name_their_conflict_causes(env):
+    rows = {r["genre"]: r for r in (await env[0](AccessLevel.ADMIN).get(_A)).json()["rows"]}
+    assert rows["Indie Pop"]["status"] == "CONFLICT" and rows["Indie Pop"]["conflict_kinds"] == ["runtime"]
+    assert rows["Alternative"]["conflict_kinds"] == []
+
+
+@pytest.mark.asyncio
 async def test_analysis_lists_rows(env):
     data = (await env[0](AccessLevel.ADMIN).get(_A)).json()
     rows = {r["genre"]: r for r in data["rows"]}
