@@ -207,6 +207,11 @@ class Config:
         return os.getenv("NAVIDROME_PASS", "")
 
     @property
+    def NAVIDROME_DB_PATH(self) -> str:
+        """Pfad zur navidrome.db, nur lesend genutzt (leer = Genre-Analyse deaktiviert)."""
+        return os.getenv("NAVIDROME_DB_PATH", "")
+
+    @property
     def NAVIDROME_CONTAINER_NAME(self) -> str:
         """Navidrome Docker Container Name"""
         return os.getenv("NAVIDROME_CONTAINER_NAME", "navidrome")

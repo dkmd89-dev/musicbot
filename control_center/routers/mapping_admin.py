@@ -45,6 +45,7 @@ from services.mapping_admin import (
     MappingBackupNotFoundError,
     MappingConflictError,
     MappingDomainError,
+    MappingEntryNotFoundError,
     MappingInvalidInputError,
     MappingUnavailableError,
     MappingUnknownIdError,
@@ -117,6 +118,8 @@ def _backup_dir() -> Path:
 def _mapping_http_error(e: MappingDomainError) -> HTTPException:
     if isinstance(e, MappingUnknownIdError):
         status, code = 404, "MAPPING_UNKNOWN"
+    elif isinstance(e, MappingEntryNotFoundError):
+        status, code = 404, "MAPPING_ENTRY_NOT_FOUND"
     elif isinstance(e, MappingBackupNotFoundError):
         status, code = 404, "MAPPING_BACKUP_NOT_FOUND"
     elif isinstance(e, MappingBackupError):

@@ -1,0 +1,100 @@
+# -*- coding: utf-8 -*-
+"""Antwort- und Anfragemodelle der Genre-Analyse und der Alias-Entfernung."""
+
+from __future__ import annotations
+
+from typing import List, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _FromService(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class RecommendationResponse(_FromService):
+    action: str
+    target: Optional[str]
+    confidence: float
+    confidence_reason: str
+    reasons: List[str]
+    sources: List[str]
+    side_effects: List[str]
+
+
+class TopArtistResponse(BaseModel):
+    name: str
+    tracks: int
+
+
+class GenreRowResponse(_FromService):
+    genre: str
+    normalized: str
+    normalized_exact: str
+    status: str
+    flags: List[str]
+    recommendation: RecommendationResponse
+    tracks: int
+    albums: int
+    artists: int
+    primary_tracks: int
+    top_artists: List[TopArtistResponse]
+    sample_tracks: List[str]
+    alias: Optional[str]
+    in_hierarchy: bool
+    parent: Optional[str]
+    depth: Optional[int]
+    filtered: bool
+    manual_artists: List[str]
+    learned_artists: List[str]
+    channels: List[str]
+    topics: List[str]
+    check: Optional[str]
+    key: str
+    decision: Optional[str]
+    open: bool
+
+
+class GenreAnalysisResponse(BaseModel):
+    available: bool
+    message: str
+    rows: List[GenreRowResponse]
+
+
+class GenreFindingBody(BaseModel):
+    check: str = Field(min_length=1, max_length=128)
+    key: str = Field(min_length=1, max_length=500)
+
+
+class GenreDecisionBody(GenreFindingBody):
+    reason: str = Field(min_length=1, max_length=32)
+
+
+class GenreDecisionResponse(BaseModel):
+    changed: bool
+    message: str
+
+
+class AliasRemovalPreviewResponse(_FromService):
+    key: str
+    canonical: str
+    after: str
+    outcome: str
+    after_exact: str
+    pipeline_before: str
+    pipeline_after: str
+    tracks: Optional[int]
+    artists: List[str]
+    manual_artists: List[str]
+    learned_artists: List[str]
+    channels: List[str]
+    filtered: bool
+    requires_acknowledgement: bool
+    etag: str
+    comment_warning: str
+
+
+class AliasRemovalResponse(BaseModel):
+    removed: List[str]
+    new_etag: str
+    message: str

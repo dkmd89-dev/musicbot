@@ -57,7 +57,7 @@ global.document = {
   documentElement: { getAttribute: () => "dark", setAttribute: () => {} },
   body: { appendChild: () => {}, classList: { toggle() {}, remove() {}, contains: () => false } },
 };
-global.window = { addEventListener: () => {}, location: { pathname: "/" } };
+global.window = { addEventListener: () => {}, location: { pathname: "/", search: sc.search || "" } };
 global.console = { ...console, error: () => {} };
 const calls = [];
 global.fetch = async (url, opts) => {
@@ -149,8 +149,8 @@ def _status(states=None, running=True, started="2026-09-30T08:00:00+00:00", note
                                     "bot_started_at": started, "age_seconds": 5.0, "statuses": entries}}
 
 
-def _run(tmp_path, responses=None, ops=None) -> dict:
-    scenario = {"responses": _lists(**(responses or {})), "ops": ops or []}
+def _run(tmp_path, responses=None, ops=None, search="") -> dict:
+    scenario = {"responses": _lists(**(responses or {})), "ops": ops or [], "search": search}
     script = tmp_path / "mappings_harness.js"
     script.write_text(_HARNESS, encoding="utf-8")
     result = subprocess.run(
@@ -483,12 +483,22 @@ def test_action_buttons_only_where_backend_supports_them(tmp_path):
 
 
 @needs_node
-def test_rows_have_edit_button_but_no_delete(tmp_path):
+def test_only_genre_alias_rows_offer_removal(tmp_path):
     body = _el(_run(tmp_path, ops=[_tab("genre-aliases")]), "mappings-pane-body")
 
     assert body.count('data-action="edit"') == 50
     assert 'data-key="alias 000"' in body and 'aria-label="alias 000 bearbeiten"' in body
-    assert "delete" not in body.lower() and "löschen" not in body.lower()  # kein Löschen: es gibt keinen Endpunkt
+    assert body.count('data-action="alias-delete"') == 50 and 'aria-label="alias 000 entfernen"' in body
+    other = _el(_run(tmp_path), "mappings-pane-body")
+    assert 'data-action="edit"' in other and "delete" not in other.lower()  # dafür gibt es keinen Endpunkt
+
+
+@needs_node
+def test_hierarchy_deep_link_opens_the_path_and_marks_the_genre(tmp_path):
+    body = _el(_run(tmp_path, search="?type=genre-hierarchy&focus=uk%20drill"), "mappings-pane-body")
+
+    assert "UK Drill" in body and "Deutschrap" in body  # ganzer Baum, nichts weggefiltert
+    assert body.count("cc-mapping-tree-focus") == 1
 
 
 # ── Runtime-Status: gespeichert vs. angewendet ───────────────────────────
@@ -668,14 +678,7 @@ def test_hierarchy_shows_genres_without_a_root_in_their_own_section(tmp_path):
 @needs_node
 def test_direct_link_opens_type_and_prefills_search(tmp_path):
     # Aus den Mapping Checks: ?type=<Typ>&q=<Suche>.
-    harness = _HARNESS.replace('location: { pathname: "/" }', 'location: { pathname: "/", search: "?type=genre-aliases&q=alias%20007" }')
-    assert harness != _HARNESS
-    script = tmp_path / "harness.js"
-    script.write_text(harness, encoding="utf-8")
-    r = subprocess.run([_NODE, str(script), str(COMMON_JS), str(MAPPINGS_JS), str(FILTERS_JS), json.dumps({"responses": _lists(), "steps": []})],
-                       capture_output=True, text=True, timeout=30)
-    assert r.returncode == 0, r.stderr
-    els = json.loads(r.stdout)["els"]
+    els = _run(tmp_path, search="?type=genre-aliases&q=alias%20007")["els"]
     assert "alias 007" in els["mappings-pane-body"]["html"] and "alias 008" not in els["mappings-pane-body"]["html"]
     assert 'value="alias 007"' in els["mappings-pane-head"]["html"]
 

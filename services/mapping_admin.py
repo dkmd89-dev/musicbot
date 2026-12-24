@@ -140,6 +140,10 @@ class MappingInvalidInputError(MappingDomainError):
     """Eingabewert ungueltig."""
 
 
+class MappingEntryNotFoundError(MappingDomainError):
+    """Der angeforderte Eintrag existiert nicht."""
+
+
 class MappingUnknownIdError(MappingDomainError):
     """mapping_id nicht in der Allowlist."""
 
@@ -994,6 +998,48 @@ def _written_result(
             canonical=plan.canonical, new_etag=new_etag,
         )
     raise MappingUnknownIdError(f"Unbekannter kind: {descriptor.kind!r}")
+
+
+# ─────────────────────────────────────────────────────────────────────────
+# Einzelnen Genre-Alias entfernen
+# ─────────────────────────────────────────────────────────────────────────
+
+
+def get_genre_alias_state(alias: str, mapping_dir: Path) -> Tuple[Dict[str, Any], List[str], str]:
+    """Liefert (alle Aliase, Schluessel des gesuchten Alias, Etag).
+
+    Verglichen wird mit `lower()` wie zur Laufzeit, nicht mit `casefold()`:
+    sonst waeren 'straßenrap' und 'strassenrap' derselbe Alias.
+    """
+    wanted = _validate_alias_key(alias).lower()
+    mapping = _load_raw_mapping(_get_descriptor(MAPPING_ID_GENRE_ALIASES), mapping_dir)
+    keys = [k for k in mapping if isinstance(k, str) and k.strip().lower() == wanted]
+    if not keys:
+        raise MappingEntryNotFoundError(f"Alias '{alias.strip()}' ist nicht vorhanden.")
+    return mapping, keys, _genre_alias_etag(mapping)
+
+
+def delete_genre_alias(
+    alias: str, mapping_dir: Path, *, expected_etag: str, backup_dir: Optional[Path] = None,
+) -> Tuple[List[str], str]:
+    """Entfernt genau einen Alias (samt reiner Gross-/Kleinschreibungs-Doppel)
+    und liefert (entfernte Schluessel, neuer Etag). Alle anderen Eintraege bleiben."""
+    descriptor = _get_descriptor(MAPPING_ID_GENRE_ALIASES)
+    with _write_guard(descriptor, mapping_dir):
+        mapping, keys, etag = get_genre_alias_state(alias, mapping_dir)
+        if etag != expected_etag:
+            raise MappingConflictError(
+                "Der Mapping-Stand wurde seit der Vorschau geaendert. "
+                "Bitte neu laden und erneut pruefen."
+            )
+        _snapshot_before_write(descriptor, mapping_dir, backup_dir)
+        for key in keys:
+            del mapping[key]
+        try:
+            _dump_raw_mapping(descriptor, mapping_dir, mapping)
+        except OSError as e:
+            raise MappingUnavailableError(f"{descriptor.filename} konnte nicht geschrieben werden.") from e
+        return keys, _genre_alias_etag(mapping)
 
 
 # ─────────────────────────────────────────────────────────────────────────

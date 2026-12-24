@@ -251,6 +251,16 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 |---|---|---|---|---|---|---|
 | `GET /api/v1/logs` | `get_logs()` | ADMIN | — | query `source: Optional[str]`<br>query `level: Optional[str]`<br>query `component: Optional[str]`<br>query `search: Optional[str]`<br>query `job: Optional[str]`<br>query `limit: int` | `LogsResponse` | — |
 
+## `control_center/routers/genre_analysis.py`
+
+| Methode & Route | Zweck / Funktion | Auth | Origin | Parameter | Response | Fehler |
+|---|---|---|---|---|---|---|
+| `GET /api/v1/admin/genre-analysis` | Genre-Analyse (nur lesend); ohne Datenbank `available=false`. — `get_genre_analysis()` | ADMIN | — | — | `GenreAnalysisResponse` | — |
+| `POST /api/v1/admin/genre-analysis/decision` | Befund ablehnen/ignorieren/zurückstellen. — `post_genre_decision()` | ADMIN | ja | body `check`, `key`, `reason` | `GenreDecisionResponse` | 400 GENRE_DECISION_INVALID |
+| `POST /api/v1/admin/genre-analysis/decision/remove` | Befund wieder öffnen. — `post_genre_decision_remove()` | ADMIN | ja | body `check`, `key` | `GenreDecisionResponse` | 400 GENRE_DECISION_INVALID |
+| `GET /api/v1/admin/mappings/genre-aliases/removal-preview` | Wirkung einer Alias-Entfernung. — `get_alias_removal_preview()` | ADMIN | — | query `key` | `AliasRemovalPreviewResponse` | 404 MAPPING_ENTRY_NOT_FOUND<br>422 MAPPING_INVALID_INPUT<br>503 MAPPING_UNAVAILABLE |
+| `DELETE /api/v1/admin/mappings/genre-aliases` | Genau einen Alias entfernen. — `delete_alias()` | ADMIN | ja | query `key`, `etag`, `acknowledged` | `AliasRemovalResponse` | 404 MAPPING_ENTRY_NOT_FOUND<br>409 MAPPING_CHANGED<br>409 MAPPING_ACKNOWLEDGEMENT_REQUIRED<br>422 MAPPING_INVALID_INPUT<br>503 MAPPING_UNAVAILABLE / MAPPING_BACKUP_FAILED |
+
 ## `control_center/routers/mapping_admin.py`
 
 | Methode & Route | Zweck / Funktion | Auth | Origin | Parameter | Response | Fehler |

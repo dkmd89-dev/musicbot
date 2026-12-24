@@ -163,6 +163,34 @@ Dabei gelten folgende Regeln:
 
 ---
 
+## 2.5 Genre-Analyse (`/mapping-checks?tab=genres`)
+
+Vergleicht die Genre-Tags aus Navidrome mit Aliasen, Hierarchie, Filtern und Artist-/Channel-Zuordnungen. Die Analyse ändert nichts. Voraussetzung ist `NAVIDROME_DB_PATH`; die Datenbank wird nur lesend geöffnet. Fehlt sie, zeigt der Reiter einen Hinweis und keine Daten.
+
+| Status | Bedeutung | Empfehlung (Konfidenz) |
+|---|---|---|
+| Konflikt | Hierarchie-Genre wird zur Laufzeit umgeschrieben oder ist als Untergenre gefiltert | manuell prüfen (0) |
+| Zugeordnet | steht in der Hierarchie oder hat einen exakten Alias | nichts zu tun (1,0); bei Alias „Mapping wirkt, Tag ist alt“ (Kennzeichen „Alter Tag“, 1,0) |
+| Schreibvariante | gleich einem Hierarchie-Genre bis auf Leer-/Satzzeichen | Alias (0,95) |
+| Mögliches Subgenre | Name endet auf ein Hierarchie-Genre | Untergenre (0,6) |
+| Möglicher Alias | ein Alias trifft als ganzes Wort | Alias (0,5) |
+| Ohne Zuordnung | keine Regel trifft | manuell prüfen (0) |
+| Ungenutzt | Hierarchie-Genre ohne Track | entfernen (0,7), aber „behalten“ bei Wurzel, Untergenres, Alias-Ziel oder Zuordnung |
+
+Widerspricht eine weitere Quelle (Filter, Artist-/Channel-Zuordnung), sinkt die Konfidenz um 0,3. Die Konfidenz beschreibt die Sicherheit der Regel, nicht die fachliche Richtigkeit.
+
+- **Prüfen** öffnet das Seitenpanel mit Begründung, Datenquellen, Abhängigkeiten, Artists, Beispiel-Tracks und Laufzeit-Auflösung.
+- **Änderung übernehmen** (Alias, Untergenre, Entfernen) läuft nach Vorschau und Bestätigung über die bestehenden Mapping-Endpunkte.
+- **Eigenständig behalten** (Ablehnen der Empfehlung, `reason=rejected`) **/ Ignorieren / Zurückstellen** speichert `check`, `key`, `reason` in `data/consistency_whitelist.json`; „Wieder öffnen“ entfernt den Eintrag. Bereits bestätigte Konsistenzbefunde (auch die der CLI-Whitelist, nur gelesen) werden bei Konflikten nicht erneut gemeldet.
+- Direktlinks aus „Genre-Aliase“ und „Genre-Hierarchie“ setzen den Bereichsfilter (`&topic=alias|hierarchy`). Zurück führen die Links im Seitenpanel: `?type=genre-aliases&q=<Genre>` bzw. `?type=genre-hierarchy&focus=<Genre>` (Pfad aufgeklappt, Eintrag hervorgehoben).
+- Die Filterknöpfe „Alle“, „Offen“, „Alte Tags“ und „Ungenutzt“ erklären ihre Zählbasis per Tooltip.
+
+## 2.6 Einzelnen Genre-Alias entfernen
+
+In „Genre-Aliase“ hat jede Zeile eine Entfernen-Aktion. Vorher zeigt der Bestätigungsdialog, wohin die Schreibweise danach auflöst (gleich, nur andere Schreibweise, anderes Genre, unaufgelöst), die Wirkung auf neue Downloads, betroffene Navidrome-Tracks und Zuordnungen sowie Filter-Überschneidungen. Bei solchen Abhängigkeiten verlangt auch das Backend die ausdrückliche Bestätigung (`acknowledged=true`). Geschrieben wird mit Lock, ETag, Backup und atomarem Write; Zielgenre, andere Aliase, Auto-Learn und Navidrome-Tags bleiben unverändert. Wirksam erst nach Bot-Neustart. Verglichen wird wie zur Laufzeit ohne Groß-/Kleinschreibung (`ß` und `ss` sind verschiedene Aliase).
+
+---
+
 # 3. Learn Genre – automatische Genre-Zuordnungen
 
 ## 3.1 Datenquelle und Abgrenzung

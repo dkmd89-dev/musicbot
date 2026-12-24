@@ -410,7 +410,8 @@ def analyze(
     return AnalysisResult(
         findings=marked,
         errors=tuple(errors),
-        whitelist_count=len(entries),
+        # Entscheidungen der Genre-Analyse liegen in derselben Datei, zaehlen hier aber nicht.
+        whitelist_count=sum(not str(e.get("check", "")).startswith("genre_analysis_") for e in entries),
         open_count=len(marked) - confirmed,
         confirmed_count=confirmed,
     )

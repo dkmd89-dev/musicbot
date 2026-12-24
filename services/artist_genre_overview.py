@@ -31,6 +31,7 @@ from services import mapping_hierarchy
 from services.library_repair.genre import GenreMappingEntry, list_genre_mappings
 from services.mapping_admin import list_genre_aliases
 from services.mapping_check_consistency import analyze
+from utils.file_signature import file_signature
 
 logger = logging.getLogger(__name__)
 
@@ -303,17 +304,6 @@ _cache_lock = threading.Lock()
 _cached: tuple[Any, Overview] | None = None
 
 
-def _signature(paths: list[Path]) -> tuple[Any, ...]:
-    result = []
-    for path in paths:
-        try:
-            stat = path.stat()
-            result.append((str(path), stat.st_mtime_ns, stat.st_size, stat.st_ino))
-        except OSError:
-            result.append((str(path), None))
-    return tuple(result)
-
-
 def get_overview(mapping_dir: Path, whitelist_path: Path | None = None) -> Overview:
     """Alle Artists mit Status und Herkunft. Wirft wie list_genre_mappings() bei unlesbarer Hauptdatei."""
     global _cached
@@ -321,7 +311,7 @@ def get_overview(mapping_dir: Path, whitelist_path: Path | None = None) -> Overv
     paths = [mapping_dir / name for name in _SOURCE_FILES] + ([Path(whitelist_path)] if whitelist_path else [])
     with _cache_lock:
         # Vor dem Lesen bestimmt: Aendert sich waehrenddessen etwas, gilt das Ergebnis beim naechsten Aufruf als alt.
-        signature = _signature(paths)
+        signature = file_signature(paths)
         if _cached is None or _cached[0] != signature:
             _cached = (signature, _build(mapping_dir, whitelist_path))
         return _cached[1]

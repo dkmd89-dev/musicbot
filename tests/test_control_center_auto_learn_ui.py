@@ -63,7 +63,7 @@ AREAS = {
     "/artist-identity": ["/artist-identity/artist-overrides", "/artist-identity/known-artists",
                          "/artist-identity/case-preserve"],
     "/auto-learn": list(PAGES),
-    "/mapping-checks": ["/mapping-checks?tab=yaml", "/mapping-checks?tab=json", "/mapping-checks?tab=consistency"],
+    "/mapping-checks": ["/mapping-checks?tab=yaml", "/mapping-checks?tab=json", "/mapping-checks?tab=consistency", "/mapping-checks?tab=genres"],
 }
 AREA_PAGES = [(area, page) for area, pages in AREAS.items() for page in pages]
 

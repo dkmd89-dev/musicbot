@@ -186,6 +186,8 @@
     // Ein Direktlink auf einen Eintrag sucht in allen, sonst gilt der voreingestellte Filterknopf.
     if (!list.query && cfg.pills?.initial) list.pill = cfg.pills.initial;
     panel.note = cfg.note || "";
+    // Vorbelegte Auswahl, z. B. aus einem Direktlink.
+    (cfg.filters || []).forEach((f) => { if (f.initial) list.filter[f.id] = f.initial; });
     const part = (name) => content.querySelector(`[data-part="${name}"]`);
 
     function find(key) {
@@ -221,7 +223,7 @@
       const items = cfg.items(list.data);
       const options = cfg.pills ? cfg.pills.options(list.data) : [];
       if (!options.some(([value]) => value === list.pill)) list.pill = "";
-      part("pills").innerHTML = [["", "Alle"], ...options].map(([value, label, tone, hint]) => {
+      part("pills").innerHTML = [["", "Alle", "", cfg.pills?.allHint?.(list.data)], ...options].map(([value, label, tone, hint]) => {
         const count = value ? items.filter((item) => cfg.pills.test(item, value)).length : items.length;
         const active = value === list.pill && !(cfg.exclusive && Object.values(list.filter).some(Boolean));
         return `<button type="button" class="cc-list-pill${active ? " active" : ""}${tone && count ? ` text-${tone}` : ""}" data-list-pill="${esc(value)}"${hint ? ` title="${esc(hint)}"` : ""}

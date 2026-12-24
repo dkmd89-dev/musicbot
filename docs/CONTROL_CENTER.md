@@ -70,7 +70,7 @@ Nutzdaten; die Daten kommen über die geschützte API.
 | `/health` | Health und Reparatur | [Health & Repair](control-center/HEALTH_REPAIR.md) |
 | `/mappings`, `/artist-genres` | Genre-Verwaltung | [Mappings](control-center/MAPPINGS.md) |
 | `/artist-identity/…` (`/mapping-checks/artist-overrides`, `…/known-artists`, `…/case-preserve` leiten dorthin um) | Artist-Identität | [Mappings](control-center/MAPPINGS.md), Abschnitt 12 |
-| `/mapping-checks` | Mapping Checks | [Mappings](control-center/MAPPINGS.md), Abschnitt 2 |
+| `/mapping-checks` | Mapping Checks (inkl. Genre-Analyse, `?tab=genres`) | [Mappings](control-center/MAPPINGS.md), Abschnitt 2 |
 | `/auto-learn/…` | Auto Learn | [Auto Learn](control-center/AUTO_LEARN.md) |
 | `/logs`, `/logger` | Logs und Logger | [Logs](control-center/LOGS.md) |
 | `/admin` | Administration | [Administration](control-center/ADMINISTRATION.md) |

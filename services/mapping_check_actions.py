@@ -22,6 +22,17 @@ from services.mapping_check_consistency import CHECK_LABELS, analyze
 
 _LOCK = threading.RLock()
 
+# Befunde der Genre-Analyse teilen sich die Whitelist mit der Konsistenzpruefung.
+GENRE_ANALYSIS_CHECKS = {
+    "genre_analysis_conflict": "Genre-Analyse — Konflikt",
+    "genre_analysis_duplicate": "Genre-Analyse — Schreibvariante",
+    "genre_analysis_alias": "Genre-Analyse — Alias-Kandidat",
+    "genre_analysis_subgenre": "Genre-Analyse — Subgenre-Kandidat",
+    "genre_analysis_unmapped": "Genre-Analyse — ohne Zuordnung",
+    "genre_analysis_unused": "Genre-Analyse — ungenutzt",
+}
+DECISION_REASONS = ("rejected", "ignored", "deferred")
+
 
 @contextmanager
 def _process_lock(whitelist_path: Path) -> Iterator[None]:
@@ -73,7 +84,7 @@ def _load(path: Path) -> dict[str, Any]:
 
 
 def _validate_identity(check: object, key: object) -> tuple[str, str]:
-    if not isinstance(check, str) or check not in CHECK_LABELS:
+    if not isinstance(check, str) or not (check in CHECK_LABELS or check in GENRE_ANALYSIS_CHECKS):
         raise WhitelistActionError("Unbekannter Prüftyp.")
 
     if not isinstance(key, str) or not key.strip() or len(key) > 500:
@@ -184,6 +195,42 @@ def add_confirmation(
             "count": len(data["confirmed"]),
             "backup": backup_name,
         }
+
+
+def set_decision(
+    whitelist_path: Path,
+    check: object,
+    key: object,
+    reason: object,
+) -> dict[str, Any]:
+    """Haelt fest, warum ein Befund der Genre-Analyse nicht mehr offen ist.
+
+    Ob der Befund aktuell besteht, prueft der Aufrufer: dafuer braucht es den
+    Navidrome-Stand, den die Konsistenzpruefung nicht kennt.
+    """
+    check, key = _validate_identity(check, key)
+    if check not in GENRE_ANALYSIS_CHECKS:
+        raise WhitelistActionError("Unbekannter Prüftyp.")
+    if reason not in DECISION_REASONS:
+        raise WhitelistActionError("Unbekannte Begründung.")
+    whitelist_path = Path(whitelist_path)
+
+    with _LOCK, _process_lock(whitelist_path):
+        data = _load(whitelist_path)
+        entries = data.setdefault("confirmed", [])
+        same = [e for e in entries if e.get("check") == check and e.get("key") == key]
+        if len(same) == 1 and same[0].get("reason") == reason:
+            return {"changed": False, "check": check, "key": key, "message": "Bereits so vermerkt."}
+
+        data["confirmed"] = [e for e in entries if e not in same] + [{
+            "check": check,
+            "key": key,
+            "reason": reason,
+            "at": datetime.now().isoformat(timespec="seconds"),
+        }]
+        _backup(whitelist_path)
+        _atomic_write(whitelist_path, data)
+        return {"changed": True, "check": check, "key": key, "message": "Entscheidung gespeichert."}
 
 
 def remove_confirmation(
