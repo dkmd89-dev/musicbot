@@ -183,7 +183,10 @@ Widerspricht eine weitere Quelle (Filter, Artist-/Channel-Zuordnung), sinkt die 
 - **Änderung übernehmen** (Alias, Untergenre, Entfernen) läuft nach Vorschau und Bestätigung über die bestehenden Mapping-Endpunkte.
 - **Eigenständig behalten** (Ablehnen der Empfehlung, `reason=rejected`) **/ Ignorieren / Zurückstellen** speichert `check`, `key`, `reason` in `data/consistency_whitelist.json`; „Wieder öffnen“ entfernt den Eintrag. Bereits bestätigte Konsistenzbefunde (auch die der CLI-Whitelist, nur gelesen) werden bei Konflikten nicht erneut gemeldet.
 - Direktlinks aus „Genre-Aliase“ und „Genre-Hierarchie“ setzen den Bereichsfilter (`&topic=alias|hierarchy`). Zurück führen die Links im Seitenpanel: `?type=genre-aliases&q=<Genre>` bzw. `?type=genre-hierarchy&focus=<Genre>` (Pfad aufgeklappt, Eintrag hervorgehoben).
-- Die Filterknöpfe „Alle“, „Offen“, „Alte Tags“ und „Ungenutzt“ erklären ihre Zählbasis per Tooltip.
+- **Abschnitte:** „Konflikte“, „Entscheidungen nötig“ (alle übrigen offenen Befunde, auch „Aus der Hierarchie entfernen“) und „Info“ (kein Handlungsbedarf). Alle lassen sich einklappen. „Info“ startet unter „Alle“ eingeklappt und öffnet sich, sobald Suche, Typ, Bereich oder „Entschieden“ die Liste eingrenzt.
+- **Filter in zwei Ebenen:** Auswahl (Offen, Alle, Entschieden) und Typ (Konflikte, Entscheidungen, Alte Tags, Ungenutzt). Die Zahlen am Typ gelten innerhalb der Auswahl; gibt es Treffer nur außerhalb, bietet die leere Liste „In allen anzeigen“ an. „Offen“, „Alle“, „Entscheidungen“, „Alte Tags“ und „Ungenutzt“ erklären ihre Zählbasis per Tooltip.
+- **Sortierung** je Abschnitt nach Tracks (voreingestellt) oder Name; 25, 50 oder 100 Einträge pro Seite. Geblättert wird im Browser, die API liefert alle Zeilen.
+- **Tastatur:** „/“ springt in die Suche, Esc schließt Seitenpanel und Dialog.
 
 ## 2.6 Einzelnen Genre-Alias entfernen
 

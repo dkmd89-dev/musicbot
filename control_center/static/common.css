@@ -1240,6 +1240,17 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 .cc-list-pill.active { color: var(--tblr-primary) !important; border-color: var(--tblr-primary); background: rgba(var(--tblr-primary-rgb), 0.15); }
 /* Ab Tablet umbrechen statt abschneiden; auf dem Handy bleibt es eine wischbare Zeile. */
 @media (min-width: 768px) { .cc-list-pills { flex-wrap: wrap; overflow: visible; } }
+/* Zweite Filterebene: eigene Zeile unter Suche und Auswahl. */
+.cc-list-types { order: 5; flex: 1 1 100%; }
+.cc-list-group > td { padding: 0 !important; background: rgba(127, 140, 160, 0.1); }
+.cc-list-group button {
+  display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2.5rem; padding: 0.4rem 1rem;
+  font-weight: 600; text-align: left; color: inherit; background: none; border: 0;
+}
+.cc-list-group button:hover { color: var(--tblr-primary); }
+.cc-list-group button:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: -2px; }
+.cc-list-group .icon { flex: none; transition: transform 0.15s; }
+.cc-list-group [aria-expanded="true"] .icon { transform: rotate(90deg); }
 .cc-list-create span { margin-left: 0.4rem; }
 /* Der weiche rechte Rand zeigt, dass sich die Leiste wischen lässt; der Innenabstand hält Z lesbar. */
 .cc-list-letters {

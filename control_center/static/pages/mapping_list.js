@@ -163,8 +163,14 @@
   //        letter(item) Sprungleiste A–Z, pinned(item) „Zu klären“ vor A–Z (items liefert diese zuerst),
   //        searchHint Platzhalter der Suche, showAll (ohne Blättern bis MAX_ROWS),
   //        create: { label, run }, onAction(id, item, button), emptyText, notice(data), extra(data),
+  //        chips: { options(data), test(item, value) }  zweite Filterebene, zählt innerhalb der Auswahl von `pills`,
+  //        sorts: [[value, label, compare]]  Auswahl der Sortierung, die erste ist voreingestellt,
+  //        groups: { options: [[id, label, tone, collapsed]], of(item) }  Abschnitte in dieser Reihenfolge; `collapsed`
+  //                startet eingeklappt, solange nichts eingegrenzt ist,
+  //        pageSizes: [25, 50, …]  wählbare Seitengröße, slashSearch: „/“ springt in die Suche,
   //        detail(item) Zusatzzeile, die ein Knopf mit data-list-action="details" auf- und zuklappt,
   //        onDetails(key, offen) meldet den neuen Zustand vor dem Neuzeichnen }
+  // `pills.options` darf einen eigenen Eintrag "" enthalten, sonst steht „Alle“ vorn.
   // Löschen gehört ins Bearbeiten-Panel (panel.open: `remove`), nicht in die Zeile.
   // Eine Zeile vollständig zeigen: gekürzter Text und eingeklappte Badges.
   function toggleRow(button) {
@@ -177,10 +183,14 @@
 
   function create(cfg) {
     const content = $(cfg.content);
-    const list = { data: null, busy: false, page: 1, query: "", pill: "", filter: {}, load, mutate, find, render };
+    const list = { data: null, busy: false, page: 1, query: "", pill: "", chip: "", filter: {}, load, mutate, find, render };
     // Aufgeklappte Zeilen überstehen das Neuzeichnen: `details` Zusatzzeile, `expanded` gekürzter Text.
     const details = new Set();
     const expanded = new Set();
+    // Von Hand auf- oder zugeklappte Abschnitte; jede neue Eingrenzung stellt den Ausgangszustand her.
+    let toggled = {};
+    let rowsPerPage = cfg.pageSizes?.[0] || PAGE_SIZE;
+    list.sort = cfg.sorts?.[0][0] || "";
     if (!content) return list;
     list.query = ccQueryParam("q");
     // Ein Direktlink auf einen Eintrag sucht in allen, sonst gilt der voreingestellte Filterknopf.
@@ -195,10 +205,23 @@
       return list.data ? cfg.items(list.data).find((item) => cfg.key(item) === key) : undefined;
     }
 
+    const inScope = (item) => !list.pill || cfg.pills.test(item, list.pill);
+
+    // Treffer je Abschnitt, sortiert; leere Abschnitte entfallen. Ohne `groups` ein einziger ohne Überschrift.
+    function sections(found) {
+      const compare = (cfg.sorts || []).find(([value]) => value === list.sort)?.[2];
+      const narrowed = !!(list.query.trim() || list.pill || list.chip || Object.values(list.filter).some(Boolean));
+      return (cfg.groups ? cfg.groups.options : [[""]]).map(([id, label, tone, collapsed]) => {
+        const items = cfg.groups ? found.filter((item) => cfg.groups.of(item) === id) : [...found];
+        if (compare) items.sort(compare);
+        return { id, label, tone, items, open: toggled[id] ?? (narrowed || !collapsed) };
+      }).filter((group) => group.items.length);
+    }
+
     function visible() {
       const needle = fold(list.query.trim());
       return cfg.items(list.data).filter((item) =>
-        (!list.pill || cfg.pills.test(item, list.pill))
+        inScope(item) && (!list.chip || cfg.chips.test(item, list.chip))
         && (cfg.filters || []).every((f) => !list.filter[f.id] || f.test(item, list.filter[f.id]))
         && (!needle || fold(cfg.search(item)).includes(needle)));
     }
@@ -210,7 +233,10 @@
           <div class="input-icon cc-list-search"><span class="input-icon-addon">${ccIcon("search")}</span>
             <input type="search" class="form-control" data-part="search" placeholder="${esc(cfg.searchHint || "Suchen …")}"
               aria-label="${esc(cfg.title)} durchsuchen" value="${esc(list.query)}"></div>
-          <div class="cc-list-pills" data-part="pills" role="group" aria-label="Filter"></div>${filters}
+          <div class="cc-list-pills" data-part="pills" role="group" aria-label="Filter"></div>
+          ${cfg.chips ? '<div class="cc-list-pills cc-list-types" data-part="chips" role="group" aria-label="Typ"></div>' : ""}${filters}
+          ${cfg.sorts ? `<select class="form-select form-select-sm w-auto" data-list-sort aria-label="Sortierung">${cfg.sorts.map(([value, label]) =>
+            `<option value="${esc(value)}"${value === list.sort ? " selected" : ""}>Nach ${esc(label)}</option>`).join("")}</select>` : ""}
           ${cfg.create ? `<button type="button" class="btn btn-primary cc-list-create" data-list-create aria-label="${esc(cfg.create.label)}">${ccIcon("plus")}<span>${esc(cfg.create.label)}</span></button>` : ""}
           ${cfg.letter ? '<div class="cc-list-letters" data-part="letters" role="group" aria-label="Zum Buchstaben springen"></div>' : ""}
           <span class="visually-hidden" data-part="count" role="status"></span>
@@ -223,10 +249,19 @@
       const items = cfg.items(list.data);
       const options = cfg.pills ? cfg.pills.options(list.data) : [];
       if (!options.some(([value]) => value === list.pill)) list.pill = "";
-      part("pills").innerHTML = [["", "Alle", "", cfg.pills?.allHint?.(list.data)], ...options].map(([value, label, tone, hint]) => {
-        const count = value ? items.filter((item) => cfg.pills.test(item, value)).length : items.length;
-        const active = value === list.pill && !(cfg.exclusive && Object.values(list.filter).some(Boolean));
-        return `<button type="button" class="cc-list-pill${active ? " active" : ""}${tone && count ? ` text-${tone}` : ""}" data-list-pill="${esc(value)}"${hint ? ` title="${esc(hint)}"` : ""}
+      const all = options.some(([value]) => value === "") ? [] : [["", "Alle", "", cfg.pills?.allHint?.(list.data)]];
+      const suppressed = cfg.exclusive && Object.values(list.filter).some(Boolean);
+      part("pills").innerHTML = pillButtons([...all, ...options], items, cfg.pills, "pill", suppressed ? null : list.pill);
+      if (cfg.chips) {
+        part("chips").innerHTML = pillButtons([["", "Alle Typen"], ...cfg.chips.options(list.data)], items.filter(inScope), cfg.chips, "chip", list.chip);
+      }
+    }
+
+    function pillButtons(options, items, source, name, selected) {
+      return options.map(([value, label, tone, hint]) => {
+        const count = value ? items.filter((item) => source.test(item, value)).length : items.length;
+        const active = value === selected;
+        return `<button type="button" class="cc-list-pill${active ? " active" : ""}${tone && count ? ` text-${tone}` : ""}" data-list-${name}="${esc(value)}"${hint ? ` title="${esc(hint)}"` : ""}
           aria-pressed="${active}">${esc(label)} <strong>${fmt(count)}</strong></button>`;
       }).join("");
     }
@@ -256,9 +291,26 @@
       return /[A-Z]/.test(first) ? first : "#";
     };
 
-    function tableHtml(items) {
+    const groupRow = (group) => `<tr class="cc-list-group"><td colspan="${cfg.head.length + (cfg.letter ? 2 : 1)}">
+      <button type="button" data-list-group="${esc(group.id)}" aria-expanded="${group.open}">${ccIcon("chevron-right", "icon-sm")}
+        <span class="status-dot bg-${group.tone}"></span>${esc(group.label)} <span class="text-secondary fw-normal">${fmt(group.items.length)}</span></button></td></tr>`;
+
+    // Zeilen dieser Seite. Die Überschrift eines eingeklappten Abschnitts bleibt an ihrer Stelle stehen.
+    function pageRows(groups, from, size, lastPage) {
+      let offset = 0;
+      return groups.map((group) => {
+        const start = offset;
+        const items = group.open ? group.items : [];
+        offset += items.length;
+        const slice = items.slice(Math.max(0, from - start), Math.max(0, from + size - start));
+        const here = group.open ? slice.length > 0 : start >= from && (start < from + size || lastPage);
+        return (cfg.groups && here ? groupRow(group) : "") + itemRows(slice);
+      }).join("");
+    }
+
+    function itemRows(items) {
       let last = "";
-      const rows = items.map((item) => {
+      return items.map((item) => {
         const letter = cfg.letter ? letterOf(item) : "";
         const mark = letter !== last ? letter : "";
         last = letter;
@@ -269,18 +321,23 @@
         return `<tr${cls ? ` class="${cls}"` : ""}${mark ? ` data-letter="${mark}"` : ""}>${cfg.letter ? `<td class="cc-list-letter">${mark === PINNED ? '<span class="text-warning"><span class="d-none d-lg-inline">!</span><span class="d-lg-none">Zu klären</span></span>' : mark}</td>` : ""}${cfg.row(item).join("")}
           <td class="text-nowrap text-end">${actionButtons(item)}</td></tr>${detail}`;
       }).join("");
+    }
+
+    function tableHtml(rows) {
       return `<div class="table-responsive"><table class="table table-vcenter card-table cc-list-table${cfg.tableClass ? ` ${cfg.tableClass}` : ""}">
         <thead><tr>${cfg.letter ? '<th class="cc-list-letter"><span class="visually-hidden">Buchstabe</span></th>' : ""}${cfg.head.join("")}<th class="w-1 text-end" aria-label="Aktionen"><span class="d-none d-lg-inline">Aktionen</span></th></tr></thead>
         <tbody>${rows}</tbody></table></div>`;
     }
 
-    const pageSize = () => (cfg.showAll ? MAX_ROWS : PAGE_SIZE);
+    const pageSize = () => (cfg.showAll ? MAX_ROWS : rowsPerPage);
 
     function renderBody() {
       const all = cfg.items(list.data);
       const found = visible();
       const size = pageSize();
-      const pages = Math.max(1, Math.ceil(found.length / size));
+      const groups = sections(found);
+      const total = groups.reduce((sum, group) => sum + (group.open ? group.items.length : 0), 0);
+      const pages = Math.max(1, Math.ceil(total / size));
       list.page = Math.min(Math.max(1, list.page), pages);
       part("count").textContent = found.length === all.length ? `${fmt(all.length)} Einträge` : `${fmt(found.length)} von ${fmt(all.length)} Einträgen`;
       const foot = part("foot");
@@ -290,21 +347,26 @@
           `<button type="button" data-list-letter="${letter}"${letter === PINNED ? ' class="text-warning" title="Zu klären" aria-label="Zu klären"' : ""}>${letter}</button>`).join("");
       }
       if (!found.length) {
+        // Der Typ hat in der gewählten Auswahl keine Treffer, sonst aber schon.
+        const elsewhere = list.pill && list.chip ? all.filter((item) => cfg.chips.test(item, list.chip)).length : 0;
         ccState.empty(part("body"), all.length ? "Keine Treffer" : cfg.emptyTitle || "Keine Einträge",
           all.length ? "Kein Eintrag passt zu Suche und Filter." : cfg.emptyText || "",
-          all.length ? '<button type="button" class="btn" data-list-reset>Filter zurücksetzen</button>' : "");
+          (elsewhere ? `<button type="button" class="btn btn-primary me-2" data-list-pill="">In allen anzeigen (${fmt(elsewhere)})</button>` : "")
+          + (all.length ? '<button type="button" class="btn" data-list-reset>Filter zurücksetzen</button>' : ""));
         return;
       }
       const from = (list.page - 1) * size;
-      const slice = found.slice(from, from + size);
-      part("body").innerHTML = tableHtml(slice);
+      const to = Math.min(from + size, total);
+      part("body").innerHTML = tableHtml(pageRows(groups, from, size, list.page === pages));
       const info = cfg.info ? cfg.info(list.data, found) : "";
       const step = (to, icon, label, off) => `<button type="button" class="btn btn-sm btn-icon" data-list-page="${to}" aria-label="${label}" ${off ? "disabled" : ""}>${icon}</button>`;
       const unit = cfg.unit || "Einträge";
       const count = cfg.showAll && pages === 1
         ? `${fmt(found.length)}${found.length < all.length ? ` von ${fmt(all.length)}` : ""} ${esc(unit)}${info ? ` · ${esc(info)}` : ""}`
-        : `${fmt(from + 1)}–${fmt(from + slice.length)} von ${fmt(found.length)}${info ? ` · ${esc(info)}` : ""}`;
-      foot.innerHTML = `<div class="d-flex align-items-center"><span class="text-secondary small">${count}</span>
+        : `${total ? `${fmt(from + 1)}–${fmt(to)} von ${fmt(total)}` : "Alles eingeklappt"}${total < found.length ? ` · ${fmt(found.length - total)} eingeklappt` : ""}${info ? ` · ${esc(info)}` : ""}`;
+      const sizes = cfg.pageSizes ? `<select class="form-select form-select-sm w-auto ms-3" data-list-size aria-label="Einträge pro Seite">${cfg.pageSizes.map((n) =>
+        `<option value="${n}"${n === rowsPerPage ? " selected" : ""}>${n} pro Seite</option>`).join("")}</select>` : "";
+      foot.innerHTML = `<div class="d-flex flex-wrap gap-2 align-items-center"><span class="text-secondary small">${count}</span>${sizes}
         ${pages > 1 ? `<div class="btn-list ms-auto flex-nowrap align-items-center">${step(list.page - 1, "‹", "Vorherige Seite", list.page <= 1)}
           <span class="text-secondary small">Seite ${fmt(list.page)} / ${fmt(pages)}</span>${step(list.page + 1, "›", "Nächste Seite", list.page >= pages)}</div>` : ""}</div>`;
     }
@@ -381,13 +443,35 @@
       return done;
     }
 
+    // Nach einer neuen Eingrenzung: erste Seite, Abschnitte im Ausgangszustand.
+    function restart() {
+      list.page = 1;
+      toggled = {};
+    }
+
     content.addEventListener("click", (event) => {
       if (event.target.closest("[data-list-create]")) { cfg.create.run(); return; }
       if (event.target.closest("[data-list-reset]")) {
         list.query = part("search").value = "";
         list.pill = "";
+        list.chip = "";
         list.filter = {};
-        list.page = 1;
+        restart();
+        render();
+        return;
+      }
+      const group = event.target.closest("[data-list-group]");
+      if (group) {
+        const id = group.dataset.listGroup;
+        toggled[id] = !sections(visible()).find((s) => s.id === id)?.open;
+        renderBody();
+        content.querySelector(`[data-list-group="${id}"]`)?.focus();
+        return;
+      }
+      const chip = event.target.closest("[data-list-chip]");
+      if (chip) {
+        list.chip = chip.dataset.listChip;
+        restart();
         render();
         return;
       }
@@ -395,7 +479,7 @@
       if (pill) {
         list.pill = pill.dataset.listPill;
         if (cfg.exclusive) list.filter = {};
-        list.page = 1;
+        restart();
         render();
         return;
       }
@@ -408,18 +492,41 @@
     content.addEventListener("input", (event) => {
       if (event.target.dataset.part !== "search") return;
       list.query = event.target.value;
-      list.page = 1;
+      restart();
       renderBody();
     });
     content.addEventListener("change", (event) => {
+      if ("listSort" in event.target.dataset) {
+        list.sort = event.target.value;
+        list.page = 1;
+        renderBody();
+        return;
+      }
+      if ("listSize" in event.target.dataset) {
+        rowsPerPage = Number(event.target.value);
+        list.page = 1;
+        renderBody();
+        content.querySelector("[data-list-size]")?.focus();
+        return;
+      }
       if (!event.target.dataset.filter) return;
       list.filter[event.target.dataset.filter] = event.target.value;
       if (cfg.exclusive) list.pill = "";
-      list.page = 1;
+      restart();
       renderPills();
       renderBody();
     });
     $("list-panel-body")?.addEventListener("click", runAction);
+    if (cfg.slashSearch) {
+      document.addEventListener("keydown", (event) => {
+        // In Eingabefeldern bleibt „/“ ein Zeichen; offene Dialoge behalten den Fokus.
+        if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || !part("search")
+          || event.target.closest?.("input, textarea, select, [contenteditable]")
+          || document.querySelector(".modal.show, .offcanvas.show")) return;
+        event.preventDefault();
+        part("search").focus();
+      });
+    }
 
     function jumpTo(letter) {
       const page = Math.floor(visible().findIndex((item) => letterOf(item) === letter) / pageSize()) + 1;

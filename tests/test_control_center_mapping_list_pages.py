@@ -20,14 +20,14 @@ _HARNESS = r"""
 const fs = require("fs");
 const [files, scenarioJson] = process.argv.slice(1);
 const sc = JSON.parse(scenarioJson);
-const els = {}, toasts = [], calls = [], confirms = [];
+const els = {}, toasts = [], calls = [], confirms = [], docListeners = {}, focused = [];
 const tick = () => new Promise((r) => setTimeout(r, 0));
 function mkEl(id) {
   const kids = {}, listeners = {};
   const el = {
     id, hidden: false, disabled: false, textContent: "", innerHTML: "", value: "", className: "", style: {},
     dataset: id === "mapping-checks-content" ? { checkTab: sc.tab || "consistency" } : {},
-    classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, getAttribute() {}, focus() {}, remove() {},
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, getAttribute() {}, focus() { focused.push(id); }, remove() {},
     // Ein Teil existiert genau so lange, wie sein Attribut im gezeichneten HTML steht.
     querySelector(sel) {
       if (sel === "button") return mkEl("button");
@@ -44,7 +44,7 @@ function mkEl(id) {
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 global.document = {
   querySelector: () => null, querySelectorAll: () => [], getElementById: (id) => (els[id] = els[id] || mkEl(id)),
-  createElement: () => mkEl("created"), addEventListener() {}, documentElement: { getAttribute: () => "dark", setAttribute() {} },
+  createElement: () => mkEl("created"), addEventListener(t, f) { (docListeners[t] = docListeners[t] || []).push(f); }, documentElement: { getAttribute: () => "dark", setAttribute() {} },
   body: { appendChild() {}, classList: { toggle() {}, remove() {}, contains: () => false } },
 };
 global.window = { addEventListener() {}, location: { pathname: "/", search: sc.search || "" }, confirm: (text) => { confirms.push(text); return sc.confirm !== false; } };
@@ -78,7 +78,7 @@ const target = (dataset) => ({ dataset, closest(sel) {
   const text = (name) => { const p = part(name); return p ? p.innerHTML || p.textContent : ""; };
   // Toast-Timer nicht abwarten.
   process.stdout.write(JSON.stringify({ content: content.innerHTML, body: text("body"), count: text("count"), pills: text("pills"), notice: text("notice"), foot: text("foot"),
-    panel: (els["list-panel-body"] || {}).innerHTML || "", toasts, calls, confirms }), () => process.exit(0));
+    panel: (els["list-panel-body"] || {}).innerHTML || "", toasts, calls, confirms, focused }), () => process.exit(0));
 })().catch((e) => { console.error(e); process.exit(1); });
 """
 

@@ -27,7 +27,7 @@ global.ccIcon = () => "";
 global.ccStatusBadge = (k, l) => l;
 new Function(fs.readFileSync(process.argv[2], "utf-8"))();
 cfg.onAction("review", data.rows[0]);
-console.log(JSON.stringify({ html: panel.html, all: cfg.pills.allHint(data), pills: cfg.pills.options(data) }));
+console.log(JSON.stringify({ html: panel.html, pills: cfg.pills.options(data), chips: cfg.chips.options(data) }));
 """
 
 
@@ -72,6 +72,7 @@ def test_reject_is_labelled_as_keeping_the_genre(tmp_path):
 
 def test_hints_explain_what_is_counted(tmp_path):
     out = _render(tmp_path, _row(), _row(genre="A", tracks=0, status="UNUSED"), _row(genre="B", tracks=0, status="CONFLICT"))
-    assert out["all"].startswith("1 in Navidrome verwendete Genre-Tags")
-    assert "2 Hierarchie-Genres ohne Track (1 „Ungenutzt“, 1 „Konflikt“)" in out["all"]
-    assert [p[0] for p in out["pills"] if len(p) > 3] == ["open", "stale", "UNUSED"]
+    hints = {p[0]: p[3] for p in [*out["pills"], *out["chips"]] if len(p) > 3}
+    assert hints[""].startswith("1 in Navidrome verwendete Genre-Tags")
+    assert "2 Hierarchie-Genres ohne Track (1 „Ungenutzt“, 1 „Konflikt“)" in hints[""]
+    assert {"open", "stale", "unused"} <= set(hints)
