@@ -152,7 +152,7 @@
   // ── Liste ──────────────────────────────────────────────────────────────
 
   // cfg: { content, refresh, title, api, items(data), key(item), search(item), note,
-  //        pills: { options(data): [[value, label, tone]], test(item, value), initial }  Filterknöpfe mit Anzahl,
+  //        pills: { options(data): [[value, label, tone, hint]], test(item, value), initial }  Filterknöpfe mit Anzahl,
   //        filters: [{ id, label, options(data), test(item, value) }]           zusätzliche Auswahlfelder,
   //        exclusive (Knopf und Auswahlfeld ersetzen einander), info(data, gefundene) Text im Fuß, unit,
   //        head: [html], row(item): [html], rowClass(item), tableClass   Tabelle, oder  body(items): html,
@@ -200,10 +200,10 @@
       const items = cfg.items(list.data);
       const options = cfg.pills ? cfg.pills.options(list.data) : [];
       if (!options.some(([value]) => value === list.pill)) list.pill = "";
-      part("pills").innerHTML = [["", "Alle"], ...options].map(([value, label, tone]) => {
+      part("pills").innerHTML = [["", "Alle"], ...options].map(([value, label, tone, hint]) => {
         const count = value ? items.filter((item) => cfg.pills.test(item, value)).length : items.length;
         const active = value === list.pill && !(cfg.exclusive && Object.values(list.filter).some(Boolean));
-        return `<button type="button" class="cc-list-pill${active ? " active" : ""}${tone && count ? ` text-${tone}` : ""}" data-list-pill="${esc(value)}"
+        return `<button type="button" class="cc-list-pill${active ? " active" : ""}${tone && count ? ` text-${tone}` : ""}" data-list-pill="${esc(value)}"${hint ? ` title="${esc(hint)}"` : ""}
           aria-pressed="${active}">${esc(label)} <strong>${fmt(count)}</strong></button>`;
       }).join("");
     }
@@ -243,7 +243,7 @@
           <td class="text-nowrap text-end">${actionButtons(item)}</td></tr>`;
       }).join("");
       return `<div class="table-responsive"><table class="table table-vcenter card-table cc-list-table${cfg.tableClass ? ` ${cfg.tableClass}` : ""}">
-        <thead><tr>${cfg.letter ? '<th class="cc-list-letter"><span class="visually-hidden">Buchstabe</span></th>' : ""}${cfg.head.join("")}<th class="w-1"><span class="visually-hidden">Aktionen</span></th></tr></thead>
+        <thead><tr>${cfg.letter ? '<th class="cc-list-letter"><span class="visually-hidden">Buchstabe</span></th>' : ""}${cfg.head.join("")}<th class="w-1 text-end" aria-label="Aktionen"><span class="d-none d-lg-inline">Aktionen</span></th></tr></thead>
         <tbody>${rows}</tbody></table></div>`;
     }
 

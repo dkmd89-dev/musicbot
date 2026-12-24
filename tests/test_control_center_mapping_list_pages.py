@@ -249,12 +249,12 @@ def test_artist_genres_offer_letters_and_a_genre_select():
 
 def test_description_and_genres_are_visible_in_the_overview():
     long_text = "Größe & „Übermut“ <b>" + " mit vielen Worten" * 20
-    out = _genres(entries=[_artist("lang", "Rock", ["A", "B", "A", "Rock", "C", "D"], long_text), _artist("kurz", description="Kurz.")])
+    out = _genres(entries=[_artist("lang", "Rock", ["A", "B", "A", "Rock", "C"], long_text), _artist("kurz", description="Kurz.")])
     # Vollständiger Text steht in der Zeile; nur die Anzeige ist gekürzt und aufklappbar.
     assert "Größe &amp; „Übermut“ &lt;b&gt;" in out["body"] and long_text[-40:] in out["body"] and "<b>" not in out["body"]
     assert out["body"].count("cc-ag-more") == 1 and 'data-list-action="expand"' in out["body"]
-    # Jedes Genre einmal, das Primary nicht zusätzlich als Secondary; ab dem vierten eingeklappt.
-    for name in "ABCD":
+    # Jedes Genre einmal, das Primary nicht zusätzlich als Secondary; ab dem dritten eingeklappt.
+    for name in "ABC":
         assert out["body"].count(f">{name}</span>") == 1
     assert ">Rock</span>" not in out["body"] and ">+1</button>" in out["body"]
 
@@ -283,6 +283,12 @@ def test_artist_genre_status_filters(pill, names):
     out = _genres(f'await pill("{pill}");', _STATES, _UNMAPPED)
     shown = {name for name in ("gut", "warn", "ohne", "streit", "stumm", "Neu") if f'data-key="{name}"' in out["body"]}
     assert shown == set(names.split()) and f"<strong>{len(shown)}</strong>" in out["pills"]
+
+
+def test_filter_pills_explain_themselves_and_actions_have_a_heading():
+    out = _genres()
+    assert "Kein Fehler: Genre ist nur ein Alias" in out["pills"] and out["pills"].count("title=") == 7
+    assert ">Aktionen</span></th>" in out["body"]
 
 
 def test_artists_without_mapping_are_hidden_at_first_and_never_show_learned_genres():

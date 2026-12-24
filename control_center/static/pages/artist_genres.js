@@ -9,9 +9,9 @@
 
   const API = "/api/v1/library/artists/genre-mappings";
   const { panel, esc, fmt, field, chipField } = ccList;
-  const MAX_TAGS = 3;
-  // Kürzere Texte passen immer in drei Zeilen und brauchen kein Aufklappen.
-  const SHORT_TEXT = 90;
+  const MAX_TAGS = 2;
+  // Kürzere Texte passen in zwei Zeilen und brauchen kein Aufklappen.
+  const SHORT_TEXT = 80;
   const url = (artist, extra = "") => `/api/v1/library/artists/${encodeURIComponent(artist)}/genre-mapping${extra}`;
 
   const STATUS = { ok: ["ok", "OK"], info: ["neutral", "Hinweis"], warning: ["warn", "Warnung"], error: ["error", "Fehler"] };
@@ -79,8 +79,15 @@
     letter: (item) => item.key,
     pills: {
       initial: "manual",
-      options: () => [["manual", "Manuelle Zuordnung"], ["ok", "OK"], ["warning", "Warnungen", "yellow"], ["conflict", "Konflikte", "red"],
-        ["info", "Hinweise"], ["description", "Beschreibung fehlt"], ["primary", "Primary fehlt"]],
+      options: () => [
+        ["manual", "Manuelle Zuordnung", "", "Artists mit Eintrag in artist_genre.yaml"],
+        ["ok", "OK", "", "Zuordnung ohne Auffälligkeit"],
+        ["warning", "Warnungen", "yellow", "Bitte prüfen: Genre unbekannt oder doppelt, offener Widerspruch, Primary fehlt oder Artist doppelt eingetragen"],
+        ["conflict", "Konflikte", "red", "Quellen widersprechen sich oder der Artist ist doppelt eingetragen"],
+        ["info", "Hinweise", "", "Kein Fehler: Genre ist nur ein Alias, Beschreibung fehlt oder keine manuelle Zuordnung vorhanden"],
+        ["description", "Beschreibung fehlt", "", "Manuelle Zuordnung ohne Beschreibung"],
+        ["primary", "Primary fehlt", "", "Kein Primary-Genre, einschließlich bekannter Artists ohne manuelle Zuordnung"],
+      ],
       test: (item, value) => ({
         manual: item.manual, conflict: hasConflict(item), primary: !item.primary,
         description: item.manual && (item.description_missing || !item.description),
@@ -88,7 +95,7 @@
       }[value] ?? item.status === value),
     },
     filters: [{
-      id: "primary", label: "Genre", test: (item, value) => item.primary === value,
+      id: "primary", label: "Primary", test: (item, value) => item.primary === value,
       options: (data) => [...new Set(data.entries.map((e) => e.primary).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de")).map((p) => [p, p]),
     }],
     notice: (data) => (data.source_errors?.length ? `<div class="alert alert-warning" role="alert">${ccIcon("alert", "me-2")}Nicht auswertbar:

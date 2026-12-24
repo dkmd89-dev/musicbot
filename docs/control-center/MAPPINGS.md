@@ -302,8 +302,8 @@ Jede Zeile zeigt:
 
 - Artist (Schreibweise aus Known Artists, Overrides, Case Preserve oder Auto Learn, sonst der gespeicherte Schlüssel)
 - Primary-Genre
-- Secondary-Genres, höchstens drei, der Rest als „+N“; jede Bezeichnung nur einmal
-- Beschreibung aus `artist_genre.yaml`, auf drei Zeilen gekürzt (Handy: zwei) und in der Zeile aufklappbar. Fehlt sie oder steht dort nur der Platzhalter „Manuell gesetzt via …“, erscheint „Keine Beschreibung“.
+- Secondary-Genres, höchstens zwei, der Rest als „+N“; jede Bezeichnung nur einmal
+- Beschreibung aus `artist_genre.yaml`, auf zwei Zeilen gekürzt und in der Zeile aufklappbar. Fehlt sie oder steht dort nur der Platzhalter „Manuell gesetzt via …“, erscheint „Keine Beschreibung“.
 - Status
 
 | Status | Bedeutung |
@@ -316,7 +316,7 @@ Jede Zeile zeigt:
 
 Den Status berechnet `services/artist_genre_overview.py` nur lesend. Widersprüche kommen aus der Konsistenzprüfung (`auto_learned_vs_manual`, `auto_learned_observed_with_manual`, `case_preserve_vs_overrides`); in der Whitelist bestätigte Befunde zählen nicht. Ist eine Nebenquelle nicht lesbar, bleibt die Liste nutzbar und nennt die Datei.
 
-Filterknöpfe: Alle, Manuelle Zuordnung (voreingestellt), OK, Warnungen (mit Fehlern), Konflikte, Hinweise, Beschreibung fehlt, Primary fehlt. Zusätzlich lässt sich nach Primary-Genre filtern. „Alle“ und „Primary fehlt“ enthalten auch Artists aus `known_artists.yaml` und `auto_learned_genre.json` ohne Eintrag in `artist_genre.yaml`. Gelernte Genres stehen bei ihnen nur im Panel unter „Quellen“; übernommen wird nichts.
+Filterknöpfe: Alle, Manuelle Zuordnung (voreingestellt), OK, Warnungen (mit Fehlern), Konflikte, Hinweise, Beschreibung fehlt, Primary fehlt; ein Tooltip erklärt jeden Knopf. Zusätzlich lässt sich nach Primary-Genre filtern. „Alle“ und „Primary fehlt“ enthalten auch Artists aus `known_artists.yaml` und `auto_learned_genre.json` ohne Eintrag in `artist_genre.yaml`. Gelernte Genres stehen bei ihnen nur im Panel unter „Quellen“; übernommen wird nichts.
 
 Die Suche berücksichtigt Namen, Schreibweisen, Genres und Beschreibungen. Die Anzeige ist alphabetisch sortiert, hat eine Sprungleiste A–Z und zeigt bis 500 Einträge ohne Blättern. Die Reihenfolge in der YAML-Datei ändert sich dadurch nicht. „Neu laden“ holt den aktuellen Stand.
 
