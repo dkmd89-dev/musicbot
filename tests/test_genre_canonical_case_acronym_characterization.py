@@ -231,11 +231,9 @@ class TestFullCanonicalValueCaseInventory:
             for v in canonical_values
             if genre_processor.normalize_genre_name(v) != v
         }
-        # Stand 2026-12-23 (ueberarbeitete genre_aliases.yaml): genau ein
-        # bekannter, bewusst offen gelassener Fall - "afro trap" -> "Afro-Hip"
-        # hat keinen Self-Alias-Key und wird zu "Afro-hip" (siehe
-        # docs/FINDINGS_INDEX.md, Afro-Hip).
-        assert unstable == {"Afro-Hip": "Afro-hip"}
+        # Auch ohne Self-Alias-Key bleibt die Schreibweise der Hierarchie
+        # erhalten ("Afro-Hip" wurde frueher zu "Afro-hip").
+        assert unstable == {}
 
     def test_exactly_three_canonical_values_without_self_alias_key(
         self, genre_processor
@@ -252,7 +250,7 @@ class TestFullCanonicalValueCaseInventory:
             if v.lower() not in norm_map
         )
         # Stand 2026-12-23: durch die ueberarbeiteten Aliase kamen
-        # "Afro-Hip" (instabil, s. o.), "New Wave Pop" und "Oper" hinzu;
+        # "Afro-Hip", "New Wave Pop" und "Oper" hinzu;
         # "Afro" ist kein kanonischer Wert mehr.
         assert without_self_key == [
             "Afro-Hip",
