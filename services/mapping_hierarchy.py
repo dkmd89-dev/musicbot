@@ -89,6 +89,8 @@ class HierarchySaveResult:
     unchanged: bool
     entries: List[HierarchyEntry]
     new_etag: str
+    # Version der Vorgängerdatei; None, wenn nichts gesichert wurde.
+    backup_version_id: Optional[str] = None
 
 
 # ── Lesen ────────────────────────────────────────────────────────────────
@@ -464,7 +466,7 @@ def apply_hierarchy_update(
         if plan.change == "unchanged":
             return plan, HierarchySaveResult(False, True, plan.entries, plan.etag)
         patched = _patch_text(text, current, new)
-        ma.snapshot_before_write(descriptor, mapping_dir, backup_dir)
+        backup_version_id = ma.snapshot_before_write(descriptor, mapping_dir, backup_dir)
         ma.write_mapping_text(ma.mapping_file_path(descriptor, mapping_dir), patched)
         entries, new_etag, _warnings = get_hierarchy_state(mapping_dir)
-        return plan, HierarchySaveResult(True, False, entries, new_etag)
+        return plan, HierarchySaveResult(True, False, entries, new_etag, backup_version_id)

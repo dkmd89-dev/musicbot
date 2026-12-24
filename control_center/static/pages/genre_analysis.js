@@ -193,12 +193,21 @@
     });
     if (note === null) return;
     list.mutate(() => ccApi("POST", `${API}/decision`, { check: item.check, key: item.key, reason, note }),
-      { ok: "Entscheidung gespeichert", fail: "Speichern fehlgeschlagen" });
+      { ok: "Entscheidung gespeichert", fail: "Speichern fehlgeschlagen", undo: (result) => result?.changed && (() => reopen(item)) });
   }
 
   function reopen(item) {
     list.mutate(() => ccApi("POST", `${API}/decision/remove`, { check: item.check, key: item.key }),
       { ok: "Befund wieder offen", fail: "Aktion fehlgeschlagen" });
+  }
+
+  // Setzt die Mapping-Datei auf die Version vor dem Speichern zurück. Das ETag aus dem Speichern
+  // sorgt dafür, dass eine spätere Änderung nicht mit zurückgesetzt wird.
+  async function restore(url, saved) {
+    const done = await list.mutate(
+      () => ccApi("POST", `${url}/backups/${encodeURIComponent(saved.backup_version_id)}/restore`, { etag: saved.new_etag }),
+      { ok: "Änderung zurückgenommen", fail: "Rückgängig fehlgeschlagen" });
+    if (done) window.ccMappingRestart?.refresh();
   }
 
   // Liefert Vorschau und Schreibaufruf gegen den aktuellen Mapping-Stand.
@@ -209,7 +218,7 @@
       const query = `?key=${encodeURIComponent(item.genre)}`;
       const preview = await ccApi("POST", `${url}/preview${query}`, { canonical: target });
       return {
-        text: `Neuer Alias „${item.genre}“ → „${target}“.`, warnings: [...preview.warnings, preview.comment_warning],
+        url, text: `Neuer Alias „${item.genre}“ → „${target}“.`, warnings: [...preview.warnings, preview.comment_warning],
         write: (reason) => ccApi("PUT", `${url}${query}`, { canonical: target, etag: preview.etag, reason }),
       };
     }
@@ -219,7 +228,7 @@
     entries = kind === "remove" ? entries.filter((e) => e.genre !== item.genre) : [...entries, { genre: item.genre, parent: target }];
     const preview = await ccApi("POST", `${url}/preview`, { entries });
     return {
-      text: kind === "remove" ? `„${item.genre}“ wird aus der Hierarchie entfernt.` : `„${item.genre}“ wird Untergenre von „${target}“.`,
+      url, text: kind === "remove" ? `„${item.genre}“ wird aus der Hierarchie entfernt.` : `„${item.genre}“ wird Untergenre von „${target}“.`,
       warnings: preview.warnings,
       // Der Stand vom Laden des Baums zählt: ändert er sich dazwischen, lehnt das Backend ab.
       write: (reason) => ccApi("PUT", url, { entries, etag: current.etag, reason }),
@@ -253,7 +262,10 @@
       confirmLabel: removes ? "Entfernen" : "Übernehmen",
     });
     if (reason === null) return;
-    const saved = await list.mutate(() => prepared.write(reason), { ok: "Mapping gespeichert – Neustart erforderlich", fail: "Speichern fehlgeschlagen" });
+    const saved = await list.mutate(() => prepared.write(reason), {
+      ok: "Mapping gespeichert – Neustart erforderlich", fail: "Speichern fehlgeschlagen",
+      undo: (result) => result?.written && result.backup_version_id && (() => restore(prepared.url, result)),
+    });
     if (saved) window.ccMappingRestart?.refresh();
   }
 })();

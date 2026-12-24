@@ -20,7 +20,7 @@ _HARNESS = r"""
 const fs = require("fs");
 const [files, scenarioJson] = process.argv.slice(1);
 const sc = JSON.parse(scenarioJson);
-const els = {}, toasts = [], calls = [], confirms = [], docListeners = {}, focused = [];
+const els = {}, toastEls = [], toasts = [], calls = [], confirms = [], docListeners = {}, focused = [];
 const tick = () => new Promise((r) => setTimeout(r, 0));
 function mkEl(id) {
   const kids = {}, listeners = {};
@@ -36,7 +36,7 @@ function mkEl(id) {
     },
     querySelectorAll: () => [],
     addEventListener(t, f) { (listeners[t] = listeners[t] || []).push(f); },
-    appendChild(child) { toasts.push(child.innerHTML); },
+    appendChild(child) { toastEls.push(child); toasts.push(child.innerHTML); },
     async fire(type, target) { for (const f of listeners[type] || []) f({ target, preventDefault() {} }); for (let i = 0; i < 12; i += 1) await tick(); },
   };
   return el;
@@ -72,6 +72,8 @@ const target = (dataset) => ({ dataset, closest(sel) {
   const pill = (value) => content.fire("click", target({ listPill: value }));
   const remove = () => els["list-panel-remove"].fire("click", {});
   const save = () => els["list-panel-form"].fire("submit", {});
+  // Knopf im jüngsten Toast, der einen hat (z. B. „Rückgängig“).
+  const toastAction = async () => { const el = toastEls.filter((t) => t.innerHTML.includes("data-toast-action")).pop(); await el.querySelector("[data-toast-action]").fire("click", {}); };
   const set = (id, value) => { document.getElementById(id).value = value; };
   const part = (name) => content.querySelector(`[data-part="${name}"]`);
   const input = (dataset, value) => content.fire(dataset.filter ? "change" : "input", { dataset, value });
