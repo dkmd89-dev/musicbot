@@ -21,7 +21,7 @@ davon wird zusätzlich gespeichert; der Katalog liegt 120 s im Speicher.
 | `/discovery` | `GET …/discovery`, `GET …/similar-artists?artist=` | ab USER |
 | `/library/{artist}` (Karte „Artist Intelligence“) | `GET …/artist-profile?artist=` | ab USER |
 | `/` (Block „Bibliothek“) | `GET …/library-summary` | ab USER |
-| `/statistics` (Karte „Rückblick“) | `GET /api/v1/statistics/me/recap?year=&month=` | ab USER, eigener Verlauf |
+| `/statistics` (Reiter „Rückblick“) | `GET /api/v1/statistics/me/recap?year=&month=` | ab USER, eigener Verlauf |
 
 ## Smart Playlists
 
@@ -59,6 +59,9 @@ davon wird zusätzlich gespeichert; der Katalog liegt 120 s im Speicher.
 Statistik. Fehlende Monate, fehlende Genres/BPM und ein nicht belastbares „neu“
 werden ausgewiesen; die Vorperiode wird nur verglichen, wenn sie vollständig
 aufgezeichnet ist.
+
+Die Anzeige liegt im Reiter „Rückblick“ von `/statistics`
+([Statistics](control-center/STATISTICS.md)).
 
 ## Grenzen
 

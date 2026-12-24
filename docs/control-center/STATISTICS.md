@@ -5,6 +5,14 @@
 ## Zweck
 `/statistics`: eigene Hörstatistiken, Genres, Music DNA, Timeline und Rückblick.
 
+Die Seite hat zwei Reiter: **Übersicht** (mit Zeitraum-Auswahl) und **Rückblick**
+(eigene Filter Jahr/Monat, lädt beim ersten Öffnen).
+
+Der Rückblick zeigt Kennzahlen mit Vergleich zur Vorperiode, die Nummer 1 je
+Kategorie, eine Bestenliste (Reiter Artists, Tracks, Alben), Genres,
+BPM-Verteilung, neu entdeckte Artists und die Entwicklung je Monat. Alle Werte
+kommen aus `/recap`; nur die prozentuale Veränderung rechnet der Browser.
+
 ## Datenfluss
 `PlayHistoryPoller` (läuft **im Bot-Prozess**) fragt Navidrome-`playCount` ab und
 schreibt den Verlauf je Navidrome-Benutzer; `StatisticsCalculator` wertet ihn aus.
@@ -34,4 +42,5 @@ Allgemeines Verhalten bei `401`/`403` und Netzwerkfehlern:
 
 ## Tests
 `tests/test_control_center_statistics_api.py`, `…_statistics_page.py`,
+`tests/test_control_center_music_intelligence.py` (Reiter „Rückblick“),
 `tests/test_play_history_poller.py`

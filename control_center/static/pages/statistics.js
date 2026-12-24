@@ -29,15 +29,18 @@ function _statsBar(pct, extraClass) {
     + ` aria-valuenow="${width.toFixed(1)}" aria-valuemin="0" aria-valuemax="100"></div></div>`;
 }
 
-// Rangliste: Rang, Name, Wert, Balken relativ zum ersten Eintrag.
-function _statsRankedList(items, valueFn, suffix) {
-  const max = items.length ? valueFn(items[0]) : 0;
+// Rangliste: Rang, Name (optional mit Unterzeile), Wert, Balken relativ zum
+// größten Wert. withRank=false für Verteilungen mit fester Reihenfolge (BPM).
+function _statsRankedList(items, valueFn, suffix, withRank = true) {
+  const max = Math.max(0, ...items.map(valueFn));
   return items.map((item, i) => {
     const value = valueFn(item);
     return '<div class="mb-3">'
       + '<div class="d-flex align-items-center gap-2 mb-1">'
-      + `<span class="text-secondary flex-shrink-0">${i + 1}.</span>`
-      + `<span class="flex-fill text-truncate">${_escapeHtml(item.label)}</span>`
+      + (withRank ? `<span class="text-secondary flex-shrink-0">${i + 1}.</span>` : "")
+      + `<span class="flex-fill min-w-0"><span class="d-block text-truncate">${_escapeHtml(item.label)}</span>`
+      + (item.sub ? `<span class="d-block text-secondary small text-truncate">${_escapeHtml(item.sub)}</span>` : "")
+      + "</span>"
       + `<span class="fw-semibold flex-shrink-0">${_escapeHtml(value)}${suffix || ""}</span>`
       + "</div>"
       + _statsBar(max > 0 ? (value / max) * 100 : 0)
@@ -227,6 +230,10 @@ function loadStatistics(period = "month") {
 function initStatisticsPage() {
   const periodEl = document.getElementById("statistics-period");
   periodEl?.addEventListener("change", () => loadStatistics(periodEl.value));
+  // Der Zeitraum gilt nur für die Übersicht; der Rückblick hat eigene Filter.
+  document.getElementById("stats-tabs")?.addEventListener("shown.bs.tab", (e) => {
+    document.getElementById("stats-period-box").classList.toggle("d-none", e.target.id !== "stats-tab-overview-link");
+  });
   loadStatistics(periodEl?.value || "month");
 }
 
