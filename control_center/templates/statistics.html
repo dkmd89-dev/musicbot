@@ -10,7 +10,7 @@
     <div class="col-12 col-md">
       <div class="page-pretitle">Music</div>
       <h2 class="page-title"><svg class="icon me-2 text-teal"><use href="#i-chart"/></svg>Statistics</h2>
-      <div class="text-secondary mt-1">Deine Hörstatistik aus Navidrome.</div>
+      <div class="text-secondary mt-1 d-none d-md-block">Deine Hörstatistik aus Navidrome.</div>
     </div>
     <div class="col-12 col-md-auto" id="stats-period-box">
       <div class="input-group">
@@ -92,60 +92,62 @@
   </div>
 </div>
 
-<!-- Music DNA — Blickfang -->
-<div class="card mb-3 cc-dna-hero" id="music-dna-card">
-  <div class="card-header">
-    <div>
-      <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-dna"/></svg>Music DNA</h3>
-      <div class="card-subtitle mt-1">Dein persönliches Hörprofil, All-Time</div>
-    </div>
-    <div class="card-actions"><button type="button" class="btn btn-sm btn-ghost-teal" id="stats-dna-details">Details<svg class="icon ms-1"><use href="#i-chevron-right"/></svg></button></div>
-  </div>
-  <div class="card-body" id="music-dna-content"><div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div>
-</div>
-
+<!-- Bento-Raster: Profil und Verlauf, darunter die Ranglisten und heute -->
+<nav class="cc-st-jump d-xl-none" aria-label="Zu Abschnitt springen">
+  <a class="btn btn-sm btn-pill" href="#stats-card-dna">DNA</a>
+  <a class="btn btn-sm btn-pill" href="#stats-card-activity">Aktivität</a>
+  <a class="btn btn-sm btn-pill" href="#stats-card-artists">Artists</a>
+  <a class="btn btn-sm btn-pill" href="#stats-card-genres">Genres</a>
+  <a class="btn btn-sm btn-pill" href="#stats-card-timeline">Timeline</a>
+</nav>
 <div class="row row-cards">
-  <div class="col-12">
-    <div class="card">
+  <div class="col-xl-5">
+    <div class="card card-sm h-100 cc-dna-hero" id="stats-card-dna">
       <div class="card-header">
-        <div>
-          <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-activity"/></svg>Höraktivität</h3>
-          <div class="card-subtitle mt-1" id="stats-activity-period"></div>
-        </div>
-        <div class="card-actions">
-          <div class="btn-group" role="group" aria-label="Messwert">
-            <button type="button" class="btn btn-sm btn-primary" data-activity="plays" aria-pressed="true">Plays</button>
-            <button type="button" class="btn btn-sm" data-activity="hours" aria-pressed="false">Hörzeit</button>
-          </div>
-        </div>
+        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-dna"/></svg>Music DNA</h3>
+        <span class="cc-st-sub">All-Time</span>
+        <div class="card-actions"><button type="button" class="btn btn-sm btn-ghost-teal" id="stats-dna-details">Details<svg class="icon ms-1"><use href="#i-chevron-right"/></svg></button></div>
       </div>
-      <div class="card-body"><div class="cc-st-chart" id="stats-activity"><div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div></div>
+      <div class="card-body d-flex flex-column" id="music-dna-content"><div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div>
     </div>
   </div>
-  <div class="col-lg-6">
-    <div class="card h-100">
-      <div class="card-header"><div>
+  <div class="col-xl-7">
+    <div class="card card-sm h-100" id="stats-card-activity">
+      <div class="card-header">
+        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-activity"/></svg>Höraktivität</h3>
+        <span class="cc-st-sub" id="stats-activity-period"></span>
+        <div class="card-actions"><div class="btn-group" role="group" aria-label="Messwert">
+          <button type="button" class="btn btn-sm btn-primary" data-activity="plays" aria-pressed="true">Plays</button>
+          <button type="button" class="btn btn-sm" data-activity="hours" aria-pressed="false">Hörzeit</button>
+        </div></div>
+      </div>
+      <div class="card-body d-flex flex-column"><div class="cc-st-chart" id="stats-activity"><div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div></div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-4">
+    <div class="card card-sm h-100" id="stats-card-artists">
+      <div class="card-header">
         <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-microphone"/></svg>Top Artists</h3>
-        <div class="card-subtitle mt-1" id="monthly-artists-period"></div>
-      </div></div>
+        <span class="cc-st-sub" id="monthly-artists-period"></span>
+      </div>
       <div class="card-body" id="monthly-artists"><div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div>
     </div>
   </div>
-  <div class="col-lg-6">
-    <div class="card h-100">
-      <div class="card-header"><div>
+  <div class="col-md-6 col-xl-4">
+    <div class="card card-sm h-100" id="stats-card-genres">
+      <div class="card-header">
         <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-tag"/></svg>Top Genres</h3>
-        <div class="card-subtitle mt-1">All-Time, Anteil der Plays mit Genre-Angabe</div>
-      </div></div>
+        <span class="cc-st-sub">All-Time, von Plays mit Genre</span>
+      </div>
       <div class="card-body" id="all-time-genres"><div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div>
     </div>
   </div>
-  <div class="col-12">
-    <div class="card">
-      <div class="card-header"><div>
+  <div class="col-xl-4">
+    <div class="card card-sm h-100" id="stats-card-timeline">
+      <div class="card-header">
         <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-history"/></svg>Music Timeline</h3>
-        <div class="card-subtitle mt-1">Heute gehört</div>
-      </div></div>
+        <span class="cc-st-sub" id="music-timeline-total">Heute</span>
+      </div>
       <div class="card-body" id="music-timeline"><div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div>
     </div>
   </div>

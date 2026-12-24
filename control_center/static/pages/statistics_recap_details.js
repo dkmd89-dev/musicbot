@@ -6,7 +6,7 @@
 
 function _recapPerson(name) {
   return `<div class="text-center min-w-0" data-person="${_escapeHtml(name.toLowerCase())}">${_stArtistImg(name, "avatar-lg")}`
-    + `<div class="small mt-1 text-break">${_escapeHtml(name)}</div></div>`;
+    + `<div class="small mt-1 text-break">${_escapeHtml(name).replace(/\//g, "/<wbr>")}</div></div>`;
 }
 
 const _RECAP_PEOPLE = 12; // sichtbare neue Artists, bevor aufgeklappt wird
@@ -14,18 +14,16 @@ const _RECAP_PEOPLE = 12; // sichtbare neue Artists, bevor aufgeklappt wird
 function _recapDiscovered(data) {
   const names = data.new_artists;
   if (!names.length) return '<p class="text-secondary mb-0">Keine neuen Artists in diesem Zeitraum.</p>';
-  const shown = names.length < data.new_artist_count
+  const notes = [names.length < data.new_artist_count
     ? `Die ${names.length} meistgehörten von ${_stNum(data.new_artist_count)} neuen Artists.`
-    : `${_stNum(data.new_artist_count)} neue Artists.`;
-  return (data.new_artists_reliable ? "" : `<div class="alert alert-info">${ccIcon("info", "me-2")}`
-      + "<div>„Neu“ ist eingeschränkt, weil davor weniger als 90 Tage aufgezeichnet sind.</div></div>")
-    + (names.length > _RECAP_PEOPLE ? '<div class="input-icon mb-3"><span class="input-icon-addon">'
-      + `${ccIcon("search")}</span><input type="search" class="form-control" id="recap-people-search"`
-      + ' placeholder="Artist suchen …" aria-label="Neue Artists durchsuchen"></div>' : "")
-    + `<div class="cc-st-people" id="recap-people">${names.map(_recapPerson).join("")}</div>`
+    : `${_stNum(data.new_artist_count)} neue Artists.`];
+  if (!data.new_artists_reliable) {
+    notes.push("„Neu“ ist eingeschränkt, weil davor weniger als 90 Tage aufgezeichnet sind.");
+  }
+  return `<div class="cc-st-people" id="recap-people">${names.map(_recapPerson).join("")}</div>`
     + '<p class="text-secondary mb-0" id="recap-people-none" hidden>Kein Treffer.</p>'
-    + '<div class="d-flex flex-wrap align-items-center gap-2 mt-3">'
-    + `<span class="text-secondary small me-auto">${shown}</span>`
+    + '<div class="d-flex flex-wrap align-items-center gap-2 mt-2">'
+    + `<span class="text-secondary small me-auto">${ccIcon("info", "icon-sm me-1")}${notes.join(" ")}</span>`
     + (names.length > _RECAP_PEOPLE
       ? '<button type="button" class="btn btn-sm btn-ghost-secondary" id="recap-people-more"></button>' : "") + "</div>";
 }
@@ -63,24 +61,31 @@ function _recapRenderProfile(data) {
     times, timesTotal: data.total_plays,
     repeat: _stShare(data.total_plays - data.total_songs, data.total_plays),
     songs: data.total_songs, plays: data.total_plays,
-  });
+  }, true);
   const rotation = _stRanked(data.top_artists.slice(0, 10).map((a) => ({
     label: a.name, count: a.count, share: _stShare(a.count, data.total_plays), image: _stArtistImg(a.name),
-  })), { shareOnly: true });
+  })), { shareOnly: true, cols: true });
   const clock = _stRanked(_ST_TIMES.map(([key, label, icon, hours]) => ({
     label, sub: hours, count: times[key] || 0, share: _stShare(times[key] || 0, data.total_plays), image: _stIconBox(icon),
   })), { noRank: true });
-  const tempos = _stRanked(data.bpm_distribution.map((b) => ({
-    label: `${b.name} BPM`, count: b.count, share: _stShare(b.count, data.plays_with_bpm),
-  })), { noRank: true, limit: 20, empty: "Keine BPM-Daten." });
+  const search = data.new_artists.length > _RECAP_PEOPLE ? '<div class="input-icon"><span class="input-icon-addon">'
+    + `${ccIcon("search")}</span><input type="search" class="form-control form-control-sm" id="recap-people-search"`
+    + ' placeholder="Artist suchen …" aria-label="Neue Artists durchsuchen"></div>' : "";
 
-  document.getElementById("recap-profile").innerHTML = '<div class="row row-cards">'
-    + `<div class="col-12">${_stCard("dna", "Music DNA", dna, { cls: "cc-dna-hero", sub: "Dein Hörprofil im gewählten Zeitraum" })}</div>`
-    + `<div class="col-lg-6">${_stCard("clock", "Tageszeit", clock, { sub: "Wann du am liebsten Musik hörst" })}</div>`
-    + `<div class="col-lg-6">${_stCard("flame", "Heavy Rotation", rotation, { sub: "Anteil an allen Plays" })}</div>`
-    + `<div class="col-lg-6">${_stCard("metronome", "BPM-Verteilung", tempos,
-      { sub: data.median_bpm ? `Plays je Tempo-Bereich, Median ${data.median_bpm} BPM` : "Plays je Tempo-Bereich" })}</div>`
-    + `<div class="col-lg-6">${_stCard("sparkles", "Neu entdeckt", _recapDiscovered(data))}</div></div>`;
+  document.getElementById("recap-profile").innerHTML = _stJump([["recap-card-dna", "DNA"], ["recap-card-bpm", "BPM"],
+    ["recap-card-time", "Tageszeit"], ["recap-card-rotation", "Heavy Rotation"], ["recap-card-new", "Neu entdeckt"]])
+    + '<div class="row row-cards">'
+    + `<div class="col-xl-7">${_stCard("dna", "Music DNA", dna, { id: "recap-card-dna", cls: "cc-dna-hero", sub: "im gewählten Zeitraum" })}</div>`
+    + `<div class="col-xl-5">${_stCard("metronome", "BPM-Verteilung", '<div class="cc-st-chart" id="recap-chart-tempo"></div>',
+      { id: "recap-card-bpm", chart: true, sub: data.median_bpm ? `Plays je Tempo, Median ${data.median_bpm}` : "Plays je Tempo" })}</div>`
+    + `<div class="col-xl-5">${_stCard("clock", "Tageszeit", clock, { id: "recap-card-time", sub: "nach Plays" })}</div>`
+    + `<div class="col-xl-7">${_stCard("flame", "Heavy Rotation", rotation, { id: "recap-card-rotation", sub: "Anteil an allen Plays" })}</div>`
+    + `<div class="col-12">${_stCard("sparkles", "Neu entdeckt", _recapDiscovered(data), { id: "recap-card-new", actions: search })}</div></div>`;
+  // Säulen statt Balken: Tempobereiche haben eine feste Reihenfolge.
+  _stChart("recap-chart-tempo", {
+    type: "bars", title: "Plays je Tempobereich in BPM", unit: "Plays", showValues: true, labelWidth: 46,
+    points: data.bpm_distribution.map((b) => ({ label: b.name, tip: `${b.name} BPM`, value: b.count })),
+  });
   _recapWirePeople();
 }
 
@@ -88,7 +93,7 @@ function _recapRenderProfile(data) {
 
 const _RECAP_METRICS = {
   plays: { label: "Plays", unit: "Plays", value: (m) => m.plays },
-  hours: { label: "Hörzeit", unit: "h", value: (m) => _stHours(m.listening_seconds) },
+  hours: { label: "Hörzeit", unit: "h", value: (m) => (_stNoDuration(m) ? null : _stHours(m.listening_seconds)) },
   artists: { label: "Neue Artists", unit: "neue Artists", value: (m) => m.new_artists },
 };
 const _recapTrends = { metric: "plays", month: 0 };
@@ -121,24 +126,26 @@ function _recapMonthTable(months) {
     + '<th class="d-none d-md-table-cell">Top-Genres</th><th class="d-none d-md-table-cell text-end">Neue Artists</th>'
     + '<th class="d-none d-md-table-cell text-end">BPM (Median)</th></tr></thead><tbody>'
     + months.map((m) => `<tr><td>${_escapeHtml(m.name)}</td><td class="text-end">${_stNum(m.plays)}</td>`
-      + `<td class="text-end">${_stNum(_stHours(m.listening_seconds))} h</td><td>${_escapeHtml(names(m.top_artists))}</td>`
+      + `<td class="text-end">${_stNoDuration(m) ? "–" : `${_stNum(_stHours(m.listening_seconds))} h`}</td><td>${_escapeHtml(names(m.top_artists))}</td>`
       + `<td class="d-none d-md-table-cell">${_escapeHtml(names(m.top_genres))}</td>`
       + `<td class="d-none d-md-table-cell text-end">${_stNum(m.new_artists)}</td>`
       + `<td class="d-none d-md-table-cell text-end">${m.median_bpm ?? "–"}</td></tr>`).join("")
     + "</tbody></table></div>";
 }
 
+// Ohne vollständig aufgezeichnetes Vorjahr nur eine Zeile statt einer leeren Karte.
 function _recapYearComparison(data) {
   if (!data.previous) {
-    return '<p class="text-secondary mb-0">Der Vergleich erscheint, sobald ein Vorjahr vollständig aufgezeichnet ist.</p>';
+    return `<div class="text-secondary small">${ccIcon("calendar", "icon-sm me-1")}`
+      + "Der Jahresvergleich erscheint, sobald ein Vorjahr vollständig aufgezeichnet ist.</div>";
   }
   const hours = (seconds) => `${_stNum(Math.round(seconds / 3600))} h`;
-  const rows = [["Plays", "total_plays", _stNum], ["Hörzeit", "listening_seconds", hours],
+  const items = [["Plays", "total_plays", _stNum], ["Hörzeit", "listening_seconds", hours],
     ["Artists", "total_artists", _stNum], ["Alben", "total_albums", _stNum]];
-  return '<div class="table-responsive"><table class="table table-vcenter mb-0"><thead><tr><th></th>'
-    + `<th class="text-end">${data.year - 1}</th><th class="text-end">${data.year}</th></tr></thead><tbody>`
-    + rows.map(([label, field, format]) => `<tr><td>${label}</td><td class="text-end">${format(data.previous[field])}</td>`
-      + `<td class="text-end fw-semibold">${format(data[field])}</td></tr>`).join("") + "</tbody></table></div>";
+  return _stCard("calendar", "Jahresvergleich", '<div class="row g-3">' + items.map(([label, field, format]) =>
+    `<div class="col-6 col-md-3"><div class="subheader">${label}</div><div class="h2 mb-0">${format(data[field])}</div>`
+    + `<div class="text-secondary small">${data.year - 1}: ${format(data.previous[field])}</div></div>`).join("") + "</div>",
+  { sub: `${data.year} und ${data.year - 1}` });
 }
 
 // Ranglisten eines Monats: dieselbe API mit month=, Ergebnis im Cache.
@@ -149,9 +156,9 @@ async function _recapLoadMonth(year) {
   try {
     const data = await _recapFetch(String(year), String(month));
     if (month !== _recapTrends.month || !el.isConnected) return;
-    el.innerHTML = '<div class="row g-4">'
-      + `<div class="col-md-6"><div class="subheader mb-3">Top Artists</div>${_stRanked(_recapItems(data.top_artists.slice(0, 10)))}</div>`
-      + `<div class="col-md-6"><div class="subheader mb-3">Top Genres</div>${_stRanked(_recapGenreItems(data), { empty: "Keine Genre-Daten." })}</div></div>`;
+    el.innerHTML = '<div class="row g-3">'
+      + `<div class="col-md-6"><div class="subheader mb-2">Top Artists</div>${_stRanked(_recapItems(data.top_artists.slice(0, 10)))}</div>`
+      + `<div class="col-md-6"><div class="subheader mb-2">Top Genres</div>${_stRanked(_recapGenreItems(data), { empty: "Keine Genre-Daten." })}</div></div>`;
     _stHydrateImages();
   } catch (err) {
     if (err.status === 401 || month !== _recapTrends.month) return;
@@ -172,14 +179,13 @@ function _recapRenderTrends(data) {
     + data.months.map((m) => `<option value="${m.month}"${m.month === _recapTrends.month ? " selected" : ""}>${_escapeHtml(m.name)}</option>`).join("")
     + "</select>";
   el.innerHTML = '<div class="row row-cards">'
-    + `<div class="col-12">${_stCard("trending-up", `Entwicklung ${data.year}`,
-      `<div class="mb-3">${toggle}</div><div class="cc-st-chart" id="recap-chart-months"></div>`,
-      { sub: "Je Monat, Monate ohne Aufzeichnung bleiben leer" })}</div>`
+    + `<div class="col-xl-8">${_stCard("trending-up", `Entwicklung ${data.year}`, '<div class="cc-st-chart" id="recap-chart-months"></div>',
+      { chart: true, sub: "je Monat", actions: toggle })}</div>`
+    + `<div class="col-xl-4">${_stCard("metronome", "BPM-Median", '<div class="cc-st-chart" id="recap-chart-bpm"></div>',
+      { chart: true, sub: "je Monat, Skala nicht ab 0" })}</div>`
     + `<div class="col-12">${_stCard("trophy", "Top des Monats", '<div id="recap-month-lists"></div>', { actions: monthSelect })}</div>`
-    + `<div class="col-lg-7">${_stCard("metronome", "BPM-Median je Monat", '<div class="cc-st-chart" id="recap-chart-bpm"></div>',
-      { sub: "Skala beginnt nicht bei 0" })}</div>`
-    + `<div class="col-lg-5">${_stCard("calendar", "Jahresvergleich", _recapYearComparison(data))}</div>`
-    + '<div class="col-12"><details class="card"><summary class="card-header cc-summary">'
+    + `<div class="col-12">${_recapYearComparison(data)}</div>`
+    + '<div class="col-12"><details class="card card-sm"><summary class="card-header cc-summary">'
     + `<h3 class="card-title">${ccIcon("layout-grid", "me-2 text-teal")}Alle Monate als Tabelle</h3></summary>`
     + `${_recapMonthTable(data.months)}</details></div></div>`;
   _recapDrawTrend(data);

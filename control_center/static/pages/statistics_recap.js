@@ -54,11 +54,18 @@ function _recapChange(data, field, fallback) {
 }
 
 function _recapKpis(data) {
+  const partly = data.months.some(_stNoDuration);
+  const hours = data.listening_seconds ? `${_stNum(Math.round(data.listening_seconds / 3600))} h` : "–";
+  const hoursNote = !data.listening_seconds ? "nicht aufgezeichnet"
+    : partly ? "unvollständig aufgezeichnet" : `rund ${_stNum(data.listening_seconds / 86400)} Tage`;
   return '<div class="row row-cards mb-3">'
-    + _stKpi("player-play", "Plays", _stNum(data.total_plays), _recapChange(data, "total_plays", `${_stNum(data.total_songs)} Songs`))
-    + _stKpi("clock", "Hörzeit", `${_stNum(Math.round(data.listening_seconds / 3600))} h`, _recapChange(data, "listening_seconds", ""))
-    + _stKpi("users", "Artists", _stNum(data.total_artists), _recapChange(data, "total_artists", ""))
-    + _stKpi("disc", "Alben", _stNum(data.total_albums), _recapChange(data, "total_albums", ""))
+    + _stKpi("player-play", "Plays", _stNum(data.total_plays), _recapChange(data, "total_plays",
+      `${_stPct(_stShare(data.total_plays - data.total_songs, data.total_plays))} Wiederholungen`))
+    + _stKpi("clock", "Hörzeit", hours,
+      data.listening_seconds && !partly ? _recapChange(data, "listening_seconds", hoursNote) : hoursNote)
+    + _stKpi("users", "Artists", _stNum(data.total_artists), _recapChange(data, "total_artists", `in ${_stNum(data.total_songs)} Songs`))
+    + _stKpi("disc", "Alben", _stNum(data.total_albums), _recapChange(data, "total_albums",
+      data.total_albums ? `Ø ${_stNum(Math.round(data.total_plays / data.total_albums))} Plays je Album` : ""))
     + "</div>";
 }
 
@@ -71,9 +78,9 @@ function _recapHighlights(data) {
     ["Top Genre", data.top_genres[0], () => `<span class="avatar avatar-xl bg-teal-lt">${ccIcon("tag", "icon-lg")}</span>`],
   ];
   return '<div class="row row-cards mb-3">' + best.map(([label, item, image]) =>
-    '<div class="col-sm-6 col-xl-3"><div class="card card-sm h-100"><div class="card-body">'
+    '<div class="col-6 col-xl-3"><div class="card card-sm h-100"><div class="card-body">'
     + `<div class="subheader mb-2">${ccIcon("trophy", "icon-sm me-1 text-teal")}${label}</div>`
-    + (item ? `<div class="d-flex align-items-center gap-3">${image(item)}<div class="min-w-0">`
+    + (item ? `<div class="d-flex flex-column flex-sm-row align-items-sm-center gap-2">${image(item)}<div class="min-w-0 mw-100">`
       + `<div class="h3 mb-0 text-truncate">${_escapeHtml(item.title ?? item.name)}</div>`
       + (item.artist ? `<div class="text-secondary small text-truncate">${_escapeHtml(item.artist)}</div>` : "")
       + `<div class="small">${_stNum(item.count)} Plays</div></div></div>`
@@ -90,8 +97,8 @@ function _recapLists(data) {
   }).join("");
   const panes = _RECAP_LISTS.map((l) =>
     `<div class="tab-pane${l.key === _recapState.list ? " active show" : ""}" id="recap-list-${l.key}" role="tabpanel">`
-    + `${_stRanked(_recapItems(data[l.field]))}</div>`).join("");
-  return '<div class="card h-100"><div class="card-header">'
+    + `${_stRanked(_recapItems(data[l.field]), { cols: true })}</div>`).join("");
+  return '<div class="card card-sm h-100"><div class="card-header">'
     + `<ul class="nav nav-tabs card-header-tabs" role="tablist" aria-label="Bestenliste">${nav}</ul></div>`
     + `<div class="card-body"><div class="tab-content">${panes}</div></div></div>`;
 }
@@ -100,6 +107,8 @@ function _recapLists(data) {
 function _recapCoverage(data) {
   const notes = [`Aufzeichnung seit ${new Date(data.first_entry).toLocaleDateString("de-DE")}.`];
   if (data.missing_months.length) notes.push(`Ohne Daten: ${data.missing_months.join(", ")}.`);
+  const noDuration = data.months.filter(_stNoDuration).map((m) => m.name);
+  if (noDuration.length) notes.push(`Hörzeit fehlt für: ${noDuration.join(", ")}.`);
   if (data.plays_with_genre < data.total_plays) {
     notes.push(`Genres liegen für ${_stNum(data.plays_with_genre)} von ${_stNum(data.total_plays)} Plays vor.`);
   }
@@ -112,9 +121,9 @@ function _recapCoverage(data) {
 function _recapRenderSummary(data) {
   const el = document.getElementById("recap-summary");
   el.innerHTML = _recapKpis(data) + _recapHighlights(data)
-    + `<div class="row row-cards"><div class="col-lg-7">${_recapLists(data)}</div>`
-    + `<div class="col-lg-5">${_stCard("tag", "Lieblingsgenres", _stRanked(_recapGenreItems(data), { empty: "Keine Genre-Daten." }),
-      { sub: "Anteil der Plays mit Genre-Angabe" })}</div></div>`;
+    + `<div class="row row-cards"><div class="col-xl-8">${_recapLists(data)}</div>`
+    + `<div class="col-xl-4">${_stCard("tag", "Lieblingsgenres", _stRanked(_recapGenreItems(data), { empty: "Keine Genre-Daten." }),
+      { sub: "von Plays mit Genre" })}</div></div>`;
   el.querySelectorAll("[data-list]").forEach((link) =>
     link.addEventListener("shown.bs.tab", () => { _recapState.list = link.dataset.list; }));
 }

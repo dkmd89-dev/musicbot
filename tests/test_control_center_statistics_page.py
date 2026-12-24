@@ -83,7 +83,7 @@ async def test_statistics_header_kpis_and_dna_hero(client):
     assert "Top-Genre" in html and 'id="kpi-genres-sub"' in html
     assert html.count("All-Time") >= 3
     # Music DNA ist Blickfang: Hero-Karte vor den Rankings
-    assert 'class="card mb-3 cc-dna-hero"' in html
+    assert 'class="card card-sm h-100 cc-dna-hero"' in html
     assert html.index('id="music-dna-content"') < html.index('id="monthly-artists"')
     for icon in ("dna", "microphone", "repeat", "activity", "tag", "history"):
         assert f'<use href="#i-{icon}"/>' in html, icon
@@ -141,7 +141,7 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
   const g = (id) => document.getElementById(id);
   const out = { calls, probe: global.probe };
   for (const id of ["kpi-plays", "kpi-plays-scope", "kpi-songs", "kpi-repeat", "kpi-genres", "kpi-genres-sub",
-                    "monthly-artists", "monthly-artists-period", "all-time-genres", "music-dna-content", "music-timeline",
+                    "monthly-artists", "monthly-artists-period", "all-time-genres", "music-dna-content", "music-timeline", "music-timeline-total",
                     "stats-activity", "recap-state", "recap-summary", "recap-profile", "recap-trends", "recap-coverage"]) {
     out[id] = String(g(id).innerHTML || g(id).textContent);
   }
@@ -219,12 +219,12 @@ def test_period_change_reloads_with_period_and_updates_scope(tmp_path):
 def test_music_dna_hero_highlights_time_of_day_and_lists(tmp_path):
     html = _run(tmp_path, _FULL)["music-dna-content"]
     # Ring für das Top-Genre; Genres überschneiden sich, daher kein Tortendiagramm
-    assert 'aria-label="Deutschrap: 40 %"' in html and "über 100 %" in html
+    assert 'aria-label="Deutschrap: 40 %"' in html
     assert "Heavy Rotation" in html and "&lt;Cro&gt;" in html and "<Cro>" not in html
     assert "Lieblingszeit" in html and "Abends" in html and "50 % der Plays" in html
-    assert "300 Songs, 1.200 Plays" in html
+    # Genre-Balken und Repeat-Rate stehen in eigenen Karten, hier nicht doppelt
+    assert "Pop" not in html and "Repeat-Rate" not in html
     assert 'href="#i-sunset"' in html
-    assert "bg-teal" in html and '<span class="flex-fill text-truncate">Deutschrap</span>' in html
 
 
 @needs_node
@@ -239,7 +239,7 @@ def test_rankings_and_timeline_render(tmp_path):
     chart = out["stats-activity"]
     assert chart.count("<path") == 2 and "1: 300, 2: 21" in chart and "3:" not in chart
     tl = out["music-timeline"]
-    assert "1h 5m" in tl
+    assert out["music-timeline-total"] == "Heute: 12 Plays, 1h 5m, 2 neu"
     assert 'href="#i-microphone"' in tl and 'href="#i-disc"' in tl and 'href="#i-heart"' in tl
     assert "1 Play<" in tl and "5 Plays" in tl
     assert "&lt;Easy&gt;" in tl and "18:05" in tl and 'data-st-cover="s1"' in tl
@@ -310,10 +310,11 @@ def _run_recap(tmp_path, recap, append="_recapLoad();"):
 def test_recap_sub_tabs_share_one_request(tmp_path):
     out = _run_recap(tmp_path, _RECAP)
     summary, profile, trends = out["recap-summary"], out["recap-profile"], out["recap-trends"]
-    assert "Top Track" in summary and 'data-st-cover="s1"' in summary and "Mehr anzeigen (2)" in summary
+    assert "Top Track" in summary and 'data-st-cover="s1"' in summary and "Alle 7 anzeigen" in summary and "60 % Wiederholungen" in summary
     assert "zu Vorjahr" not in summary, "ohne Vorperiode keine Veränderung"
     for title in ("Music DNA", "Tageszeit", "Heavy Rotation", "BPM-Verteilung", "Neu entdeckt"):
         assert title in profile, title
+    assert "über 100 %" in profile and "Repeat-Rate" in profile and 'id="recap-chart-tempo"' in profile
     assert "60 %" in profile and "weniger als 90 Tage" in profile and "<b>X</b>" not in profile
     assert "Entwicklung 2026" in trends and "sobald ein Vorjahr vollständig" in trends
     assert "Ohne Daten: Februar" in out["recap-coverage"]
@@ -326,7 +327,19 @@ def test_recap_change_needs_a_complete_previous_period(tmp_path):
     previous = {"total_plays": 80, "listening_seconds": 7200, "total_artists": 0, "total_albums": 9}
     out = _run_recap(tmp_path, {**_RECAP, "previous": previous})
     assert "+25 % zu Vorjahr" in out["recap-summary"]
-    assert "2025</th>" in out["recap-trends"]
+    assert "2025: 80" in out["recap-trends"]
+
+
+@needs_node
+def test_plays_without_duration_are_not_shown_as_zero_hours(tmp_path):
+    """Alte Verlaufseinträge haben keine Songdauer: Lücke und Hinweis statt 0 h."""
+    months = [{**_month(1, "Januar", 60, 100), "listening_seconds": 0}, _month(3, "März", 40, 120)]
+    out = _run_recap(tmp_path, {**_RECAP, "months": months})
+    assert "unvollständig aufgezeichnet" in out["recap-summary"]
+    assert "Hörzeit fehlt für: Januar." in out["recap-coverage"]
+    assert "0 h</td>" not in out["recap-trends"]
+    out = _run_recap(tmp_path, {**_RECAP, "listening_seconds": 0})
+    assert "nicht aufgezeichnet" in out["recap-summary"]
 
 
 @needs_node
@@ -360,3 +373,17 @@ def test_period_answers_out_of_order_do_not_overwrite(tmp_path):
       setTimeout(() => { global.probe = el.innerHTML; }, 12);
     """)
     assert out["probe"] == "neu"
+
+
+@pytest.mark.asyncio
+async def test_jump_links_point_to_existing_cards(client):
+    html = (await client.get("/statistics")).text
+    targets = re.findall(r'btn-pill" href="#([\w-]+)"', html)
+    assert len(targets) == 5 and all(f'id="{t}"' in html for t in targets)
+
+
+@needs_node
+def test_profile_jump_links_point_to_existing_cards(tmp_path):
+    profile = _run_recap(tmp_path, _RECAP)["recap-profile"]
+    targets = re.findall(r'btn-pill" href="#([\w-]+)"', profile)
+    assert len(targets) == 5 and all(f'id="{t}"' in profile for t in targets)

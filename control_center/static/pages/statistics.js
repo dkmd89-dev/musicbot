@@ -39,7 +39,7 @@ function _statsRenderActivity() {
   _stChart("stats-activity", {
     type: "bars", title: hours ? "Hörzeit in Stunden" : "Plays", unit: hours ? "h" : "Plays",
     points: (_statsState.month?.activity || []).map((a) => ({
-      label: a.label, value: hours ? _stHours(a.listening_seconds) : a.plays,
+      label: a.label, value: !hours ? a.plays : _stNoDuration(a) ? null : _stHours(a.listening_seconds),
       tip: _statsPeriod() === "month" ? `${a.label}. des Monats` : a.label,
     })),
   });
@@ -81,33 +81,31 @@ function _statsFormatDuration(seconds) {
 
 function _statsTimelineRow(track) {
   const time = new Date(track.played_at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-  return '<div class="d-flex align-items-center gap-3 mb-3">'
-    + _stCoverImg(track.cover_id, "music", "avatar-md")
-    + `<div class="flex-fill min-w-0"><div class="fw-semibold text-truncate">${_escapeHtml(track.title)}</div>`
+  return '<div class="d-flex align-items-center gap-2 cc-st-row">'
+    + _stCoverImg(track.cover_id, "music")
+    + `<div class="flex-fill min-w-0"><div class="text-truncate">${_escapeHtml(track.title)}</div>`
     + `<div class="text-secondary small text-truncate">${_escapeHtml(track.artist)}</div></div>`
     + `<div class="text-secondary small flex-shrink-0">${time}</div></div>`;
 }
 
 function renderMusicTimeline(el, timeline) {
+  const total = document.getElementById("music-timeline-total");
+  total.textContent = "Heute";
   if (!timeline?.has_data || !timeline.track_count) {
     ccState.empty(el, "Heute noch nichts gehört");
     return;
   }
+  total.textContent = `Heute: ${_stNum(timeline.track_count)} Plays, ${_statsFormatDuration(timeline.listening_seconds)}, `
+    + `${_stNum(timeline.new_track_count)} neu`;
   const plays = (value) => (value ? `${_stNum(value.count)} ${value.count === 1 ? "Play" : "Plays"}` : "");
   const fact = (icon, label, value) => _stFact(_stIconBox(icon), label, value?.label || "–", plays(value));
-  const number = (label, value) => `<div class="col-4"><div class="subheader">${label}</div><div class="h2 mb-0">${value}</div></div>`;
-  el.innerHTML = '<div class="row g-4"><div class="col-lg-7">'
-    + _stMore((timeline.recent_tracks || []).map(_statsTimelineRow))
-    + '</div><div class="col-lg-5"><div class="row g-2 mb-4">'
-    + number("Plays", _stNum(timeline.track_count))
-    + number("Hörzeit", _statsFormatDuration(timeline.listening_seconds))
-    + number("Neu", _stNum(timeline.new_track_count))
-    + '</div><div class="d-flex flex-column gap-3">'
+  el.innerHTML = _stMore((timeline.recent_tracks || []).map(_statsTimelineRow))
+    + '<details class="mt-1"><summary class="text-secondary small">Bestwerte des Tages</summary><div class="cc-st-facts mt-2">'
     + fact("microphone", "Top Artist", timeline.top_artist)
     + fact("disc", "Top Album", timeline.top_album)
     + fact("tag", "Top Genre", timeline.top_genre)
     + fact("heart", "Meistgehört", timeline.most_replayed_track)
-    + "</div></div></div>";
+    + "</div></details>";
   _stHydrateImages();
 }
 
