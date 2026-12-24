@@ -42,3 +42,13 @@ def test_library_summary():
     summary = pf.library_summary(_catalog())
     assert (summary["tracks"], summary["artists"], summary["albums"]) == (2, 1, 1)
     assert summary["recently_added"][0]["title"] == "b"
+
+
+def test_genre_distribution_counts_own_tracks_and_leaves_canonical_genres_alone():
+    tracks = tuple(
+        cat.Track(id=str(i), title=str(i), artist="A", artists=("A",), genres=genres)
+        for i, genres in enumerate([("Pop", "Rap"), ("Rap", "Rap"), ("Rap",), ()])
+    ) + (cat.Track(id="g", title="g", artist="B • A", artists=("B", "A"), genres=("Jazz",)),)
+    profile = pf.artist_profile(cat.Catalog(tracks, {"a": cat.ArtistGenres("A", "Pop", (), "")}), Counter(), "A")
+    assert profile["genre_distribution"] == [{"name": "Rap", "count": 3}, {"name": "Pop", "count": 1}]
+    assert profile["genres"] == ["Pop"]

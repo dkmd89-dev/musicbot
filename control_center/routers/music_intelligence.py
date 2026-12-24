@@ -74,11 +74,16 @@ def _own_username(user_id: int) -> Optional[str]:
     return get_navidrome_user(user_data, user_id)
 
 
-def _taste(catalog, user_id: int):
-    """(Plays je Track, Verlauf vorhanden?) des angemeldeten Nutzers."""
+def _history_and_plays(catalog, user_id: int):
+    """(Verlauf, Plays je Track) des angemeldeten Nutzers."""
     username = _own_username(user_id)
     history = catalog_service.load_user_history(username)
-    plays = catalog_service.play_counts(catalog, history, username)
+    return history, catalog_service.play_counts(catalog, history, username)
+
+
+def _taste(catalog, user_id: int):
+    """(Plays je Track, Verlauf vorhanden?) des angemeldeten Nutzers."""
+    _, plays = _history_and_plays(catalog, user_id)
     return plays, bool(plays)
 
 
@@ -158,9 +163,9 @@ def playlist_save(
 @router.get("/discovery", response_model=DiscoveryResponse)
 def discovery(user_id: int = Depends(get_current_user_id)) -> DiscoveryResponse:
     catalog = _catalog()
-    plays, history_available = _taste(catalog, user_id)
+    history, plays = _history_and_plays(catalog, user_id)
     return DiscoveryResponse(
-        history_available=history_available, **discovery_service.discover(catalog, plays),
+        history_available=bool(plays), **discovery_service.discover(catalog, plays, history),
     )
 
 

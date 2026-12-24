@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 import httpx
 import pytest
 import pytest_asyncio
@@ -111,6 +113,21 @@ async def test_discovery_and_similar_artists(client):
     assert data["artists"] == ["A", "B"] and not data["history_available"]
     assert (await client.get(f"{_BASE}/similar-artists?artist=A")).json()["artist"] == "A"
     assert (await client.get(f"{_BASE}/similar-artists?artist=Z")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_new_fields_are_additive(client, monkeypatch, tmp_path):
+    """`long_unplayed` und `genre_distribution` kommen hinzu, alle bisherigen Felder bleiben."""
+    monkeypatch.setattr(Config, "GENRE_MAPPING_DIR", tmp_path)
+    history = [(datetime(2026, 1, 1), {"artist": "A", "title": "Schnell"})] * 6 \
+        + [(datetime(2026, 6, 1), {"artist": "B", "title": "Langsam"})]
+    monkeypatch.setattr(cat, "load_user_history", lambda username: history)
+    data = (await client.get(f"{_BASE}/discovery")).json()
+    assert {"history_available", "favorites", "new_artists", "rediscover", "artists"} <= set(data)
+    assert data["long_unplayed"] == [{"kind": "track", "name": "Schnell", "artist": "A", "cover_id": "1",
+                                      "bpm": 140, "plays": 6, "last_played": "2026-01-01"}]
+    profile = (await client.get(f"{_BASE}/artist-profile?artist=A")).json()
+    assert profile["genre_distribution"] == [{"name": "Deutschrap", "count": 1}]
 
 
 @pytest.mark.asyncio
