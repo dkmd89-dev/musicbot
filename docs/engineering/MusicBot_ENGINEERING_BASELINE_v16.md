@@ -24,7 +24,8 @@
 |---|---|---|
 | Genre/Control Center | PR #466, [Mappings](../control-center/MAPPINGS.md) 2.5/2.6 | Genre-Analyse (nur lesend, neue Variable `NAVIDROME_DB_PATH`) und Entfernen einzelner Genre-Aliase mit Vorschau |
 | Control Center | PR #467, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 1: Abschnitte, zwei Filterebenen, Sortierung, Seitengröße, „/“ für die Suche (reine Darstellung, `ccList` additiv erweitert) |
-| Genre/Control Center | [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 2: Konfliktursachen als Feld `conflict_kinds` und als Badge, Zusammenfassung oben im Seitenpanel |
+| Genre/Control Center | PR #468, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 2: Konfliktursachen als Feld `conflict_kinds` und als Badge, Zusammenfassung oben im Seitenpanel |
+| Control Center | [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 3: Neustart-Banner aus dem vom Bot gemeldeten Ladestand, Neustart mit Bestätigung und Rückmeldung (keine neue API) |
 
 ## Zugehörige Dokumentationen
 

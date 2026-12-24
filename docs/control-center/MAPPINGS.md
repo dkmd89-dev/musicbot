@@ -187,6 +187,7 @@ Widerspricht eine weitere Quelle (Filter, Artist-/Channel-Zuordnung), sinkt die 
 - **Abschnitte:** „Konflikte“, „Entscheidungen nötig“ (alle übrigen offenen Befunde, auch „Aus der Hierarchie entfernen“) und „Info“ (kein Handlungsbedarf). Alle lassen sich einklappen. „Info“ startet unter „Alle“ eingeklappt und öffnet sich, sobald Suche, Typ, Bereich oder „Entschieden“ die Liste eingrenzt.
 - **Filter in zwei Ebenen:** Auswahl (Offen, Alle, Entschieden) und Typ (Konflikte, Entscheidungen, Alte Tags, Ungenutzt). Die Zahlen am Typ gelten innerhalb der Auswahl; gibt es Treffer nur außerhalb, bietet die leere Liste „In allen anzeigen“ an. „Offen“, „Alle“, „Entscheidungen“, „Alte Tags“ und „Ungenutzt“ erklären ihre Zählbasis per Tooltip.
 - **Sortierung** je Abschnitt nach Tracks (voreingestellt) oder Name; 25, 50 oder 100 Einträge pro Seite. Geblättert wird im Browser, die API liefert alle Zeilen.
+- **Neustart-Banner:** Hat der laufende Bot gespeicherte Mapping-Dateien noch nicht geladen, nennt ein Banner sie und bietet „Bot neu starten“ mit Bestätigung an. Grundlage ist `GET /api/v1/admin/mappings/status` (fünf Mappings, ohne Artist-Genres); der Neustart läuft über `POST /api/v1/admin/system/restart`. Als erfolgt gilt er erst, wenn der Bot eine neue Startzeit meldet; nach zwei Minuten ohne Meldung erscheint „Neustart nicht bestätigt“. Läuft der Bot nicht oder ist sein Stand unbekannt, sagt das der Hinweis.
 - **Tastatur:** „/“ springt in die Suche, Esc schließt Seitenpanel und Dialog.
 
 ## 2.6 Einzelnen Genre-Alias entfernen
