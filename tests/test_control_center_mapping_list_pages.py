@@ -604,3 +604,124 @@ def test_missing_required_fields_are_marked_at_the_field():
                   ' confirms.push(document.getElementById("ag-primary-error").textContent);')
     assert "Primary-Genre ist erforderlich." in out["confirms"]
     assert not _writes(out)
+
+
+def _alias_issue(value, replacement, role="secondary"):
+    return {**_issue("genre_alias", severity="info", message=f"{value} heißt {replacement}"),
+            "role": role, "value": value, "replacement": replacement}
+
+
+def _apply(index, key="clueso"):
+    return f'await content.fire("click", target({{ listAction: "apply", key: "{key}", index: "{index}" }}));'
+
+
+def _alias_case(steps):
+    entry = _artist("clueso", "Pop", ["Deutschpop", "Rock", "Popmusik"], description="Text", etag="beim-laden",
+                    issues=[_alias_issue("Deutschpop", "Deutscher Pop"), _alias_issue("Popmusik", "Pop"),
+                            _issue("genre_unknown")])
+    path = f"{_AG}/clueso/genre-mapping"
+    return _genres(steps, [entry], responses={
+        f"POST {path}/preview": ok({"warnings": [], "added": ["Deutscher Pop"], "removed": ["Deutschpop"], "etag": "neu",
+                                    "existing": {"primary": "Pop", "description": "Text"}}),
+        f"PUT {path}": ok({"written": True})})
+
+
+def test_alias_hints_offer_to_apply_them():
+    body = _alias_case('await act("details", "clueso");')["body"]
+    assert body.count('data-list-action="apply"') == 3   # je Alias-Hinweis einer, dazu "Alle"
+    assert "Alle 2 übernehmen" in body
+
+
+def test_applying_one_hint_confirms_and_writes_only_that_replacement():
+    out = _alias_case('await act("details", "clueso");' + _apply(0))
+    put = _writes(out)[-1]
+    assert put["body"] == {"primary": "Pop", "secondary": ["Deutscher Pop", "Rock", "Popmusik"],
+                           "description": "Text", "etag": "beim-laden"}
+    assert "Neu: Deutscher Pop" in out["confirms"][0] and "Entfällt: Deutschpop" in out["confirms"][0]
+
+
+def test_applying_all_hints_drops_names_equal_to_primary():
+    put = _writes(_alias_case(_apply("all")))[-1]
+    assert put["body"]["secondary"] == ["Deutscher Pop", "Rock"]
+
+
+def test_declining_the_confirmation_writes_nothing():
+    out = _alias_case('window.confirm = () => false;' + _apply(0))
+    assert [c["call"].split()[0] for c in _writes(out)] == ["POST"]
+
+
+# ── Alias-Hinweise gesammelt ─────────────────────────────────────────────
+
+_BULK = f"{_AG}/genre-mappings/alias-replacements"
+
+
+def _bulk_case(steps, save=None, entries=None):
+    entries = entries if entries is not None else [
+        _artist("anna", "Pop", ["Pop-Rock"], etag="ea", issues=[_alias_issue("Pop-Rock", "Pop Rock")]),
+        _artist("bela", "Pop", ["Deutschpop <b>"], etag="eb", issues=[_alias_issue("Deutschpop <b>", "Deutscher Pop")])]
+    change = {"artist": "anna", "before": {"primary": "Pop", "secondary": ["Pop-Rock"]},
+              "after": {"primary": "Pop", "secondary": ["Pop Rock"]}}
+    result = {"changes": [change], "changed_artists": 1, "replacements": 1, "removed_duplicates": 0, "message": "1 Artists gespeichert."}
+    data = {"entries": entries, "known_genres": [], "unmapped": [], "source_errors": []}
+    return _run(["artist_genres_bulk.js", "artist_genres.js"], "artist-genres-content", {
+        f"GET {_AG}/genre-mappings": ok(data), f"POST {_BULK}/preview": ok(result), f"POST {_BULK}": save or ok(result)},
+        'const bulk = async (type, dataset, extra = {}) => { const t = { ...target(dataset), ...extra };'
+        ' await document.getElementById("ag-bulk").fire(type, t); };'
+        'const openBulk = () => content.fire("click", target({ bulkOpen: "" }));'
+        'const shown = () => confirms.push("LIST " + els["ag-bulk-list"].innerHTML, "COUNT " + els["ag-bulk-count"].textContent,'
+        ' "SAVE " + els["ag-bulk-save"].disabled);' + steps)
+
+
+def _shown(out, kind):
+    return [c[len(kind) + 1:] for c in out["confirms"] if c.startswith(kind + " ")][-1]
+
+
+def test_entry_bar_appears_only_with_alias_hints():
+    assert "2 Alias-Hinweise" in _bulk_case("")["notice"]
+    assert "data-bulk-open" not in _bulk_case("", entries=[_artist("anna")])["notice"]
+
+
+def test_opening_preselects_spelling_rules_and_only_previews():
+    out = _bulk_case("await openBulk(); shown();")
+
+    assert _writes(out) == [{"call": f"POST {_BULK}/preview", "body": {"items": [
+        {"artist": "anna", "etag": "ea", "replace": [{"role": "secondary", "value": "Pop-Rock"}]}]}}]
+    body = _shown(out, "LIST")
+    assert "Schreibweise" in body and "Anderer Name" in body
+    assert "Deutschpop &lt;b&gt;" in body and "Deutschpop <b>" not in body
+    assert _shown(out, "COUNT") == "1 von 2 Ersetzungen · 1 Artist" and _shown(out, "SAVE") == "false"
+
+
+def test_picking_none_disables_saving_and_all_sends_every_artist():
+    out = _bulk_case('await openBulk(); await bulk("click", { bulk: "pick", pick: "none" }); shown();')
+    assert _shown(out, "SAVE") == "true" and len(_writes(out)) == 1
+
+    out = _bulk_case('await openBulk(); await bulk("click", { bulk: "pick", pick: "all" });')
+    assert [i["artist"] for i in _writes(out)[-1]["body"]["items"]] == ["anna", "bela"]
+
+
+def test_artist_view_shows_the_preview_result():
+    body = _shown(_bulk_case('await openBulk(); await bulk("click", { bulk: "mode", mode: "artist" }); shown();'), "LIST")
+    assert "bg-green-lt\">Pop Rock<" in body and "text-decoration-line-through\">Pop-Rock<" in body
+
+
+def test_saving_confirms_and_writes_once():
+    out = _bulk_case('await openBulk(); await bulk("click", { bulk: "save" });')
+
+    assert [c["call"] for c in _writes(out)] == [f"POST {_BULK}/preview", f"POST {_BULK}"]
+    assert any("alles oder nichts" in c for c in out["confirms"])
+    assert any("Alias-Hinweise übernommen" in t for t in out["toasts"])
+
+
+def test_declined_bulk_confirmation_writes_nothing():
+    out = _bulk_case('window.confirm = () => false; await openBulk(); await bulk("click", { bulk: "save" });')
+    assert [c["call"] for c in _writes(out)] == [f"POST {_BULK}/preview"]
+
+
+def test_conflict_reloads_and_reports_without_success():
+    conflict = {"status": 409, "body": {"error": {"code": "GENRE_MAPPING_CHANGED", "message": "Bitte neu laden."}}}
+    out = _bulk_case('await openBulk(); await bulk("click", { bulk: "save" });', save=conflict)
+
+    assert any("Stand wurde geändert" in t for t in out["toasts"])
+    assert not any("übernommen" in t for t in out["toasts"])
+    assert _reads(out, f"{_AG}/genre-mappings") == 2

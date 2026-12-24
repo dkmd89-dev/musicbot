@@ -15,8 +15,11 @@ from __future__ import annotations
 
 from dataclasses import asdict
 
+from typing import Optional
+
 from pydantic import BaseModel, Field
 
+from services.artist_genre_bulk import BulkPlan
 from services.artist_genre_overview import ArtistRow, Overview
 from services.library_repair.genre import (
     GenreMappingEntry,
@@ -58,6 +61,9 @@ class ArtistIssueSchema(BaseModel):
     severity: str  # info | warning | error
     message: str
     conflict: bool = False  # Widerspruch zwischen Quellen oder doppelter Artist
+    role: Optional[str] = None  # primary | secondary, nur bei Alias-Hinweisen
+    value: Optional[str] = None
+    replacement: Optional[str] = None
 
 
 class ArtistSourceSchema(BaseModel):
@@ -92,6 +98,55 @@ class GenreMappingListResponse(BaseModel):
     known_genres: list[str]
     unmapped: list[ArtistInfoSchema]  # bekannte Artists ohne Eintrag in artist_genre.yaml
     source_errors: list[str]  # nicht auswertbare Quellen: der Status ist dann unvollstaendig
+
+
+class AliasReplacementSchema(BaseModel):
+    role: str  # primary | secondary
+    value: str
+
+
+class AliasBulkItemSchema(BaseModel):
+    artist: str
+    etag: str
+    replace: list[AliasReplacementSchema]
+
+
+class AliasBulkBody(BaseModel):
+    items: list[AliasBulkItemSchema]
+
+
+class GenreNamesSchema(BaseModel):
+    primary: str
+    secondary: list[str]
+
+
+class AliasBulkChangeSchema(BaseModel):
+    artist: str
+    before: GenreNamesSchema
+    after: GenreNamesSchema
+
+
+class AliasBulkResponse(BaseModel):
+    changes: list[AliasBulkChangeSchema]
+    changed_artists: int
+    replacements: int
+    removed_duplicates: int
+    written: bool = False
+    message: str = ""
+
+
+def bulk_to_response(plan: BulkPlan, *, written: bool = False) -> AliasBulkResponse:
+    return AliasBulkResponse(
+        changes=[AliasBulkChangeSchema(
+            artist=c.artist,
+            before=GenreNamesSchema(primary=c.before_primary, secondary=c.before_secondary),
+            after=GenreNamesSchema(primary=c.after_primary, secondary=c.after_secondary),
+        ) for c in plan.changes],
+        changed_artists=len(plan.changes), replacements=plan.replacements,
+        removed_duplicates=plan.removed_duplicates, written=written,
+        message=(f"{len(plan.changes)} Artists gespeichert. Der laufende Bot lädt artist_genre.yaml beim Start: "
+                 "die Änderung wirkt für neue Downloads erst nach einem Bot-Neustart.") if written else "",
+    )
 
 
 class GenreMappingDeleteBody(BaseModel):

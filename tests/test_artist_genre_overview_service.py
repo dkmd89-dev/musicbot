@@ -130,3 +130,13 @@ def test_every_file_change_is_visible_and_nothing_is_written(mapping):
 def test_unknown_genre_notes_ignore_known_names_and_aliases(mapping):
     notes = unknown_genre_notes(["Pop", "Deutschpop", "Unfug"], mapping)
     assert len(notes) == 1 and "Unfug" in notes[0]
+
+
+def test_alias_issue_carries_the_replacement(mapping):
+    _write(mapping, {"a": {"primary": "deutschpop", "secondary": ["rock", "Unfug"], "description": "Text"}})
+    issues = _rows(mapping)["a"].issues
+    assert [(i.code, i.role, i.value, i.replacement) for i in issues] == [
+        ("genre_alias", "primary", "deutschpop", "Deutscher Pop"),
+        ("genre_alias", "secondary", "rock", "Rock"),
+        ("genre_unknown", None, None, None),
+    ]

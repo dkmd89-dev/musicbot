@@ -29,9 +29,18 @@
   const statusBadge = (item) => (hasConflict(item)
     ? ccStatusBadge("error", "Konflikt")
     : ccStatusBadge(...(STATUS[item.status] || STATUS.info)));
-  const issueHtml = (issue) => {
+  const applicable = (issue) => !!issue.replacement;
+  const applyButton = (item, index, text) => `<button type="button" class="btn btn-sm py-0" data-list-action="apply" data-key="${esc(item.key)}"
+    data-index="${index}">${ccIcon("check", "icon-sm me-1")}${text}</button>`;
+  const issueHtml = (item) => (issue, index) => {
     const tone = issue.conflict ? "text-red" : { error: "text-red", warning: "text-yellow", info: "text-secondary" }[issue.severity] || "";
-    return `<div class="small ${tone}">${ccIcon(issue.severity === "info" ? "info" : "alert", "icon-sm me-1")}${esc(issue.message)}</div>`;
+    const apply = applicable(issue) ? applyButton(item, index, "Übernehmen") : "";
+    return `<div class="small d-flex flex-wrap align-items-center gap-2 mb-1 ${tone}"><span>${ccIcon(issue.severity === "info" ? "info" : "alert", "icon-sm me-1")}${esc(issue.message)}</span>${apply}</div>`;
+  };
+  // Alle Hinweise eines Artists, bei mehreren ersetzbaren mit einem gemeinsamen Knopf.
+  const issuesHtml = (item) => {
+    const count = issues(item).filter(applicable).length;
+    return issues(item).map(issueHtml(item)).join("") + (count > 1 ? applyButton(item, "all", `Alle ${fmt(count)} übernehmen`) : "");
   };
   // Mit Hinweisen ist der Status ein Knopf: Die Texte klappen unter der Zeile auf.
   const statusCell = (item) => (issues(item).length
@@ -101,11 +110,12 @@
       options: (data) => [...new Set(data.entries.map((e) => e.primary).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de")).map((p) => [p, p]),
     }],
     notice: (data) => (data.source_errors?.length ? `<div class="alert alert-warning" role="alert">${ccIcon("alert", "me-2")}Nicht auswertbar:
-      ${esc(data.source_errors.join(", "))}. Status und Herkunft sind deshalb unvollständig.</div>` : ""),
+      ${esc(data.source_errors.join(", "))}. Status und Herkunft sind deshalb unvollständig.</div>` : "")
+      + (window.ccAliasBulk?.notice(data) || ""),
     tableClass: "cc-ag-table",
     head: ["Artist", "Primary-Genre", "Secondary-Genres", "Beschreibung", "Status"].map((label) => `<th>${label}</th>`),
     rowClass: (item) => (hasConflict(item) ? "cc-list-todo cc-list-conflict" : ["warning", "error"].includes(item.status) ? "cc-list-todo" : ""),
-    detail: (item) => issues(item).map(issueHtml).join(""),
+    detail: issuesHtml,
     onDetails: (key, shown) => { if (shown) open.add(key); else open.delete(key); },
     row: (item) => [
       `<td class="cc-ag-name"><button type="button" class="cc-ag-open-button" data-list-action="edit" data-key="${esc(item.key)}">${esc(item.display_name || item.key)}</button></td>`,
@@ -116,16 +126,18 @@
     ],
     actions: (item) => [item.manual ? { id: "edit", icon: "edit", label: "Bearbeiten" } : { id: "edit", icon: "plus", label: "Zuordnung anlegen" }],
     create: { label: "Artist hinzufügen", run: () => openEditor(null) },
-    onAction: (action, item) => ({ edit: openEditor, recheck })[action](item),
+    onAction: (action, item, button) => ({ edit: openEditor, recheck, apply })[action](item, button),
     emptyText: "Du kannst einen neuen Artist hinzufügen.",
   });
+
+  window.ccAliasBulk?.init(list);
 
   // ── Seitenpanel ────────────────────────────────────────────────────────
 
   function statusHtml(item) {
     return `<div class="mb-3"><div class="d-flex align-items-center gap-2 mb-1">${statusBadge(item)}
         <button type="button" class="btn btn-sm ms-auto" data-list-action="recheck" data-key="${esc(item.key)}">${ccIcon("scan", "icon-sm me-1")}Konsistenz prüfen</button></div>
-      ${issues(item).map(issueHtml).join("")}</div>`;
+      ${issuesHtml(item)}</div>`;
   }
 
   function sourcesHtml(item) {
@@ -195,6 +207,24 @@
     ccToast("ok", "Konsistenz geprüft", issues(fresh).length ? `${fmt(issues(fresh).length)} Hinweis(e) gefunden.` : "Keine Auffälligkeiten.");
   }
 
+  // Genre-Namen nach dem Übernehmen: ersetzt, ohne Doppelte und ohne das Primary-Genre.
+  function replaced(item, chosen) {
+    const swap = (name, role) => chosen.find((i) => i.role === role && i.value === name)?.replacement ?? name;
+    const primary = swap(item.primary, "primary");
+    const seen = new Set([primary.toLowerCase()]);
+    const secondary = item.secondary.map((name) => swap(name, "secondary"))
+      .filter((name) => !seen.has(name.toLowerCase()) && seen.add(name.toLowerCase()));
+    return { primary, secondary, description: item.description || "" };
+  }
+
+  // Hinweis direkt übernehmen: dieselbe Vorschau, Bestätigung und ETag-Prüfung wie beim Speichern.
+  async function apply(item, button) {
+    if (panel.current && panel.dirty()) { ccToast("warning", "Ungespeicherte Änderungen", "Bitte zuerst speichern."); return; }
+    const index = button.dataset.index;
+    const chosen = (index === "all" ? issues(item) : [issues(item)[Number(index)]]).filter((i) => i && applicable(i));
+    if (chosen.length) await confirmAndWrite(item, item.key, replaced(item, chosen), item.etag);
+  }
+
   // Was sich ändert, in Worten: Grundlage der Bestätigung vor dem Schreiben.
   function changeText(item, body, preview) {
     // Verglichen wird mit dem gespeicherten Stand, den auch die Vorschau zugrunde legt.
@@ -216,8 +246,12 @@
     const complete = [requireField("ag-name", "Artist"), requireField("ag-primary", "Primary-Genre")].every(Boolean);
     if (!complete) return;
     const body = { primary, secondary: [...secondary], description: panel.value("ag-description") };
+    await confirmAndWrite(item, name, body, item?.etag);
+  }
+
+  async function confirmAndWrite(item, name, body, openedEtag) {
     panel.setBusy(true);
-    let etag = item?.etag;
+    let etag = openedEtag;
     try {
       if (!item) {
         const current = await ccApi("GET", url(name));
