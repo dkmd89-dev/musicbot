@@ -13,7 +13,7 @@
       <h2 class="page-title"><svg class="icon me-2 text-teal"><use href="#i-chart"/></svg>Statistics</h2>
       <div class="text-secondary mt-1">Deine Hörstatistik aus Navidrome.</div>
     </div>
-    <div class="col-12 col-md-auto">
+    <div class="col-12 col-md-auto" id="stats-period-box">
       <div class="input-group">
         <span class="input-group-text"><svg class="icon me-1"><use href="#i-clock"/></svg>Zeitraum</span>
         <select id="statistics-period" class="form-select" aria-label="Zeitraum">
@@ -24,8 +24,22 @@
       </div>
     </div>
   </div>
+  <ul class="nav nav-tabs mt-3" id="stats-tabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <a href="#stats-tab-overview" id="stats-tab-overview-link" class="nav-link active" data-bs-toggle="tab" role="tab" aria-selected="true">
+        <svg class="icon me-1"><use href="#i-chart"/></svg>Übersicht
+      </a>
+    </li>
+    <li class="nav-item" role="presentation">
+      <a href="#stats-tab-recap" id="stats-tab-recap-link" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false">
+        <svg class="icon me-1"><use href="#i-history"/></svg>Rückblick
+      </a>
+    </li>
+  </ul>
 </div>
 
+<div class="tab-content">
+<div class="tab-pane active show" id="stats-tab-overview" role="tabpanel" aria-labelledby="stats-tab-overview-link">
 <!-- Kennzahlen: jede mit sichtbarem Bezug (Zeitraum bzw. All-Time) -->
 <div class="row row-cards mb-3" id="kpi-header">
   <div class="col-6 col-lg-3">
@@ -125,18 +139,21 @@
   </div>
 </div>
 
+</div>
+
 <!-- Rückblick: Jahr oder Monat, mit Entwicklung je Monat -->
-<div class="card mb-3" id="recap-card">
-  <div class="card-header">
-    <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-history"/></svg>Rückblick</h3>
-    <div class="card-actions d-flex gap-2">
-      <select class="form-select form-select-sm w-auto" id="recap-year" aria-label="Jahr"></select>
-      <select class="form-select form-select-sm w-auto" id="recap-month" aria-label="Monat">
-        <option value="">Ganzes Jahr</option>
-      </select>
-    </div>
+<div class="tab-pane" id="stats-tab-recap" role="tabpanel" aria-labelledby="stats-tab-recap-link">
+<div class="mb-3" id="recap-card">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h3 class="text-uppercase text-secondary fs-5 mb-0 me-auto">Rückblick</h3>
+    <select class="form-select form-select-sm w-auto" id="recap-year" aria-label="Jahr"></select>
+    <select class="form-select form-select-sm w-auto" id="recap-month" aria-label="Monat">
+      <option value="">Ganzes Jahr</option>
+    </select>
   </div>
-  <div class="card-body" id="recap-content"></div>
+  <div id="recap-content"></div>
+</div>
+</div>
 </div>
 {% endblock %}
 

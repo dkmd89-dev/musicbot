@@ -153,3 +153,19 @@ async def test_discovery_states_follow_ui_standard(client):
     assert "ccState.denied(" in js and "card-status-start bg-danger" in js
     assert "err.status >= 500" in js
     assert "btn-primary" in js
+
+
+@pytest.mark.asyncio
+async def test_recap_is_a_sub_tab_of_statistics(client):
+    """Rückblick liegt in einem eigenen Reiter und lädt erst beim Öffnen."""
+    html = (await client.get("/statistics")).text
+    assert 'id="stats-tabs"' in html and 'href="#stats-tab-recap"' in html
+    overview, recap = html.index('id="stats-tab-overview"'), html.index('id="stats-tab-recap"')
+    assert overview < html.index('id="kpi-header"') < recap < html.index('id="recap-card"')
+    js = (await client.get("/static/pages/statistics_recap.js")).text
+    assert '"shown.bs.tab", _recapLoad, { once: true }' in js and "ccState.denied(" in js
+    # Bestenliste mit Reitern; eine überholte Antwort darf die Anzeige nicht überschreiben.
+    assert "card-header-tabs" in js and "if (request !== _recapState.request) return;" in js
+    # BPM kommt nach Tempo sortiert: Balken am größten Wert skalieren, ohne Rang.
+    stats_js = (await client.get("/static/pages/statistics.js")).text
+    assert "Math.max(0, ...items.map(valueFn))" in stats_js and '"Keine BPM-Daten.", false' in js
