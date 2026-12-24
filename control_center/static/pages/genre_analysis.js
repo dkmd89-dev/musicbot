@@ -186,13 +186,13 @@
   async function decide(item, reason) {
     const title = { rejected: "Genre eigenständig behalten?", ignored: "Befund ignorieren?", deferred: "Befund zurückstellen?" }[reason];
     if (!title) return;
-    const accepted = await ccConfirm({
-      title,
+    const note = await ccPrompt({
+      title, label: "Begründung",
       text: `„${item.genre}“: ${action(item)}. Der Befund zählt danach nicht mehr als offen; an den Mappings ändert sich nichts.`,
       confirmLabel: "Speichern",
     });
-    if (!accepted) return;
-    list.mutate(() => ccApi("POST", `${API}/decision`, { check: item.check, key: item.key, reason }),
+    if (note === null) return;
+    list.mutate(() => ccApi("POST", `${API}/decision`, { check: item.check, key: item.key, reason, note }),
       { ok: "Entscheidung gespeichert", fail: "Speichern fehlgeschlagen" });
   }
 
@@ -210,7 +210,7 @@
       const preview = await ccApi("POST", `${url}/preview${query}`, { canonical: target });
       return {
         text: `Neuer Alias „${item.genre}“ → „${target}“.`, warnings: [...preview.warnings, preview.comment_warning],
-        write: () => ccApi("PUT", `${url}${query}`, { canonical: target, etag: preview.etag }),
+        write: (reason) => ccApi("PUT", `${url}${query}`, { canonical: target, etag: preview.etag, reason }),
       };
     }
     const url = `${MAPPINGS}/genre-hierarchy`;
@@ -222,7 +222,7 @@
       text: kind === "remove" ? `„${item.genre}“ wird aus der Hierarchie entfernt.` : `„${item.genre}“ wird Untergenre von „${target}“.`,
       warnings: preview.warnings,
       // Der Stand vom Laden des Baums zählt: ändert er sich dazwischen, lehnt das Backend ab.
-      write: () => ccApi("PUT", url, { entries, etag: current.etag }),
+      write: (reason) => ccApi("PUT", url, { entries, etag: current.etag, reason }),
     };
   }
 
@@ -246,13 +246,14 @@
     } finally {
       panel.setBusy(false);
     }
-    const accepted = await ccConfirm({
-      title: "Änderung übernehmen?",
+    const removes = item.recommendation.action === "remove";
+    const reason = await ccPrompt({
+      title: "Änderung übernehmen?", label: "Begründung", required: removes, danger: removes,
       text: [prepared.text, ...prepared.warnings.filter(Boolean), "Wirkt erst nach einem Bot-Neustart."].join(" "),
-      confirmLabel: "Übernehmen",
+      confirmLabel: removes ? "Entfernen" : "Übernehmen",
     });
-    if (!accepted) return;
-    const saved = await list.mutate(prepared.write, { ok: "Mapping gespeichert – Neustart erforderlich", fail: "Speichern fehlgeschlagen" });
+    if (reason === null) return;
+    const saved = await list.mutate(() => prepared.write(reason), { ok: "Mapping gespeichert – Neustart erforderlich", fail: "Speichern fehlgeschlagen" });
     if (saved) window.ccMappingRestart?.refresh();
   }
 })();

@@ -69,11 +69,30 @@ class GenreFindingBody(BaseModel):
 
 class GenreDecisionBody(GenreFindingBody):
     reason: str = Field(min_length=1, max_length=32)
+    note: str = Field(default="", max_length=1000)
 
 
 class GenreDecisionResponse(BaseModel):
     changed: bool
     message: str
+
+
+class GenreAuditEntryResponse(BaseModel):
+    id: str = ""
+    ts: str
+    user_id: Optional[int] = None
+    role: str = ""
+    area: str = ""
+    action: str
+    genre: str = ""
+    detail: str = ""
+    reason: str = ""
+    reverted: bool = False
+
+
+class GenreAuditResponse(BaseModel):
+    entries: List[GenreAuditEntryResponse]
+    total: int
 
 
 class AliasRemovalPreviewResponse(_FromService):

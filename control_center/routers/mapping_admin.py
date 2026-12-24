@@ -64,6 +64,7 @@ from services.mapping_admin import (
 )
 
 from ..dependencies import get_current_user_id, require_min_access_level, verify_same_origin
+from ..genre_audit import GenreAudit, get_genre_audit, pop_reason
 from ..schemas.errors import ErrorDetail
 from ..schemas import mapping_hierarchy as hierarchy_schemas
 from ..schemas.mapping_admin import (
@@ -325,6 +326,7 @@ def put_mapping(
     body: dict,
     key: Optional[str] = Query(default=None, min_length=1, max_length=200),
     user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
 ):
     _ensure_supported(mapping_id)
     if not isinstance(body, dict) or "etag" not in body:
@@ -336,6 +338,7 @@ def put_mapping(
         )
     expected_etag = str(body["etag"])
     payload = {k: v for k, v in body.items() if k != "etag"}
+    reason = pop_reason(payload)
 
     if mapping_id == MAPPING_ID_GENRE_FILTERS:
         try:
@@ -350,6 +353,7 @@ def put_mapping(
             f"[control_center] {mapping_id} {plan.change} von User {user_id} "
             f"(geschrieben={result.written})"
         )
+        audit.mapping(mapping_id, "saved", plan, written=result.written, reason=reason)
         return genre_filter_save_to_response(plan, result)
     if mapping_id == MAPPING_ID_GENRE_HIERARCHY:
         try:
@@ -363,6 +367,7 @@ def put_mapping(
             f"[control_center] {mapping_id} {hierarchy_plan.change} von User {user_id} "
             f"(geschrieben={hierarchy_result.written})"
         )
+        audit.mapping(mapping_id, "saved", hierarchy_plan, written=hierarchy_result.written, reason=reason)
         return hierarchy_schemas.save_to_response(hierarchy_plan, hierarchy_result)
     if mapping_id == MAPPING_ID_SPECIAL_CHANNELS:
         try:
@@ -403,5 +408,9 @@ def put_mapping(
     if isinstance(plan, ChannelGenrePlan):
         return save_to_response(mapping_id, key, plan, result)
     if isinstance(plan, GenreAliasPlan):
+        before = f"„{plan.existing.canonical}“ → " if plan.existing else "neu → "
+        audit.mapping(
+            mapping_id, "saved", plan, written=result.written, genre=plan.key,
+            detail=f"Alias-Ziel: {before}„{plan.canonical}“", reason=reason)
         return genre_alias_save_to_response(mapping_id, key, plan, result)
     raise _mapping_http_error(MappingUnknownIdError(f"Unbekannter Plan: {type(plan)}"))
