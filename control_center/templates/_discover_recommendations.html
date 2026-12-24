@@ -1,0 +1,52 @@
+{# Discover → Empfehlungen. IDs sind Vertrag mit static/pages/discovery.js. #}
+<div id="dc-status"></div>
+
+<nav class="cc-st-jump d-xl-none" aria-label="Zu Abschnitt springen">
+  <a class="btn btn-sm btn-pill" href="#dc-card-new">Neu</a>
+  <a class="btn btn-sm btn-pill" href="#dc-card-taste">Dein Geschmack</a>
+  <a class="btn btn-sm btn-pill" href="#dc-card-long">Wiederentdecken</a>
+  <a class="btn btn-sm btn-pill" href="#dc-card-similar">Ähnliche</a>
+</nav>
+
+<div class="row row-cards">
+  <div class="col-12">
+    <div class="card card-sm" id="dc-card-new">
+      <div class="card-header">
+        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-star"/></svg>Neue Künstler für dich</h3>
+        <span class="cc-st-sub">Bisher vor allem als Gast auf deinen Tracks, mit weniger als drei eigenen Titeln</span>
+      </div>
+      <div class="card-body" id="dc-new"></div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="card card-sm h-100" id="dc-card-taste">
+      <div class="card-header">
+        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-heart"/></svg>Passt zu deinem Geschmack</h3>
+        <span class="cc-st-sub">Ähnlich wie deine Favoriten, kaum gehört</span>
+      </div>
+      <div class="card-body" id="dc-rediscover"></div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="card card-sm h-100" id="dc-card-long">
+      <div class="card-header">
+        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-history"/></svg>Wiederentdecken</h3>
+        <span class="cc-st-sub">Früher oft gehört, seit 30 Tagen nicht</span>
+      </div>
+      <div class="card-body" id="dc-long"></div>
+    </div>
+  </div>
+  <div class="col-12">
+    <div class="card card-sm" id="dc-card-similar">
+      <div class="card-header">
+        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-users"/></svg>Ähnliche Künstler</h3>
+        <span class="cc-st-sub" id="dc-similar-sub"></span>
+        <div class="card-actions">
+          <select class="form-select form-select-sm" id="dc-artist" aria-label="Künstler wählen"><option value="">Künstler wählen</option></select>
+        </div>
+      </div>
+      <div class="card-body" id="dc-similar"></div>
+      <div class="card-footer" id="dc-similar-actions" hidden></div>
+    </div>
+  </div>
+</div>

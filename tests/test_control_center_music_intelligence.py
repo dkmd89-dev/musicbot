@@ -101,8 +101,9 @@ async def test_endpoints_require_login(client, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_smart_playlists_page(client):
-    page = await client.get("/smart-playlists")
-    assert page.status_code == 200 and 'href="/smart-playlists"' in page.text
+    page = await client.get("/smart-playlists", follow_redirects=True)
+    assert page.status_code == 200 and 'href="/discover?tab=smart-playlists"' in page.text
+    assert "/static/pages/smart_playlists.js" in page.text and 'id="sp-form"' in page.text
     js = (await client.get("/static/pages/smart_playlists.js")).text
     assert f"{_BASE}/playlists/preview" in js and "ccConfirm" in js
 
@@ -140,9 +141,11 @@ async def test_artist_covers_maps_names_to_ids(client, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_discovery_page(client):
-    page = await client.get("/discovery")
-    assert page.status_code == 200 and 'href="/discovery"' in page.text
-    assert f"{_BASE}/discovery" in (await client.get("/static/pages/discovery.js")).text
+    page = await client.get("/discovery", follow_redirects=True)
+    assert page.status_code == 200 and 'href="/discover?tab=recommendations"' in page.text
+    assert "/static/pages/discovery.js" in page.text and 'id="dc-new"' in page.text
+    assert f"{_BASE}/discovery" in (await client.get("/static/pages/discover.js")).text
+    assert f"{_BASE}/similar-artists" in (await client.get("/static/pages/discovery.js")).text
 
 
 @pytest.mark.asyncio
@@ -163,9 +166,9 @@ async def test_artist_intelligence_card_is_not_inside_the_editor(client):
 @pytest.mark.asyncio
 async def test_pages_follow_ui_standard(client):
     """Keine select-multiple-Felder, Schlagworte nicht als Badges."""
-    html = (await client.get("/smart-playlists")).text
+    html = (await client.get("/discover")).text
     assert " multiple" not in html and 'id="sp-presets"' in html and 'data-bs-target="#sp-more"' in html
-    for name in ("smart_playlists", "discovery", "statistics_recap", "library_artist_intelligence", "overview_library"):
+    for name in ("smart_playlists", "discovery", "statistics_recap", "discover", "artist_intelligence", "overview_library"):
         js = (await client.get(f"/static/pages/{name}.js")).text
         assert 'class="badge' not in js and "confirm(" not in js.replace("ccConfirm(", ""), name
 
@@ -174,10 +177,14 @@ async def test_pages_follow_ui_standard(client):
 async def test_discovery_states_follow_ui_standard(client):
     """Jeder Datenbereich hat Laden/Leer/Fehler/403, Retry nur bei 5xx/Netzwerk."""
     js = (await client.get("/static/pages/discovery.js")).text
-    assert '"dc-new", "dc-rediscover"' in js
-    assert "ccState.denied(" in js and "card-status-start bg-danger" in js
-    assert "err.status >= 500" in js
+    assert '"dc-new", "dc-rediscover", "dc-long"' in js
     assert "btn-primary" in js
+    # Die Fehleranzeige liegt im Rahmen; alle drei Bereiche nutzen sie.
+    shared = (await client.get("/static/pages/discover.js")).text
+    assert "ccState.denied(" in shared and "card-status-start bg-danger" in shared
+    assert "err.status >= 500" in shared
+    for name in ("discovery", "smart_playlists", "artist_intelligence"):
+        assert "_dsError(" in (await client.get(f"/static/pages/{name}.js")).text, name
 
 
 @pytest.mark.asyncio

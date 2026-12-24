@@ -36,6 +36,7 @@ unveraendert, nur die drei Seiten-Routen und -Templates entfielen.
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -91,7 +92,7 @@ def library_artist_detail_page(request: Request, artist: str) -> HTMLResponse:
     eines Server-Renderfehlers). `page_id="library"` hält den
     Sidebar-Eintrag „📚 Library" aktiv markiert, identisches Prinzip wie
     Unterseiten in anderen Bereichen dieses Control Centers."""
-    return _render(request, "library_artist_detail.html", "library")
+    return _render(request, "library_artist_detail.html", "library", artist=artist)
 
 
 @router.get("/metadata")
@@ -119,14 +120,30 @@ def bpm_analyzer_page(request: Request) -> HTMLResponse:
     return _render(request, "bpm_analyzer.html", "bpm_analyzer")
 
 
-@router.get("/smart-playlists", response_class=HTMLResponse)
-def smart_playlists_page(request: Request) -> HTMLResponse:
-    return _render(request, "smart_playlists.html", "smart_playlists")
+@router.get("/discover", response_class=HTMLResponse)
+def discover_page(request: Request) -> HTMLResponse:
+    """Empfehlungen, Smart Playlists und Artist Intelligence. Der Reiter steht
+    in ?tab= und wird client-seitig ausgewertet (static/pages/discover.js)."""
+    return _render(request, "discover.html", "discover")
 
 
-@router.get("/discovery", response_class=HTMLResponse)
-def discovery_page(request: Request) -> HTMLResponse:
-    return _render(request, "discovery.html", "discovery")
+def _redirect_to_discover(request: Request, tab: str) -> RedirectResponse:
+    """Alte Adressen führen zum passenden Reiter; übrige Parameter
+    (z. B. ?similar_to=) bleiben erhalten."""
+    params = [("tab", tab), *((k, v) for k, v in request.query_params.multi_items() if k != "tab")]
+    return RedirectResponse(
+        url=f"{request.scope.get('root_path', '')}/discover?{urlencode(params)}", status_code=307,
+    )
+
+
+@router.get("/smart-playlists")
+def smart_playlists_page(request: Request) -> RedirectResponse:
+    return _redirect_to_discover(request, "smart-playlists")
+
+
+@router.get("/discovery")
+def discovery_page(request: Request) -> RedirectResponse:
+    return _redirect_to_discover(request, "recommendations")
 
 
 @router.get("/mappings", response_class=HTMLResponse)

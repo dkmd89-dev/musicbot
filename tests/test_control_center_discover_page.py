@@ -1,0 +1,316 @@
+# tests/test_control_center_discover_page.py
+# -*- coding: utf-8 -*-
+"""
+/discover: ein Eintrag, drei Reiter (Empfehlungen, Smart Playlists, Artist
+Intelligence). Alte Adressen leiten mit ihren Parametern weiter, die Pflege
+bleibt in Library und Maintenance.
+
+Die echten Skripte aus static/pages/ laufen mit static/common.js in node.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import httpx
+import pytest
+import pytest_asyncio
+
+CC_DIR = Path(__file__).resolve().parent.parent / "control_center"
+PAGES = CC_DIR / "static" / "pages"
+SCRIPTS = [CC_DIR / "static" / "common.js"] + [
+    PAGES / f"{name}.js"
+    for name in ("statistics_widgets", "discovery", "smart_playlists", "artist_intelligence", "discover")
+]
+_API = "/api/v1/music-intelligence"
+_PREFIX = {"X-Forwarded-Prefix": "/controlcenter"}
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node nicht verfuegbar")
+
+
+@pytest_asyncio.fixture
+async def client():
+    from control_center.app import create_app
+
+    transport = httpx.ASGITransport(app=create_app())
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as c:
+        yield c
+
+
+# --- Routing und Seitengerüst ----------------------------------------------------
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("old, new", [
+    ("/discovery", "/discover?tab=recommendations"),
+    ("/smart-playlists", "/discover?tab=smart-playlists"),
+    ("/smart-playlists?similar_to=Lugatti%20%26%209ine", "/discover?tab=smart-playlists&similar_to=Lugatti+%26+9ine"),
+    ("/smart-playlists?artist=B%C3%B6hse&tab=falsch", "/discover?tab=smart-playlists&artist=B%C3%B6hse"),
+])
+async def test_old_routes_redirect_and_keep_parameters(client, old, new):
+    res = await client.get(old)
+    assert (res.status_code, res.headers["location"]) == (307, new)
+    res = await client.get(old, headers=_PREFIX)
+    assert res.headers["location"] == "/controlcenter" + new
+
+
+@pytest.mark.asyncio
+async def test_one_sidebar_entry_and_three_tabs(client):
+    html = (await client.get("/discover")).text
+    sidebar = html[html.index('id="sidebar"'):html.index("</aside>")]
+    assert re.search(r'href="/discover"\s+class="nav-link active"', sidebar)
+    assert 'href="/bpm-analyzer"' in sidebar
+    assert "/discovery" not in sidebar and "/smart-playlists" not in sidebar
+    for tab in ("recommendations", "smart-playlists", "artist-intelligence"):
+        assert f'href="/discover?tab={tab}" data-discover-tab="{tab}"' in html
+        assert f'id="discover-{tab}" hidden' in html
+    ids = re.findall(r'\bid="([^"]+)"', html[html.index('id="discover-tabs"'):])
+    assert len(ids) == len(set(ids)), "doppelte Element-IDs"
+
+
+@pytest.mark.asyncio
+async def test_all_playlist_rules_are_still_offered(client):
+    """Jedes Regelfeld der API hat ein Bedienelement."""
+    from control_center.schemas.music_intelligence import PlaylistRulesRequest
+
+    html = (await client.get("/discover")).text
+    js = (PAGES / "smart_playlists.js").read_text(encoding="utf-8")
+    special = {"sort": "sp-sort", "favorites_only": "sp-favorites", "album": "sp-album", "similar_to": "sp-similar"}
+    for field in PlaylistRulesRequest.model_fields:
+        element = special.get(field) or re.search(rf'\b{field}: "(sp-[a-z-]+)"', js).group(1)
+        assert f'id="{element}"' in html and f'"{element}"' in js, field
+
+
+@pytest.mark.asyncio
+async def test_library_links_to_the_analysis_and_keeps_its_editor(client):
+    html = (await client.get("/library/Lugatti%20%26%209ine")).text
+    assert "/discover?tab=artist-intelligence&amp;artist=Lugatti%20%26%209ine" in html
+    assert 'id="md-editor"' in html and "library_artist_overview.js" in html
+
+
+def test_discover_is_read_only_for_mappings_and_metadata():
+    for name in ("discover", "discovery", "artist_intelligence"):
+        js = (PAGES / f"{name}.js").read_text(encoding="utf-8")
+        assert not re.search(r'"(POST|PUT|PATCH|DELETE)"', js), name
+    writes = re.findall(r'ccApi\("(?:POST|PUT|PATCH|DELETE)", ([`"][^,)]+)',
+                        (PAGES / "smart_playlists.js").read_text(encoding="utf-8"))
+    assert len(writes) == 4
+    assert all("music-intelligence/playlists/" in w or w.startswith("`${_SP_API}/") for w in writes), writes
+
+
+# --- Skripte im node-Harness -------------------------------------------------------
+
+_HARNESS = r"""
+const fs = require("fs");
+const [paths, scenario] = process.argv.slice(1).map((a) => JSON.parse(a));
+const els = {};
+const mkEl = (id) => {
+  const listeners = {};
+  let value = "";  // wie im Browser: Feldwerte sind immer Text
+  return { get value() { return value; }, set value(v) { value = String(v); },
+    id, hidden: false, disabled: false, checked: false, textContent: "", innerHTML: "", dataset: {},
+    className: "", style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute() {}, removeAttribute() {}, querySelector: () => mkEl("inner"), querySelectorAll: () => [],
+    addEventListener: (t, f) => { (listeners[t] = listeners[t] || []).push(f); }, reset() {}, appendChild() {}, remove() {} };
+};
+const windowEvents = {};
+global.window = { location: { pathname: "/cc/discover", search: scenario.search || "", origin: "http://x" },
+  addEventListener: (t, f) => { windowEvents[t] = f; }, scrollTo() {},
+  history: { pushState: (s, t, url) => { pushed.push(url); window.location.search = url.slice(url.indexOf("?")); } } };
+const pushed = [];
+global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+global.document = { querySelector: (s) => (s.includes("cc-base") ? { content: "/cc" } : null), querySelectorAll: () => [],
+  getElementById: (id) => (els[id] = els[id] || mkEl(id)), createElement: () => mkEl("neu"), addEventListener() {},
+  documentElement: { getAttribute: () => "dark", setAttribute() {} }, body: mkEl("body") };
+const calls = [];
+global.fetch = async (url, options) => {
+  calls.push([(options && options.method) || "GET", url, options && options.body ? JSON.parse(options.body) : null]);
+  const path = url.split("?")[0].replace("/cc", "");
+  const r = path.endsWith("/whoami") ? { body: { user_id: 1, access_level: "USER" } }
+    : scenario.responses[path] || { status: 404, body: { error: { message: "fehlt" } } };
+  const status = r.status || 200;
+  return { status, ok: status < 300, text: async () => JSON.stringify(r.body), json: async () => r.body };
+};
+const tick = () => new Promise((r) => setTimeout(r, 15));
+const src = paths.map((p) => fs.readFileSync(p, "utf-8")).join("\n");
+(async () => {
+  const run = new Function("tick", src + "\nreturn (async () => { await tick();" + (scenario.then || "") + "})();");
+  const probe = await run(tick);
+  const html = Object.fromEntries(Object.entries(els).map(([id, e]) => [id, e.innerHTML || e.textContent || e.value]));
+  const hidden = Object.fromEntries(Object.entries(els).map(([id, e]) => [id, e.hidden]));
+  process.stdout.write(JSON.stringify({ calls, pushed, html, hidden, probe }), () => process.exit(0));
+})();
+"""
+
+
+def _entry(name, **extra):
+    return {"name": name, "score": 0.951, "reasons": ["Gemeinsame Genres: Rap"], "own_tracks": 4, "appearances": 5,
+            "plays": 7, "genres": ["Rap", "Pop"], "genre_source": "mapping", "bpm": 120, "sample_tracks": [], **extra}
+
+
+def _responses(**override):
+    profile = {"name": "A", "description": "Text", "genres": ["Rap"], "genre_source": "mapping", "own_tracks": 4,
+               "genre_distribution": [{"name": "Rap", "count": 4}, {"name": "Pop", "count": 1}], "appearances": 5,
+               "albums": 2, "plays": 1234, "median_bpm": 120, "bpm_distribution": [{"name": "80–99", "count": 1}, {"name": "120–139", "count": 3}],
+               "years": [{"name": "2020", "count": 1}, {"name": "2023", "count": 3}],
+               "collaborators": [{"name": "Gast", "count": 2}], "similar": [_entry("B")],
+               "discogs": {"genres": [{"name": "Rock", "count": 3}], "styles": [], "release_count": 4}}
+    data = {
+        f"{_API}/discovery": {
+            "history_available": True, "favorites": [_entry("A")], "artists": ["A", "B"],
+            "new_artists": [_entry("<b>Gast</b>", own_tracks=0), *[_entry(f"N{i}") for i in range(4)]],
+            "rediscover": [_entry("Nah", reasons=["Passt zu A", "3 von 4 Tracks noch nicht gehört"])],
+            "long_unplayed": [
+                {"kind": "artist", "name": "Alt", "artist": "Alt", "cover_id": None, "bpm": None, "plays": 40, "last_played": "2026-11-09"},
+                {"kind": "track", "name": "Lied", "artist": "Alt2", "cover_id": "s1", "bpm": 99, "plays": 9, "last_played": "2026-08-01"},
+            ]},
+        f"{_API}/similar-artists": {"artist": "A", "similar": [_entry("B")]},
+        f"{_API}/artist-profile": profile,
+        f"{_API}/artist-covers": {"artists": {}},
+        f"{_API}/playlists/options": {"total_tracks": 2, "history_available": True, "genres": [{"name": "Rap", "count": 2}],
+                                      "artists": [{"name": "A", "count": 2}], "presets": [
+                                          {"id": "workout", "label": "Workout", "description": "Schnell", "rules": {"bpm_min": 125}}]},
+        f"{_API}/playlists/preview": {"matched": 9, "duplicates_removed": 1, "duration": 0, "history_available": True, "tracks": [
+            {"id": f"t{i}", "title": f"T{i}", "artist": artist, "album": "X", "bpm": bpm, "genres": [], "plays": i, "duration": 1800}
+            for i, (artist, bpm) in enumerate([("A • B", 100), ("A", 130), ("C", None)])]},
+        "/api/v1/navidrome/playlists": {"items": [{"id": "p1", "name": "<i>Mix</i>", "song_count": 3, "duration": 7200}], "has_next": False},
+    }
+    return {k: {"body": v} for k, v in data.items()} | override
+
+
+def _run(search="", then="", **override):
+    scenario = {"search": search, "then": then, "responses": _responses(**override)}
+    out = subprocess.run(["node", "-e", _HARNESS, json.dumps([str(p) for p in SCRIPTS]), json.dumps(scenario)],
+                         capture_output=True, text=True, timeout=30, check=False)
+    assert out.returncode == 0, out.stderr[-1500:]
+    return json.loads(out.stdout)
+
+
+@needs_node
+@pytest.mark.parametrize("search, visible", [
+    ("", "recommendations"), ("?tab=recommendations", "recommendations"), ("?tab=constructor", "recommendations"),
+    ("?tab=smart-playlists", "smart-playlists"), ("?tab=artist-intelligence", "artist-intelligence"),
+])
+def test_tab_comes_from_the_address(search, visible):
+    out = _run(search)
+    shown = [t for t in ("recommendations", "smart-playlists", "artist-intelligence") if not out["hidden"][f"discover-{t}"]]
+    assert shown == [visible]
+    # Nur der sichtbare Reiter lädt Daten.
+    loads_playlists = any("/playlists/options" in url for _, url, _ in out["calls"])
+    assert loads_playlists == (visible == "smart-playlists")
+
+
+@needs_node
+def test_recommendations_show_evidence_but_no_invented_match_value():
+    html = _run()["html"]
+    assert "&lt;b&gt;Gast&lt;/b&gt;" in html["dc-new"] and "<b>Gast" not in html["dc-new"]
+    assert "Gemeinsame Genres: Rap" in html["dc-new"] and "Alle 5 anzeigen" in html["dc-new"]
+    # Gäste ohne eigene Tracks: Playlist aus ihren Tracks, sonst ähnliche.
+    assert "tab=smart-playlists&amp;artist=%3Cb%3EGast" in html["dc-new"]
+    assert "tab=smart-playlists&amp;similar_to=N0" in html["dc-new"]
+    assert "3 von 4 Tracks noch nicht gehört" in html["dc-rediscover"]
+    assert "40-mal gehört, zuletzt am 9.11.2026" in html["dc-long"] and 'data-st-cover="s1"' in html["dc-long"]
+    assert "tab=artist-intelligence&amp;artist=B" in html["dc-similar"]
+    for key in ("dc-new", "dc-rediscover", "dc-long", "dc-similar"):
+        assert "Match" not in html[key] and "95" not in html[key] and "0.951" not in html[key]
+
+
+@needs_node
+def test_artist_profile_shows_every_available_fact():
+    out = _run("?tab=artist-intelligence&artist=A")
+    html = out["html"]["ai-content"]
+    assert out["hidden"]["ai-start"] is True
+    for text in ("Text", "artist_genre.yaml (kanonisch)", "Eigene Tracks", "1.234", "5 Auftritte gesamt", "BPM im Mittel",
+                 "Genre-Verteilung", "100 %", "25 %", "Rock (3)", "ändert das Mapping nicht", "Gast", "Ähnliche Künstler",
+                 "Ähnliche Playlist", "Discovery", 'href="/cc/library/A"'):
+        assert text in html, text
+    assert 'id="ai-chart-bpm"' in html and 'id="ai-chart-years"' in html
+
+
+@needs_node
+def test_chart_points_keep_gaps_visible():
+    out = _run(then='return [_aiPoints([{name:"2020",count:1},{name:"2023",count:3}], 1, String), _aiPoints([], 1, String)];')
+    assert out["probe"][0] == [{"label": "2020", "value": 1}, {"label": "2021", "value": 0},
+                               {"label": "2022", "value": 0}, {"label": "2023", "value": 3}]
+    assert out["probe"][1] == []
+
+
+@needs_node
+def test_unknown_artist_is_an_empty_state_and_server_errors_offer_retry():
+    missing = _run("?tab=artist-intelligence&artist=Z", **{f"{_API}/artist-profile": {"status": 404, "body": {}}},
+                   then='let shown; ccState.empty = (el, title) => { shown = title; }; await _aiLoad("Z"); return shown;')
+    assert missing["probe"] == "Künstler nicht gefunden"
+    probe = """const seen = []; ccState.denied = () => seen.push("403"); ccState.error = (el, m, retry) => seen.push([m, !!retry]);
+      const el = document.getElementById("x");
+      for (const status of [401, 403, 422, 502, undefined]) _dsError(el, { status, message: "m" }, () => {});
+      return seen;"""
+    text = "Nicht erreichbar – m"
+    assert _run(then=probe)["probe"] == ["403", [text, False], [text, True], [text, True]]
+
+
+@needs_node
+@pytest.mark.parametrize("search, rule, name", [
+    ("?tab=smart-playlists&similar_to=A", {"similar_to": "A"}, "Ähnlich wie A"),
+    ("?tab=smart-playlists&artist=A", {"artists": ["A"]}, "Mit A"),
+])
+def test_deep_link_builds_the_preview(search, rule, name):
+    out = _run(search)
+    previews = [body for method, url, body in out["calls"] if url.endswith("/playlists/preview")]
+    assert len(previews) == 1 and rule.items() <= previews[0].items()
+    assert out["html"]["sp-name"] == name
+
+
+@needs_node
+def test_unknown_artist_in_a_deep_link_is_ignored():
+    out = _run("?tab=smart-playlists&similar_to=Unbekannt")
+    assert not [c for c in out["calls"] if c[1].endswith("/preview")]
+
+
+@needs_node
+def test_preview_numbers_match_the_listed_tracks():
+    out = _run("?tab=smart-playlists&artist=A")
+    html = out["html"]["sp-preview"]
+    values = re.findall(r'<div class="subheader">([^<]+)</div><div class="fw-semibold">([^<]+)</div>', html)
+    # "A • B" und "A" sind derselbe Haupt-Künstler; der Track ohne BPM zählt nicht mit.
+    assert values == [("Tracks", "3"), ("Künstler", "2"), ("Ø BPM", "115"), ("Dauer", "1 h 30 min")]
+    assert out["html"]["sp-summary"] == "3 von 9 Treffern · 1 Duplikate ausgelassen"
+    assert 'data-st-cover="t0"' in html
+    after = _run("?tab=smart-playlists&artist=A", then='_spState.tracks.pop(); _spRenderPreview();')["html"]["sp-preview"]
+    assert ">1 h 0 min<" in after
+
+
+@needs_node
+def test_saved_playlists_are_listed_and_escaped():
+    html = _run("?tab=smart-playlists")["html"]
+    assert "&lt;i&gt;Mix&lt;/i&gt;" in html["sp-playlists"] and "<i>" not in html["sp-playlists"]
+    assert "3 Tracks · 2 h 0 min" in html["sp-playlists"]
+    assert 'href="/cc/navidrome#/playlist/p1"' in html["sp-playlists"] and 'data-st-cover="p1"' in html["sp-playlists"]
+    assert 'value="p1"' in html["sp-target"]
+
+
+@needs_node
+def test_delete_needs_confirmation():
+    flow = """const p = _spState.playlists[0]; ccToast = () => {};
+      ccConfirm = async () => false; await _spDelete(p); ccConfirm = async () => true; await _spDelete(p);"""
+    calls = [c[:2] for c in _run("?tab=smart-playlists", then=flow)["calls"] if c[0] == "DELETE"]
+    assert calls == [["DELETE", "/cc/api/v1/navidrome/playlists/p1"]]
+
+
+@needs_node
+def test_presets_hidden_filters_are_counted():
+    flow = """const sets = [{}, { max_plays: 1 }, { album: "X", exclude_genres: ["Rap"], year_min: 2000 }];
+      return sets.map((r) => { _spEl("sp-album").value = ""; ["max_plays", "year_min"].forEach((k) => { _spEl(_SP_NUMBERS[k]).value = ""; });
+        _spApplyRules(r); return _spEl("sp-more-count").textContent; });"""
+    assert _run("?tab=smart-playlists", then=flow)["probe"] == ["", "(1 aktiv)", "(3 aktiv)"]
+
+
+@needs_node
+def test_tab_remembers_its_last_address_and_reapplies_a_link_only_once():
+    flow = """_dsGo("/cc/discover?tab=recommendations"); await tick();
+      _dsGo(_dsLast["smart-playlists"]); await tick(); return window.location.search;"""
+    out = _run("?tab=smart-playlists&similar_to=A", then=flow)
+    assert out["probe"] == "?tab=smart-playlists&similar_to=A"
+    assert out["pushed"] == ["/cc/discover?tab=recommendations", "/cc/discover?tab=smart-playlists&similar_to=A"]
+    assert len([c for c in out["calls"] if c[1].endswith("/preview")]) == 1
