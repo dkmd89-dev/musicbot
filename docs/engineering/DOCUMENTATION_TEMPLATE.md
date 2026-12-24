@@ -16,7 +16,7 @@
 ## 6. Frontend-Implementierung
 ## 7. API-Endpunkte
 <!-- Methode, Route, Zweck. Parameter, Auth, Response und Fehlercodes stehen
-     zentral in ../API_REFERENCE.md und werden hier nicht wiederholt. -->
+     zentral in docs/control-center/API_REFERENCE.md und werden hier nicht wiederholt. -->
 ## 8. Datenmodelle und Datenquellen
 ## 9. Abläufe und Verarbeitung
 ## 10. Berechtigungen und Sicherheit

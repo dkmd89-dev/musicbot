@@ -854,6 +854,7 @@ Eine Änderung ist grundsätzlich fertig, wenn:
 [ ] keine Secrets im Log
 [ ] Mapping-Änderungen geprüft
 [ ] Dokumentation aktualisiert, falls Verhalten/API geändert
+    (Zuordnung: Abschnitt 30, „Welche Dokumente nach einer Änderung“)
 [ ] docs/FINDINGS_INDEX.md aktualisiert, falls ein dort gelisteter Punkt
     geschlossen wurde oder ein neuer offener/zurückgestellter Punkt
     entstanden ist
@@ -1126,6 +1127,38 @@ Dokumentation soll vor allem erklären:
 - Was darf beim Refactoring nicht kaputtgehen?
 
 Nicht jede einzelne triviale Funktion braucht eine seitenlange Beschreibung.
+
+## Welche Dokumente nach einer Änderung
+
+Vor dem Abschluss jeder Änderung die passende Zeile prüfen. Aktualisiert wird
+nur, was durch die Änderung nicht mehr stimmt; der Bericht nennt die geprüften
+und die geänderten Dokumente.
+
+| Änderung an | Prüfen |
+|---|---|
+| Control-Center-Seite | Detaildokument der Route (Tabelle „Seiten“ in `docs/CONTROL_CENTER.md`), `docs/control-center/UI_STANDARD.md` (§15 und betroffene Regeln) |
+| API-Endpunkt, Rolle, Fehlercode | `docs/control-center/API_REFERENCE.md`, `docs/control-center/API_RESPONSES.md` |
+| Download, Metadaten, Artist/Titel, Duplikate, Cover/Lyrics/Audio, Discogs | `docs/MUSIC_PIPELINE.md`, Detaildokument in `docs/music-pipeline/` |
+| Genre-Logik, Mappings, Auto Learn | `docs/GENRE_SYSTEM.md`, `docs/control-center/MAPPINGS.md`, `docs/control-center/AUTO_LEARN.md` |
+| Library Health, Repair | `docs/LIBRARY_MANAGEMENT.md`, Detaildokument in `docs/library/` |
+| Discovery, Smart Playlists, Rückblick, BPM | `docs/MUSIC_INTELLIGENCE.md`, Detaildokument in `docs/music-intelligence/` |
+| Telegram-Menü, Handler | `docs/TELEGRAM_BOT.md`, Detaildokument in `docs/telegram/` |
+| `config.py`, Umgebungsvariablen | `docs/infrastructure/CONFIGURATION.md` |
+| Dienste, Prozesse, Reverse Proxy | `docs/INFRASTRUCTURE.md`, `docs/infrastructure/REVERSE_PROXY.md` |
+| Testaufbau, Testregeln | `docs/engineering/TESTING.md` |
+| Schichtgrenzen, Arbeitsregeln | `CLAUDE.md` |
+
+Zusätzlich:
+
+- **Findings-Index:** `docs/FINDINGS_INDEX.md`, wenn ein Punkt entsteht oder
+  geschlossen wird.
+- **Größere Änderungen und ARCH-Phasen:** Eintrag in der laufenden DRAFT-Baseline.
+- **Neue Seite oder Route:** Tabelle „Seiten“ in `docs/CONTROL_CENTER.md`.
+- **Neue, verschobene oder entfernte Dokumente:** `docs/INDEX.md`, bei Umzügen
+  auch die Umzugstabelle dort.
+- **Inhaltlich nicht ändern:** eingefrorene Baselines, `docs/archive/` und
+  datierte Audits (Ausnahme: das gepflegte
+  `docs/audits/FINDINGS_DETAILS_2026-12-23.md`).
 
 ## Baseline-Pflege
 

@@ -261,6 +261,7 @@ WARNING yellow, ERROR/CRITICAL red). Inhalt weiterhin redigiert
     + seitenbezogene UI-Tests grün (angepasst nur, wo Markup-Erwartungen sich bewusst ändern)
 [ ] nicht mehr genutzte Alt-Klassen notiert (Entfernen erst, wenn keine Seite sie nutzt)
 [ ] FINDINGS_INDEX-Zeile „Control Center: uneinheitliche UI“ fortgeschrieben
+[ ] Dokumentation nach CLAUDE.md §30 („Welche Dokumente nach einer Änderung“) geprüft
 ```
 
 ## 15. Reihenfolge
