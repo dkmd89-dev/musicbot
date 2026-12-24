@@ -169,7 +169,7 @@ Vergleicht die Genre-Tags aus Navidrome mit Aliasen, Hierarchie, Filtern und Art
 
 | Status | Bedeutung | Empfehlung (Konfidenz) |
 |---|---|---|
-| Konflikt | Hierarchie-Genre wird zur Laufzeit umgeschrieben oder ist als Untergenre gefiltert | manuell prüfen (0) |
+| Konflikt | ein exakter Alias schreibt ein Hierarchie-Genre um, oder es ist als Untergenre gefiltert | manuell prüfen (0) |
 | Zugeordnet | steht in der Hierarchie oder hat einen exakten Alias | nichts zu tun (1,0); bei Alias „Mapping wirkt, Tag ist alt“ (Kennzeichen „Alter Tag“, 1,0) |
 | Schreibvariante | gleich einem Hierarchie-Genre bis auf Leer-/Satzzeichen | Alias (0,95) |
 | Mögliches Subgenre | Name endet auf ein Hierarchie-Genre | Untergenre (0,6) |
@@ -179,7 +179,7 @@ Vergleicht die Genre-Tags aus Navidrome mit Aliasen, Hierarchie, Filtern und Art
 
 Widerspricht eine weitere Quelle (Filter, Artist-/Channel-Zuordnung), sinkt die Konfidenz um 0,3. Die Konfidenz beschreibt die Sicherheit der Regel, nicht die fachliche Richtigkeit.
 
-- **Konfliktursache:** Statt „Konflikt“ zeigt das Badge „Laufzeit-Konflikt“ (externe Tags werden umgeschrieben) und/oder „Filter-Konflikt“ (Untergenre steht im Genre-Filter), Feld `conflict_kinds`. Trägt kein Track das Genre, kommt „Ungenutzt“ hinzu.
+- **Konfliktursache:** Statt „Konflikt“ zeigt das Badge „Laufzeit-Konflikt“ (ein exakter Alias schreibt externe Tags um) und/oder „Filter-Konflikt“ (Untergenre steht im Genre-Filter), Feld `conflict_kinds`. Trägt kein Track das Genre, kommt „Ungenutzt“ hinzu.
 - **Prüfen** öffnet das Seitenpanel. Oben stehen Badges, Tracks/Alben/Artists und die Begründung, darunter Empfehlung, Nebenwirkungen, häufigste Artists und Beispiel-Tracks (nur bei Verwendung), Abhängigkeiten, Laufzeit-Auflösung und Datenquellen.
 - **Änderung übernehmen** läuft nach Vorschau und Bestätigung: Alias und Untergenre über die bestehenden Mapping-Endpunkte, Entfernen über `POST /api/v1/admin/genre-analysis/remove-genres`.
 - **Gesammelt entfernen:** Ab zwei offenen Befunden „Aus der Hierarchie entfernen“ steht über der Liste „N ungenutzte Genres … · Gesammelt prüfen“. Nichts ist vorausgewählt. Einzeln wie gesammelt prüft `services/genre_bulk_removal.py`, dass die Analyse das Entfernen jedes Genres jetzt noch vorschlägt und keine Entscheidung dazu besteht. Passt eines nicht, ist der Baum inzwischen geändert oder Navidrome nicht lesbar, wird nichts geschrieben. Sonst: eine Version, ein atomarer Schreibvorgang, ein Protokolleintrag mit allen Namen, ein „Rückgängig“.

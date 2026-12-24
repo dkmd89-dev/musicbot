@@ -193,11 +193,6 @@ def _classify(
         if parent is None:
             continue
         side_effects = [_RESTART, "Die Tiefe im Baum ist die Priorität: das neue Genre gewinnt vor dem Elternteil."]
-        normalized = resolver.normalize(name)
-        if normalized.lower() != low:
-            side_effects.append(
-                f"Externe Tags '{name}' würden weiterhin zu '{normalized}' umgeschrieben, "
-                "solange es keinen gleichnamigen Alias gibt.")
         return "POSSIBLE_SUBGENRE", [], _recommend(
             "subgenre", 0.6, "Der Name endet auf ein Genre der Hierarchie.",
             [f"'{name}' ist eine nähere Bestimmung von '{parent}'."],

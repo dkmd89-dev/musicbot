@@ -469,6 +469,9 @@ class GenreProcessor:
         """
         Normalisiert einen Genre-Namen für konsistente Schreibweise.
 
+        Reihenfolge: exakter Alias, eigenes Genre der Hierarchie (bleibt
+        erhalten), längster Alias als ganzes Wort, Großschreibung.
+
         Beispiele:
             "rnb"      → "R&B"
             "hip hop"  → "Hip Hop"
@@ -503,10 +506,16 @@ class GenreProcessor:
         # entscheidet die bereits vorhandene Hierarchie-Tiefe
         # (self.GENRE_PRIORITY, aus genre_hierarchy.yaml) als Tie-Breaker -
         # aktuell tritt dieser Fall bei keinem der 55 bekannten Paare auf.
+        #
+        # Ein Genre mit eigenem Eintrag in der Hierarchie ist bereits
+        # eingeordnet: ein allgemeinerer Alias darin ("indie" in "indie pop")
+        # wuerde es durch ein flacheres Genre ersetzen. Umschreiben darf es
+        # nur ein exakter Alias (oben).
         candidate_keys = [
             key
             for key in self.GENRE_NORMALIZATION
-            if self._contains_alias_as_whole_word(genre_lower, key)
+            if genre_lower not in self.GENRE_PRIORITY
+            and self._contains_alias_as_whole_word(genre_lower, key)
         ]
         if candidate_keys:
 

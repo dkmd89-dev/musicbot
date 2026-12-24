@@ -58,6 +58,12 @@ async def _state(client):
     return [{"genre": e["genre"], "parent": e["parent"]} for e in body["entries"]], body["etag"]
 
 
+def _children_in_file(path: Path, parent: str) -> int:
+    """Direkte Untergenres laut Datei; der Bestand wird im Control Center gepflegt."""
+    tree = yaml.safe_load(path.read_text(encoding="utf-8"))["GENRE_HIERARCHY"]
+    return sum(1 for value in tree.values() if value == parent)
+
+
 def _keys_in_file(path: Path) -> int:
     """Anzahl der Genre-Keys, direkt aus der Datei gezaehlt (unabhaengig vom
     getesteten Service). Ein fester Zaehlstand wuerde bei jeder legitimen
@@ -83,7 +89,9 @@ async def test_get_returns_tree_with_depth_children_and_etag(client, mapping_dir
     assert body["count"] == _keys_in_file(mapping_dir / "genre_hierarchy.yaml")
     assert len(body["etag"]) == 16 and body["warnings"] == []
     assert by["Hip Hop"]["parent"] is None and by["Hip Hop"]["depth"] == 0
-    assert by["Drill"] == {"genre": "Drill", "parent": "Hip Hop", "depth": 1, "children": 4}
+    children = _children_in_file(mapping_dir / "genre_hierarchy.yaml", "Drill")
+    assert children > 0
+    assert by["Drill"] == {"genre": "Drill", "parent": "Hip Hop", "depth": 1, "children": children}
 
 
 @pytest.mark.asyncio
