@@ -26,24 +26,39 @@
 .gp-option { padding: 1rem; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius); }
 .gp-option + .gp-option { margin-top: .75rem; }
 .gp-option.is-best { border-color: var(--tblr-primary); background: rgba(var(--tblr-primary-rgb), .07); }
-.gp-option ol { padding-left: 1.25rem; margin-bottom: .5rem; }
+.gp-option.is-danger { border-left: 3px solid var(--tblr-red); }
+.gp-option ol, .gp-steps { padding-left: 1.25rem; margin-bottom: .5rem; }
 .gp-option .btn { min-height: 2.75rem; }
+.gp-option .btn-ghost-danger { --tblr-btn-border-color: var(--tblr-danger); }
 .gp-more { border-top: 1px solid var(--tblr-border-color); }
 .gp-more > summary { display: flex; align-items: center; min-height: 2.75rem; }
-.gp-more > summary:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
-.cc-prompt-text { white-space: pre-line; }
+.gp-changed { color: var(--tblr-primary); font-weight: 600; }
+.gp-pick { padding: .6rem; margin: -.6rem; display: inline-flex; }
+/* Ohne Navidrome gibt es nichts zu filtern; Zähler mit 0 wären irreführend. */
+.gp-offline .cc-list-bar { display: none; }
+#mapping-checks-content :focus-visible, #genre-audit-open:focus-visible, #mapping-checks-refresh:focus-visible, .gp-bar :focus-visible,
+#list-panel :focus-visible, #modal-layer :focus-visible, #cc-toast-container :focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
 /* Aufgabenbezug der Filterknöpfe: nur bei Treffern (dann hat der Knopf eine Farbe) und mit genug Platz. */
 @media (min-width: 992px) {
   [data-list-chip="conflict"].text-red::after { content: " – jetzt lösen"; }
   [data-list-chip="decision"].text-yellow::after { content: " – bitte entscheiden"; }
   [data-list-chip="stale"].text-secondary::after { content: " – nur Info"; }
 }
-/* Zeilenknöpfe auf dem Handy untereinander, damit der Name Platz behält. */
 @media (max-width: 767.98px) {
+  /* Zeilenknöpfe untereinander, damit der Name Platz behält. */
   .cc-list-table td:last-child { white-space: normal !important; width: 8.5rem; }
   .cc-list-table td:last-child .btn { min-height: 2.5rem; }
   .cc-list-table td:last-child .btn-icon { display: none; }
+  /* Seitenpanel als Bottom-Sheet. */
+  #list-panel { inset: auto 0 0; width: 100%; height: auto; max-height: 88dvh; border-radius: 12px 12px 0 0; border-inline-start: 0; }
+  #list-panel:not(.show):not(.showing), #list-panel.hiding { transform: translateY(100%); }
 }
+@media (prefers-reduced-motion: reduce) {
+  #list-panel, #modal-layer, #modal-layer .modal-dialog, .toast { transition: none !important; animation: none !important; }
+}
+#gp-reason-hint { min-height: 2.6em; }
+/* Hinweise liegen über den Knöpfen am Fuß von Seitenpanel und Modal, nicht darauf. */
+body:has(#list-panel.show, #modal-layer.show) #cc-toast-container { bottom: 5rem !important; }
 </style>
 </head>
 <body>
@@ -748,8 +763,26 @@ const GP_ROWS = [
 {"genre":"Wonky","status":"UNUSED","alias":"Wonky","in_hierarchy":true,"parent":"Electronic","recommendation":{"action":"keep","confidence":1.0}},
 {"genre":"Österreichischer Rap","status":"UNUSED","alias":"Österreichischer Rap","in_hierarchy":true,"parent":"Deutschrap","recommendation":{"action":"keep","confidence":1.0}}
 ];
-// Ersetzt das Backend: alle Daten liegen im Speicher dieser Seite, nichts verlässt den Browser.
-const gpClone = (value) => JSON.parse(JSON.stringify(value));
+// Demo-Daten und Mock-Backend. Alles liegt im Speicher dieser Seite; nichts verlässt den Browser.
+
+// State
+// filter, chip, search, topic, sort und page führt die gemeinsame Liste (mapping_list.js); sie werden
+// unten im zweiten Script-Block mit diesem Objekt verbunden, damit es nur einen Stand gibt.
+const state = {
+  rows: [], scenario: "today", filter: "open", chip: "", search: "", topic: "", sort: "tracks", page: 1, pageSize: 25,
+  selected: null,          // Genre im Seitenpanel
+  audit: [],               // Protokoll, neueste zuerst
+  pending: null,           // offene Vorschau samt den beim Öffnen gemerkten Versionen
+  undo: null,              // letzte rücknehmbare Änderung mit Snapshot
+  mutation: 0,             // steigt bei jeder Änderung des Datenstands
+  version: 1,              // Demo-Version des gesamten Datenstands
+  bulkPicked: new Set(),   // Schlüssel der zum Entfernen angehakten Genres
+  bulkOpen: false, offline: false,
+  restart: [], botStarted: "2026-12-24T20:00:00Z",  // für das Banner „Neustart nötig“
+};
+
+// Helpers
+const clone = (value) => JSON.parse(JSON.stringify(value));
 const gpRec = (action, target, confidence, reason, extra = {}) =>
   ({ action, target, confidence, confidence_reason: reason, reasons: [], sources: [], side_effects: [], ...extra });
 const gpRow = (genre, status, recommendation, extra = {}) => ({
@@ -772,60 +805,65 @@ const GP_EXAMPLES = [
     gpRow(genre, "UNUSED", gpRec("remove", null, 0.7, "Kein Track, keine Untergenres, keine Referenz."), { in_hierarchy: true, parent, topics: ["hierarchy"] })),
 ];
 
-const gp = {
-  scenario: "today", rows: [], pending: [], started: "2026-12-24T20:00:00Z", audit: [],
-  reset(name) {
-    this.scenario = name;
-    this.pending = [];
-    this.audit = [];
-    let rows = gpClone(GP_ROWS).map((r) => ({ ...gpRow(r.genre, r.status, null), open: false, check: null, ...r,
-      recommendation: gpRec(r.recommendation.action, r.recommendation.target || null, r.recommendation.confidence || 0, r.recommendation.confidence_reason || "") }));
-    if (name === "many") {
-      const names = new Set(GP_EXAMPLES.map((r) => r.key));
-      rows = [...gpClone(GP_EXAMPLES), ...rows.filter((r) => !names.has(r.key))];
+// Lädt ein Szenario. Das Protokoll bleibt dabei erhalten, nur „Zurücksetzen“ leert es.
+function loadScenario(name) {
+  let rows = clone(GP_ROWS).map((r) => ({ ...gpRow(r.genre, r.status, null), open: false, check: null, ...r,
+    recommendation: gpRec(r.recommendation.action, r.recommendation.target || null, r.recommendation.confidence || 0, r.recommendation.confidence_reason || "") }));
+  if (name === "many") {
+    const names = new Set(GP_EXAMPLES.map((r) => r.key));
+    rows = [...clone(GP_EXAMPLES), ...rows.filter((r) => !names.has(r.key))];
+  }
+  if (name === "done") rows = rows.map((r) => (r.open ? { ...r, open: false, decision: "deferred" } : r));
+  rows.forEach((r) => {
+    r.version = r.version || 1;
+    if (!r.topics.length) {
+      if (r.alias || r.recommendation.action === "alias") r.topics.push("alias");
+      if (["CONFLICT", "UNUSED", "POSSIBLE_SUBGENRE"].includes(r.status)) r.topics.push("hierarchy");
     }
-    if (name === "done") rows = rows.map((r) => (r.open ? { ...r, open: false, decision: "deferred" } : r));
-    this.rows = name === "offline" ? [] : rows;
-  },
-  log(area, action, genre, detail, reason) {
-    this.audit.unshift({ ts: new Date().toISOString(), area, action, genre, detail, reason, user_id: 1, role: "ADMIN", reverted: false });
-  },
-};
+  });
+  Object.assign(state, { scenario: name, offline: name === "offline", rows: name === "offline" ? [] : rows,
+    selected: null, pending: null, undo: null, restart: [], mutation: state.mutation + 1, version: 1 });
+  state.bulkPicked.clear();
+}
 
-window.fetch = async (url, options = {}) => {
+window.fetch = async (url) => {
   const path = String(url);
   let body = {};
   if (path.includes("/auth/whoami")) body = { user_id: 1, access_level: "ADMIN" };
-  else if (path.includes("/genre-analysis/audit")) body = { entries: gp.audit, total: gp.audit.length };
-  else if (path.includes("/genre-analysis")) {
-    body = gp.scenario === "offline"
-      ? { available: false, message: "Die Navidrome-Datenbank ist nicht lesbar. Bitte NAVIDROME_DB_PATH prüfen.", rows: [] }
-      : { available: true, message: "", rows: gpClone(gp.rows) };
-  } else if (path.includes("/mappings/status")) {
-    body = { bot_running: true, bot_started_at: gp.started, statuses: gp.pending.map((id) => ({ mapping_id: id, state: "pending_restart", filename: id })) };
+  else if (path.includes("/genre-analysis")) body = { available: !state.offline, message: "", rows: clone(state.rows) };
+  else if (path.includes("/mappings/status")) {
+    body = { bot_running: true, bot_started_at: state.botStarted, statuses: state.restart.map((id) => ({ mapping_id: id, state: "pending_restart", filename: id })) };
   } else if (path.includes("/system/restart")) {
-    gp.pending = [];
-    gp.started = new Date().toISOString();
+    state.restart = [];
+    state.botStarted = new Date().toISOString();
   }
   await new Promise((resolve) => { setTimeout(resolve, 180); });
   return new Response(JSON.stringify(body), { status: 200 });
 };
-gp.reset("today");
+loadScenario("today");
 </script>
 <script src="../../../control_center/static/pages/mapping_list.js"></script>
 <script src="../../../control_center/static/pages/mapping_restart_banner.js"></script>
 <script>
-// Genre-Analyse mit Anleitung: Zu jedem Befund steht da, was los ist, was heute passiert und wie man es löst.
+// Genre-Analyse mit Anleitung (Demo): Befund erklären, Entscheidung in der Vorschau prüfen, lokal simulieren.
+// Aufbau: Helpers · Toast · Modal · Focus · Guide · Preview · Decision · Undo · Audit · Bulk · Render · Events
 (function () {
   "use strict";
 
-  const API = "/api/v1/admin/genre-analysis";
+  // Helpers
   const { esc, fmt, mobileLine, wide, wideHead, panel } = ccList;
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const icon = ccIcon;
+  const pct = (value) => `${Math.round(value * 100)} %`;
+  let lastId = 0;
+  const uid = (prefix) => `${prefix}-${lastId += 1}`;
   const q = (name) => `„${name}“`;
   const count = (value, one, many) => `${fmt(value)} ${value === 1 ? one : many}`;
   const tracks = (n) => count(n, "Track", "Tracks");
-  const percent = (value) => `${Math.round(value * 100)} %`;
-  const rowOf = (name) => gp.rows.find((r) => r.key === String(name).toLowerCase());
+  const keeps = (n) => (n === 1 ? "behält" : "behalten");
+  const rowOf = (name) => state.rows.find((r) => r.key === String(name).toLowerCase());
+  const REASON_MAX = 500;
 
   const STATUS = {
     CONFLICT: ["error", "Konflikt"], UNMAPPED: ["warn", "Ohne Zuordnung"], POSSIBLE_DUPLICATE: ["warn", "Schreibvariante"],
@@ -844,22 +882,94 @@ gp.reset("today");
   const groupOf = (item) => (item.status === "CONFLICT" && item.open ? "conflict" : item.open ? "decision" : "info");
   const usage = (item) => (item.tracks ? `${tracks(item.tracks)} · ${count(item.albums, "Album", "Alben")}` : "Nicht verwendet");
 
-  // ── Änderungen (nur im Speicher) ───────────────────────────────────────
-
-  const done = (item, patch) => Object.assign(rowOf(item.genre), { open: false, conflict_kinds: [], check: null }, patch);
-  const rec = (action, target = null) => gpRec(action, target, 1, "");
-  const pending = (...ids) => { gp.pending = [...new Set([...gp.pending, ...ids])]; };
-  const asAlias = (item, target) => done(item, {
-    status: "MAPPED", flags: ["STALE_TAG"], recommendation: rec("tags_stale", target), alias: target, normalized: target,
-    in_hierarchy: false, parent: null, manual_artists: [], n_manual: 0,
-  });
-  const drop = (genres) => { gp.rows = gp.rows.filter((r) => !genres.includes(r.genre)); };
-
-  // ── Anleitung je Befund ────────────────────────────────────────────────
-  // { short, todo, title, rules: [[Titel, Text]], today: [Text], question, options: [Lösung] }
-  // Lösung: { id, title, button, steps, after, why, best, danger, confirm, area, audit, run() }
-
+  const isRemovable = (item) => item.status === "UNUSED" && item.open;
+  const removable = () => state.rows.filter(isRemovable);
   const artistNames = (item) => (item.genre === "Deutsch Pop" ? "LILITH" : count(item.n_manual, "Artist", "Artists"));
+
+  // Toast
+  // Stapel unten rechts mit ×, aria-live und optionaler Aktion (dann 10 s sichtbar) – der Baustein des Control Centers.
+  const toast = ccToast;
+
+  // Modal
+  // Ein Tabler-Modal für Vorschau und Protokoll; es liegt über dem Seitenpanel.
+  let modalBack = null;
+  let modalShown = Promise.resolve();
+  function showModal({ title, html, footer, danger, onClose }) {
+    let el = $("#modal-layer");
+    if (!el) {
+      document.body.insertAdjacentHTML("beforeend", `<div class="modal modal-blur fade" id="modal-layer" tabindex="-1" role="dialog" aria-labelledby="modal-layer-title" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-status"></div>
+          <div class="modal-header"><h3 class="modal-title text-break" id="modal-layer-title"></h3><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button></div>
+          <div class="modal-body"></div><div class="modal-footer"></div></div></div></div>`);
+      el = $("#modal-layer");
+    }
+    modalBack = focusRef();
+    $(".modal-status", el).className = `modal-status ${danger ? "bg-danger" : "bg-teal"}`;
+    $(".modal-title", el).textContent = title;
+    $(".modal-body", el).innerHTML = html;
+    $(".modal-body", el).scrollTop = 0;
+    $(".modal-footer", el).innerHTML = footer;
+    el.addEventListener("hidden.bs.modal", () => { onClose?.(); restoreFocus(modalBack); }, { once: true });
+    modalShown = new Promise((resolve) => { el.addEventListener("shown.bs.modal", () => resolve(), { once: true }); });
+    window.tabler.Modal.getOrCreateInstance(el).show();
+  }
+
+  // Erfüllt sich, sobald das Modal ganz geschlossen ist. Während des Einblendens lässt es sich noch nicht schließen.
+  async function closeModal() {
+    await modalShown;
+    const el = $("#modal-layer.show");
+    if (!el) return;
+    await new Promise((resolve) => {
+      el.addEventListener("hidden.bs.modal", () => resolve(), { once: true });
+      window.tabler.Modal.getInstance(el).hide();
+    });
+  }
+
+  // Focus
+  // Merkt sich das auslösende Element. Nach dem Neuzeichnen der Liste gibt es stattdessen den gleichen Knopf neu.
+  function focusRef() {
+    const el = document.activeElement;
+    return { el, action: el?.dataset?.listAction, key: el?.dataset?.key };
+  }
+  function restoreFocus(ref) {
+    const usable = (el) => el?.isConnected && !el.disabled && el !== document.body && el.getClientRects().length > 0;
+    const twin = ref?.action && $$(`[data-list-action="${ref.action}"]`).find((el) => el.dataset.key === ref.key && usable(el));
+    const target = usable(ref?.el) ? ref.el : twin || $("#mapping-checks-content");
+    target.focus({ preventScroll: true });
+  }
+
+  // Hält Tab und Umschalt+Tab im geöffneten Dialog.
+  function trapTab(event, container) {
+    const items = $$('a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])', container)
+      .filter((el) => !el.disabled && el.getClientRects().length > 0);
+    if (!items.length) { event.preventDefault(); return; }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const inside = container.contains(document.activeElement) && document.activeElement !== container;
+    if (event.shiftKey && (!inside || document.activeElement === first)) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && (!inside || document.activeElement === last)) { event.preventDefault(); first.focus(); }
+  }
+
+  // Guide
+  // guide(item) liefert { short, todo, title, rules, today, question, options }.
+  // Option: { id, title, action, button, why, steps, after, best, danger, reason, patch, drop, artistsTo, moveTo, genres, area }
+  // `patch` beschreibt den Zustand danach; Vorschau und Speichern nutzen dieselbe Angabe.
+
+  const SOLVED = { open: false, check: null, conflict_kinds: [], status: "MAPPED", flags: [], recommendation: gpRec("none", null, 1, "") };
+  const aliasPatch = (target) => ({ ...SOLVED, flags: ["STALE_TAG"], recommendation: gpRec("tags_stale", target, 1, ""), alias: target, normalized: target });
+  const unlisted = { in_hierarchy: false, parent: null };
+
+  // Gründe für „Nichts ändern“: Der Befund zählt nicht mehr als offen, die Regeln bleiben.
+  const KEEP = {
+    rejected: ["So lassen", "Behalten", "Bewusste Ausnahme, wird nicht mehr gemeldet."],
+    ignored: ["Ignorieren", "Ignorieren", "Für dich nicht wichtig."],
+    deferred: ["Später", "Zurückstellen", "Später entscheiden."],
+  };
+  const keepOption = (item, kind, extra = {}) => ({
+    id: kind, title: KEEP[kind][1], action: KEEP[kind][1], button: `${KEEP[kind][1]} …`, why: KEEP[kind][2],
+    steps: [`Entscheidung ${q(DECISIONS[kind])} für ${q(item.genre)} vermerken`],
+    after: "Der Punkt steht unter „Entschieden“. An den Regeln ändert sich nichts.", patch: { open: false, decision: kind }, ...extra,
+  });
 
   function runtimeGuide(item) {
     const target = item.alias;
@@ -883,15 +993,15 @@ gp.reset("today");
         steps: [...(manual ? [`${artistNames(item)}: Zuordnung von ${q(item.genre)} auf ${q(target)} ändern`] : []),
           `${q(item.genre)} aus der Genre-Hierarchie entfernen`],
         after: `Neue Downloads bekommen einheitlich ${q(target)}.${item.tracks ? ` ${tracks(item.tracks)} ${item.tracks === 1 ? "behält" : "behalten"} den alten Tag ${q(item.genre)}.` : ""}`,
-        confirm: `${q(item.genre)} mit ${q(target)} zusammenführen?`, area: "genre-hierarchy", audit: "removed",
-        run() { asAlias(item, target); if (other) other.n_manual += manual; pending("genre-hierarchy"); },
+        action: "Zusammenführen", area: "genre-hierarchy", genres: [item.genre, target], artistsTo: target, moveTo: target,
+        patch: { ...aliasPatch(target), ...unlisted, manual_artists: [], n_manual: 0 },
       }, {
         id: "separate", title: `${q(item.genre)} – als eigenes Genre behalten`, button: "Alias entfernen …", best: !mergeFits, danger: true,
         why: `Bisher: ${support(item)}`,
         steps: [`Den Alias ${q(item.genre)} → ${q(target)} entfernen`],
         after: `Neue Downloads behalten ${q(item.genre)}. ${q(target)} bleibt daneben bestehen.`,
-        confirm: `Alias ${q(item.genre)} entfernen?`, area: "genre-aliases", audit: "removed",
-        run() { done(item, { status: "MAPPED", recommendation: rec("none"), alias: null, normalized: item.genre }); pending("genre-aliases"); },
+        action: "Alias entfernen", area: "genre-aliases", genres: [item.genre, target],
+        patch: { ...SOLVED, alias: null, normalized: item.genre },
       }],
     };
   }
@@ -908,20 +1018,18 @@ gp.reset("today");
       options: [{
         id: "unfilter", title: "Ja, verwenden", button: "Aus dem Filter nehmen …", best: item.tracks > 0, why: `Bisher: ${tracks(item.tracks)}`,
         steps: [`${q(item.genre)} aus dem Genre-Filter entfernen`], after: `${q(item.genre)} bleibt auch als Nebengenre erhalten.`,
-        confirm: `${q(item.genre)} aus dem Filter nehmen?`, area: "genre-filters", audit: "saved",
-        run() { done(item, { status: "MAPPED", recommendation: rec("none"), filtered: false }); pending("genre-filters"); },
+        action: "Aus Filter nehmen", danger: true, area: "genre-filters", patch: { ...SOLVED, filtered: false },
       }, {
         id: "unlist", title: "Nein, ausfiltern", button: "Aus der Hierarchie entfernen …", danger: true,
         steps: [`${q(item.genre)} aus der Genre-Hierarchie entfernen`], after: `${q(item.genre)} wird nicht mehr als eigenes Genre erkannt.`,
-        confirm: `${q(item.genre)} aus der Hierarchie entfernen?`, area: "genre-hierarchy", audit: "removed",
-        run() { drop([item.genre]); pending("genre-hierarchy"); },
+        action: "Aus Hierarchie entfernen", area: "genre-hierarchy", patch: { ...SOLVED, ...unlisted, status: "UNMAPPED" },
       }],
     };
   }
 
   function guide(item) {
     const { action, target, confidence, confidence_reason: basis } = item.recommendation;
-    const sure = `Konfidenz ${percent(confidence)} – ${basis}`;
+    const sure = `Konfidenz ${pct(confidence)} – ${basis}`;
     if (item.status === "CONFLICT" && item.open) return item.conflict_kinds[0] === "filter" ? filterGuide(item) : runtimeGuide(item);
     if (item.open && action === "alias") {
       const already = item.normalized === target;
@@ -935,8 +1043,7 @@ gp.reset("today");
           id: "alias", title: `Ja, ${q(target)}`, button: "Als Alias anlegen …", best: true, why: sure,
           steps: [`Alias ${q(item.genre)} → ${q(target)} anlegen`],
           after: `Neue Downloads bekommen fest ${q(target)}. ${tracks(item.tracks)} ${item.tracks === 1 ? "behält" : "behalten"} den alten Tag.`,
-          confirm: "Alias anlegen?", area: "genre-aliases", audit: "saved",
-          run() { asAlias(item, target); pending("genre-aliases"); },
+          action: "Als Alias anlegen", area: "genre-aliases", genres: [item.genre, target], patch: aliasPatch(target),
         }],
       };
     }
@@ -949,8 +1056,8 @@ gp.reset("today");
         id: "subgenre", title: `Ja, unter ${q(target)}`, button: "Als Subgenre einordnen …", best: true, why: sure,
         steps: [`${q(item.genre)} in der Hierarchie unter ${q(target)} eintragen`],
         after: `Neue Downloads können ${q(item.genre)} bekommen. Es hat dann Vorrang vor ${q(target)}.`,
-        confirm: "Als Subgenre einordnen?", area: "genre-hierarchy", audit: "saved",
-        run() { done(item, { status: "MAPPED", recommendation: rec("none"), in_hierarchy: true, parent: target, normalized: item.genre }); pending("genre-hierarchy"); },
+        action: "Als Subgenre einordnen", area: "genre-hierarchy", genres: [item.genre, target],
+        patch: { ...SOLVED, in_hierarchy: true, parent: target, normalized: item.genre },
       }],
     };
     if (item.open && action === "remove") return {
@@ -961,18 +1068,17 @@ gp.reset("today");
       options: [{
         id: "remove", title: "Ja, entfernen", button: "Entfernen …", best: true, danger: true, why: sure,
         steps: [`${q(item.genre)} aus der Genre-Hierarchie entfernen`], after: `Tags mit ${q(item.genre)} werden danach nicht mehr als eigenes Genre erkannt.`,
-        confirm: `${q(item.genre)} entfernen?`, area: "genre-hierarchy", audit: "removed",
-        run() { drop([item.genre]); pending("genre-hierarchy"); },
+        action: "Aus Hierarchie entfernen", area: "genre-hierarchy", patch: { ...SOLVED, ...unlisted }, drop: true,
       }],
     };
     if (item.open) return {
-      short: "Keine Regel passt, und einen Vorschlag gibt es nicht.", todo: "Selbst einordnen oder ignorieren",
+      short: "Keine Regel passt, und einen Vorschlag gibt es nicht.", todo: "Selbst einordnen, behalten oder zurückstellen",
       title: "Für dieses Genre gibt es keine Regel",
       today: ["Der Tag wird keinem Genre deiner Hierarchie zugeordnet."],
-      question: "Was ist das für ein Genre?",
-      options: [
-        { id: "link-alias", title: "Eine andere Schreibweise eines vorhandenen Genres", button: "Genre-Aliase öffnen", link: true, steps: [`Alias für ${q(item.genre)} anlegen und das richtige Genre als Ziel wählen`] },
-        { id: "link-tree", title: "Ein eigenes Genre", button: "Genre-Hierarchie öffnen", link: true, steps: [`${q(item.genre)} unter dem passenden Genre eintragen`] }],
+      question: "Was soll mit diesem Genre passieren?",
+      // Eine passende Regel braucht eine Eingabe; dafür gibt es die beiden Bearbeitungsseiten.
+      links: ["Genre-Aliase", "Genre-Hierarchie"],
+      options: [keepOption(item, "rejected", { reason: true }), keepOption(item, "deferred", { reason: true })],
     };
     if (item.decision) return { todo: "Nichts zu tun", title: "Dazu hast du schon entschieden", today: [`Vermerkt als: ${DECISIONS[item.decision]}. An den Mappings hat das nichts geändert.`], options: [] };
     if (action === "tags_stale") return {
@@ -983,42 +1089,307 @@ gp.reset("today");
     };
     return {
       todo: "Nichts zu tun", title: "Hier musst du nichts tun", options: [],
-      today: [action === "keep" ? "Kein Track nutzt dieses Genre, aber andere Regeln brauchen es." : `${q(item.genre)} steht in deiner Genre-Hierarchie.`],
+      today: [action === "keep" ? "Kein Track nutzt dieses Genre, aber andere Regeln brauchen es." : item.in_hierarchy ? `${q(item.genre)} steht in deiner Genre-Hierarchie.` : `${q(item.genre)} wird vom Genre-Filter verworfen.`],
     };
   }
 
-  // ── Nächster Schritt über der Liste ────────────────────────────────────
+  // Preview
+  // Eine Vorschau für alles: Einzelentscheidung, „Nichts ändern“ und Sammelentfernen.
 
-  const RANK = { conflict: 0, alias: 1, subgenre: 1, manual_review: 1, remove: 2 };
-  const rank = (item) => (item.status === "CONFLICT" ? 0 : RANK[item.recommendation.action] ?? 1);
-  const removable = () => gp.rows.filter((r) => r.open && r.recommendation.action === "remove");
-
-  function nextBar(data) {
-    const open = data.rows.filter((r) => r.open).sort((a, b) => rank(a) - rank(b) || b.tracks - a.tracks);
-    if (!open.length) return "";
-    const first = open[0];
-    const kind = rank(first);
-    const same = open.filter((r) => rank(r) === kind).length;
-    const lead = [count(same, "Konflikt wartet auf deine Entscheidung", "Konflikte warten auf deine Entscheidung"),
-      count(same, "Genre wartet auf eine Einordnung", "Genres warten auf eine Einordnung"),
-      count(same, "ungenutztes Genre kann weg", "ungenutzte Genres können weg")][kind];
-    const bulk = removable().length;
-    const rest = open.length - same;
-    const bulkButton = (tone) => `<button type="button" class="btn ${tone}" data-gp-bulk>${fmt(bulk)} ungenutzte Genres prüfen</button>`;
-    const main = kind === 2 && bulk > 1 ? bulkButton("btn-primary")
-      : `<button type="button" class="btn btn-primary" data-list-action="review" data-key="${esc(first.genre)}">${ccIcon("arrow-right", "me-1")}${esc(q(first.genre))} ${kind === 0 ? "lösen" : "prüfen"}</button>`;
-    return `<div class="card gp-next mb-3" style="--gp-tone: var(--tblr-${["red", "yellow", "secondary"][kind]})"><div class="card-body d-flex flex-column flex-lg-row gap-3 align-items-lg-center">
-      <div class="flex-fill min-w-0"><h3 class="mb-1">${esc(lead)}</h3>
-        <div class="text-break">${same > 1 && !(kind === 2) ? "Beginne mit " : ""}<strong>${esc(first.genre)}</strong> (${esc(first.tracks ? tracks(first.tracks) : "kein Track")}): ${esc(guide(first).short)}</div>
-        ${rest ? `<div class="text-secondary small mt-1">Danach ${rest === 1 ? "bleibt 1 weiterer offener Punkt" : `bleiben ${fmt(rest)} weitere offene Punkte`}.</div>` : ""}</div>
-      <div class="btn-list">${main}${kind !== 2 && bulk > 1 ? bulkButton("") : ""}</div></div></div>`;
+  const bulkOption = (rows) => ({
+    id: "bulk-remove", action: "Gesammelt entfernen", button: `${count(rows.length, "Genre", "Genres")} entfernen`, danger: true, drop: true,
+    area: "genre-hierarchy", genres: rows.map((r) => r.genre), patch: { ...SOLVED, ...unlisted },
+    steps: [`${rows.map((r) => q(r.genre)).join(", ")} in einem Schreibvorgang aus der Genre-Hierarchie entfernen (alles oder nichts)`],
+    after: `${count(rows.length, "Genre wird", "Genres werden")} nicht mehr als eigenes Genre erkannt.`,
+  });
+  function optionFor(rows, optionId) {
+    if (optionId === "bulk-remove") return rows.length && rows.every(isRemovable) ? bulkOption(rows) : null;
+    if (rows.length !== 1) return null;
+    return guide(rows[0]).options.find((o) => o.id === optionId) || (KEEP[optionId] && rows[0].open ? keepOption(rows[0], optionId) : null);
   }
 
-  // ── Liste ──────────────────────────────────────────────────────────────
+  // Zustand eines Genres als [Regel, Wert]; `artistsTo` ist das Genre, das die Artists bekommen.
+  const facets = (item, artistsTo) => [
+    ["Genre-Alias", item.alias ? `${item.genre} → ${item.alias}` : "kein Alias"],
+    ["Genre-Hierarchie", item.in_hierarchy ? (item.parent ? `eigenes Genre unter ${item.parent}` : "Hauptgenre") : "nicht enthalten"],
+    ["Genre-Filter", item.filtered ? "wird als Nebengenre verworfen" : "nicht gefiltert"],
+    ["Artist-Zuordnung", item.n_manual || artistsTo ? `${artistNames(item)} → ${artistsTo || item.genre}` : "keine"],
+    ["Befund", item.open ? "offen" : item.decision ? `entschieden: ${DECISIONS[item.decision]}` : "gelöst"],
+  ];
+  function diffOf(rows, option) {
+    if (rows.length > 1 || option.id === "bulk-remove") {
+      return rows.map((r) => ({ label: r.genre, before: `eigenes Genre unter ${r.parent}`, after: "aus der Hierarchie entfernt", changed: true }));
+    }
+    const [item] = rows;
+    // Namen der Artists stehen am alten Eintrag; die Zuordnung selbst zeigt erst `artistsTo` neu.
+    const next = facets({ ...item, ...option.patch, n_manual: item.n_manual }, option.artistsTo);
+    return facets(item).map(([label, before], i) => ({ label, before, after: next[i][1], changed: before !== next[i][1] }));
+  }
 
-  const LABELS = { alias: ["check", "Als Alias anlegen"], subgenre: ["hierarchy", "Als Subgenre einordnen"], remove: ["trash", "Entfernen"] };
+  function previewHtml({ rows, option, diff }) {
+    const column = (title, side) => `<div class="col-md-6"><div class="gp-rule"><h4 class="mb-2">${title}</h4><dl class="mb-0">${diff.map((d) =>
+      `<dt class="text-secondary fw-normal small text-break">${esc(d.label)}</dt><dd class="mb-2 text-break${side === "after" && d.changed ? " gp-changed" : ""}">${esc(d[side])}${side === "after" && d.changed ? '<span class="visually-hidden"> (geändert)</span>' : ""}</dd>`).join("")}</dl></div></div>`;
+    const sum = (field) => rows.reduce((total, r) => total + r[field], 0);
+    const genres = option.genres || rows.map((r) => r.genre);
+    const figure = (label, value, sub) => `<div class="col-6 col-md-4"><div class="text-secondary small">${label}</div><div class="fw-bold text-break">${esc(value)}</div>${sub ? `<div class="text-secondary small">${esc(sub)}</div>` : ""}</div>`;
+    const must = needsReason(option);
+    return `<div class="row g-2 mb-3">${column("Vorher", "before")}${column("Nachher (Vorschau)", "after")}</div>
+      <div class="row g-2 mb-3" data-gp-impact>${figure("Tracks mit diesem Tag", fmt(sum("tracks")), sum("tracks") ? "Die Tags selbst bleiben unverändert." : "")}
+        ${figure("Manuelle Artist-Zuordnungen", fmt(sum("n_manual")))}${figure("Betroffene Genres", genres.length > 3 ? count(genres.length, "Genre", "Genres") : genres.join(", "))}</div>
+      <h4 class="mb-1">Schritte</h4><ol class="gp-steps">${option.steps.map((s) => `<li class="text-break">${esc(s)}</li>`).join("")}</ol>
+      <p class="text-break"><span class="text-secondary">Danach:</span> ${esc(option.after)}${option.area ? " Wirkt erst nach einem Bot-Neustart." : ""}</p>
+      <label class="form-label${must ? " required" : ""}" for="gp-reason">Begründung${must ? "" : ' <span class="form-label-description">(empfohlen)</span>'}</label>
+      <textarea class="form-control" id="gp-reason" rows="2" maxlength="${REASON_MAX}" aria-describedby="gp-reason-hint"${must ? ' required aria-required="true"' : ""}></textarea>
+      <div class="form-hint mb-3" id="gp-reason-hint" aria-live="polite">${reasonHint(must)}</div>
+      <div class="d-flex flex-wrap gap-2 align-items-center"><div class="text-secondary small flex-fill" id="gp-version" aria-live="polite">${esc(versionText(rows))}</div>
+        <button type="button" class="btn btn-sm" data-gp-conflict>Demo: Versionskonflikt testen</button></div>`;
+  }
+  const needsReason = (option) => !!(option.danger || option.reason);
+  const reasonHint = (must) => `${must ? "Pflichtfeld. " : ""}Steht später im Protokoll, höchstens ${REASON_MAX} Zeichen.`;
+  const versionText = (rows) => `${rows.length === 1 ? `Version ${rows[0].version}` : `Versionen ${rows.map((r) => r.version).join(", ")}`}. Beim Speichern wird geprüft, ob der Stand noch derselbe ist (im Produktivbetrieb per ETag).`;
+
+  function openPreview(rowNames, optionId) {
+    if (state.pending) return;
+    const rows = rowNames.map(rowOf).filter(Boolean);
+    const option = rows.length === rowNames.length ? optionFor(rows, optionId) : null;
+    if (!option) { toast("warning", "Nicht mehr aktuell", "Dieser Befund hat sich geändert. Bitte neu laden."); return; }
+    const pending = { rows: clone(rows), option, diff: diffOf(rows, option), versions: rows.map((r) => r.version), mutation: state.mutation };
+    state.pending = pending;
+    const subject = rows.length === 1 ? rows[0].genre : count(rows.length, "Genre", "Genres");
+    showModal({
+      title: `${option.action}: ${subject}`, danger: option.danger, html: previewHtml(pending),
+      footer: `<button type="button" class="btn me-auto" data-bs-dismiss="modal">Zurück</button>
+        <button type="button" class="btn ${option.danger ? "btn-danger" : "btn-primary"}" data-gp-confirm${needsReason(option) ? " disabled" : ""}>${esc(option.button.replace(" …", ""))}</button>`,
+      onClose: () => { if (state.pending === pending) state.pending = null; },
+    });
+  }
+
+  // Prüft die Pflichtbegründung und zeigt den Fehler am Feld (ohne dass sich das Layout verschiebt).
+  function checkReason(showError) {
+    const input = $("#gp-reason");
+    const must = needsReason(state.pending.option);
+    const missing = must && !input.value.trim();
+    $("[data-gp-confirm]").disabled = missing;
+    const failed = missing && showError;
+    input.classList.toggle("is-invalid", failed);
+    input.setAttribute("aria-invalid", String(failed));
+    const hint = $("#gp-reason-hint");
+    hint.classList.toggle("text-danger", failed);
+    hint.textContent = failed ? "Bitte eine Begründung eingeben. Ohne sie lässt sich diese Änderung nicht speichern." : reasonHint(must);
+    return !missing;
+  }
+
+  // Tut so, als hätte jemand anderes den Befund inzwischen geändert.
+  function simulateConflict() {
+    const names = state.pending.rows.map((r) => r.genre);
+    names.map(rowOf).forEach((r) => { r.version += 1; });
+    state.mutation += 1;
+    $("#gp-version").textContent = "Demo: Der Stand wurde gerade von anderer Seite geändert. Speichern wird jetzt abgelehnt.";
+    $("#gp-version").classList.add("text-warning");
+    $("[data-gp-conflict]").disabled = true;
+  }
+
+  async function commitPending() {
+    const pending = state.pending;
+    if (!pending || pending.saving || !checkReason(true)) return;
+    pending.saving = true;
+    const { rows, option, diff } = pending;
+    const reason = $("#gp-reason").value.trim().slice(0, REASON_MAX);
+    const stale = pending.mutation !== state.mutation || rows.some((r, i) => rowOf(r.genre)?.version !== pending.versions[i]);
+    await closeModal();
+    if (stale) {
+      toast("warning", "Versionskonflikt", "Datenstand hat sich geändert. Bitte neu laden und erneut prüfen. Es wurde nichts überschrieben: "
+        + "Im Produktivbetrieb lehnt ein ETag-/Versions-Check diesen Schreibvorgang ab.", { label: "Neu laden", run: () => { panel.close(); list.load(); } });
+      return;
+    }
+    const line = (side) => diff.filter((d) => d.changed).map((d) => `${d.label}: ${d[side]}`);
+    await write({
+      title: rows.map((r) => r.genre).join(", "), action: option.action, reason, before: line("before"), after: line("after").join("; "),
+      ok: option.area ? "Gespeichert (simuliert)" : "Entscheidung gespeichert", message: `${rows.length === 1 ? `${rows[0].genre}: ` : ""}${option.after}`,
+    }, () => {
+      const names = new Set(rows.map((r) => r.key));
+      if (option.drop) state.rows = state.rows.filter((r) => !names.has(r.key));
+      else state.rows.filter((r) => names.has(r.key)).forEach((r) => Object.assign(r, clone(option.patch), { version: r.version + 1 }));
+      const target = option.moveTo && rowOf(option.moveTo);
+      if (target) Object.assign(target, { n_manual: target.n_manual + rows[0].n_manual, version: target.version + 1 });
+      if (option.area) state.restart = [...new Set([...state.restart, option.area])];
+      names.forEach((key) => state.bulkPicked.delete(key));
+    });
+  }
+
+  // Decision
+  // „So lassen“, „Ignorieren“, „Später“: gleiche Vorschau, aber ohne Regeländerung.
+  function openDecision(name, kind) { openPreview([name], kind); }
+
+  // Undo
+
+  // Ein Schreibvorgang: Snapshot, Änderung, ein Protokolleintrag, ein Toast mit „Rückgängig“.
+  async function write({ title, action, reason, before, after, ok, message }, change) {
+    const back = focusRef();
+    let id = "";
+    await list.mutate(async () => {
+      const snapshot = clone({ rows: state.rows, audit: state.audit, restart: state.restart });
+      change();
+      state.mutation += 1;
+      state.version += 1;
+      const entry = { id: uid("audit"), ts: new Date().toISOString(), title, action, reason, before, after,
+        actor: "Administrator", role: "ADMIN", version: state.version, reverted: false };
+      state.audit = [entry, ...state.audit];
+      id = uid("undo");
+      state.undo = { id, snapshot, entry, mutation: state.mutation };
+      return { message };
+    }, { ok, fail: "Speichern fehlgeschlagen", undo: () => () => undoLast(id) });
+    afterChange(back);
+  }
+
+  async function undoLast(id) {
+    const undo = state.undo;
+    if (!undo || undo.id !== id || undo.mutation !== state.mutation) {
+      toast("warning", "Rückgängig nicht möglich", "Seit der Änderung wurde eine weitere Aktion ausgeführt.");
+      return;
+    }
+    const back = focusRef();
+    await list.mutate(async () => {
+      state.rows = undo.snapshot.rows;
+      state.restart = undo.snapshot.restart;
+      state.audit = [{ ...undo.entry, reverted: true }, ...undo.snapshot.audit];
+      state.undo = null;
+      state.mutation += 1;
+      state.version += 1;
+      return { message: `${undo.entry.title}: Der vorherige Stand gilt wieder.` };
+    }, { ok: "Änderung zurückgenommen", fail: "Rückgängig fehlgeschlagen" });
+    afterChange(back);
+  }
+
+  function afterChange(back) {
+    renderAuditCount();
+    window.ccMappingRestart?.refresh();
+    if (!document.activeElement || document.activeElement === document.body) restoreFocus(back);
+  }
+
+  function reopen(item) {
+    write({ title: item.genre, action: "Wieder geöffnet", reason: "", before: [`Befund: entschieden: ${DECISIONS[item.decision]}`], after: "Befund: offen",
+      ok: "Punkt wieder offen", message: `${item.genre} steht wieder unter „Offen“.` }, () => {
+      const row = rowOf(item.genre);
+      Object.assign(row, { open: true, decision: null, version: row.version + 1 });
+    });
+  }
+
+  // Audit
+
+  const when = (ts) => new Date(ts).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "medium" });
+  function auditHtml(entry) {
+    const cell = (label, html) => `<div class="col-md-6"><div class="gp-rule"><div class="text-secondary small">${label}</div>${html}</div></div>`;
+    return `<div class="list-group-item px-0"><div class="d-flex flex-wrap gap-1 align-items-center"><strong class="text-break me-1">${esc(entry.title)}</strong>
+        ${entry.reverted ? ccStatusBadge("warn", "Rückgängig") : ccStatusBadge("ok", "Simuliert")}<span class="badge bg-secondary-lt">${esc(entry.role)}</span>
+        <span class="text-secondary small ms-auto">${esc(when(entry.ts))}</span></div>
+      <div class="mt-1">${esc(entry.action)}</div><div class="text-break fst-italic mb-2">${entry.reason ? `Begründung: ${esc(entry.reason)}` : "Ohne Begründung"}</div>
+      <div class="row g-2">${cell("Vorher", entry.before.map((b) => `<div class="text-break">${esc(b)}</div>`).join(""))}${cell("Nachher", `<div class="text-break">${esc(entry.after)}</div>`)}</div>
+      <div class="text-secondary small mt-2">${esc(entry.actor)} · Demo-Version ${fmt(entry.version)}</div></div>`;
+  }
+  function openAudit() {
+    showModal({
+      title: "Protokoll", footer: '<button type="button" class="btn" data-bs-dismiss="modal">Schließen</button>',
+      html: state.audit.length
+        ? `<div class="text-secondary small mb-2">${count(state.audit.length, "Eintrag", "Einträge")}, neueste zuerst</div><div class="list-group list-group-flush">${state.audit.map(auditHtml).join("")}</div>`
+        : `<div class="empty"><div class="empty-icon">${icon("history")}</div><p class="empty-title">Noch keine Entscheidungen</p>
+          <p class="empty-subtitle text-secondary">Jede Änderung in diesem Prototyp erscheint hier mit Vorher und Nachher.</p></div>`,
+    });
+  }
+  function renderAuditCount() {
+    const button = $("#genre-audit-open");
+    const n = state.audit.length;
+    $("[data-gp-count]", button)?.remove();
+    if (n) button.insertAdjacentHTML("beforeend", `<span class="badge bg-teal-lt ms-2" data-gp-count>${fmt(n)}</span>`);
+    button.setAttribute("aria-label", n ? `Protokoll öffnen, ${count(n, "Eintrag", "Einträge")}` : "Protokoll öffnen");
+  }
+
+  // Bulk
+
+  function openBulk() {
+    const rows = removable();
+    if (state.offline || !rows.length) return;
+    openPanel({
+      sub: "Genre-Analyse", title: "Ungenutzte Genres gesammelt entfernen", saveLabel: "Auswahl prüfen",
+      html: `<p>Wähle aus, was weg kann. Entfernt wird erst nach der Vorschau.</p>
+        <div class="fw-bold mb-2" id="gp-bulk-count" aria-live="polite"></div>
+        <div class="list-group list-group-flush mb-3">${rows.map((r) => `<label class="list-group-item px-0 d-flex gap-2"><input type="checkbox" class="form-check-input m-0 mt-1" data-gp-pick="${esc(r.key)}"${state.bulkPicked.has(r.key) ? " checked" : ""}>
+          <span class="min-w-0"><strong class="d-block text-break">${esc(r.genre)}</strong><span class="text-secondary small">unter ${esc(r.parent)}</span></span></label>`).join("")}</div>
+        <div class="alert alert-info" role="note"><div class="d-flex gap-2">${icon("info")}<ul class="mb-0 ps-3"><li>Kein Track nutzt diese Genres.</li><li>Keine Untergenres und keine Aliase hängen daran.</li>
+          <li>Alles oder nichts: Hat sich der Stand geändert (ETag), wird nichts entfernt. Im Produktivbetrieb entsteht vorher eine Sicherung.</li></ul></div></div>`,
+      save() {
+        const picked = pickedRows();
+        if (picked.length) openPreview(picked.map((r) => r.genre), "bulk-remove");
+      },
+    });
+    state.bulkOpen = true;
+    renderPicked();
+  }
+  const pickedRows = () => removable().filter((r) => state.bulkPicked.has(r.key));
+
+  // Zähler, Häkchen und Knopf folgen derselben Auswahl, egal ob in der Tabelle oder im Panel angehakt.
+  function renderPicked() {
+    const picked = pickedRows().length;
+    const total = removable().length;
+    $$("[data-gp-pick]").forEach((box) => { box.checked = state.bulkPicked.has(box.dataset.gpPick); });
+    $$("#gp-bulk-count, #gp-bulk-bar-count").forEach((el) => { el.textContent = `${fmt(picked)} von ${fmt(total)} ausgewählt`; });
+    if (state.bulkOpen) $("#list-panel-save").disabled = !picked;
+  }
+
+  // Render
+
+  const RANK = { alias: 1, subgenre: 1, manual_review: 1, remove: 2 };
+  const rank = (item) => (item.status === "CONFLICT" ? 0 : RANK[item.recommendation.action] ?? 1);
+
+  // Der wichtigste offene Punkt. Ungenutzte Genres führt stattdessen die Sammelleiste.
+  function nextBar() {
+    const open = state.rows.filter((r) => r.open).sort((a, b) => rank(a) - rank(b) || b.tracks - a.tracks);
+    const first = open[0];
+    if (!first || rank(first) === 2) return "";
+    const kind = rank(first);
+    const same = open.filter((r) => rank(r) === kind).length;
+    const rest = open.length - same;
+    const lead = [count(same, "Konflikt wartet auf deine Entscheidung", "Konflikte warten auf deine Entscheidung"),
+      count(same, "Genre wartet auf eine Einordnung", "Genres warten auf eine Einordnung")][kind];
+    return `<div class="card gp-next mb-3" style="--gp-tone: var(--tblr-${["red", "yellow"][kind]})"><div class="card-body d-flex flex-column flex-lg-row gap-3 align-items-lg-center">
+      <div class="flex-fill min-w-0"><h3 class="mb-1">${esc(lead)}</h3>
+        <div class="text-break">${same > 1 ? "Beginne mit " : ""}<strong>${esc(first.genre)}</strong> (${esc(first.tracks ? tracks(first.tracks) : "kein Track")}): ${esc(guide(first).short)}</div>
+        ${rest ? `<div class="text-secondary small mt-1">Danach ${rest === 1 ? "bleibt 1 weiterer offener Punkt" : `bleiben ${fmt(rest)} weitere offene Punkte`}.</div>` : ""}</div>
+      <div class="btn-list"><button type="button" class="btn btn-primary" data-list-action="review" data-key="${esc(first.genre)}">${icon("arrow-right", "me-1")}${esc(q(first.genre))} ${kind === 0 ? "lösen" : "prüfen"}</button></div></div></div>`;
+  }
+
+  function kpis() {
+    const tile = (label, test, sub) => (state.offline ? ccKpi(label, "–", "Keine Daten verfügbar") : ccKpi(label, fmt(state.rows.filter(test).length), sub));
+    return `<div class="row row-cards mb-3" data-gp-kpis>${tile("Genres", () => true, "Tags und Hierarchie")}${tile("Offen", (r) => r.open, "Entscheidung nötig")}
+      ${tile("Konflikte", (r) => groupOf(r) === "conflict", "Regeln widersprechen sich")}${tile("Ungenutzt", (r) => r.status === "UNUSED", `${fmt(removable().length)} davon entfernbar`)}</div>`;
+  }
+
+  function bulkBar() {
+    const n = removable().length;
+    return n ? `<div class="card mb-3" data-gp-bulkbar><div class="card-body py-2 d-flex flex-wrap gap-2 align-items-center">${icon("trash", "text-secondary")}
+      <div class="flex-fill min-w-0">${count(n, "ungenutztes Genre kann", "ungenutzte Genres können")} nach Prüfung gesammelt entfernt werden
+        <div class="text-secondary small" id="gp-bulk-bar-count" aria-live="polite">${fmt(pickedRows().length)} von ${fmt(n)} ausgewählt</div></div>
+      <button type="button" class="btn" data-gp-bulk>Gesammelt prüfen</button></div></div>` : "";
+  }
+
+  // Kartenkopf mit Status; der Rahmen der Liste selbst kommt aus mapping_list.js.
+  function renderHead() {
+    const content = $("#mapping-checks-content");
+    content.classList.toggle("gp-offline", state.offline);
+    if (!$(".gp-head", content)) {
+      $("h3.visually-hidden", content)?.remove();
+      $(".cc-list-bar", content).insertAdjacentHTML("beforebegin", '<div class="card-header gp-head"><h3 class="card-title">Genres</h3><div class="card-actions" role="status"></div></div>');
+    }
+    $(".gp-head .card-actions", content).innerHTML = state.offline ? ccStatusBadge("warn", "Nicht verfügbar") : ccStatusBadge("ok", "Daten geladen");
+  }
+
+  const pickCell = (item) => `<td class="w-1"><label class="gp-pick"><input type="checkbox" class="form-check-input m-0" ${isRemovable(item)
+    ? `data-gp-pick="${esc(item.key)}"${state.bulkPicked.has(item.key) ? " checked" : ""}` : 'disabled title="Nur ungenutzte Genres lassen sich gesammelt entfernen"'}
+    aria-label="${esc(item.genre)} zum Entfernen auswählen"></label></td>`;
+
+  const LABELS = { alias: ["check", "Als Alias anlegen", "primary"], subgenre: ["hierarchy", "Als Subgenre einordnen", "primary"], remove: ["trash", "Entfernen", "danger"] };
   const list = ccList.create({
-    content: "mapping-checks-content", refresh: "mapping-checks-refresh", title: "Genres", api: API, unit: "Genres",
+    content: "mapping-checks-content", refresh: "mapping-checks-refresh", title: "Genres", api: "/api/v1/admin/genre-analysis", unit: "Genres",
     items: (data) => data.rows, key: (item) => item.genre,
     search: (item) => `${item.genre} ${item.recommendation.target || ""} ${item.alias || ""}`,
     pills: {
@@ -1035,15 +1406,15 @@ gp.reset("today");
         ["info", "Info – kein Handlungsbedarf", "secondary", true]],
       of: groupOf,
     },
+    filters: [{ id: "topic", label: "Bereich", options: () => [["alias", "Genre-Aliase"], ["hierarchy", "Genre-Hierarchie"]], test: (item, value) => item.topics.includes(value) }],
     sorts: [["tracks", "Tracks", (a, b) => b.tracks - a.tracks || a.genre.localeCompare(b.genre, "de")], ["name", "Name", (a, b) => a.genre.localeCompare(b.genre, "de")]],
     pageSizes: [25, 50, 100], slashSearch: true, searchHint: "Genres durchsuchen …",
-    notice: (data) => (data.available ? nextBar(data)
-      : `<div class="alert alert-warning" role="alert">${ccIcon("alert", "me-2")}<strong>Die Genre-Analyse ist deaktiviert.</strong><div class="mt-1">${esc(data.message)}</div></div>`),
-    head: ["<th>Genre</th>", wideHead("Verwendung"), wideHead("Status"), wideHead("Was ist zu tun?")],
+    notice: () => { renderHead(); return (state.offline ? "" : nextBar()) + kpis() + (state.offline ? "" : bulkBar()); },
+    head: ['<th class="w-1"><span class="visually-hidden">Auswahl</span></th>', "<th>Genre</th>", wideHead("Verwendung"), wideHead("Status"), wideHead("Was ist zu tun?")],
     row: (item) => {
       const { short, todo } = guide(item);
       const todoHtml = `<div class="${item.open ? "fw-bold" : "text-secondary"}">${esc(todo)}</div>${short ? `<div class="text-secondary small">${esc(short)}</div>` : ""}`;
-      return [
+      return [pickCell(item),
         `<td class="text-break"><strong>${esc(item.genre)}</strong>${mobileLine(`<div class="my-1">${badges(item)}</div>${esc(usage(item))}<div class="text-body mt-1">${esc(todo)}</div>`)}</td>`,
         wide(`<span class="text-secondary small">${esc(usage(item))}</span>`, "text-nowrap"), wide(badges(item)), wide(todoHtml)];
     },
@@ -1052,186 +1423,148 @@ gp.reset("today");
       if (!item.open) return [review];
       if (item.status === "CONFLICT") return [{ id: "review", icon: "arrow-right", label: "Konflikt lösen", text: "Lösen", tone: "danger" }];
       const direct = LABELS[item.recommendation.action];
-      return direct ? [{ id: `do:${item.recommendation.action}`, icon: direct[0], label: direct[1], text: direct[1], tone: "primary" }, review]
+      return direct ? [{ id: `do:${item.recommendation.action}`, icon: direct[0], label: direct[1], text: direct[1], tone: direct[2] }, review]
         : [{ id: "review", icon: "eye", label: "Prüfen", text: "Prüfen", tone: "primary" }];
     },
     onAction: (id, item) => {
       if (id === "review") openDetail(item);
       else if (id === "reopen") reopen(item);
-      else if (id.startsWith("do:")) solve(item, id.slice(3));
-      else decide(item, id);
+      else if (id.startsWith("do:")) openPreview([item.genre], id.slice(3));
+      else openDecision(item.genre, id);
     },
-    emptyTitle: "Keine Daten", emptyText: "Ohne Navidrome-Daten lässt sich nichts bewerten.",
   });
+  // Filterzustand: ein Stand, geführt von der Liste, lesbar und setzbar über `state`.
+  Object.entries({ filter: "pill", chip: "chip", search: "query", sort: "sort", page: "page" }).forEach(([name, own]) =>
+    Object.defineProperty(state, name, { enumerable: true, get: () => list[own], set: (value) => { list[own] = value; } }));
+  Object.defineProperty(state, "topic", { enumerable: true, get: () => list.filter.topic || "", set: (value) => { list.filter.topic = value; } });
 
-  // Leere Liste bei „Offen“ ohne weitere Eingrenzung heißt: alles erledigt, nicht „Keine Treffer“.
+  // Leere Liste: Navidrome nicht lesbar, alles erledigt oder einfach kein Treffer.
   const plainEmpty = ccState.empty;
   ccState.empty = (el, ...args) => {
-    const finished = el?.dataset.part === "body" && list.data?.available && list.pill === "open"
-      && !list.query.trim() && !list.chip && !list.data.rows.some((r) => r.open);
-    if (!finished) { plainEmpty(el, ...args); return; }
-    el.innerHTML = `<div class="empty"><div class="empty-icon text-green">${ccIcon("check")}</div>
-      <p class="empty-title">Keine offenen Punkte</p><p class="empty-subtitle text-secondary">Alle Genres sind zugeordnet oder entschieden. Du musst nichts tun.</p>
-      <div class="empty-action btn-list justify-content-center"><button type="button" class="btn btn-primary" data-list-pill="">Alle Genres ansehen</button>
-        <button type="button" class="btn" data-gp-audit>${ccIcon("history", "me-1")}Protokoll öffnen</button></div></div>`;
+    const own = el?.dataset.part === "body";
+    if (own && state.offline) {
+      el.innerHTML = `<div class="empty"><div class="empty-icon text-yellow">${icon("alert")}</div><p class="empty-title">Genre-Analyse nicht verfügbar</p>
+        <p class="empty-subtitle text-secondary">Die Navidrome-Datenbank ist in diesem Demo-Szenario nicht lesbar. Prüfe den Datenbankpfad und starte die Analyse erneut.</p>
+        <div class="empty-action"><button type="button" class="btn btn-primary" data-gp-retry>${icon("refresh", "me-1")}Erneut versuchen</button></div></div>`;
+    } else if (own && state.filter === "open" && !state.search.trim() && !state.chip && !state.topic && !state.rows.some((r) => r.open)) {
+      el.innerHTML = `<div class="empty"><div class="empty-icon text-green">${icon("check")}</div>
+        <p class="empty-title">Keine offenen Punkte</p><p class="empty-subtitle text-secondary">Alle Genres sind zugeordnet oder entschieden. Du musst nichts tun.</p>
+        <div class="empty-action btn-list justify-content-center"><button type="button" class="btn btn-primary" data-list-pill="">Alle Genres ansehen</button>
+          <button type="button" class="btn" data-gp-audit>${icon("history", "me-1")}Protokoll öffnen</button></div></div>`;
+    } else plainEmpty(el, ...args);
   };
 
-  // ── Seitenpanel ────────────────────────────────────────────────────────
+  // Seitenpanel
+  let panelBack = null;
+  function openPanel(options) {
+    if (!panel.current) panelBack = focusRef();
+    state.bulkOpen = false;
+    panel.open(options);
+  }
 
   const more = (title, html) => (html ? `<details class="gp-more"><summary class="cc-summary fw-medium">${esc(title)}</summary><div class="pb-3">${html}</div></details>` : "");
   const facts = (rows) => `<dl class="row mb-0">${rows.map(([k, v]) => `<dt class="col-5 text-secondary fw-normal">${esc(k)}</dt><dd class="col-7 text-break mb-1">${esc(v)}</dd>`).join("")}</dl>`;
 
   function optionHtml(item, option) {
-    const attrs = option.link ? `data-gp-dead="${esc(option.button)}"` : `data-list-action="do:${option.id}" data-key="${esc(item.genre)}"`;
-    return `<div class="gp-option${option.best ? " is-best" : ""}"><div class="d-flex flex-wrap gap-2 align-items-center mb-1"><strong class="text-break">${esc(option.title)}</strong>
-        ${option.best ? `<span class="badge bg-teal-lt">${ccIcon("check", "icon-sm me-1")}Empfohlen</span>` : ""}</div>
+    return `<div class="gp-option${option.best ? " is-best" : ""}${option.danger ? " is-danger" : ""}" data-gp-option="${esc(option.id)}"><div class="d-flex flex-wrap gap-2 align-items-center mb-1"><strong class="text-break">${esc(option.title)}</strong>
+        ${option.best ? `<span class="badge bg-teal-lt">${icon("check", "icon-sm me-1")}Empfohlen</span>` : ""}${option.danger ? `<span class="badge bg-red-lt">${icon("alert", "icon-sm me-1")}Destruktiv</span>` : ""}</div>
       ${option.why ? `<div class="text-secondary small mb-2">${esc(option.why)}</div>` : ""}
-      ${option.steps.length > 1 ? `<ol>${option.steps.map((s) => `<li class="text-break">${esc(s)}</li>`).join("")}</ol>` : `<div class="mb-2 text-break">${esc(option.steps[0])}.</div>`}
-      ${option.after ? `<div class="text-break mb-3"><span class="text-secondary">Danach:</span> ${esc(option.after)}</div>` : ""}
-      <button type="button" class="btn ${option.best ? "btn-primary" : ""}" ${attrs}>${esc(option.button)}</button></div>`;
+      <ol>${option.steps.map((s) => `<li class="text-break">${esc(s)}</li>`).join("")}</ol>
+      <div class="text-break mb-3"><span class="text-secondary">Danach:</span> ${esc(option.after)}</div>
+      <button type="button" class="btn ${option.danger ? "btn-ghost-danger" : option.best ? "btn-primary" : ""}" data-list-action="do:${esc(option.id)}" data-key="${esc(item.genre)}">${esc(option.button)}</button></div>`;
   }
 
   function detailHtml(item) {
     const info = guide(item);
+    const offered = new Set(info.options.map((o) => o.id));
     const button = (id, label, hint) => `<button type="button" class="btn" data-list-action="${id}" data-key="${esc(item.genre)}" title="${esc(hint)}">${label}</button>`;
     const later = item.open
       ? `<h4 class="mt-4 mb-1">Nichts ändern</h4><div class="text-secondary small mb-2">Der Befund zählt dann nicht mehr als offen. Die Regeln bleiben, wie sie sind.</div>
-        <div class="d-flex flex-wrap gap-2 cc-genre-actions">${button("rejected", "So lassen", "Bewusste Ausnahme, nicht mehr melden")}${button("ignored", "Ignorieren", "Für dich nicht wichtig")}${button("deferred", "Später", "Zurückstellen und später entscheiden")}</div>`
+        <div class="d-flex flex-wrap gap-2 cc-genre-actions">${Object.entries(KEEP).filter(([id]) => !offered.has(id)).map(([id, [label, , hint]]) => button(id, label, hint)).join("")}</div>`
       : item.decision && item.decision !== "confirmed" ? `<div class="d-flex mt-3 cc-genre-actions">${button("reopen", "Wieder öffnen", "Als offenen Punkt zurückholen")}</div>` : "";
     return `<div>${badges(item)}</div><div class="text-secondary mt-2">${esc(usage(item))}${item.tracks ? ` · ${esc(count(item.artists, "Artist", "Artists"))}` : ""}</div>
       <h3 class="mt-3 mb-2">${esc(info.title)}</h3>
       ${info.rules ? `<div class="row g-2 mb-3">${info.rules.map(([name, text]) => `<div class="col-sm-6"><div class="gp-rule"><div class="text-secondary small">${esc(name)}</div><div class="text-break">${esc(text)}</div></div></div>`).join("")}</div>` : ""}
-      ${item.open ? "<h4 class=\"mb-1\">Was passiert heute?</h4>" : ""}${info.today.map((t) => `<p class="mb-2 text-break">${esc(t)}</p>`).join("")}
-      ${info.options.length ? `<h4 class="mt-3 mb-2">${esc(info.question)}</h4>${info.options.map((o) => optionHtml(item, o)).join("")}` : ""}
+      ${item.open ? '<h4 class="mb-1">Was passiert heute?</h4>' : ""}${info.today.map((t) => `<p class="mb-2 text-break">${esc(t)}</p>`).join("")}
+      ${info.options.length ? `<h4 class="mt-3 mb-1">Mögliche Entscheidungen</h4><p class="text-secondary mb-2 text-break">${esc(info.question)}</p>${info.options.map((o) => optionHtml(item, o)).join("")}` : ""}
+      ${info.links ? `<div class="mt-3"><div class="text-secondary small mb-2">Oder selbst eine Regel anlegen:</div><div class="btn-list">${info.links.map((l) => `<button type="button" class="btn" data-gp-dead="${l}">${l} öffnen</button>`).join("")}</div></div>` : ""}
       ${later}<div class="mt-4">
       ${more("Verwendung in Navidrome", item.tracks && facts([["Als erstes Genre", tracks(item.primary_tracks)],
         ...(item.top_artists.length ? [["Häufigste Artists", item.top_artists.map((a) => `${a.name} (${a.tracks})`).join(", ")]] : []),
         ...(item.sample_tracks.length ? [["Beispiel-Tracks", item.sample_tracks.join("; ")]] : [])]))}
       ${more("Abhängigkeiten", facts([["Alias auf", item.alias || "–"], ["Hierarchie", item.in_hierarchy ? (item.parent ? `unter ${item.parent}` : "Wurzel") : "nicht enthalten"],
         ["Genre-Filter", item.filtered ? "enthalten" : "–"], ["Artists (manuell)", item.n_manual ? fmt(item.n_manual) : "–"]]))}
-      ${more("Technische Details", facts([["Externe Tags werden zu", item.normalized], ["Status", item.status]]))}</div>`;
+      ${more("Technische Details", facts([["Externe Tags werden zu", item.normalized], ["Status", item.status], ["Demo-Version", fmt(item.version)]]))}</div>`;
   }
 
   function openDetail(item) {
-    panel.open({ sub: item.open ? "Offener Punkt" : "Genre", title: item.genre, html: detailHtml(item) });
+    openPanel({ sub: item.open ? "Offener Punkt" : "Genre", title: item.genre, html: detailHtml(item) });
+    state.selected = item.genre;
   }
 
-  // ── Aktionen ───────────────────────────────────────────────────────────
+  // Events
 
-  // Ein Schreibvorgang mit „Rückgängig“. Wie im echten Backend gilt: Gab es danach eine weitere Änderung, wird nichts zurückgesetzt.
-  let version = 0;
-  async function commit(ok, message, change) {
-    const before = gpClone({ rows: gp.rows, pending: gp.pending });
-    let mine = 0;
-    let entry = null;
-    const undo = async () => {
-      if (mine !== version) {
-        ccToast("warning", "Rückgängig nicht möglich", "Danach wurde schon etwas anderes geändert. Es wurde nichts überschrieben.");
-        return;
-      }
-      await list.mutate(async () => {
-        Object.assign(gp, before);
-        entry.reverted = true;
-        version += 1;
-        return { message: "Der vorherige Stand gilt wieder." };
-      }, { ok: "Änderung zurückgenommen", fail: "Rückgängig fehlgeschlagen" });
-      window.ccMappingRestart?.refresh();
-    };
-    const saved = await list.mutate(async () => { change(); entry = gp.audit[0]; mine = version += 1; return { message }; },
-      { ok, fail: "Speichern fehlgeschlagen", undo: () => undo });
-    if (saved) window.ccMappingRestart?.refresh();
-  }
-
-  let asking = false;
-  async function ask(options) {
-    if (asking) return null;
-    asking = true;
-    try { return await ccPrompt(options); } finally { asking = false; }
-  }
-
-  async function solve(item, id) {
-    const option = guide(item).options.find((o) => o.id === id);
-    if (!option) return;
-    const steps = option.steps.map((s, i) => (option.steps.length > 1 ? `${i + 1}. ${s}` : s)).join("\n");
-    const sure = option.why?.startsWith("Konfidenz") ? `\n${option.why}` : "";
-    const reason = await ask({
-      title: option.confirm, label: "Begründung", required: !!option.danger, danger: !!option.danger, confirmLabel: option.button.replace(" …", ""),
-      text: `${steps}\n\nDanach: ${option.after}${sure}\n\nWirkt erst nach einem Bot-Neustart.`,
-    });
-    if (reason === null) return;
-    commit("Gespeichert – Neustart erforderlich", option.steps.join(". ") + ".", () => {
-      option.run();
-      gp.log(option.area, option.audit, item.genre, option.steps.join("; "), reason);
-    });
-  }
-
-  async function decide(item, kind) {
-    const title = { rejected: "So lassen?", ignored: "Befund ignorieren?", deferred: "Später entscheiden?" }[kind];
-    if (!title) return;
-    const note = await ask({ title, label: "Begründung", confirmLabel: "Speichern", text: `${q(item.genre)} zählt danach nicht mehr als offen. An den Regeln ändert sich nichts.` });
-    if (note === null) return;
-    commit("Entscheidung gespeichert", "Du findest den Punkt unter „Entschieden“.", () => {
-      Object.assign(rowOf(item.genre), { open: false, decision: kind });
-      gp.log("genre-analysis", kind, item.genre, "", note);
-    });
-  }
-
-  function reopen(item) {
-    list.mutate(async () => {
-      version += 1;
-      Object.assign(rowOf(item.genre), { open: true, decision: null });
-      gp.log("genre-analysis", "reopened", item.genre, "", "");
-      return {};
-    }, { ok: "Punkt wieder offen", fail: "Aktion fehlgeschlagen" });
-  }
-
-  function openBulk() {
-    const rows = removable();
-    panel.open({
-      sub: "Genre-Analyse", title: "Ungenutzte Genres entfernen", saveLabel: "Ausgewählte entfernen …",
-      html: `<p>Kein Track nutzt diese Genres, und nichts verweist darauf. Wähle aus, was weg kann.</p><div class="list-group list-group-flush">${rows.map((r) =>
-        `<label class="list-group-item px-0 d-flex gap-2"><input type="checkbox" class="form-check-input m-0 mt-1" data-gp-pick="${esc(r.genre)}"><span><strong class="d-block">${esc(r.genre)}</strong>
-          <span class="text-secondary small">unter ${esc(r.parent)}</span></span></label>`).join("")}</div>`,
-      async save() {
-        const picked = [...document.querySelectorAll("[data-gp-pick]:checked")].map((el) => el.dataset.gpPick);
-        if (!picked.length) { ccToast("warning", "Nichts ausgewählt", "Wähle mindestens ein Genre aus."); return; }
-        const reason = await ask({ title: `${count(picked.length, "Genre", "Genres")} entfernen?`, label: "Begründung", required: true, danger: true,
-          confirmLabel: "Entfernen", text: `Aus der Hierarchie entfernt werden: ${picked.map(q).join(", ")}.\n\nWirkt erst nach einem Bot-Neustart.` });
-        if (reason === null) return;
-        commit("Gespeichert – Neustart erforderlich", `${count(picked.length, "Genre wurde", "Genres wurden")} entfernt.`, () => {
-          drop(picked);
-          pending("genre-hierarchy");
-          gp.log("genre-hierarchy", "removed", "", `Entfernt: ${picked.join(", ")}`, reason);
-        });
-      },
-    });
-  }
-
-  // ── Bedienung des Prototyps ────────────────────────────────────────────
-
+  const ACTIONS = {
+    "[data-gp-bulk]": openBulk, "[data-gp-audit], #genre-audit-open": openAudit, "[data-gp-confirm]": commitPending,
+    "[data-gp-conflict]": simulateConflict, "[data-gp-retry]": () => { $("#gp-scenario").value = "today"; load("today"); },
+  };
   document.addEventListener("click", (event) => {
-    if (event.target.closest("[data-gp-bulk]")) openBulk();
-    if (event.target.closest("[data-gp-audit]")) document.getElementById("genre-audit-open").click();
+    const hit = Object.keys(ACTIONS).find((selector) => event.target.closest(selector));
+    if (hit) { ACTIONS[hit](); return; }
+    if (state.offline && event.target.closest("#mapping-checks-refresh")) {
+      toast("error", "Analyse fehlgeschlagen", "Navidrome-Datenbank weiterhin nicht lesbar.");
+      return;
+    }
     const dead = event.target.closest("[data-gp-dead], a[href]");
     if (!dead) return;
     event.preventDefault();
-    ccToast("warning", "Im Prototyp nicht verfügbar", `${dead.dataset.gpDead || dead.textContent.trim()} gehört nicht zu diesem Entwurf.`);
+    toast("warning", "Im Prototyp nicht verfügbar", `${dead.dataset.gpDead || dead.textContent.trim()} gehört nicht zu diesem Entwurf.`);
   });
-  const load = (name) => {
-    gp.reset(name);
-    version += 1;
-    Object.assign(list, { pill: "open", chip: "", query: "", page: 1, filter: {} });
-    const search = document.querySelector('[data-part="search"]');
+  document.addEventListener("change", (event) => {
+    const { gpPick } = event.target.dataset;
+    if (gpPick) { state.bulkPicked[event.target.checked ? "add" : "delete"](gpPick); renderPicked(); }
+    if ("listSize" in event.target.dataset) state.pageSize = Number(event.target.value);
+  });
+  document.addEventListener("input", (event) => { if (event.target.id === "gp-reason") checkReason(true); });
+  document.addEventListener("focusout", (event) => { if (event.target.id === "gp-reason" && state.pending && !state.pending.saving) checkReason(true); });
+
+  // Liegt ein Modal über dem Seitenpanel, würde der Fokusfang des Panels den Fokus aus dem Modal zurückholen.
+  window.addEventListener("focusin", (event) => { if ($(".modal.show")?.contains(event.target)) event.stopPropagation(); }, true);
+
+  // Escape schließt nur die oberste Ebene: Modal, dann Seitenpanel, dann Sidebar (letztere in common.js).
+  // Deshalb vor den Tabler-Handlern, die sonst mit auslösen würden.
+  document.addEventListener("keydown", (event) => {
+    const modal = $(".modal.show");
+    const layer = modal || $(".offcanvas.show");
+    if (!layer) return;
+    if (event.key === "Tab") trapTab(event, layer);
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (layer.id === "modal-layer") closeModal();
+    else (modal ? window.tabler.Modal : window.tabler.Offcanvas).getInstance(layer)?.hide();
+  }, true);
+  $("#list-panel").addEventListener("hidden.bs.offcanvas", () => {
+    state.selected = null;
+    state.bulkOpen = false;
+    restoreFocus(panelBack);
+  });
+
+  function load(name) {
+    loadScenario(name);
+    Object.assign(state, { filter: "open", chip: "", search: "", topic: "", page: 1 });
+    const search = $('[data-part="search"]');
     if (search) search.value = "";
     panel.close();
     list.load();
+    renderAuditCount();
     window.ccMappingRestart?.refresh();
-  };
-  const scenario = document.getElementById("gp-scenario");
-  scenario.addEventListener("change", () => load(scenario.value));
-  document.getElementById("gp-reset").addEventListener("click", () => load(scenario.value));
+  }
+  $("#mapping-checks-content").tabIndex = -1;
+  $("#gp-scenario").addEventListener("change", (event) => load(event.target.value));
+  $("#gp-reset").addEventListener("click", () => { state.audit = []; load($("#gp-scenario").value); });
 })();
 </script>
-<script src="../../../control_center/static/pages/genre_analysis_audit.js"></script>
+
 </body>
 </html>

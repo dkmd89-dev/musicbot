@@ -29,6 +29,34 @@ class TopArtistResponse(BaseModel):
     tracks: int
 
 
+class RuleChangeResponse(_FromService):
+    rule: str
+    before: str
+    after: str
+
+
+class SolutionResponse(_FromService):
+    id: str
+    title: str
+    steps: List[str]
+    effect: str
+    basis: str
+    target: Optional[str]
+    recommended: bool
+    destructive: bool
+    notes: List[str]
+    blocked: Optional[str]
+    changes: List[RuleChangeResponse]
+    genres: List[str]
+
+
+class GuidanceResponse(_FromService):
+    title: str
+    summary: str
+    today: List[str]
+    solutions: List[SolutionResponse]
+
+
 class GenreRowResponse(_FromService):
     genre: str
     normalized: str
@@ -55,6 +83,7 @@ class GenreRowResponse(_FromService):
     key: str
     decision: Optional[str]
     conflict_kinds: List[str]
+    guidance: GuidanceResponse
     open: bool
 
 
@@ -91,6 +120,51 @@ class GenreRemovalResponse(BaseModel):
     written: bool
     new_etag: str
     backup_version_id: Optional[str]
+    message: str
+
+
+class ArtistMoveResponse(_FromService):
+    artist: str
+    before: List[str]
+    after: List[str]
+
+
+class GenreMergePreviewResponse(_FromService):
+    genre: str
+    target: str
+    parent: Optional[str]
+    tracks: int
+    artists: List[ArtistMoveResponse]
+    etag: str
+
+
+class GenreMergeBody(BaseModel):
+    genre: str = Field(min_length=1, max_length=200)
+    etag: str = Field(min_length=1, max_length=64)
+    # Leer erlaubt das Modell; der Service lehnt es mit einer lesbaren Meldung ab.
+    reason: str = Field(default="", max_length=1000)
+
+
+class GenreMergeUndo(BaseModel):
+    """Alles, was „Rückgängig“ braucht; der Client schickt es unverändert zurück."""
+
+    genre: str = Field(min_length=1, max_length=200)
+    target: str = Field(min_length=1, max_length=200)
+    hierarchy_version: str = Field(min_length=1, max_length=64)
+    artists_version: Optional[str] = Field(default=None, max_length=64)
+    etag: str = Field(min_length=1, max_length=64)
+
+
+class GenreMergeResponse(BaseModel):
+    genre: str
+    target: str
+    artists: List[str]
+    undo: GenreMergeUndo
+    message: str
+
+
+class GenreMergeUndoResponse(BaseModel):
+    artists: List[str]
     message: str
 
 
@@ -131,7 +205,12 @@ class AliasRemovalPreviewResponse(_FromService):
     comment_warning: str
 
 
+class AliasRemovalBody(BaseModel):
+    reason: str = Field(default="", max_length=1000)
+
+
 class AliasRemovalResponse(BaseModel):
     removed: List[str]
     new_etag: str
+    backup_version_id: Optional[str]
     message: str

@@ -653,13 +653,13 @@ def delete_manual_genre_mapping(
 
 def apply_genre_updates(
     updates: List[Tuple[str, str, List[str], str]], mapping_dir: Path, *, backup_dir: Path,
-) -> None:
+) -> Optional[str]:
     """Schreibt mehrere Artists auf einmal: (Key, Primary, Secondary, erwarteter Etag).
 
     Alle Etags werden unter demselben Lock geprueft; danach folgen genau eine
     Sicherung und ein atomarer Schreibvorgang. Beschreibungen und uebrige
     Eintraege bleiben unveraendert. Bei Konflikt oder Backup-Fehler wird nichts
-    geschrieben."""
+    geschrieben. Liefert die ID der gesicherten Vorgaengerversion."""
     import yaml
 
     path = _mapping_file(mapping_dir)
@@ -676,12 +676,13 @@ def apply_genre_updates(
             raw = mapping[key] if isinstance(mapping[key], dict) else {"description": entry.description}
             mapping[key] = {**raw, "primary": primary, "secondary": list(secondary)}
         try:
-            snapshot_mapping_file(Path(backup_dir), "artist-genre", path)
+            version = snapshot_mapping_file(Path(backup_dir), "artist-genre", path)
             atomic_write_text(path, yaml.safe_dump(document, allow_unicode=True, sort_keys=False))
         except OSError as e:
             raise GenreMappingUnavailableError(
                 f"Genre-Mappings konnten nicht sicher gespeichert werden: {e}"
             ) from e
+    return version.version_id if version else None
 
 
 def known_artist_keys(mapping_path: Path) -> List[str]:

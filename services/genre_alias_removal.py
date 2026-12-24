@@ -49,6 +49,7 @@ class AliasRemovalResult:
     removed: List[str]
     new_etag: str
     impact: AliasRemovalImpact
+    backup_version_id: Optional[str] = None
 
 
 def preview_alias_removal(mapping_dir: Path, alias: str, db_path: str) -> AliasRemovalImpact:
@@ -101,6 +102,6 @@ def remove_alias(
     if impact.requires_acknowledgement and not acknowledged:
         raise AliasDependencyError(
             "Der Alias hat Abhaengigkeiten; die Entfernung muss ausdruecklich bestaetigt werden.")
-    removed, new_etag = mapping_admin.delete_genre_alias(
+    removed, new_etag, version = mapping_admin.delete_genre_alias(
         alias, mapping_dir, expected_etag=expected_etag, backup_dir=backup_dir)
-    return AliasRemovalResult(removed, new_etag, impact)
+    return AliasRemovalResult(removed, new_etag, impact, version)

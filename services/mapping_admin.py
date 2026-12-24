@@ -568,6 +568,8 @@ class GenreFilterSaveResult:
     unchanged: bool
     values: List[str]
     new_etag: str
+    # Version der Vorgaengerdatei; None, wenn nichts gesichert wurde.
+    backup_version_id: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -1025,9 +1027,9 @@ def get_genre_alias_state(alias: str, mapping_dir: Path) -> Tuple[Dict[str, Any]
 
 def delete_genre_alias(
     alias: str, mapping_dir: Path, *, expected_etag: str, backup_dir: Optional[Path] = None,
-) -> Tuple[List[str], str]:
+) -> Tuple[List[str], str, Optional[str]]:
     """Entfernt genau einen Alias (samt reiner Gross-/Kleinschreibungs-Doppel)
-    und liefert (entfernte Schluessel, neuer Etag). Alle anderen Eintraege bleiben."""
+    und liefert (entfernte Schluessel, neuer Etag, Version der Vorgaengerdatei). Alle anderen Eintraege bleiben."""
     descriptor = _get_descriptor(MAPPING_ID_GENRE_ALIASES)
     with _write_guard(descriptor, mapping_dir):
         mapping, keys, etag = get_genre_alias_state(alias, mapping_dir)
@@ -1036,14 +1038,14 @@ def delete_genre_alias(
                 "Der Mapping-Stand wurde seit der Vorschau geaendert. "
                 "Bitte neu laden und erneut pruefen."
             )
-        _snapshot_before_write(descriptor, mapping_dir, backup_dir)
+        backup_version_id = _snapshot_before_write(descriptor, mapping_dir, backup_dir)
         for key in keys:
             del mapping[key]
         try:
             _dump_raw_mapping(descriptor, mapping_dir, mapping)
         except OSError as e:
             raise MappingUnavailableError(f"{descriptor.filename} konnte nicht geschrieben werden.") from e
-        return keys, _genre_alias_etag(mapping)
+        return keys, _genre_alias_etag(mapping), backup_version_id
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -1373,12 +1375,13 @@ def apply_genre_filter_update(
         # change in {"update", "cleanup"} -> schreiben
         names = state.names
         assignment = [None if n is None else names.index(n) for n in plan.value_categories]
-        _snapshot_before_write(descriptor, mapping_dir, backup_dir)
+        backup_version_id = _snapshot_before_write(descriptor, mapping_dir, backup_dir)
         _dump_raw_list(descriptor, mapping_dir, plan.values, state.layout, assignment)
         return plan, GenreFilterSaveResult(
             written=True, unchanged=False,
             values=list(plan.values),
             new_etag=_genre_filter_etag(plan.values, names, assignment),
+            backup_version_id=backup_version_id,
         )
 
 
