@@ -16,9 +16,9 @@
 | Baseline | v15 (DRAFT, 2026-12-23) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md` (FROZEN 2026-12-23, 8930 passed / 1 skipped / 11 subtests passed / 0 failed) |
 | v14-Freeze-Stand | `7555674` (2026-12-23) |
-| Stand `main` | `6d04c38` (2026-12-23, nach PR #440) |
-| Commits seit `7555674` | `86145ac` (Freeze-Commit PR #438: Doku und zwei Testdateien), `6eb6ec7` (nur Doku), `0231ad4` (PR #439: Doku und eine Zeile `.gitignore`), `6d04c38` (PR #440: nur Doku). Kein Produktivcode geändert. |
-| Letzte Full-Suite-Zahl | 8930 passed, 0 failed (2026-12-23); gilt, bis ein neuer Volllauf gemeldet wird |
+| Stand `main` | `7be0f6e` (2026-12-24, nach PR #453) |
+| Commits seit `7555674` | `86145ac` (Freeze-Commit PR #438: Doku und zwei Testdateien), `6eb6ec7` (nur Doku), `0231ad4` (PR #439: Doku und eine Zeile `.gitignore`), `6d04c38` (PR #440: nur Doku), danach Doku (#441 bis #446) und Produktivcode: #447 (Discovery), #448, #449, #452, #453 (Statistics). |
+| Letzte Full-Suite-Zahl | 8957 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-24, Stand PR #453, vom Nutzer freigegebener Lauf in drei parallelen Teilen) |
 
 ---
 
@@ -31,13 +31,13 @@
 | **API-Antworten, Rollen, Fehler, UI-Abweichungen** | PR #440 (`6d04c38`) | Nur Markdown: `docs/control-center/API_RESPONSES.md` neu, API-Referenz und Control-Center-Detailseiten ergänzt |
 | **Dokumentationsabschluss** | PR #441, #442 (2026-12-24) | Nur Markdown: Korrekturen aus dem Qualitätsaudit, Findings-Register verdichtet, neue Funde DOC-13 bis DOC-15. Abschlussprüfung: `docs/audits/DOCUMENTATION_FINAL_VERIFICATION_2026-12-23.md` |
 | **Dokumentation in Themenordner verschoben** | 2026-12-24 | 20 Dokumente aus dem `docs/`-Root in Themenordner verschoben, neue Ordner `library/`, `music-intelligence/`, `infrastructure/`, `engineering/`. Verweise in Code und Tests nachgezogen (Kommentare, Docstrings und drei Bot-Texte, keine Logik). Alte Pfade: Umzugstabelle in `docs/INDEX.md` |
-| **Statistics modernisiert** | PR #449, #452 und Bento-Layout-PR (2026-12-24) | Wiedergabeverlauf wird nicht mehr automatisch bereinigt (Nutzerentscheidung). Additive API-Felder (Höraktivität, heutige Songs, Vorperiode, Cover). Übersicht neu, Rückblick mit drei Sub-Tabs. Danach kompaktes Bento-Raster für alle Bereiche. Details: `docs/control-center/STATISTICS.md` |
+| **Statistics und Discovery modernisiert** | PR #447, #448, #449, #452, #453 (2026-12-24) | Discovery an den UI-Standard angepasst. Wiedergabeverlauf wird nicht mehr automatisch bereinigt (Nutzerentscheidung). Additive API-Felder (Höraktivität, heutige Songs, Vorperiode, Cover). Übersicht neu, Rückblick mit drei Sub-Tabs. Danach kompaktes Bento-Raster für alle Bereiche. Details: `docs/control-center/STATISTICS.md` |
 
 ---
 
 ## 3. Offen vor einem Freeze
 
-- [ ] Vollsuite `python3 -m pytest tests/ -q` nach dem Freeze (8930 passed galt vor der Alias-Zeile `party schlager`); Zahlen in Abschnitt 1 eintragen
+- [x] Vollsuite nach dem Freeze (2026-12-24: 8957 passed, Abschnitt 1); vor dem Freeze-Gate mit dem dann aktuellen Stand wiederholen
 - [ ] Control Center und Bot neu starten (Genre-Änderungen wirken erst danach)
 - [ ] Freeze-Gate-Audit (Abschnitt 6 nach v14-Vorbild) und Statuswechsel auf FROZEN
 - [ ] Referenzen in `README.md`, `docs/INDEX.md`, `CLAUDE.md` §30 auf v15 umstellen, v14 nach `docs/archive/`
