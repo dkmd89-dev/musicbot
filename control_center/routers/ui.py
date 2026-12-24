@@ -175,7 +175,7 @@ def _redirect(request: Request, path: str) -> RedirectResponse:
 _ARTIST_IDENTITY = {
     "artist-overrides": (
         "artist_identity_overrides", "Artist Overrides", "mapping/artist_overrides.json", "artist_overrides.js",
-        "Feste Zuordnung von Rohnamen zum kanonischen Artist, mit höchster Priorität.",
+        "Führt abweichende Rohnamen zu einem Artist zusammen, mit höchster Priorität.",
     ),
     "known-artists": (
         "artist_identity_known", "Known Artists", "mapping/known_artists.yaml", "known_artists.js",
@@ -183,7 +183,7 @@ _ARTIST_IDENTITY = {
     ),
     "case-preserve": (
         "artist_identity_case", "Case Preserve", "mapping/case_preserve.yaml", "case_preserve.js",
-        "Gewünschte Groß- und Kleinschreibung von Artist-Namen.",
+        "Legt die Groß- und Kleinschreibung fest, wenn kein Override greift.",
     ),
 }
 

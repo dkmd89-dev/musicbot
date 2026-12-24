@@ -12,6 +12,6 @@ window.initArtistMappingPage({
     case_preserve_differs: "case_preserve.yaml enthält denselben Schlüssel mit anderer Schreibweise",
   },
   peer: { warning: "case_preserve_differs", area: "case-preserve", filename: "case_preserve.yaml", label: "Schreibweise" },
-  pillLabels: { case_preserve_differs: "Widerspruch" },
+  pillLabels: {},
   relevantFinding: (finding) => finding.check === "case_preserve_vs_overrides",
 });

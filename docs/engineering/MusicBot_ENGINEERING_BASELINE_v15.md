@@ -16,8 +16,8 @@
 | Baseline | v15 (DRAFT, 2026-12-23) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v14.md` (FROZEN 2026-12-23, 8930 passed / 1 skipped / 11 subtests passed / 0 failed) |
 | v14-Freeze-Stand | `7555674` (2026-12-23) |
-| Stand `main` | 2026-12-24, nach PR #456 (Vorgänger `772e421`, PR #455) |
-| Commits seit `7555674` | `86145ac` (Freeze-Commit PR #438: Doku und zwei Testdateien), `6eb6ec7` (nur Doku), `0231ad4` (PR #439: Doku und eine Zeile `.gitignore`), `6d04c38` (PR #440: nur Doku), danach Doku (#441 bis #446) und Produktivcode: #447 (Discovery), #448, #449, #452, #453, #455 (Statistics), #456 (Discover). |
+| Stand `main` | 2026-12-24, nach PR #459 (Vorgänger `6b6b007`, PR #458) |
+| Commits seit `7555674` | `86145ac` (Freeze-Commit PR #438: Doku und zwei Testdateien), `6eb6ec7` (nur Doku), `0231ad4` (PR #439: Doku und eine Zeile `.gitignore`), `6d04c38` (PR #440: nur Doku), danach Doku (#441 bis #446) und Produktivcode: #447 (Discovery), #448, #449, #452, #453, #455 (Statistics), #456 (Discover), #457 (Verwaltungsbereiche), #458 (Artist-Genres), #459 (Artist-Identität). |
 | Letzte Full-Suite-Zahl | 9000 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-24, Codestand PR #456, vom Nutzer freigegebener Lauf in drei parallelen Teilen) |
 
 ---
@@ -35,6 +35,7 @@
 | **Discover als gemeinsamer Bereich** | PR #456 (2026-12-24) | Empfehlungen, Smart Playlists und Artist Intelligence als Reiter von `/discover`; alte Adressen leiten mit Parametern weiter. Bilder, Kennzahlen, „Deine Playlists“, Diagramme. Additive API-Felder `long_unplayed` und `genre_distribution`; `rediscover` unverändert, in der Oberfläche „Passt zu deinem Geschmack“. Keine Mapping-Änderung. Details: `docs/MUSIC_INTELLIGENCE.md` |
 | **Verwaltungsbereiche und Mapping-Konsistenz** | PR #457 (2026-12-24) | Vier Sidebar-Bereiche ohne Unterpunkte (Genre-Verwaltung, Artist-Identität, Auto Learn, Mapping Checks), Unterseiten als Reiter; alte Adressen leiten weiter. Listen mit Suche, Filterknöpfen statt Kennzahl-Karten und Bearbeiten/Löschen im Seitenpanel; Overrides je Artist gebündelt, Artist-Genres mit A–Z-Sprungleiste, Widersprüche zwischen Overrides und Case Preserve direkt angleichbar. Sieben neue lesende Genre-Regeln mit Schweregrad und Link zum Eintrag; Whitelist-Format unverändert. Behoben: Artist-Genres speicherte mit dem ETag aus der Vorschau (stilles Überschreiben möglich). Additive API-Felder `severity`, `subject`, `link`, `counts`, `peer`, `same_name`. Keine Mapping-Änderung. Details: `docs/control-center/MAPPINGS.md` |
 | **Artist-Genres mit Beschreibung und Status** | PR #458 (2026-12-24) | Beschreibung, Secondary-Genres und Status direkt in der Liste, Panel mit Details und Quellen, Speichern nur nach Zusammenfassung. Neuer lesender Service `services/artist_genre_overview.py`; additive API-Felder in `GET …/genre-mappings`. Behoben: ein Eintrag ohne Primary-Genre machte die ganze Liste unbenutzbar; die A–Z-Sprungleiste ließ die Zielzeile unter der Leiste verschwinden. Keine Mapping-Änderung. |
+| **Artist-Identität als Zeilenliste** | Branch `feat/artist-identitaet-zeilen` (2026-12-24, noch nicht gemergt) | Artist Overrides, Known Artists und Case Preserve zeigen wie Artist-Genres eine Zeile je Artist mit Schreibungen, Status und Hinweis statt Chip-Blöcken; zu klärende Einträge zuerst, danach Sprungleiste A–Z. Schmal: Buchstaben als Trennzeilen (auch Artist-Genres). Alle Verwaltungslisten: „Filter zurücksetzen“ ohne Treffer. Nur Oberfläche, keine API- oder Mapping-Änderung. |
 
 ---
 

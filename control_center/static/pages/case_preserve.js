@@ -13,7 +13,7 @@ window.initArtistMappingPage({
     overrides_differs: "artist_overrides.json enthält denselben Schlüssel mit anderem Ziel",
     solo_group: "Solo-Name wird auf einen Gruppennamen abgebildet",
   },
-  pillLabels: { overrides_differs: "Widerspruch", solo_group: "Solo → Gruppe" },
+  pillLabels: { solo_group: "Solo → Gruppe" },
   peer: { warning: "overrides_differs", area: "overrides", filename: "artist_overrides.json", label: "Override" },
   relevantFinding: () => false,
 });

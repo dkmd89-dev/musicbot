@@ -1214,7 +1214,7 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
   padding: 0.6rem 1rem; background: var(--tblr-bg-surface); border-bottom: 1px solid var(--tblr-border-color); border-radius: 8px 8px 0 0;
 }
-.cc-list-search { flex: 0 1 14rem; }
+.cc-list-search { flex: 0 1 15rem; }
 .cc-list-bar .form-select { max-width: 13rem; }
 .cc-list-pills { display: flex; flex: 1 1 0; gap: 0.35rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .cc-list-pill {
@@ -1226,7 +1226,11 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 /* Ab Tablet umbrechen statt abschneiden; auf dem Handy bleibt es eine wischbare Zeile. */
 @media (min-width: 768px) { .cc-list-pills { flex-wrap: wrap; overflow: visible; } }
 .cc-list-create span { margin-left: 0.4rem; }
-.cc-list-letters { display: flex; order: 1; flex: 1 1 20rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+/* Der weiche rechte Rand zeigt, dass sich die Leiste wischen lässt; der Innenabstand hält Z lesbar. */
+.cc-list-letters {
+  display: flex; order: 1; flex: 1 1 20rem; min-width: 0; padding-right: 1.5rem; overflow-x: auto; scrollbar-width: none;
+  mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+}
 /* Mit Sprungleiste: Suche, Buchstaben und Anlegen oben, Filterknöpfe und Auswahlfeld darunter. */
 .cc-list-bar:has(.cc-list-letters) .cc-list-pills { order: 5; flex: 1 1 60%; }
 .cc-list-bar:has(.cc-list-letters) .form-select { order: 6; }
@@ -1235,8 +1239,8 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 .cc-list-letters button:hover { color: var(--tblr-primary); background: rgba(var(--tblr-primary-rgb), 0.1); }
 .cc-list-letter { width: 1px; padding-right: 0 !important; font-size: 0.8rem; font-weight: 600; color: var(--tblr-primary); }
 .cc-list-table > :not(caption) > * > * { padding-top: 0.4rem; padding-bottom: 0.4rem; }
-.cc-list-todo > td:first-child { border-radius: 0; }
-.cc-list-todo > td:first-child, .cc-list-line.cc-list-todo { box-shadow: inset 3px 0 0 var(--tblr-yellow); }
+.cc-list-todo > td:first-child { border-radius: 0 !important; }
+.cc-list-todo > td:first-child { box-shadow: inset 3px 0 0 var(--tblr-yellow); }
 /* Artist-Genres: Beschreibung auf zwei Zeilen und Genres auf zwei Badges begrenzt, je Zeile aufklappbar. */
 .cc-ag-open-button { padding: 0; font-size: 1rem; font-weight: 600; text-align: left; color: inherit; background: none; border: 0; overflow-wrap: anywhere; }
 .cc-ag-open-button:hover { color: var(--tblr-primary); }
@@ -1257,6 +1261,9 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   .cc-ag-table th:nth-child(4) { width: 23%; }
   .cc-ag-table th:nth-child(6) { width: 7rem; }
   .cc-ag-table th:last-child { width: 6rem !important; }
+  .cc-am-table th:nth-child(2) { width: 24%; }
+  .cc-am-table th:nth-child(3) { width: auto; }
+  .cc-am-table th:nth-child(4) { width: 7rem; }
 }
 /* Schmal: jede Zeile als Block mit Name und Status oben, darunter Genres und Beschreibung. */
 @media (max-width: 991.98px) {
@@ -1265,14 +1272,21 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   .cc-ag-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.25rem 0.5rem; align-items: center; padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--tblr-border-color); }
   .cc-ag-table tr.cc-list-todo { box-shadow: inset 3px 0 0 var(--tblr-yellow); }
   .cc-ag-table tr > td { display: block; padding: 0 !important; border: 0; box-shadow: none; }
-  .cc-ag-table .cc-list-letter { display: none; }
+  /* Der Buchstabe ist hier eine eigene Trennzeile, damit Artists wie „A“ nicht wie eine Überschrift wirken. */
+  .cc-ag-table .cc-list-letter {
+    grid-row: 1; grid-column: 1 / -1; width: auto; margin: -0.55rem -0.75rem 0.3rem; padding: 0.1rem 0.75rem !important;
+    background: rgba(127, 140, 160, 0.1);
+  }
+  .cc-ag-table tr > td:empty { display: none; }
+  .cc-ag-table .cc-ag-name { grid-row: 1; grid-column: 1; }
   .cc-ag-table .cc-ag-status { grid-row: 1; grid-column: 2; }
   .cc-ag-table td:last-child { grid-row: 1; grid-column: 3; }
+  .cc-ag-table tr[data-letter] > :is(.cc-ag-name, .cc-ag-status, td:last-child) { grid-row: 2; }
+  .cc-ag-table td:last-child .btn-icon { width: 2.25rem; height: 2.25rem; }
+  .cc-am-table .cc-list-chip { padding: 0 0.4rem; font-size: 0.8rem; }
   .cc-ag-primary, .cc-ag-secondary, .cc-ag-description { grid-column: 1 / -1; }
 }
 /* Artist-Identität: je Artist eine Zeile mit allen Schreibungen. */
-.cc-list-group { padding: 0.35rem 1rem; font-size: 0.8rem; font-weight: 600; color: var(--tblr-secondary); background: rgba(127, 140, 160, 0.07); border-bottom: 1px solid var(--tblr-border-color); }
-.cc-list-line { display: grid; grid-template-columns: 14rem minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 1rem; padding: 0.4rem 1rem; border-bottom: 1px solid var(--tblr-border-color); }
 .cc-list-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .cc-list-chip { max-width: 100%; padding: 0.1rem 0.5rem; font-size: 0.85rem; color: inherit; overflow-wrap: anywhere; background: rgba(127, 140, 160, 0.08); border: 1px solid var(--tblr-border-color); border-radius: 6px; }
 .cc-list-chip:hover { border-color: var(--tblr-primary); color: var(--tblr-primary); }
@@ -1289,8 +1303,6 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   .cc-list-letters { order: 3; }
   .cc-list-bar:has(.cc-list-letters) .form-select { order: 4; }
   .cc-list-bar:has(.cc-list-letters) .cc-list-pills { order: 2; flex-basis: 100%; }
-  .cc-list-line { grid-template-columns: minmax(0, 1fr) auto; padding: 0.4rem 0.6rem; }
-  .cc-list-line > .cc-list-forms { grid-row: 2; grid-column: 1 / -1; }
 }
 /* Die ältere Regel für Text- und Suchfelder begrenzt deren Breite. */
 .cc-list-search .form-control, #list-panel .form-control { max-width: none; }

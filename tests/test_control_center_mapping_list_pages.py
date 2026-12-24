@@ -199,20 +199,64 @@ _GROUPED = [_entry("fritz a", "Fritz"), _entry("fritz b", "Fritz"), _entry("juju
             _entry("x & <y>", "Solo"), _entry("fiji", "Toobroke", "case_preserve_differs")]
 
 
-def test_overrides_are_grouped_by_artist_with_conflicts_first():
-    body = _overrides(_GROUPED)["body"]
-    assert body.count(">Fritz</strong>") == 1 and "x &amp; &lt;y&gt;" in body and "<y>" not in body
-    # Widerspruch zuerst, dann nach Zahl der Schreibungen; reine Schreibweisen als eigener Block.
-    assert body.index(">Toobroke</strong>") < body.index(">Fritz</strong>") < body.index(">Solo</strong>")
-    assert body.index("Nur Schreibweise festgelegt") < body.index(">Juju</button>") and ">Juju</strong>" not in body
-    assert body.count("cc-list-todo") == 1 and body.count('data-list-action="peer"') == 1
+def test_overrides_show_one_row_per_artist_with_conflicts_pinned():
+    out = _overrides(_GROUPED)
+    body = out["body"]
+    assert body.count(">Fritz</button>") == 1 and "x &amp; &lt;y&gt;" in body and "<y>" not in body
+    order = [body.index(f">{name}</button>") for name in ("Toobroke", "Fritz", "Juju", "Solo")]
+    assert order == sorted(order) and "4 Artists · 5 Schreibungen" in out["foot"]
+    assert re.findall(r'data-letter="(.)"', body) == ["!", "F", "J", "S"] and body.count("Anderer Name</span>") == 3
+    # Nur der Widerspruch ist markiert und direkt angleichbar.
+    assert body.count("cc-list-todo") == 1 and body.count("Konflikt</span>") == 1 and body.count('data-list-action="peer"') == 1
 
 
-def test_override_pills_separate_names_from_spelling():
+def test_override_pills_count_artists_and_cover_every_status():
     out = _overrides(_GROUPED, 'await pill("same");')
     assert "Juju" in out["body"] and "Fritz" not in out["body"]
-    for label in ("Alle <strong>5", "Anderer Name <strong>4", "Nur Schreibweise <strong>1", "Widerspruch <strong>1"):
+    for label in ("Alle <strong>4", "Anderer Name <strong>3", "Nur Schreibweise <strong>1", "OK <strong>3", "Konflikte <strong>1"):
         assert label in out["pills"]
+
+
+def test_many_spellings_are_collapsed_and_all_editable_in_the_panel():
+    out = _overrides([_entry(f"fritz {n}", "Fritz") for n in range(5)], 'await act("open", "fritz 0");')
+    assert out["body"].count("cc-ag-extra") == 2 and ">+2</button>" in out["body"]
+    assert out["panel"].count('data-list-action="edit"') == 5 and 'data-list-action="add"' in out["panel"]
+
+
+def test_single_spelling_opens_the_editor_directly():
+    out = _overrides(_GROUPED, 'await act("open", "juju");')
+    assert 'id="am-value"' in out["panel"] and 'value="Juju"' in out["panel"]
+
+
+def test_empty_filter_result_can_be_reset():
+    entries = [_entry("juju", "Juju", same=True)]
+    out = _overrides(entries, 'await pill("conflict");')
+    assert "Keine Treffer" in out["body"] and "data-list-reset" in out["body"]
+    out = _overrides(entries, 'await pill("conflict"); await content.fire("click", target({ listReset: "" }));')
+    assert ">Juju</button>" in out["body"] and "1 Artists" in out["foot"]
+
+
+def test_search_finds_an_artist_by_any_spelling():
+    out = _run(["artist_mapping_common.js", "artist_overrides.js"], "artist-mapping-content",
+               {f"GET {_AM}": ok({"total": 5, "filename": "x", "etag": "e", "results": _GROUPED})}, search="?q=fritz%20b")
+    assert ">Fritz</button>" in out["body"] and "Juju" not in out["body"]
+
+
+def test_known_artists_mark_overrides_as_hint_not_as_warning():
+    known = f"{_AM.rsplit('/', 1)[0]}/known-artists"
+    entries = [_entry("Berq", None, "also_override_key", same=True), _entry("Cato", None, same=True)]
+    out = _run(["artist_mapping_common.js", "known_artists.js"], "artist-mapping-content",
+               {f"GET {known}": ok({"total": 2, "filename": "x", "etag": "e", "results": entries})})
+    assert "Override hat Vorrang" in out["body"] and "Hinweis</span>" in out["body"] and "cc-list-todo" not in out["body"]
+    assert "Auch Override <strong>1" in out["pills"] and "Hinweis: Name ist auch" in out["pills"] and "Konflikte" not in out["pills"] and 'data-list-action="add"' not in out["body"]
+
+
+def test_case_preserve_warns_about_solo_names_mapped_to_groups():
+    entries = [_entry("miksu", "Miksu & Macloud", "solo_group"), _entry("miksu & macloud", "Miksu & Macloud", same=True)]
+    out = _run(["artist_mapping_common.js", "case_preserve.js"], "artist-mapping-content",
+               {f"GET {_CP}": ok({"total": 2, "filename": "x", "etag": "e", "results": entries})})
+    assert "miksu: Solo-Name wird auf einen Gruppennamen abgebildet" in out["body"] and "Warnung</span>" in out["body"]
+    assert "Solo → Gruppe <strong>1" in out["pills"] and "Anderer Name <strong>1" in out["pills"]
 
 
 def test_plus_adds_a_spelling_with_the_artist_prefilled():
