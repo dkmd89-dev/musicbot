@@ -1,7 +1,8 @@
 // control_center/static/pages/mappings_editor_lists.js
-// Mapping-Administration: Editor für die Listen-Typen Genre-Filter (Chip-Liste) und
-// Spezialkanäle (Kategorien in Prioritätsreihenfolge) als Modus des Editors (Kern:
-// mappings_editor.js). Ein Entwurf = eine Vorschau = ein PUT; Bewertung und
+// Mapping-Administration: Listen-Typen als Modus des Editors (Kern: mappings_editor.js).
+// Spezialkanäle werden hier bearbeitet (Kategorien in Prioritätsreihenfolge); für
+// Genre-Filter prüft und speichert der Modus die im Regel-Manager (mappings_filters.js)
+// vorgemerkten Änderungen. Ein Entwurf = eine Vorschau = ein PUT; Bewertung und
 // Validierung liegen im Backend.
 (function () {
   "use strict";
@@ -12,8 +13,7 @@
   // Listen-Typen: der ganze Bestand ist der Entwurf, das Backend bewertet ihn als Ganzes.
   const LISTS = {
     "genre-filters": {
-      payload: (d) => ({ values: d.values }),
-      load: (res) => ({ values: (res.values || []).slice() }),
+      payload: (d) => ({ values: d.values, value_categories: d.value_categories }),
     },
     "special-channels": {
       payload: (d) => ({ categories: d.categories }),
@@ -21,17 +21,22 @@
     },
   };
 
-  async function openList(typeId) {
-    Object.assign(ed, { mode: "list", typeId, preview: null, version: null, filterQuery: "" });
+  const isFilters = () => ed.typeId === "genre-filters";
+
+  async function openList(typeId, rebased) {
+    Object.assign(ed, { mode: "list", typeId, preview: null, version: null, rebased: !!rebased });
     ed.seq += 1; clearTimeout(ed.timer);
-    setHeader(info(typeId).title, "Bearbeiten");
+    setHeader(info(typeId).title, typeId === "genre-filters" ? "Änderungen prüfen" : "Bearbeiten");
     setFooter(true, "");
     const body = $("mappings-editor-body");
     panel().show();
-    if (body) ccState.loading(body);
-    try {
-      ed.draft = LISTS[typeId].load(await ccApi("GET", `${API}/${typeId}`) || {});
-    } catch (err) { showApiError(body, err); return; }
+    if (typeId === "genre-filters") ed.draft = window.ccMappingsFilters.draft();
+    else {
+      if (body) ccState.loading(body);
+      try {
+        ed.draft = LISTS[typeId].load(await ccApi("GET", `${API}/${typeId}`) || {});
+      } catch (err) { showApiError(body, err); return; }
+    }
     renderListEditor();
     scheduleFormPreview();
   }
@@ -39,13 +44,6 @@
   function removeBtn(action, data, label) {
     const attrs = Object.entries(data).map(([k, v]) => `data-${k}="${_escapeHtml(v)}"`).join(" ");
     return `<button type="button" class="btn-close ms-1" data-action="${action}" ${attrs} aria-label="${_escapeHtml(label)}"></button>`;
-  }
-
-  function filterChipsHtml() {
-    const q = ed.filterQuery.trim().toLowerCase();
-    const shown = ed.draft.values.filter((v) => !q || v.toLowerCase().includes(q));
-    if (!shown.length) return '<span class="text-secondary small">Kein Filter passt zur Suche.</span>';
-    return shown.map((v) => `<span class="badge bg-secondary-lt cc-mapping-chip">${_escapeHtml(v)}${removeBtn("flt-remove", { value: v }, `${v} entfernen`)}</span>`).join("");
   }
 
   function categoryCardHtml(cat, i, total) {
@@ -69,15 +67,8 @@
   function renderListEditor() {
     const body = $("mappings-editor-body");
     if (!body) return;
-    let inner;
-    if (ed.typeId === "genre-filters") {
-      inner = `
-        <div class="input-icon mb-2"><span class="input-icon-addon">${ccIcon("search")}</span>
-          <input type="search" class="form-control form-control-sm" data-field="flt-search" placeholder="Filter suchen (${_escapeHtml(String(ed.draft.values.length))} Einträge)" aria-label="Filter durchsuchen" value="${_escapeHtml(ed.filterQuery)}"></div>
-        <div id="mappings-f-chips" class="cc-mapping-scroll border rounded p-2 mb-2 d-flex flex-wrap gap-1">${filterChipsHtml()}</div>
-        <div class="row g-2 mb-3"><div class="col"><input id="mappings-flt-input" class="form-control form-control-sm" data-field="flt-input" placeholder="Neuer Filter (wird kleingeschrieben)" aria-label="Neuer Filter"></div>
-          <div class="col-auto"><button type="button" class="btn btn-sm" data-action="flt-add">${ccIcon("plus", "me-1")}Hinzufügen</button></div></div>`;
-    } else {
+    let inner = "";
+    if (!isFilters()) {
       const cats = ed.draft.categories;
       inner = `
         <div class="alert alert-info" role="note"><div class="d-flex">${ccIcon("info", "me-2")}<div>Die <strong>Reihenfolge der Kategorien ist die Priorität</strong>: steht ein Kanal in mehreren, gewinnt die höhere.
@@ -87,7 +78,7 @@
           <div class="col-auto"><button type="button" class="btn btn-sm" data-action="cat-add">${ccIcon("plus", "me-1")}Neue Kategorie</button></div></div>`;
     }
     body.innerHTML = `
-      <div class="d-flex align-items-center gap-2 mb-3"><span class="badge flex-shrink-0 text-nowrap bg-yellow-lt">${ccIcon("edit", "icon-sm me-1")}Bestand bearbeiten</span>
+      <div class="d-flex align-items-center gap-2 mb-3"><span class="badge flex-shrink-0 text-nowrap bg-yellow-lt">${ccIcon("edit", "icon-sm me-1")}${isFilters() ? "Vorgemerkte Änderungen" : "Bestand bearbeiten"}</span>
         <span class="text-secondary small">Änderungen werden erst nach Vorschau und Bestätigung geschrieben.</span></div>
       ${inner}
       <div id="mappings-editor-message"></div>
@@ -100,8 +91,7 @@
   function refocus(id) { const el = $(id); if (el && el.focus) el.focus(); }
 
   function draftChanged(focusId) {
-    if (ed.typeId === "genre-filters") { const chips = $("mappings-f-chips"); if (chips) chips.innerHTML = filterChipsHtml(); }
-    else renderListEditor();
+    renderListEditor();
     scheduleFormPreview();
     if (focusId) refocus(focusId);
   }
@@ -111,20 +101,11 @@
   function listAction(a, el) {
     const d = ed.draft;
     const i = Number(el.dataset.index);
-    if (a === "flt-add") { const input = fieldEl("flt-input"); const value = input ? input.value : ""; if (input) input.value = ""; addFilter(value); }
-    else if (a === "flt-remove") { d.values = d.values.filter((v) => v !== el.dataset.value); draftChanged(); }
-    else if (a === "cat-up" && i > 0) { [d.categories[i - 1], d.categories[i]] = [d.categories[i], d.categories[i - 1]]; draftChanged(); }
+    if (a === "cat-up" && i > 0) { [d.categories[i - 1], d.categories[i]] = [d.categories[i], d.categories[i - 1]]; draftChanged(); }
     else if (a === "cat-down" && i < d.categories.length - 1) { [d.categories[i + 1], d.categories[i]] = [d.categories[i], d.categories[i + 1]]; draftChanged(); }
     else if (a === "cat-remove") { d.categories.splice(i, 1); draftChanged(); }
     else if (a === "ch-remove") { d.categories[i].channels = d.categories[i].channels.filter((c) => c !== el.dataset.channel); draftChanged(`mappings-ch-input-${i}`); }
     else if (a === "cat-add") { const input = fieldEl("cat-name"); const value = input ? input.value : ""; if (input) input.value = ""; addCategory(value); }
-  }
-
-  function addFilter(raw) {
-    const value = String(raw || "").trim();
-    if (!value || hasCi(ed.draft.values, value)) return;
-    ed.draft.values = ed.draft.values.concat([value]);
-    draftChanged("mappings-flt-input");
   }
 
   function addCategory(raw) {
@@ -142,20 +123,30 @@
     draftChanged(`mappings-ch-input-${index}`);
   }
 
+  // Der Stand hat sich seit dem Laden der Seite geändert: neu laden und die
+  // vorgemerkten Änderungen auf den neuen Stand anwenden.
+  async function rebase() {
+    await window.ccMappingsPage.reloadType(ed.typeId);
+    ccToast("warning", "Stand wurde geändert", "Die Liste wurde neu geladen. Bitte die Vorschau erneut prüfen.");
+    await openList(ed.typeId, true);
+  }
+
   function renderListPreview(body) {
     const el = $("mappings-editor-preview");
     if (!el) return;
+    if (isFilters() && body.etag !== ed.draft.etag && !ed.rebased) { ed.preview = null; rebase(); return; }
     const lines = [].concat(
       body.order_change ? [diffLine("mod", _escapeHtml(body.order_change))] : [],
       (body.added || []).map((t) => diffLine("add", _escapeHtml(t))),
       (body.removed || []).map((t) => diffLine("del", _escapeHtml(t))),
+      (body.moved || []).map((t) => diffLine("mod", _escapeHtml(t))),
     ).join("");
     const empty = body.change === "unchanged"
       ? '<div class="text-secondary">Keine Änderung gegenüber dem gespeicherten Stand.</div>'
       : (lines || '<div class="text-secondary">Kein fachlicher Unterschied — die Datei würde nur bereinigt zurückgeschrieben.</div>');
     const comment = body.comment_warning
       ? `<div class="alert alert-info mt-2 mb-0" role="note"><div class="d-flex">${ccIcon("info", "me-2")}<div>${_escapeHtml(body.comment_warning)}</div></div></div>` : "";
-    el.innerHTML = `<div class="mb-2">${changeBadge(body.change)} <span class="text-secondary small ms-1">change: ${_escapeHtml(body.change)}</span></div>${lines || empty}${comment}`;
+    el.innerHTML = `<div class="mb-2">${changeBadge(body.change)}</div>${lines || empty}${comment}`;
     const msg = $("mappings-editor-message");
     if (msg) msg.innerHTML = warningsHtml(body.warnings)
       + `<div class="alert alert-info" role="note"><div class="d-flex">${ccIcon("info", "me-2")}<div>Der Bot lädt die Mapping-Dateien beim Start: die Änderung wirkt nach Bot-Neustart. Die bisherige Datei wird vorher als Version gesichert.</div></div></div>`;
@@ -170,36 +161,30 @@
       payload: LISTS[ed.typeId].payload(ed.draft),
       confirm: {
         title: `${info(ed.typeId).title} speichern?`,
-        text: "Der geänderte Bestand ersetzt die Datei. Die Datei wird neu geschrieben, Kommentare gehen verloren; die bisherige Datei wird als Version gesichert.",
+        text: isFilters()
+          ? `Der geänderte Bestand ersetzt die Datei; Kategorien und Kommentare bleiben erhalten. Die bisherige Datei wird als Version gesichert. ${ed.preview.comment_warning || ""}`.trim()
+          : "Der geänderte Bestand ersetzt die Datei. Die Datei wird neu geschrieben, Kommentare gehen verloren; die bisherige Datei wird als Version gesichert.",
       },
       toastTitle: "Mapping gespeichert",
     }),
     reopen: () => openList(ed.typeId),
+    keepsDraft: isFilters,
   };
 
   E.actions["edit-list"] = (el) => { if (LISTS[el.dataset.type]) openList(el.dataset.type); };
-  ["flt-add", "flt-remove", "cat-up", "cat-down", "cat-remove", "ch-remove", "cat-add"].forEach((name) => {
+  ["cat-up", "cat-down", "cat-remove", "ch-remove", "cat-add"].forEach((name) => {
     E.actions[name] = (el) => { if (ed.mode === "list") listAction(name, el); };
-  });
-
-  E.inputHandlers.push((event) => {
-    const t = event.target;
-    if (ed.mode !== "list" || !t || !t.dataset || t.dataset.field !== "flt-search") return false;
-    ed.filterQuery = String(t.value || "");
-    const chips = $("mappings-f-chips"); if (chips) chips.innerHTML = filterChipsHtml();
-    return true;
   });
 
   E.keydownHandlers.push((event) => {
     const t = event.target;
     if (ed.mode !== "list" || !t || !t.dataset || event.key !== "Enter") return false;
     const field = t.dataset.field;
-    if (field !== "flt-input" && field !== "ch-input" && field !== "cat-name") return true;
+    if (field !== "ch-input" && field !== "cat-name") return true;
     if (event.preventDefault) event.preventDefault();
     const value = t.value;
     t.value = "";
-    if (field === "flt-input") addFilter(value);
-    else if (field === "cat-name") addCategory(value);
+    if (field === "cat-name") addCategory(value);
     else addChannel(Number(t.dataset.index), value);
     return true;
   });

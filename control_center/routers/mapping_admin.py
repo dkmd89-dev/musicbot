@@ -52,6 +52,7 @@ from services.mapping_admin import (
     apply_genre_filter_update,
     apply_mapping_update,
     apply_special_channels_update,
+    get_genre_filter_categories,
     get_genre_filter_state,
     get_mapping_entry,
     get_special_channels_state,
@@ -158,6 +159,7 @@ def get_mapping(mapping_id: str):
     if mapping_id == MAPPING_ID_GENRE_FILTERS:
         try:
             values, etag, warnings = get_genre_filter_state(_mapping_dir())
+            grouping = get_genre_filter_categories(_mapping_dir())
         except MappingDomainError as e:
             raise _mapping_http_error(e) from e
         return GenreFilterListResponse(
@@ -166,6 +168,9 @@ def get_mapping(mapping_id: str):
             count=len(values),
             etag=etag,
             warnings=warnings,
+            categories=grouping.categories,
+            value_categories=grouping.value_categories,
+            hierarchy_genres=grouping.hierarchy_genres,
         )
     if mapping_id == MAPPING_ID_GENRE_HIERARCHY:
         try:
@@ -265,6 +270,7 @@ def post_mapping_preview(
         try:
             plan = plan_genre_filter_update(
                 (body or {}).get("values", []), _mapping_dir(),
+                value_categories=(body or {}).get("value_categories"),
             )
         except MappingDomainError as e:
             raise _mapping_http_error(e) from e
@@ -333,6 +339,7 @@ def put_mapping(
             plan, result = apply_genre_filter_update(
                 payload.get("values", []), _mapping_dir(),
                 expected_etag=expected_etag, backup_dir=_backup_dir(),
+                value_categories=payload.get("value_categories"),
             )
         except MappingDomainError as e:
             raise _mapping_http_error(e) from e

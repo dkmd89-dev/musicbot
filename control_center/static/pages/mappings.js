@@ -1,11 +1,11 @@
 // control_center/static/pages/mappings.js
-// Mapping-Administration (Phase 5.1c): Kacheln als Tabs, darunter die Daten des
+// Mapping-Administration: Typ-Auswahl als Tab-Leiste, darunter die Daten des
 // gewählten Mapping-Typs (Tabelle mit Suche und Paging bzw. Chip-Liste bzw.
 // Kategorien). Nur lesend. Fachlogik (Validierung, Normalisierung, Etag) liegt
 // ausschließlich im Backend (services/mapping_admin.py); diese Seite zeigt an,
 // was GET /api/v1/admin/mappings/{mapping_id} liefert. Suche und Paging laufen
 // clientseitig, weil die API die komplette Liste ohne Paginierung liefert.
-// Bearbeiten (alle sechs Typen) und die Versionen liegen in
+// Bearbeiten (alle fünf Typen) und die Versionen liegen in
 // mappings_editor.js; diese Datei liefert die Aktionsknöpfe (data-action) und
 // stellt dem Editor window.ccMappingsPage.reloadType() und treeHtml() bereit.
 (function () {
@@ -24,9 +24,10 @@
       count: (b) => (b.entries || []).length,
       items: (b) => b.entries || [],
       matches: (e, q) => [e.key, e.primary, (e.secondary || []).join(" "), e.description || ""].join(" ").toLowerCase().includes(q),
-      head: '<th>Kanal</th><th>Primär</th><th class="d-none d-md-table-cell">Sekundär</th><th class="d-none d-md-table-cell">Beschreibung</th>',
-      row: (e) => `<td class="text-break">${_escapeHtml(e.key)}<div class="d-md-none text-secondary small">${_escapeHtml((e.secondary || []).join(" · "))}</div></td>`
-        + `<td>${_escapeHtml(e.primary)}</td><td class="d-none d-md-table-cell">${chips(e.secondary)}</td><td class="d-none d-md-table-cell text-secondary">${_escapeHtml(e.description || "")}</td>`,
+      head: '<th>Kanal</th><th>Primär</th><th class="d-none d-lg-table-cell">Sekundär</th><th class="d-none d-lg-table-cell">Beschreibung</th>',
+      row: (e) => `<td class="text-break">${_escapeHtml(e.key)}<div class="d-lg-none text-secondary small">${_escapeHtml((e.secondary || []).join(" · "))}</div>`
+        + `<div class="d-lg-none text-secondary small">${_escapeHtml(e.description || "")}</div></td>`
+        + `<td>${_escapeHtml(e.primary)}</td><td class="d-none d-lg-table-cell">${chips(e.secondary)}</td><td class="d-none d-lg-table-cell text-secondary">${_escapeHtml(e.description || "")}</td>`,
     },
     {
       id: "genre-aliases", title: "Genre-Aliase", icon: "link", unit: "Aliase", kind: "table", editable: true,
@@ -38,7 +39,7 @@
       row: (e) => `<td class="text-break">${_escapeHtml(e.key)}</td><td>${_escapeHtml(e.canonical)}</td>`,
     },
     {
-      id: "genre-filters", title: "Genre-Filter", icon: "filter", unit: "Filter", kind: "chips", listEditable: true,
+      id: "genre-filters", title: "Genre-Filter", icon: "filter", unit: "Filter", kind: "filters",
       searchLabel: "Filter suchen",
       count: (b) => (b.values || []).length,
       items: (b) => b.values || [],
@@ -160,11 +161,14 @@
     return RUNTIME_STATES[st.state] || RUNTIME_STATES.unknown;
   }
 
+  // In der Tab-Leiste steht nur ein Symbol; "Angewendet" ist der Normalfall und
+  // wird dort nur vorgelesen. Den Wortlaut zeigt die Statuszeile des Typs.
   function runtimeBadgeHtml(id) {
     const st = runtimeStatusOf(id);
     if (!st) return "";
     const def = runtimeDef(st);
-    return `<div class="mt-1 cc-mapping-runtime" title="${_escapeHtml(st.message)}">${ccStatusBadge(def.kind, def.label)}</div>`;
+    const quiet = def === RUNTIME_STATES.applied ? " visually-hidden" : "";
+    return `<span class="cc-mapping-runtime${quiet}" title="${_escapeHtml(st.message)}">${ccStatusBadge(def.kind, def.label)}</span>`;
   }
 
   function renderRuntimeStatus() {
@@ -189,49 +193,63 @@
       + (st.note ? `<div class="text-secondary small mt-1">${ccIcon("info", "icon-sm me-1")}${_escapeHtml(st.note)}</div>` : "");
   }
 
+  let statusSeq = 0;
+
   async function loadStatus() {
+    const seq = ++statusSeq;
     try {
       const body = (await ccApi("GET", "/api/v1/admin/mappings/status")) || {};
+      if (seq !== statusSeq) return;
       const byId = {};
       (body.statuses || []).forEach((entry) => { byId[entry.mapping_id] = entry; });
       state.status = { byId, snapshot_status: body.snapshot_status, bot_running: !!body.bot_running, bot_started_at: body.bot_started_at || null };
     } catch (err) {
-      if (err && err.status === 401) return;
+      if (seq !== statusSeq || (err && err.status === 401)) return;
       state.status = { byId: {}, error: true };
     }
     renderTiles();
     renderRuntimeStatus();
   }
 
+  const tabId = (id) => `mappings-tab-${id}`;
+
   function tileHtml(type) {
     const st = state.byId[type.id];
     const active = type.id === state.active;
     let value;
-    if (st.loading) value = '<span class="placeholder-glow"><span class="placeholder col-4"></span></span>';
+    if (st.loading) value = '<span class="placeholder-glow cc-mapping-count"><span class="placeholder col-12"></span></span>';
     else if (st.error) value = `<span class="text-danger small">${ccIcon("alert", "icon-sm me-1")}nicht erreichbar</span>`;
-    else value = `<span class="h2 mb-0">${_escapeHtml(fmt(type.count(st.body)))}</span><span class="text-secondary small">${_escapeHtml(type.unit)}</span>`;
+    else value = `<span class="cc-mapping-count">${_escapeHtml(fmt(type.count(st.body)))}</span><span class="visually-hidden">${_escapeHtml(type.unit)}</span>`;
     const warnings = st.body && st.body.warnings ? st.body.warnings.length : 0;
     const warningText = `${fmt(warnings)} Hinweis${warnings === 1 ? "" : "e"}`;
     const badge = warnings
-      ? `<span class="badge bg-yellow-lt ms-auto align-self-center" title="${_escapeHtml(warningText)}" aria-label="${_escapeHtml(warningText)}">${ccIcon("alert", "icon-sm me-1")}${_escapeHtml(fmt(warnings))}</span>` : "";
+      ? `<span class="badge bg-yellow-lt" title="${_escapeHtml(warningText)}" aria-label="${_escapeHtml(warningText)}">${ccIcon("alert", "icon-sm me-1")}${_escapeHtml(fmt(warnings))}</span>` : "";
     return `
-      <div class="col-6 col-md-4 col-xl">
-        <button type="button" class="card card-sm w-100 text-start cc-mapping-tile${active ? " active" : ""}"
-                data-action="tab" data-type="${_escapeHtml(type.id)}" role="tab" aria-selected="${active}">
-          <div class="card-body">
-            <div class="d-flex align-items-center gap-2 mb-1">
-              ${ccIcon(type.icon, "text-teal")}<span class="subheader mb-0">${_escapeHtml(type.title)}</span>
-            </div>
-            <div class="d-flex align-items-baseline gap-2">${value}${badge}</div>
-            ${runtimeBadgeHtml(type.id)}
-          </div>
-        </button>
-      </div>`;
+      <button type="button" class="cc-mapping-tile${active ? " active" : ""}" data-action="tab" data-type="${_escapeHtml(type.id)}"
+              id="${tabId(type.id)}" role="tab" aria-selected="${active}" aria-controls="mappings-pane" tabindex="${active ? 0 : -1}">
+        ${ccIcon(type.icon)}<span>${_escapeHtml(type.title)}</span>${value}${badge}${runtimeBadgeHtml(type.id)}
+      </button>`;
   }
 
+  // Neuzeichnen ersetzt die Knöpfe: ein fokussierter Tab bekommt den Fokus zurück.
   function renderTiles() {
     const el = document.getElementById("mappings-tiles");
-    if (el) el.innerHTML = MAPPING_TYPES.map(tileHtml).join("");
+    if (!el) return;
+    const focused = document.activeElement && el.contains && el.contains(document.activeElement)
+      ? document.activeElement.dataset.type : null;
+    el.innerHTML = MAPPING_TYPES.map(tileHtml).join("");
+    if (focused) document.getElementById(tabId(focused))?.focus();
+    revealActiveTab(el);
+  }
+
+  // Schmale Bildschirme: die Leiste ist wischbar, der gewählte Tab soll sichtbar sein.
+  function revealActiveTab(el) {
+    const tab = el.querySelector(".cc-mapping-tile.active");
+    if (!tab || !tab.getBoundingClientRect) return;
+    const box = el.getBoundingClientRect();
+    const own = tab.getBoundingClientRect();
+    if (own.left < box.left || own.right > box.right) el.scrollLeft += own.left - box.left - (box.width - own.width) / 2;
+    el.classList.toggle("cc-mapping-tabs-scrolled", el.scrollLeft > 0);
   }
 
   // ── Karte des gewählten Typs ───────────────────────────────────────────
@@ -243,6 +261,10 @@
     if (!el) return;
     const total = st.body ? type.count(st.body) : 0;
     const extra = st.body && type.detail ? ` · ${_escapeHtml(type.detail(st.body))}` : "";
+    document.getElementById("mappings-pane")?.setAttribute("aria-labelledby", tabId(type.id));
+    // Antworten treffen auch während der Eingabe ein: Fokus und Cursor im Suchfeld erhalten.
+    const typing = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.action === "search"
+      ? document.activeElement.selectionStart : null;
     el.innerHTML = `
       <h3 class="card-title me-auto">${_escapeHtml(type.title)}
         <span class="text-secondary fw-normal">· ${_escapeHtml(fmt(total))} ${_escapeHtml(type.unit)}${extra}</span></h3>
@@ -253,12 +275,15 @@
                value="${_escapeHtml(st.query)}">
       </div>
       <div class="btn-list">
-        <button type="button" class="btn btn-sm" data-action="versions" data-type="${_escapeHtml(type.id)}">${ccIcon("history", "me-1")}Versionen</button>
-        ${type.noYaml ? "" : `<button type="button" class="btn btn-sm" data-action="yaml" data-type="${_escapeHtml(type.id)}" title="Rohtext bearbeiten (für Fortgeschrittene)">${ccIcon("code", "me-1")}YAML</button>`}
+        <button type="button" class="btn btn-sm" data-action="versions" data-type="${_escapeHtml(type.id)}" title="Versionen" aria-label="Versionen">${ccIcon("history", "me-1")}<span class="cc-mapping-btn-label">Versionen</span></button>
+        ${type.noYaml ? "" : `<button type="button" class="btn btn-sm" data-action="yaml" data-type="${_escapeHtml(type.id)}" title="Rohtext bearbeiten (für Fortgeschrittene)" aria-label="YAML">${ccIcon("code", "me-1")}<span class="cc-mapping-btn-label">YAML</span></button>`}
+        ${type.kind === "filters" ? `<button type="button" class="btn btn-sm btn-primary" data-action="flt-new">${ccIcon("plus", "me-1")}Neuer Filter</button>` : ""}
         ${type.editable ? `<button type="button" class="btn btn-sm btn-primary" data-action="new" data-type="${_escapeHtml(type.id)}">${ccIcon("plus", "me-1")}Neuer Eintrag</button>` : ""}
         ${type.listEditable ? `<button type="button" class="btn btn-sm btn-primary" data-action="edit-list" data-type="${_escapeHtml(type.id)}">${ccIcon("edit", "me-1")}Bearbeiten</button>` : ""}
         ${type.treeEditable ? `<button type="button" class="btn btn-sm btn-primary" data-action="edit-tree" data-type="${_escapeHtml(type.id)}">${ccIcon("edit", "me-1")}Bearbeiten</button>` : ""}
       </div>`;
+    const search = typing === null ? null : el.querySelector('[data-action="search"]');
+    if (search) { search.focus(); search.setSelectionRange(typing, typing); }
   }
 
   function warningsHtml(warnings) {
@@ -266,6 +291,12 @@
     return warnings.map((w) =>
       `<div class="alert alert-warning mb-2" role="alert"><div class="d-flex">${ccIcon("alert", "me-2")}<div class="text-break">${_escapeHtml(w)}</div></div></div>`
     ).join("");
+  }
+
+  // Auch ohne Einträge oder Treffer bleiben die Hinweise des Backends sichtbar.
+  function prependWarnings(body, warnings) {
+    const html = warningsHtml(warnings);
+    if (html) body.innerHTML = `<div class="card-body pb-0">${html}</div>${body.innerHTML}`;
   }
 
   // Clientseitige Suche über die komplette Liste (die API paginiert nicht).
@@ -298,8 +329,11 @@
 
     if (st.loading) { ccState.loading(body); return; }
     if (st.error) { renderFailure(type, st.error, body); return; }
+    // Der Regel-Manager zeigt auch eine leere Liste, sonst ließe sich nichts anlegen.
+    if (type.kind === "filters") { window.ccMappingsFilters.render(st.body, st.query, warningsHtml(st.body.warnings)); return; }
     if (!type.count(st.body)) {
       ccState.empty(body, "Noch keine Einträge", "Die Datei enthält keine Einträge dieses Typs.");
+      prependWarnings(body, st.body.warnings);
       return;
     }
 
@@ -309,6 +343,7 @@
       if (!found.length) {
         body.innerHTML = '<div class="card-body">' + '<div class="empty py-3"><p class="empty-title">Keine Treffer</p>'
           + '<p class="empty-subtitle text-secondary">Kein Eintrag passt zur Suche.</p></div></div>';
+        prependWarnings(body, st.body.warnings);
         return;
       }
       body.innerHTML = warningsHtml(st.body.warnings)
@@ -319,14 +354,6 @@
       body.innerHTML = '<div class="card-body">' + warningsHtml(st.body.warnings)
         + '<div class="text-secondary small mb-2">Die Tiefe im Baum ist die Genre-Priorität: bei mehreren Tags gewinnt das tiefere (spezifischere) Genre.</div>'
         + treeHtml(type.items(st.body), { query: st.query, open: state.treeOpen, toggleAction: "tree-toggle" }) + "</div>";
-    } else if (type.kind === "chips") {
-      const found = filtered(type, st);
-      body.innerHTML = '<div class="card-body">' + warningsHtml(st.body.warnings)
-        + (found.length
-          ? `<div class="d-flex flex-wrap gap-1 cc-mapping-scroll">${found.map((v) => `<span class="badge bg-secondary-lt">${_escapeHtml(v)}</span>`).join("")}</div>`
-          : '<div class="text-secondary">Kein Filter passt zur Suche.</div>')
-        + "</div>";
-      if (foot) { foot.hidden = false; foot.innerHTML = `<div class="text-secondary small">${_escapeHtml(fmt(found.length))} von ${_escapeHtml(fmt(type.count(st.body)))} Filtern</div>`; }
     } else {
       const q = st.query.trim().toLowerCase();
       const cats = type.items(st.body).map((c, i) => ({ c, i }))
@@ -388,11 +415,16 @@
 
   async function loadType(type) {
     const st = state.byId[type.id];
+    // Nur die jüngste Anfrage je Typ zählt, sonst überschreibt eine späte Antwort neuere Daten.
+    const seq = (st.seq = (st.seq || 0) + 1);
     st.loading = true; st.error = null;
     renderAll();
     try {
-      st.body = (await ccApi("GET", `/api/v1/admin/mappings/${type.id}`)) || {};
+      const body = (await ccApi("GET", `/api/v1/admin/mappings/${type.id}`)) || {};
+      if (seq !== st.seq) return;
+      st.body = body;
     } catch (err) {
+      if (seq !== st.seq) return;
       st.body = null; st.error = err;
     }
     st.loading = false;
@@ -422,6 +454,19 @@
     }
   }
 
+  // Pfeiltasten wechseln den Tab (Tab-Muster: nur der gewählte Tab ist per Tab-Taste erreichbar).
+  function onKeydown(event) {
+    const el = event.target && event.target.closest ? event.target.closest('[data-action="tab"]') : null;
+    if (!el || el.dataset.action !== "tab") return;
+    const at = MAPPING_TYPES.findIndex((t) => t.id === el.dataset.type);
+    const step = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: MAPPING_TYPES.length - 1 }[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    state.active = MAPPING_TYPES[(step + MAPPING_TYPES.length) % MAPPING_TYPES.length].id;
+    renderAll();
+    document.getElementById(tabId(state.active))?.focus?.();
+  }
+
   function onInput(event) {
     const el = event.target && event.target.closest ? event.target.closest('[data-action="search"]') : null;
     if (!el) return;
@@ -443,7 +488,7 @@
     checkAuth().then((who) => {
       if (!who) return;
       const root = document.getElementById("mappings-root");
-      if (root) { root.addEventListener("click", onClick); root.addEventListener("input", onInput); }
+      if (root) { root.addEventListener("click", onClick); root.addEventListener("input", onInput); root.addEventListener("keydown", onKeydown); }
       document.getElementById("mappings-reload-btn")?.addEventListener("click", loadAll);
       renderAll();
       loadAll();

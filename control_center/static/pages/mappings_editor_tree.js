@@ -213,7 +213,7 @@
     const lines = body.change === "unchanged"
       ? '<div class="text-secondary">Keine Änderung gegenüber dem gespeicherten Stand.</div>'
       : (body.changes || []).map(changeLine).join("");
-    el.innerHTML = `<div class="mb-2">${changeBadge(body.change)} <span class="text-secondary small ms-1">change: ${_escapeHtml(body.change)}</span></div>${lines}`;
+    el.innerHTML = `<div class="mb-2">${changeBadge(body.change)}</div>${lines}`;
     const msg = $("mappings-editor-message");
     if (msg) msg.innerHTML = warningsHtml(body.warnings)
       + `<div class="alert alert-info" role="note"><div class="d-flex">${ccIcon("info", "me-2")}<div>Der Bot lädt die Mapping-Dateien beim Start: die Änderung wirkt nach Bot-Neustart. Die bisherige Datei wird vorher als Version gesichert.</div></div></div>`;

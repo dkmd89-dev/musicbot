@@ -572,3 +572,35 @@ def test_open_action_leads_to_the_affected_entry():
     out = _checks([_finding("x", "warning")],
                   'await act("open", "genre_alias_target x"); toasts.push(String(window.location.href));')
     assert out["toasts"] == ["/mappings?type=genre-aliases&q=x"] and not _writes(out)
+
+
+def test_artist_genre_warnings_open_below_the_row():
+    entry = _artist("warn", status="warning", issues=[_issue("genre_unknown", message="Genre ist unbekannt")])
+    closed = _genres(entries=[entry])["body"]
+    assert "cc-list-detail" not in closed and 'data-list-action="details"' in closed and 'aria-expanded="false"' in closed
+    opened = _genres('await act("details", "warn");', [entry])["body"]
+    detail = opened.split("cc-list-detail")[1]
+    assert "Genre ist unbekannt" in detail and 'aria-expanded="true"' in opened
+    assert "cc-list-detail" not in _genres('await act("details", "warn"); await act("details", "warn");', [entry])["body"]
+
+
+def test_artist_genre_conflicts_are_red():
+    entry = _artist("streit", status="warning", issues=[_issue("auto_learned_vs_manual", conflict=True)])
+    body = _genres(entries=[entry])["body"]
+    assert "cc-list-conflict" in body and "badge bg-red-lt" in body and "Konflikt</span>" in body
+
+
+def test_failed_recheck_keeps_the_panel_open():
+    data = {"entries": [_artist("anna")], "known_genres": []}
+    out = _run(["artist_genres.js"], "artist-genres-content",
+               {f"GET {_AG}/genre-mappings": [ok(data), {"status": 500, "body": {"error": {"message": "weg"}}}]},
+               'ccList.panel.close = () => confirms.push("CLOSED"); await act("edit", "anna"); await act("recheck", "anna");')
+    assert "CLOSED" not in out["confirms"]
+    assert any("Prüfung fehlgeschlagen" in toast for toast in out["toasts"])
+
+
+def test_missing_required_fields_are_marked_at_the_field():
+    out = _genres('await act("edit", "anna"); set("ag-name", "anna"); set("ag-primary", ""); await save();'
+                  ' confirms.push(document.getElementById("ag-primary-error").textContent);')
+    assert "Primary-Genre ist erforderlich." in out["confirms"]
+    assert not _writes(out)

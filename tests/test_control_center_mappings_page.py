@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CC_DIR = ROOT / "control_center"
 COMMON_JS = CC_DIR / "static" / "common.js"
 MAPPINGS_JS = CC_DIR / "static" / "pages" / "mappings.js"
+FILTERS_JS = CC_DIR / "static" / "pages" / "mappings_filters.js"
 _NODE = shutil.which("node")
 needs_node = pytest.mark.skipif(_NODE is None, reason="node nicht verfuegbar")
 
@@ -31,7 +32,7 @@ _TYPES = ["channel-genre", "genre-aliases", "genre-filters", "special-channels",
 
 _HARNESS = r"""
 const fs = require("fs");
-const [commonPath, jsPath, scenarioJson] = process.argv.slice(2);
+const [commonPath, jsPath, filtersPath, scenarioJson] = process.argv.slice(2);
 const sc = JSON.parse(scenarioJson);
 const els = {};
 const mkEl = (id) => {
@@ -66,12 +67,13 @@ global.fetch = async (url, opts) => {
   let r = sc.responses[key];
   if (Array.isArray(r)) r = r.length > 1 ? r.shift() : r[0];
   if (!r) r = { status: 500, body: { error: { message: "unerwartet: " + key } } };
+  if (r.delay) await new Promise((res) => setTimeout(res, r.delay));
   if (r.network) throw new Error("Netzwerk weg");
   return { status: r.status, ok: r.status >= 200 && r.status < 300,
            text: async () => (r.body === undefined ? "" : JSON.stringify(r.body)),
            json: async () => r.body };
 };
-const src = fs.readFileSync(commonPath, "utf-8") + "\n" + fs.readFileSync(jsPath, "utf-8");
+const src = [commonPath, jsPath, filtersPath].map((p) => fs.readFileSync(p, "utf-8")).join("\n");
 new Function(src)();
 const realSetTimeout = setTimeout;
 const tick = () => new Promise((r) => realSetTimeout(r, 15));
@@ -80,10 +82,11 @@ const tick = () => new Promise((r) => realSetTimeout(r, 15));
   for (const op of sc.ops || []) {
     if (op.op === "click") for (const f of (document.getElementById(op.id)._listeners.click || [])) await f({ target: null });
     if (op.op === "event") {
-      const t = { dataset: op.dataset || {}, value: op.value || "", closest: (sel) => (sel.includes("[data-action=\"search\"]") ? (op.dataset && op.dataset.action === "search" ? t : null) : t) };
-      for (const f of (document.getElementById("mappings-root")._listeners[op.type] || [])) await f({ target: t });
+      const t = { dataset: op.dataset || {}, value: op.value || "", key: op.key, closest: (sel) => (sel.includes("[data-action=\"search\"]") ? (op.dataset && op.dataset.action === "search" ? t : null) : t) };
+      for (const f of (document.getElementById("mappings-root")._listeners[op.type] || [])) await f({ target: t, key: op.key, preventDefault() {} });
     }
     if (op.op === "respond") Object.assign(sc.responses, op.responses);
+    if (op.op === "wait") await new Promise((r) => realSetTimeout(r, op.ms));
     await tick(); await tick();
   }
   const out = {};
@@ -151,7 +154,7 @@ def _run(tmp_path, responses=None, ops=None) -> dict:
     script = tmp_path / "mappings_harness.js"
     script.write_text(_HARNESS, encoding="utf-8")
     result = subprocess.run(
-        [_NODE, str(script), str(COMMON_JS), str(MAPPINGS_JS), json.dumps(scenario)],
+        [_NODE, str(script), str(COMMON_JS), str(MAPPINGS_JS), str(FILTERS_JS), json.dumps(scenario)],
         capture_output=True, text=True, timeout=60, check=True,
     )
     return json.loads(result.stdout.strip().splitlines()[-1])
@@ -290,17 +293,65 @@ def test_search_matches_secondary_genres_of_channels(tmp_path):
 # ── Filter (Chips) und Spezialkanäle (Kategorien) ────────────────────────
 
 
+def _grouped(values, categories, assigned, genres=None):
+    return {"GET /api/v1/admin/mappings/genre-filters": {"status": 200, "body": {
+        "mapping_id": "genre-filters", "count": len(values), "values": values, "etag": "e", "warnings": [],
+        "categories": categories, "value_categories": assigned, "hierarchy_genres": genres or {}}}}
+
+
+_GROUPED = _grouped(["rock", "soul", "chill"], ["ALLGEMEIN (Root)", "STIMMUNG"], ["ALLGEMEIN (Root)", "ALLGEMEIN (Root)", "STIMMUNG"],
+                    {"rock": None, "soul": "R&B"})
+
+
+def _click(dataset):
+    return {"op": "event", "type": "click", "dataset": dataset}
+
+
 @needs_node
-def test_filters_show_warnings_and_chips_with_search(tmp_path):
+def test_filters_show_warnings_and_paged_rows_with_search(tmp_path):
     out = _run(tmp_path, ops=[_tab("genre-filters")])
     body = _el(out, "mappings-pane-body")
 
     assert "15 casefold-Duplikate zusammengefuehrt." in body and "alert-warning" in body
-    assert body.count('class="badge bg-secondary-lt">') == 1234
+    assert body.count('data-action="flt-remove"') == 25 and "1–25 von 1234" in body
 
     out = _run(tmp_path, ops=[_tab("genre-filters"), _search("seen")])
-    assert _el(out, "mappings-pane-body").count('class="badge bg-secondary-lt">') == 34
-    assert "34 von 1.234 Filtern" in _el(out, "mappings-pane-foot")
+    assert "1–25 von 34" in _el(out, "mappings-pane-body")
+
+
+@needs_node
+def test_filters_show_categories_and_hierarchy_status(tmp_path):
+    body = _el(_run(tmp_path, responses=_GROUPED, ops=[_tab("genre-filters")]), "mappings-pane-body")
+
+    assert ">ALLGEMEIN</span>" in body and ">STIMMUNG</span>" in body and 'title="ALLGEMEIN (Root)"' in body
+    assert "Root-Genre" in body and "Untergenre von R&amp;B" in body and "Gültig" in body
+    assert "Prüfen und speichern" not in body
+
+
+@needs_node
+def test_filters_category_and_status_narrow_the_list(tmp_path):
+    body = _el(_run(tmp_path, responses=_GROUPED, ops=[_tab("genre-filters"), _click({"action": "flt-cat", "index": "2"})]), "mappings-pane-body")
+    assert "<strong>chill</strong>" in body and "<strong>rock</strong>" not in body
+
+    body = _el(_run(tmp_path, responses=_GROUPED, ops=[_tab("genre-filters"), _click({"action": "flt-status", "status": "child"})]), "mappings-pane-body")
+    assert "<strong>soul</strong>" in body and "<strong>rock</strong>" not in body
+
+
+@needs_node
+def test_filters_collect_changes_without_writing(tmp_path):
+    out = _run(tmp_path, responses=_GROUPED, ops=[_tab("genre-filters"), _click({"action": "flt-remove", "value": "rock"})])
+    body = _el(out, "mappings-pane-body")
+
+    assert "<strong>rock</strong>" not in body and "1 Änderung vorgemerkt" in body and "Prüfen und speichern" in body
+    assert not any(c["call"].startswith(("PUT", "POST")) for c in out["calls"])
+
+
+@needs_node
+def test_empty_filter_list_still_offers_to_add(tmp_path):
+    out = _run(tmp_path, responses=_grouped([], [], []), ops=[_tab("genre-filters"), _click({"action": "flt-new"})])
+
+    assert 'data-field="flt-add-value"' in _el(out, "mappings-pane-body")
+    assert 'data-action="flt-new"' in _el(out, "mappings-pane-head")
 
 
 @needs_node
@@ -426,9 +477,9 @@ def test_action_buttons_only_where_backend_supports_them(tmp_path):
     for mapping_id in ("channel-genre", "genre-aliases"):
         head = _el(_run(tmp_path, ops=[_tab(mapping_id)]), "mappings-pane-head")
         assert 'data-action="new"' in head and 'data-action="versions"' in head
-    for mapping_id in ("genre-filters", "special-channels"):
+    for mapping_id, action in (("genre-filters", "flt-new"), ("special-channels", "edit-list")):
         head = _el(_run(tmp_path, ops=[_tab(mapping_id)]), "mappings-pane-head")
-        assert 'data-action="versions"' in head and 'data-action="edit-list"' in head and 'data-action="new"' not in head
+        assert 'data-action="versions"' in head and f'data-action="{action}"' in head and 'data-action="new"' not in head
 
 
 @needs_node
@@ -621,9 +672,53 @@ def test_direct_link_opens_type_and_prefills_search(tmp_path):
     assert harness != _HARNESS
     script = tmp_path / "harness.js"
     script.write_text(harness, encoding="utf-8")
-    r = subprocess.run([_NODE, str(script), str(COMMON_JS), str(MAPPINGS_JS), json.dumps({"responses": _lists(), "steps": []})],
+    r = subprocess.run([_NODE, str(script), str(COMMON_JS), str(MAPPINGS_JS), str(FILTERS_JS), json.dumps({"responses": _lists(), "steps": []})],
                        capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
     els = json.loads(r.stdout)["els"]
     assert "alias 007" in els["mappings-pane-body"]["html"] and "alias 008" not in els["mappings-pane-body"]["html"]
     assert 'value="alias 007"' in els["mappings-pane-head"]["html"]
+
+
+# ── Lade- und Tab-Verhalten ───────────────────────────────────────────────
+
+
+@needs_node
+def test_backend_warnings_stay_visible_without_entries_or_hits(tmp_path):
+    empty = {"status": 200, "body": {"entries": [], "warnings": ["3 Werte uebersprungen."]}}
+    out = _run(tmp_path, responses={"GET /api/v1/admin/mappings/channel-genre": empty})
+    body = _el(out, "mappings-pane-body")
+    assert "3 Werte uebersprungen." in body and "Noch keine Einträge" in body
+
+    hits = {"status": 200, "body": {"entries": _CHANNELS, "warnings": ["1 Wert uebersprungen."]}}
+    out = _run(tmp_path, responses={"GET /api/v1/admin/mappings/channel-genre": hits}, ops=[_search("gibtesnicht")])
+    body = _el(out, "mappings-pane-body")
+    assert "1 Wert uebersprungen." in body and "Keine Treffer" in body
+
+
+@needs_node
+def test_outdated_load_response_does_not_overwrite_newer_data(tmp_path):
+    def channels(name, delay=0):
+        return {"status": 200, "delay": delay, "body": {"entries": [{"key": name, "primary": "Pop", "secondary": []}]}}
+
+    out = _run(tmp_path, responses={"GET /api/v1/admin/mappings/channel-genre": [channels("alt", 250), channels("neu")]},
+               ops=[{"op": "click", "id": "mappings-reload-btn"}, {"op": "wait", "ms": 400}])
+    body = _el(out, "mappings-pane-body")
+    assert "neu" in body and ">alt<" not in body
+
+
+@needs_node
+def test_tabs_point_to_the_panel_and_follow_arrow_keys(tmp_path):
+    tiles = _el(_run(tmp_path), "mappings-tiles")
+    assert tiles.count('aria-controls="mappings-pane"') == 5
+    assert tiles.count('tabindex="-1"') == 4 and tiles.count('tabindex="0"') == 1
+
+    key = {"op": "event", "type": "keydown", "dataset": {"action": "tab", "type": "channel-genre"}, "key": "ArrowRight"}
+    assert "Genre-Aliase" in _el(_run(tmp_path, ops=[key]), "mappings-pane-head")
+
+
+@needs_node
+def test_applied_runtime_state_is_only_announced_not_shown(tmp_path):
+    tiles = _el(_run(tmp_path), "mappings-tiles")
+
+    assert tiles.count("cc-mapping-runtime visually-hidden") == 5

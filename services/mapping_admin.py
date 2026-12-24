@@ -17,6 +17,8 @@ Design (siehe docs/audits/MAPPING_ADMIN_CHARACTERIZATION_AND_PROPOSAL_2026-09-29
   - Atomarer Write (tmp + replace), Prozess-Write-Lock.
   - Kommentarverlust: yaml.safe_dump entfernt Kommentarzeilen. Die API-Antwort
     traegt einen entsprechenden Warnhinweis; dieses Modul loggt nichts.
+    Ausnahme Genre-Filter: ihre Kommentare gliedern die Liste in Kategorien und
+    bleiben erhalten (services/genre_filter_categories.py).
 
 M1-Kompatibilitaet: list_channel_genres / get_channel_genre /
 plan_channel_genre_update / apply_channel_genre_update bleiben als duenne
@@ -30,7 +32,7 @@ import json
 import re
 import threading
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -38,7 +40,7 @@ from services.library_repair.genre import (
     GenreDomainError,
     validate_genre_name as _validate_genre_name_domain,
 )
-from services import mapping_backups
+from services import genre_filter_categories, mapping_backups
 from utils.atomic_file import atomic_write_text as _atomic_write_text
 from utils.file_lock import cross_process_lock
 
@@ -538,6 +540,20 @@ class GenreFilterPlan:
     values: List[str]
     warnings: List[str]
     etag: str
+    categories: List[str] = field(default_factory=list)
+    # Je Wert aus `values` der Name der Kategorie (None = ohne Kategorie).
+    value_categories: List[Optional[str]] = field(default_factory=list)
+    moved: List[str] = field(default_factory=list)  # "wert: alt → neu"
+    comments_preserved: bool = True
+    comments_lost: bool = False
+
+
+@dataclass(frozen=True)
+class GenreFilterCategories:
+    categories: List[str]
+    value_categories: List[Optional[str]]
+    # Genre-Name (casefold) -> Eltern-Genre (None = Wurzel), aus der Hierarchie.
+    hierarchy_genres: Dict[str, Optional[str]]
 
 
 @dataclass(frozen=True)
@@ -673,14 +689,60 @@ def _load_raw_list(
     return list(raw)
 
 
+@dataclass(frozen=True)
+class _FilterFile:
+    """Stand der Filterdatei: normierte Werte, ihre Kategorie und das Layout
+    (None, wenn Kommentare nicht erhalten werden koennen)."""
+
+    raw: List[object]
+    values: List[str]
+    warnings: List[str]
+    assignment: List[Optional[int]]
+    layout: Optional[genre_filter_categories.Layout]
+    has_comments: bool
+
+    @property
+    def names(self) -> List[str]:
+        return [c.name for c in self.layout.categories] if self.layout else []
+
+
+def _load_filter_file(mapping_dir: Path) -> _FilterFile:
+    descriptor = _get_descriptor(MAPPING_ID_GENRE_FILTERS)
+    raw = _load_raw_list(descriptor, mapping_dir)
+    values, warnings = _normalize_filter_list(raw, strict=False)
+    text = _mapping_path(descriptor, mapping_dir).read_text(encoding="utf-8")
+    layout = genre_filter_categories.parse(text, descriptor.root_key, len(raw))
+
+    # Bei Duplikaten zaehlt die Kategorie des ersten Vorkommens.
+    by_value: Dict[str, Optional[int]] = {}
+    for item, category in zip(raw, layout.item_categories if layout else []):
+        if isinstance(item, str):
+            by_value.setdefault(item.strip().lower().casefold(), category)
+    return _FilterFile(
+        raw=raw, values=values, warnings=warnings,
+        assignment=[by_value.get(v.casefold()) for v in values],
+        layout=layout,
+        has_comments=any(line.lstrip().startswith("#") for line in text.splitlines()),
+    )
+
+
 def _dump_raw_list(
     descriptor: MappingDescriptor, mapping_dir: Path, values: List[str],
+    layout: Optional[genre_filter_categories.Layout] = None,
+    assignment: Optional[List[Optional[int]]] = None,
 ) -> None:
     import yaml
 
     path = _mapping_path(descriptor, mapping_dir)
     data = {descriptor.root_key: list(values)}
-    _atomic_write_text(path, yaml.safe_dump(data, allow_unicode=True, sort_keys=False))
+    if layout is None:
+        text = yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
+    else:
+        text = genre_filter_categories.render(layout, values, assignment or [None] * len(values))
+        # Nie eine Datei schreiben, die der Bot anders lesen wuerde als geplant.
+        if (yaml.safe_load(text) or {}).get(descriptor.root_key) != (list(values) or None):
+            raise MappingUnavailableError(f"{path}: Die Datei liesse sich nicht verlustfrei schreiben.")
+    _atomic_write_text(path, text)
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -718,10 +780,16 @@ def _genre_alias_etag(mapping: Dict[str, Any]) -> str:
     return _etag_of(items)
 
 
-def _genre_filter_etag(values: List[str]) -> str:
+def _genre_filter_etag(
+    values: List[str], names: Optional[List[str]] = None,
+    assignment: Optional[List[Optional[int]]] = None,
+) -> str:
     """Etag ueber die normierte Liste IN REIHENFOLGE — M4 bewusst anders
     als die key-basierten M2/M3-Etats. ["rock","indie"] != ["indie","rock"]."""
-    payload = json.dumps(list(values), ensure_ascii=False)
+    # Mit Kategorien zaehlt auch die Zuordnung: ein reiner Kategoriewechsel
+    # laesst die Reihenfolge der Werte sonst unveraendert.
+    state: list = [list(values), names, assignment] if names else list(values)
+    payload = json.dumps(state, ensure_ascii=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
@@ -1130,36 +1198,83 @@ def get_genre_filter_state(
     Rohliste aus der Datei (strip -> lower -> casefold-dedupe) — bei
     casefold-Duplikaten in der Datei wird das in `warnings` berichtet,
     die Datei bleibt unangetastet."""
-    descriptor = _get_descriptor(MAPPING_ID_GENRE_FILTERS)
-    raw = _load_raw_list(descriptor, mapping_dir)
-    values, warnings = _normalize_filter_list(raw, strict=False)
-    etag = _genre_filter_etag(values)
-    return values, etag, warnings
+    state = _load_filter_file(mapping_dir)
+    etag = _genre_filter_etag(state.values, state.names, state.assignment)
+    return state.values, etag, state.warnings
+
+
+def get_genre_filter_categories(mapping_dir: Path) -> GenreFilterCategories:
+    """Kategorien der Filterliste (Reihenfolge wie in der Datei) und die Genres
+    der Hierarchie, damit die Oberflaeche gefilterte Genres kennzeichnen kann."""
+    # Lokaler Import: mapping_hierarchy baut auf diesem Modul auf.
+    from services import mapping_hierarchy
+
+    state = _load_filter_file(mapping_dir)
+    try:
+        entries = mapping_hierarchy.get_hierarchy_state(mapping_dir)[0]
+    except MappingDomainError:
+        entries = []  # Ohne Hierarchie bleibt die Liste nutzbar, nur ohne Pruefung.
+    names = state.names
+    return GenreFilterCategories(
+        categories=names,
+        value_categories=[None if i is None else names[i] for i in state.assignment] or [],
+        hierarchy_genres={e.genre.casefold(): e.parent for e in entries},
+    )
+
+
+def _requested_categories(value_categories: object, names: List[str]) -> Dict[str, Optional[int]]:
+    """Prueft die Zuordnung aus dem Request: Wert -> Kategoriename oder None."""
+    if value_categories is None:
+        return {}
+    if not isinstance(value_categories, dict):
+        raise MappingInvalidInputError("Kategorie-Zuordnung muss ein Objekt sein.")
+    result: Dict[str, Optional[int]] = {}
+    for value, name in value_categories.items():
+        if name is not None and name not in names:
+            raise MappingInvalidInputError("Unbekannte Kategorie.")
+        result[str(value).strip().lower().casefold()] = None if name is None else names.index(name)
+    return result
 
 
 def plan_genre_filter_update(
-    values: object, mapping_dir: Path,
+    values: object, mapping_dir: Path, *, value_categories: object = None,
+) -> GenreFilterPlan:
+    return _plan_genre_filters(values, _load_filter_file(mapping_dir), value_categories)
+
+
+def _plan_genre_filters(
+    values: object, state: _FilterFile, value_categories: object,
 ) -> GenreFilterPlan:
     descriptor = _get_descriptor(MAPPING_ID_GENRE_FILTERS)
-    raw = _load_raw_list(descriptor, mapping_dir)
-    current_values, current_warnings = _normalize_filter_list(raw, strict=False)
-    current_etag = _genre_filter_etag(current_values)
-
     new_values, new_warnings = _normalize_filter_list(values, strict=True)
 
-    all_warnings = list(new_warnings)
+    # Ohne Angabe behaelt ein Wert seine Kategorie; neue Werte haben keine.
+    names = state.names
+    current = {v.casefold(): i for v, i in zip(state.values, state.assignment)}
+    requested = _requested_categories(value_categories, names)
+    target = {v.casefold(): requested.get(v.casefold(), current.get(v.casefold())) for v in new_values}
+    # Die Datei ist nach Kategorien gegliedert (ohne Kategorie zuerst).
+    new_values = sorted(new_values, key=lambda v: -1 if target[v.casefold()] is None else target[v.casefold()])
+    assignment = [target[v.casefold()] for v in new_values]
+
+    def label(index: Optional[int]) -> str:
+        return "Ohne Kategorie" if index is None else names[index]
+
+    moved = [
+        f"{v}: {label(current[v.casefold()])} → {label(target[v.casefold()])}"
+        for v in new_values
+        if v.casefold() in current and current[v.casefold()] != target[v.casefold()]
+    ]
 
     # "cleanup": normalisierte Sicht == Ziel, aber die ROH-Datei ist
     # unsauber (Duplikate/Gross-/Kleinschreibung/Leerzeichen). Ein PUT
     # ist dann die kontrollierte Migration der Datei.
-    raw_is_clean = list(raw) == list(current_values)
-
-    if current_values == new_values:
-        if raw_is_clean:
-            change = "unchanged"
-        else:
+    all_warnings = list(new_warnings)
+    if state.values == new_values and not moved:
+        change = "unchanged"
+        if list(state.raw) != list(state.values):
             change = "cleanup"
-            if current_warnings:
+            if state.warnings:
                 all_warnings.append(
                     "Die Datei enthaelt unsaubere Eintraege (Duplikate/"
                     "Gross-Kleinschreibung/Leerzeichen). Ein Speichern "
@@ -1168,45 +1283,52 @@ def plan_genre_filter_update(
     else:
         change = "update"
 
-    current_fold = {v.casefold() for v in current_values}
+    current_fold = {v.casefold() for v in state.values}
     new_fold = {v.casefold() for v in new_values}
-    added = [v for v in new_values if v.casefold() not in current_fold]
-    removed = [v for v in current_values if v.casefold() not in new_fold]
-
     return GenreFilterPlan(
         mapping_id=descriptor.mapping_id,
         change=change,
-        added=added,
-        removed=removed,
+        added=[v for v in new_values if v.casefold() not in current_fold],
+        removed=[v for v in state.values if v.casefold() not in new_fold],
         values=new_values,
         warnings=all_warnings,
-        etag=current_etag,
+        etag=_genre_filter_etag(state.values, names, state.assignment),
+        categories=names,
+        value_categories=[None if i is None else names[i] for i in assignment],
+        moved=moved,
+        comments_preserved=state.layout is not None,
+        comments_lost=state.layout is None and state.has_comments,
     )
 
 
 def apply_genre_filter_update(
-    values: object, mapping_dir: Path, *, expected_etag: str, backup_dir: Optional[Path] = None,
+    values: object, mapping_dir: Path, *, expected_etag: str,
+    backup_dir: Optional[Path] = None, value_categories: object = None,
 ) -> Tuple[GenreFilterPlan, GenreFilterSaveResult]:
-    with _write_guard(_get_descriptor(MAPPING_ID_GENRE_FILTERS), mapping_dir):
-        plan = plan_genre_filter_update(values, mapping_dir)
-        if plan.etag != expected_etag:
+    descriptor = _get_descriptor(MAPPING_ID_GENRE_FILTERS)
+    with _write_guard(descriptor, mapping_dir):
+        state = _load_filter_file(mapping_dir)
+        # Etag vor der Kategoriepruefung: ein veralteter Stand ist ein Konflikt.
+        if _genre_filter_etag(state.values, state.names, state.assignment) != expected_etag:
             raise MappingConflictError(
                 "Der Mapping-Stand wurde seit der Vorschau geaendert. "
                 "Bitte neu laden und erneut pruefen."
             )
+        plan = _plan_genre_filters(values, state, value_categories)
         if plan.change == "unchanged":
             return plan, GenreFilterSaveResult(
                 written=False, unchanged=True,
                 values=list(plan.values), new_etag=plan.etag,
             )
         # change in {"update", "cleanup"} -> schreiben
-        descriptor = _get_descriptor(MAPPING_ID_GENRE_FILTERS)
+        names = state.names
+        assignment = [None if n is None else names.index(n) for n in plan.value_categories]
         _snapshot_before_write(descriptor, mapping_dir, backup_dir)
-        _dump_raw_list(descriptor, mapping_dir, plan.values)
-        new_etag = _genre_filter_etag(plan.values)
+        _dump_raw_list(descriptor, mapping_dir, plan.values, state.layout, assignment)
         return plan, GenreFilterSaveResult(
             written=True, unchanged=False,
-            values=list(plan.values), new_etag=new_etag,
+            values=list(plan.values),
+            new_etag=_genre_filter_etag(plan.values, names, assignment),
         )
 
 

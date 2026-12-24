@@ -59,7 +59,7 @@
     if (body.change === "unchanged") lines = '<div class="text-secondary">Keine Änderung gegenüber dem gespeicherten Stand.</div>';
     else if (body.change === "format") lines = '<div class="text-secondary">Kein fachlicher Unterschied — nur Formatierung oder Kommentare ändern sich.</div>';
     else lines = items;
-    el.innerHTML = `<div class="mb-2">${changeBadge(body.change)} <span class="text-secondary small ms-1">change: ${_escapeHtml(body.change)}</span></div>${lines}${textDiffHtml(body.text_diff)}`;
+    el.innerHTML = `<div class="mb-2">${changeBadge(body.change)}</div>${lines}${textDiffHtml(body.text_diff)}`;
     const msg = $("mappings-editor-message");
     if (msg) msg.innerHTML = warningsHtml(body.warnings)
       + `<div class="alert alert-info" role="note"><div class="d-flex">${ccIcon("info", "me-2")}<div>Der Bot lädt die Mapping-Dateien beim Start: die Änderung wirkt nach Bot-Neustart. Die bisherige Datei wird vorher als Version gesichert.</div></div></div>`;
