@@ -533,6 +533,8 @@ class GenreAliasSaveResult:
     key: str
     canonical: str
     new_etag: str
+    # Version der Vorgaengerdatei; None, wenn nichts gesichert wurde.
+    backup_version_id: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -638,18 +640,19 @@ _WRITE_LOCK = threading.Lock()
 
 def _snapshot_before_write(
     descriptor: "MappingDescriptor", mapping_dir: Path, backup_dir: Optional[Path],
-) -> None:
-    """Legt die bisherige Datei als Version ab, bevor sie ueberschrieben wird.
+) -> Optional[str]:
+    """Legt die bisherige Datei als Version ab, bevor sie ueberschrieben wird, und liefert deren ID.
     Ohne `backup_dir` (interne Aufrufer/Tests) entfaellt das; mit `backup_dir`
     bricht ein Backup-Fehler den Write ab, damit nie ohne Rueckweg geschrieben wird."""
     if backup_dir is None:
-        return
+        return None
     try:
-        mapping_backups.snapshot(backup_dir, descriptor.mapping_id, _mapping_path(descriptor, mapping_dir))
+        version = mapping_backups.snapshot(backup_dir, descriptor.mapping_id, _mapping_path(descriptor, mapping_dir))
     except OSError as e:
         raise MappingBackupError(
             "Backup konnte nicht angelegt werden — es wurde nichts geschrieben."
         ) from e
+    return version.version_id if version else None
 
 
 @contextmanager
@@ -951,7 +954,7 @@ def apply_mapping_update(
             return plan, _unchanged_result(descriptor, plan)
 
         actual_key = _find_mapping_key(mapping, plan.key, descriptor) or plan.key
-        _snapshot_before_write(descriptor, mapping_dir, backup_dir)
+        backup_version_id = _snapshot_before_write(descriptor, mapping_dir, backup_dir)
         if descriptor.kind == "channel-genre":
             mapping[actual_key] = {
                 "primary": plan.primary,
@@ -965,7 +968,7 @@ def apply_mapping_update(
 
         _dump_raw_mapping(descriptor, mapping_dir, mapping)
         new_etag = _compute_etag(descriptor, _load_raw_mapping(descriptor, mapping_dir))
-        return plan, _written_result(descriptor, plan, actual_key, new_etag)
+        return plan, _written_result(descriptor, plan, actual_key, new_etag, backup_version_id)
 
 
 def _unchanged_result(descriptor: MappingDescriptor, plan: Any) -> Any:
@@ -985,6 +988,7 @@ def _unchanged_result(descriptor: MappingDescriptor, plan: Any) -> Any:
 
 def _written_result(
     descriptor: MappingDescriptor, plan: Any, actual_key: str, new_etag: str,
+    backup_version_id: Optional[str],
 ) -> Any:
     if descriptor.kind == "channel-genre":
         return ChannelGenreSaveResult(
@@ -995,7 +999,7 @@ def _written_result(
     if descriptor.kind == "genre-alias":
         return GenreAliasSaveResult(
             written=True, unchanged=False, key=actual_key,
-            canonical=plan.canonical, new_etag=new_etag,
+            canonical=plan.canonical, new_etag=new_etag, backup_version_id=backup_version_id,
         )
     raise MappingUnknownIdError(f"Unbekannter kind: {descriptor.kind!r}")
 

@@ -597,7 +597,9 @@ function ccPrompt(opts) {
 
 // Rückmeldung nach Aktionen (Standard Abschnitt 8). kind: "ok" | "warning" | "error".
 // Erfolg verschwindet nach ~4 s, Warnungen nach ~8 s, Fehler bleiben stehen.
-function ccToast(kind, title, text) {
+// action: { label, run } ergänzt einen Knopf; der Toast bleibt dann ~10 s. Liefert run() false,
+// bleibt er stehen (die Aktion war gerade nicht möglich).
+function ccToast(kind, title, text, action) {
   let container = document.getElementById("cc-toast-container");
   if (!container) {
     container = document.createElement("div");
@@ -615,15 +617,25 @@ function ccToast(kind, title, text) {
     + ccIcon(isError || isWarning ? "alert" : "check", (isError ? "text-danger" : isWarning ? "text-warning" : "text-teal") + " me-2")
     + `<strong class="me-auto">${_escapeHtml(title)}</strong>`
     + '<button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Schließen"></button></div>'
-    + (text ? `<div class="toast-body">${_escapeHtml(text)}</div>` : "");
+    + (text || action ? `<div class="toast-body">${_escapeHtml(text || "")}${action
+      ? `<div class="mt-2"><button type="button" class="btn btn-sm" data-toast-action>${_escapeHtml(action.label)}</button></div>` : ""}</div>` : "");
   container.appendChild(toast);
+  const delay = action ? 10000 : isWarning ? 8000 : 4000;
   const Toast = window.tabler && window.tabler.Toast;
   if (Toast) {
     toast.addEventListener("hidden.bs.toast", () => toast.remove());
-    Toast.getOrCreateInstance(toast, { autohide: !isError, delay: isWarning ? 8000 : 4000 }).show();
+    Toast.getOrCreateInstance(toast, { autohide: !isError, delay }).show();
   } else {
     toast.classList.add("show");
-    if (!isError) setTimeout(() => toast.remove(), isWarning ? 8000 : 4000);
+    if (!isError) setTimeout(() => toast.remove(), delay);
+  }
+  if (action) {
+    let used = false;
+    toast.querySelector("[data-toast-action]").addEventListener("click", () => {
+      if (used || action.run() === false) return;
+      used = true;
+      toast.remove();
+    });
   }
   return toast;
 }

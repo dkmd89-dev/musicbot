@@ -409,7 +409,8 @@
 
     // Ein Schreibvorgang: Erfolg meldet erst die Antwort des Backends. Bei einem
     // Änderungskonflikt werden die aktuellen Daten geladen; `reopen` zeigt sie im Panel.
-    async function mutate(request, { ok, fail, reopen, known }) {
+    // `undo(result)` liefert die Funktion hinter „Rückgängig“ oder nichts, wenn es nichts zurückzunehmen gibt.
+    async function mutate(request, { ok, fail, reopen, known, undo }) {
       if (list.busy) return false;
       list.busy = true;
       panel.setBusy(true);
@@ -417,7 +418,9 @@
       let done = false;
       try {
         const result = await request();
-        ccToast("ok", result?.changed === false ? "Nichts zu ändern" : ok, result?.message || "Gespeichert.");
+        const revert = undo?.(result);
+        ccToast("ok", result?.changed === false ? "Nichts zu ändern" : ok, result?.message || "Gespeichert.",
+          revert ? { label: "Rückgängig", run: () => (list.busy ? false : void revert()) } : undefined);
         panel.close();
         done = true;
       } catch (err) {

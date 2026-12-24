@@ -404,6 +404,8 @@ Für `POST /api/v1/admin/mappings/{mapping_id}/preview` und
 `PUT /api/v1/admin/mappings/{mapping_id}`. `PUT` verlangt zusätzlich `etag` im Body
 (sonst `422 MAPPING_INVALID_INPUT`) und nimmt optional `reason` (Text, höchstens 1000 Zeichen) für das
 Genre-Protokoll an; `reason` wird nie in die Mapping-Datei geschrieben.
+Bei `genre-aliases` und `genre-hierarchy` enthält die Antwort von `PUT` zusätzlich `backup_version_id`: die Version
+der Vorgängerdatei für `…/backups/{version_id}/restore`, `null` ohne Schreibvorgang.
 
 | `mapping_id` | Query `key` | Body-Felder |
 |---|---|---|

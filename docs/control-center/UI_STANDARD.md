@@ -159,7 +159,8 @@ Die Status-Semantik von `_loadInto()` (401/403/404/5xx) bleibt; nur die Darstell
   (`toast-container position-fixed bottom-0 end-0 p-3`), Icon + Kurztitel +
   optional ein Satz; Erfolg `i-check` teal, Warnung `i-alert` gelb (z. B.
   Änderungskonflikt), Fehler `i-alert` red; Fehler-Toasts bleiben stehen, Warnungen
-  verschwinden nach ~8 s, Erfolg nach ~4 s.
+  verschwinden nach ~8 s, Erfolg nach ~4 s. „Rückgängig“ im Toast (dann ~10 s) nur, wenn das Backend
+  den Vorgang wirklich zurücknehmen kann und etwas geschrieben hat; Konflikte meldet es wie jede Schreibaktion.
 - Fehler, die einen **Bereich** betreffen, zeigt der Bereich selbst (Abschnitt 7), nicht ein Toast.
 
 **Bekannte Abweichungen im Bestand** (Teilweise implementiert, Finding DOC-12):
@@ -219,7 +220,7 @@ WARNING yellow, ERROR/CRITICAL red). Inhalt weiterhin redigiert
   | `ccApi(method, path, body?)` | `fetch` über `apiUrl()`, `credentials: "same-origin"`, JSON, bei schreibenden Requests `X-Requested-With: XMLHttpRequest`, wirft bei Fehler mit Meldung aus `{"error":{"message"}}`; 401 → `login-view` |
   | `ccConfirm({title, text, confirmLabel, danger}) → Promise<boolean>` | Bestätigungsdialog nach Abschnitt 8 |
   | `ccPrompt({title, text, label, required, confirmLabel, danger}) → Promise<string\|null>` | Bestätigung mit Eingabefeld statt `prompt()` + `confirm()` (ergänzt CC-UI Health); `null` bei Abbruch |
-  | `ccToast(kind, title, text?)` | Rückmeldung nach Abschnitt 8 |
+  | `ccToast(kind, title, text?, action?)` | Rückmeldung nach Abschnitt 8; `action` = `{label, run}` für einen Knopf |
   | `ccStatusBadge(kind, label)` | Badge nach Abschnitt 2 (Icon + Text, escaped) |
   | `ccIcon(id, extraClass?)` | SVG-`<use>` für den Sprite |
   | `ccStatusKind(value)` | vorhandener API-Wert → Status-Art nach Abschnitt 2 |

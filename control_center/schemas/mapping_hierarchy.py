@@ -76,6 +76,7 @@ class HierarchySaveResponse(HierarchyPreviewResponse):
     written: bool
     unchanged: bool
     new_etag: str
+    backup_version_id: Optional[str] = None
     bot_reload_required: bool = True
     message: str
 
@@ -122,6 +123,7 @@ def save_to_response(plan: HierarchyPlan, result: HierarchySaveResult) -> Hierar
         written=result.written,
         unchanged=result.unchanged,
         new_etag=result.new_etag,
+        backup_version_id=result.backup_version_id,
         bot_reload_required=result.written,
         message=HIERARCHY_SAVE_MESSAGE_WRITTEN if result.written else HIERARCHY_SAVE_MESSAGE_UNCHANGED,
     )
