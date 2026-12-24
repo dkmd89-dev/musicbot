@@ -143,3 +143,13 @@ async def test_pages_follow_ui_standard(client):
     for name in ("smart_playlists", "discovery", "statistics_recap", "library_artist_intelligence", "overview_library"):
         js = (await client.get(f"/static/pages/{name}.js")).text
         assert 'class="badge' not in js and "confirm(" not in js.replace("ccConfirm(", ""), name
+
+
+@pytest.mark.asyncio
+async def test_discovery_states_follow_ui_standard(client):
+    """Jeder Datenbereich hat Laden/Leer/Fehler/403, Retry nur bei 5xx/Netzwerk."""
+    js = (await client.get("/static/pages/discovery.js")).text
+    assert '"dc-new", "dc-rediscover"' in js
+    assert "ccState.denied(" in js and "card-status-start bg-danger" in js
+    assert "err.status >= 500" in js
+    assert "btn-primary" in js

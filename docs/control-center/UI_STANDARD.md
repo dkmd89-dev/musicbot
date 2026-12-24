@@ -291,7 +291,7 @@ WARNING yellow, ERROR/CRITICAL red). Inhalt weiterhin redigiert
    | Seite / Block | Route | Skript | Besonderheit |
    |---|---|---|---|
    | Smart Playlists | `/smart-playlists` | `smart_playlists.js` | Vorlagen als Buttons (`aria-pressed`), Chips, „Weitere Filter“, Link zur gespeicherten Playlist, Deep-Links `?similar_to=` / `?artist=` |
-   | Discovery | `/discovery` | `discovery.js` | `list-group`, Aktionen „Ähnliche Playlist“ / „Artist ansehen“, `empty`-Zustand |
+   | Discovery | `/discovery` | `discovery.js` | `list-group`, Aktionen „Ähnliche Playlist“ (`btn-primary`) / „Artist ansehen“, Zustände je Datenbereich (Laden, Leer, Fehlerkarte, 403) |
    | Rückblick | `/statistics` (Block) | `statistics_recap.js` | `ccKpi`, neue Artists als Text; Hinweis bei < 90 Tagen Verlauf |
    | Artist Intelligence | `/library/<name>` (Karte) | `library_artist_intelligence.js` | steht vor `#md-editor`; ähnliche Artists als `list-group` |
    | Bibliothek-Kennzahlen | `/overview` (Block) | `overview_library.js` | `ccKpi`, `list-group` |
