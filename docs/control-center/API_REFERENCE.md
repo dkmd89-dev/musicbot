@@ -312,7 +312,7 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 |---|---|---|---|---|---|---|
 | `GET /api/v1/library/artists/{artist}/genre-preview` | `get_genre_preview()` | ADMIN | — | path `artist: str` | `MaintenancePreviewResponse` | 404 ARTIST_NOT_IN_MAPPING |
 | `POST /api/v1/library/artists/{artist}/set-genre` | `post_set_genre()` | ADMIN | ja | path `artist: str` | `MaintenanceExecuteResponse` | 404 ARTIST_NOT_IN_MAPPING<br>409 REPAIR_ALREADY_RUNNING |
-| `GET /api/v1/library/artists/genre-mappings` | Gesamtliste fuer die eigenstaendige Artist-Genres-Verwaltung. — `get_all_artist_genre_mappings()` | ADMIN | — | — | `GenreMappingListResponse` | dynamisch |
+| `GET /api/v1/library/artists/genre-mappings` | Gesamtliste mit Status und Herkunft fuer die Artist-Genres-Verwaltung. — `get_all_artist_genre_mappings()` | ADMIN | — | — | `GenreMappingListResponse` | dynamisch |
 | `GET /api/v1/library/artists/{artist}/genre-mapping` | `get_artist_genre_mapping()` | ADMIN | — | path `artist: str` | `GenreMappingResponse` | dynamisch |
 | `POST /api/v1/library/artists/{artist}/genre-mapping/preview` | Reine Vorschau (schreibt nichts): was aendert sich im Mapping? — `post_genre_mapping_preview()` | ADMIN | ja | path `artist: str`<br>body `body: GenreMappingBody` | `GenreMappingPreviewResponse` | dynamisch |
 | `PUT /api/v1/library/artists/{artist}/genre-mapping` | `put_artist_genre_mapping()` | ADMIN | ja | path `artist: str`<br>body `body: GenreMappingSaveBody` | `GenreMappingSaveResponse` | dynamisch |

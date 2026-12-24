@@ -262,6 +262,12 @@ def _peer_name(name: str, warnings: list[str], cache: dict[str, Any]) -> str | N
     return None
 
 
+def read_area(area: str, mapping_dir: Path) -> dict[str, str] | list[str]:
+    """Rohdaten eines Bereichs (nur lesend); wirft ArtistMappingError bei unlesbarer Datei."""
+    spec = _spec(area)
+    return _read(spec, _path(spec, mapping_dir))[0]
+
+
 def get_entries(area: str, mapping_dir: Path) -> dict[str, Any]:
     """Alle Eintraege (read-only) samt Etag und Warnungen; Datenfehler kommen als ``error``."""
     spec = _spec(area)

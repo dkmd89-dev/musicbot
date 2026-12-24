@@ -5,6 +5,7 @@ mapping_list.js in node gegen einen kleinen Fake-DOM und eine Fake-API."""
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -76,7 +77,7 @@ const target = (dataset) => ({ dataset, closest(sel) {
   await eval(`(async () => { ${sc.steps || ""} })()`);
   const text = (name) => { const p = part(name); return p ? p.innerHTML || p.textContent : ""; };
   // Toast-Timer nicht abwarten.
-  process.stdout.write(JSON.stringify({ content: content.innerHTML, body: text("body"), count: text("count"), pills: text("pills"), foot: text("foot"),
+  process.stdout.write(JSON.stringify({ content: content.innerHTML, body: text("body"), count: text("count"), pills: text("pills"), notice: text("notice"), foot: text("foot"),
     panel: (els["list-panel-body"] || {}).innerHTML || "", toasts, calls, confirms }), () => process.exit(0));
 })().catch((e) => { console.error(e); process.exit(1); });
 """
@@ -188,10 +189,9 @@ def test_long_lists_are_paged():
 
 def test_artist_overrides_and_artist_genres_show_all_entries_without_paging():
     overrides = _run(["artist_mapping_common.js", "artist_overrides.js"], "artist-mapping-content", {f"GET {_AM}": _names(60)})
-    entries = [{"key": f"a{n:03d}", "primary": "Pop", "secondary": [], "description": "", "etag": "e"} for n in range(120)]
-    genres = _run(["artist_genres.js"], "artist-genres-content", {f"GET {_AG}/genre-mappings": ok({"entries": entries})})
+    genres = _genres(entries=[_artist(f"a{n:03d}") for n in range(120)])
     for out, count, foot in ((overrides, 60, "1 Artists · 60 Schreibungen"), (genres, 120, "120 Artists")):
-        assert out["body"].count('data-list-action="edit"') == count
+        assert len(set(re.findall(r'data-list-action="edit" data-key="([^"]+)"', out["body"]))) == count
         assert "data-list-page" not in out["foot"] and foot in out["foot"]
 
 
@@ -222,23 +222,134 @@ def test_plus_adds_a_spelling_with_the_artist_prefilled():
     assert _writes(out)[0]["body"] == {"name": "fritz c", "value": "Fritz", "expected_etag": "e"}
 
 
-def _genres(steps=""):
-    rows = [("anna", "Pop", ["Indie"]), ("äpfel", "Rock", []), ("bela", "Pop", ["Rock"]), ("102", "Jazz", ["Pop"])]
-    entries = [{"key": k, "primary": p, "secondary": s, "description": "", "etag": "e"} for k, p, s in rows]
-    return _run(["artist_genres.js"], "artist-genres-content", {f"GET {_AG}/genre-mappings": ok({"entries": entries})}, steps)
+def _artist(key, primary="Pop", secondary=(), description="Text", status="ok", issues=(), **extra):
+    return {"key": key, "display_name": key, "primary": primary, "secondary": list(secondary), "description": description,
+            "description_missing": not description, "status": status, "issues": list(issues), "sources": [], "spellings": [],
+            "etag": f"etag-{key}", **extra}
 
 
-def test_artist_genres_offer_letters_and_genre_pills():
+def _issue(code, severity="warning", message="Hinweistext", conflict=False):
+    return {"code": code, "severity": severity, "message": message, "conflict": conflict}
+
+
+def _genres(steps="", entries=None, unmapped=(), responses=None, **extra):
+    if entries is None:
+        entries = [_artist("anna", "Pop", ["Indie"]), _artist("äpfel", "Rock"), _artist("bela", "Pop", ["Rock"]), _artist("102", "Jazz", ["Pop"])]
+    data = {"entries": entries, "total": len(entries), "known_genres": ["Pop", "Rock"], "unmapped": list(unmapped), "source_errors": []}
+    return _run(["artist_genres.js"], "artist-genres-content",
+                {f"GET {_AG}/genre-mappings": ok({**data, **extra}), **(responses or {})}, steps)
+
+
+def test_artist_genres_offer_letters_and_a_genre_select():
     out = _genres()
     assert [out["body"].count(f'data-letter="{letter}"') for letter in "#AB"] == [1, 1, 1]  # Ä zählt zu A
-    assert "Pop <strong>2" in out["pills"] and "Ohne Secondary <strong>1" in out["pills"]
-
-
-def test_genre_pill_and_genre_select_replace_each_other():
-    out = _genres('await pill("p:Pop"); await input({ filter: "primary" }, "Rock");')
+    out = _genres('await input({ filter: "primary" }, "Rock");')
     assert "äpfel" in out["body"] and "bela" not in out["body"]
-    out = _genres('await input({ filter: "primary" }, "Rock"); await pill("none");')
-    assert out["body"].count("data-list-action") == 1 and "äpfel" in out["body"]
+
+
+def test_description_and_genres_are_visible_in_the_overview():
+    long_text = "Größe & „Übermut“ <b>" + " mit vielen Worten" * 20
+    out = _genres(entries=[_artist("lang", "Rock", ["A", "B", "A", "Rock", "C", "D"], long_text), _artist("kurz", description="Kurz.")])
+    # Vollständiger Text steht in der Zeile; nur die Anzeige ist gekürzt und aufklappbar.
+    assert "Größe &amp; „Übermut“ &lt;b&gt;" in out["body"] and long_text[-40:] in out["body"] and "<b>" not in out["body"]
+    assert out["body"].count("cc-ag-more") == 1 and 'data-list-action="expand"' in out["body"]
+    # Jedes Genre einmal, das Primary nicht zusätzlich als Secondary; ab dem vierten eingeklappt.
+    for name in "ABCD":
+        assert out["body"].count(f">{name}</span>") == 1
+    assert ">Rock</span>" not in out["body"] and ">+1</button>" in out["body"]
+
+
+def test_missing_description_is_marked_and_placeholders_are_not_shown():
+    out = _genres(entries=[_artist("leer", description=""),
+                           _artist("platzhalter", description="Manuell gesetzt via Control Center", description_missing=True)])
+    assert out["body"].count("Keine Beschreibung") == 2 and "Manuell gesetzt" not in out["body"]
+
+
+_STATES = [
+    _artist("gut"), _artist("warn", status="warning", issues=[_issue("genre_unknown")]),
+    _artist("ohne", "", status="error", issues=[_issue("primary_missing", "error")]),
+    _artist("streit", status="warning", issues=[_issue("auto_learned_vs_manual", conflict=True)]),
+    _artist("stumm", description="", status="info", issues=[_issue("description_missing", "info")]),
+]
+_UNMAPPED = [{"key": "Neu", "display_name": "Neu", "status": "info", "issues": [_issue("no_manual_mapping", "info")],
+              "sources": [{"source": "auto-learn", "filename": "auto_learned_genre.json", "name": "Neu", "detail": "LEARNED: Techno"}], "spellings": ["Neu"]}]
+
+
+@pytest.mark.parametrize("pill,names", [
+    ("", "gut warn ohne streit stumm Neu"), ("manual", "gut warn ohne streit stumm"), ("ok", "gut"), ("warning", "warn ohne streit"),
+    ("conflict", "streit"), ("info", "stumm Neu"), ("description", "stumm"), ("primary", "ohne Neu"),
+])
+def test_artist_genre_status_filters(pill, names):
+    out = _genres(f'await pill("{pill}");', _STATES, _UNMAPPED)
+    shown = {name for name in ("gut", "warn", "ohne", "streit", "stumm", "Neu") if f'data-key="{name}"' in out["body"]}
+    assert shown == set(names.split()) and f"<strong>{len(shown)}</strong>" in out["pills"]
+
+
+def test_artists_without_mapping_are_hidden_at_first_and_never_show_learned_genres():
+    assert 'data-key="Neu"' not in _genres(entries=_STATES, unmapped=_UNMAPPED)["body"]
+    out = _genres('await pill(""); await act("edit", "Neu");', _STATES, _UNMAPPED)
+    row = out["body"].split('data-key="Neu"')[1]
+    assert "Techno" not in out["body"] and "fehlt" in row and "Zuordnung anlegen" in out["body"]
+    # Der gelernte Wert steht nur als Herkunft im Panel, nicht im Formularfeld.
+    assert "LEARNED: Techno" in out["panel"] and 'value="Techno"' not in out["panel"]
+
+
+def test_direct_link_searches_all_artists():
+    data = {"entries": _STATES, "total": 5, "known_genres": [], "unmapped": _UNMAPPED, "source_errors": []}
+    out = _run(["artist_genres.js"], "artist-genres-content", {f"GET {_AG}/genre-mappings": ok(data)}, search="?q=neu")
+    assert 'data-key="Neu"' in out["body"]
+
+
+def test_panel_shows_status_sources_and_spellings():
+    sources = [{"source": "manual", "filename": "artist_genre.yaml", "name": "bolo", "detail": ""},
+               {"source": "overrides", "filename": "artist_overrides.json", "name": "bolo boys", "detail": "→ Boloboys"}]
+    entry = _artist("bolo", status="warning", issues=[_issue("x", message="Abweichung", conflict=True)], sources=sources, spellings=["Boloboys", "bolo boys"])
+    out = _genres('await act("edit", "bolo");', [entry])
+    for text in ("Konflikt", "Abweichung", "Manuelle Zuordnung", "Artist Overrides", "bolo boys", "/artist-identity/artist-overrides?q=bolo%20boys"):
+        assert text in out["panel"]
+
+
+def test_unreadable_sources_are_reported():
+    assert "Nicht auswertbar" in _genres(source_errors=["case_preserve.yaml"])["notice"]
+
+
+def test_recheck_reloads_and_refuses_with_unsaved_changes():
+    out = _genres('await act("edit", "anna"); await act("recheck", "anna");')
+    assert _reads(out, f"{_AG}/genre-mappings") == 2 and "Konsistenz geprüft" in out["toasts"][0]
+
+
+def _edit(description, preview, confirm=True):
+    path = f"{_AG}/anna/genre-mapping"
+    return _run(["artist_genres.js"], "artist-genres-content", {
+        f"GET {_AG}/genre-mappings": ok({"entries": [_artist("anna", "Pop", ["Indie"], "Alt")], "known_genres": []}),
+        f"POST {path}/preview": ok({"warnings": [], "etag": "x", **preview}), f"PUT {path}": ok({"written": True}),
+    }, f'await act("edit", "anna"); set("ag-name", "anna"); set("ag-primary", "Pop"); set("ag-description", {json.dumps(description)}); await save();',
+        confirm=confirm)
+
+
+def test_description_is_saved_only_after_confirming_the_summary():
+    out = _edit("Größe & „Neu“", {"change": "update"})
+    assert "Die Beschreibung wird geändert." in out["confirms"][0]
+    assert _writes(out)[-1]["body"] == {"primary": "Pop", "secondary": ["Indie"], "description": "Größe & „Neu“", "etag": "etag-anna"}
+
+
+def test_declined_confirmation_and_unchanged_entries_write_nothing():
+    for out in (_edit("Neu", {"change": "update"}, confirm=False), _edit("Alt", {"change": "unchanged"})):
+        assert not [c for c in out["calls"] if c["call"].startswith("PUT")]
+
+
+def test_summary_names_genre_changes_and_warnings():
+    text = _edit("Alt", {"change": "update", "primary_changed": True, "added": ["Techno"], "removed": ["Indie"], "warnings": ["Genre unbekannt"]})["confirms"][0]
+    for part in ("Primary-Genre: Pop → Pop", "Neu: Techno", "Entfällt: Indie", "Achtung: Genre unbekannt"):
+        assert part in text
+
+
+def test_very_large_lists_are_paged_and_letters_jump_across_pages():
+    entries = [{"key": f"{'a' if n < 600 else 'b'}{n:04d}", "primary": "Pop", "secondary": [], "status": "ok"} for n in range(700)]
+    out = _genres(entries=entries)
+    assert out["body"].count('data-list-action="edit"') == 2 * 500 and "1–500 von 700" in out["foot"]
+    out = _genres('await content.fire("click", target({ listLetter: "B" }));', entries)
+    assert "b0600" in out["body"] and "501–700 von 700" in out["foot"]
 
 
 @pytest.mark.parametrize("script", sorted(p.name for p in (STATIC / "pages").glob("*.js")

@@ -10,6 +10,8 @@
   "use strict";
 
   const PAGE_SIZE = 25;
+  // Obergrenze für „alle Einträge“: Sehr große Listen werden geblättert, damit das Zeichnen schnell bleibt.
+  const MAX_ROWS = 500;
   const esc = (value) => _escapeHtml(value == null ? "" : String(value));
   const fmt = (value) => Number(value || 0).toLocaleString("de-DE");
   const fold = (value) => String(value == null ? "" : value).toLocaleLowerCase("de-DE");
@@ -88,14 +90,14 @@
 
   // ── Mehrfachwerte (Secondary-Genres, Primary Artists) ──────────────────
 
-  function chipField({ id, label, items, max, placeholder, taken }) {
+  function chipField({ id, label, items, max, placeholder, taken, list }) {
     const field = {
       id,
       items: [...(items || [])],
       html() {
         return `<div class="mb-3"><label class="form-label" for="${id}">${esc(label)}</label>
           <div class="d-flex flex-wrap gap-1 mb-2" id="${id}-chips">${field.chips()}</div>
-          <div class="input-group"><input class="form-control" id="${id}" type="text" maxlength="200" placeholder="${esc(placeholder)}">
+          <div class="input-group"><input class="form-control" id="${id}" type="text" maxlength="200" placeholder="${esc(placeholder)}"${list ? ` list="${list}"` : ""}>
             <button type="button" class="btn" data-chip-add="${id}">${ccIcon("plus", "me-1")}Hinzufügen</button></div></div>`;
       },
       chips() {
@@ -150,12 +152,12 @@
   // ── Liste ──────────────────────────────────────────────────────────────
 
   // cfg: { content, refresh, title, api, items(data), key(item), search(item), note,
-  //        pills: { options(data): [[value, label, tone]], test(item, value) }  Filterknöpfe mit Anzahl,
+  //        pills: { options(data): [[value, label, tone]], test(item, value), initial }  Filterknöpfe mit Anzahl,
   //        filters: [{ id, label, options(data), test(item, value) }]           zusätzliche Auswahlfelder,
   //        exclusive (Knopf und Auswahlfeld ersetzen einander), info(data, gefundene) Text im Fuß, unit,
-  //        head: [html], row(item): [html], rowClass(item)   Tabelle, oder  body(items): html,
+  //        head: [html], row(item): [html], rowClass(item), tableClass   Tabelle, oder  body(items): html,
   //        actions(item): [{ id, icon, label, tone, text }]  `text` zeigt die Beschriftung im Knopf,
-  //        letter(item) Sprungleiste A–Z, showAll (alle Einträge ohne Blättern),
+  //        letter(item) Sprungleiste A–Z, showAll (ohne Blättern bis MAX_ROWS),
   //        create: { label, run }, onAction(id, item, button), emptyText, notice(data), extra(data) }
   // Löschen gehört ins Bearbeiten-Panel (panel.open: `remove`), nicht in die Zeile.
   function create(cfg) {
@@ -163,6 +165,8 @@
     const list = { data: null, busy: false, page: 1, query: "", pill: "", filter: {}, load, mutate, find, render };
     if (!content) return list;
     list.query = ccQueryParam("q");
+    // Ein Direktlink auf einen Eintrag sucht in allen, sonst gilt der voreingestellte Filterknopf.
+    if (!list.query && cfg.pills?.initial) list.pill = cfg.pills.initial;
     panel.note = cfg.note || "";
     const part = (name) => content.querySelector(`[data-part="${name}"]`);
 
@@ -238,15 +242,17 @@
         return `<tr${cls ? ` class="${cls}"` : ""}${mark ? ` data-letter="${mark}"` : ""}>${cfg.letter ? `<td class="cc-list-letter">${mark}</td>` : ""}${cfg.row(item).join("")}
           <td class="text-nowrap text-end">${actionButtons(item)}</td></tr>`;
       }).join("");
-      return `<div class="table-responsive"><table class="table table-vcenter card-table cc-list-table">
+      return `<div class="table-responsive"><table class="table table-vcenter card-table cc-list-table${cfg.tableClass ? ` ${cfg.tableClass}` : ""}">
         <thead><tr>${cfg.letter ? '<th class="cc-list-letter"><span class="visually-hidden">Buchstabe</span></th>' : ""}${cfg.head.join("")}<th class="w-1"><span class="visually-hidden">Aktionen</span></th></tr></thead>
         <tbody>${rows}</tbody></table></div>`;
     }
 
+    const pageSize = () => (cfg.showAll ? MAX_ROWS : PAGE_SIZE);
+
     function renderBody() {
       const all = cfg.items(list.data);
       const found = visible();
-      const size = cfg.showAll ? Math.max(1, found.length) : PAGE_SIZE;
+      const size = pageSize();
       const pages = Math.max(1, Math.ceil(found.length / size));
       list.page = Math.min(Math.max(1, list.page), pages);
       part("count").textContent = found.length === all.length ? `${fmt(all.length)} Einträge` : `${fmt(found.length)} von ${fmt(all.length)} Einträgen`;
@@ -267,7 +273,7 @@
       const info = cfg.info ? cfg.info(list.data, found) : "";
       const step = (to, icon, label, off) => `<button type="button" class="btn btn-sm btn-icon" data-list-page="${to}" aria-label="${label}" ${off ? "disabled" : ""}>${icon}</button>`;
       const unit = cfg.unit || "Einträge";
-      const count = cfg.showAll
+      const count = cfg.showAll && pages === 1
         ? `${info ? `${esc(info)} · ` : ""}${fmt(found.length)} ${esc(unit)}`
         : `${fmt(from + 1)}–${fmt(from + slice.length)} von ${fmt(found.length)}${info ? ` · ${esc(info)}` : ""}`;
       foot.innerHTML = `<div class="d-flex align-items-center"><span class="text-secondary small">${count}</span>
@@ -355,7 +361,7 @@
         return;
       }
       const letter = event.target.closest("[data-list-letter]");
-      if (letter) { content.querySelector(`[data-letter="${letter.dataset.listLetter}"]`)?.scrollIntoView({ block: "start" }); return; }
+      if (letter) { jumpTo(letter.dataset.listLetter); return; }
       const page = event.target.closest("[data-list-page]");
       if (page) { list.page = Number(page.dataset.listPage); renderBody(); return; }
       runAction(event);
@@ -375,6 +381,16 @@
       renderBody();
     });
     $("list-panel-body")?.addEventListener("click", runAction);
+
+    function jumpTo(letter) {
+      const page = Math.floor(visible().findIndex((item) => letterOf(item) === letter) / pageSize()) + 1;
+      if (page > 0 && page !== list.page) { list.page = page; renderBody(); }
+      const row = content.querySelector(`[data-letter="${letter}"]`);
+      if (!row) return;
+      // Die Leiste klebt oben und ist je nach Breite ein- bis dreizeilig: Die Zeile soll darunter stehen.
+      row.style.scrollMarginTop = `${(content.querySelector(".cc-list-bar")?.offsetHeight || 0) + 8}px`;
+      row.scrollIntoView({ block: "start" });
+    }
 
     function runAction(event) {
       const button = event.target.closest("[data-list-action]");
@@ -400,8 +416,8 @@
     mobileLine: (html) => (html ? `<div class="d-lg-none text-secondary small text-break">${html}</div>` : ""),
     wide: (html, cls = "text-break") => `<td class="d-none d-lg-table-cell ${cls}">${html || '<span class="text-secondary">–</span>'}</td>`,
     wideHead: (label) => `<th class="d-none d-lg-table-cell">${esc(label)}</th>`,
-    field: ({ id, label, value, hint, readonly }) => `<div class="mb-3"><label class="form-label" for="${id}">${esc(label)}</label>
-      <input class="form-control" id="${id}" type="text" maxlength="200" value="${esc(value)}" ${readonly ? "readonly" : ""}>
+    field: ({ id, label, value, hint, readonly, list }) => `<div class="mb-3"><label class="form-label" for="${id}">${esc(label)}</label>
+      <input class="form-control" id="${id}" type="text" maxlength="200" value="${esc(value)}" ${readonly ? "readonly" : ""}${list ? ` list="${list}"` : ""}>
       ${hint ? `<div class="form-hint">${esc(hint)}</div>` : ""}</div>`,
     learnBadge(status) {
       const [color, icon] = { OBSERVED: ["yellow", "eye"], LEARNED: ["teal", "check"], CONFIRMED: ["green", "check"] }[status] || ["secondary", "info"];

@@ -288,6 +288,36 @@ async def test_list_returns_all_entries_in_file_order_with_etags(client, mapping
     assert "Disco" in body["known_genres"]
 
 
+@pytest.mark.asyncio
+async def test_list_adds_status_sources_and_known_artists_without_mapping(client, mapping_dir):
+    (mapping_dir / "known_artists.yaml").write_text("known_artists:\n- DUA LIPA\n- Coldplay\n", encoding="utf-8")
+    body = (await client.get(f"{BASE}/genre-mappings")).json()
+    dua = body["entries"][0]
+    assert dua["display_name"] == "DUA LIPA" and dua["status"] == "ok" and dua["description_missing"] is False
+    assert [s["source"] for s in dua["sources"]] == ["manual", "known-artists"]
+    assert body["total"] == 2 and [a["key"] for a in body["unmapped"]] == ["Coldplay"]
+    assert "etag" not in body["unmapped"][0] and body["source_errors"] == []
+
+
+@pytest.mark.asyncio
+async def test_entry_without_primary_is_listed_and_can_be_completed(client, mapping_dir):
+    path = mapping_dir / "artist_genre.yaml"
+    path.write_text(_YAML.replace("    primary: Hip Hop\n", ""), encoding="utf-8")
+    entry = (await client.get(f"{BASE}/genre-mappings")).json()["entries"][1]
+    assert entry["key"] == "apache 207" and entry["primary"] == "" and entry["status"] == "error"
+
+    r = await client.put(f"{BASE}/apache 207/genre-mapping", headers=_SAME_ORIGIN, json={
+        "primary": "Hip Hop", "secondary": entry["secondary"], "description": entry["description"], "etag": entry["etag"]})
+    assert r.status_code == 200 and _map(mapping_dir)["apache 207"]["primary"] == "Hip Hop"
+
+
+@pytest.mark.asyncio
+async def test_preview_warns_about_genres_unknown_to_the_hierarchy(client, mapping_dir):
+    (mapping_dir / "genre_hierarchy.yaml").write_text("GENRE_HIERARCHY:\n  Pop:\n", encoding="utf-8")
+    r = await client.post(f"{BASE}/apache 207/genre-mapping/preview", headers=_SAME_ORIGIN, json={"primary": "Unfug", "secondary": []})
+    assert any("Genre-Hierarchie" in warning for warning in r.json()["warnings"])
+
+
 # ── DELETE ─────────────────────────────────────────────────────────────
 
 @pytest.mark.asyncio

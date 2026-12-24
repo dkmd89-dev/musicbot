@@ -1,64 +1,186 @@
 // control_center/static/pages/artist_genres.js
 // Genre-Verwaltung › Artist-Genres: mapping/artist_genre.yaml verwalten.
 // Verwendet ausschließlich die bestehenden Genre-Mapping-Endpunkte. Jeder Eintrag
-// hat einen eigenen ETag (kein Datei-ETag wie in den übrigen Listen).
+// hat einen eigenen ETag (kein Datei-ETag wie in den übrigen Listen). Status, Hinweise
+// und Herkunft berechnet das Backend; bekannte Artists ohne Eintrag kommen getrennt
+// (`unmapped`) und zeigen nie gelernte Genres als Zuordnung.
 (function () {
   "use strict";
 
   const API = "/api/v1/library/artists/genre-mappings";
-  const { panel, esc, mobileLine, wide, wideHead, field, chipField } = ccList;
+  const { panel, esc, fmt, field, chipField } = ccList;
+  const MAX_TAGS = 3;
+  // Kürzere Texte passen immer in drei Zeilen und brauchen kein Aufklappen.
+  const SHORT_TEXT = 90;
   const url = (artist, extra = "") => `/api/v1/library/artists/${encodeURIComponent(artist)}/genre-mapping${extra}`;
-  const primaries = (data) => [...new Set(data.entries.map((e) => e.primary))].sort((a, b) => a.localeCompare(b, "de"));
+
+  const STATUS = { ok: ["ok", "OK"], info: ["neutral", "Hinweis"], warning: ["warn", "Warnung"], error: ["error", "Fehler"] };
+  const SOURCES = {
+    manual: ["Manuelle Zuordnung", ""],
+    "known-artists": ["Known Artists", "/artist-identity/known-artists"],
+    overrides: ["Artist Overrides", "/artist-identity/artist-overrides"],
+    "case-preserve": ["Case Preserve", "/artist-identity/case-preserve"],
+    "auto-learn": ["Auto Learn", "/auto-learn/learn-genre"],
+    "auto-learn-alias": ["Auto Learn (Alias)", "/auto-learn/artist-aliases"],
+  };
+
+  const issues = (item) => item.issues || [];
+  const hasConflict = (item) => issues(item).some((issue) => issue.conflict);
+  const statusBadge = (item) => {
+    const [kind, label] = STATUS[item.status] || STATUS.info;
+    return ccStatusBadge(kind, hasConflict(item) ? "Konflikt" : label);
+  };
+  // Jede Bezeichnung nur einmal zeigen; gespeichert wird unverändert.
+  const tags = (item) => [...new Set(item.secondary)].filter((name) => name !== item.primary);
+
+  function rows(data) {
+    if (!data.rows) {
+      const manual = data.entries.map((item) => ({ ...item, manual: true }));
+      const open = (data.unmapped || []).map((item) => ({ ...item, manual: false, primary: "", secondary: [], description: "" }));
+      data.rows = [...manual, ...open].sort((a, b) => a.key.localeCompare(b.key, "de"));
+    }
+    return data.rows;
+  }
+
+  const muted = (text) => `<span class="text-secondary fst-italic">${text}</span>`;
+
+  function descriptionHtml(item) {
+    if (!item.manual) return muted("Keine manuelle Zuordnung");
+    if (item.description_missing || !item.description) return muted("Keine Beschreibung");
+    if (item.description.length <= SHORT_TEXT) return esc(item.description);
+    return `<button type="button" class="cc-ag-more" data-list-action="expand" data-key="${esc(item.key)}" aria-expanded="false"
+      title="Ganze Beschreibung ein- oder ausblenden"><span class="cc-ag-clamp">${esc(item.description)}</span>${ccIcon("chevron-down", "icon-sm")}</button>`;
+  }
+
+  function tagsHtml(item) {
+    const all = tags(item);
+    const more = all.length - MAX_TAGS;
+    return all.map((name, index) => `<span class="badge bg-secondary-lt${index >= MAX_TAGS ? " cc-ag-extra" : ""}">${esc(name)}</span>`).join("")
+      + (more > 0 ? `<button type="button" class="badge bg-teal-lt border-0 cc-ag-count" data-list-action="expand" data-key="${esc(item.key)}"
+        aria-expanded="false" title="${esc(all.slice(MAX_TAGS).join(", "))}" aria-label="${fmt(more)} weitere Genres anzeigen">+${fmt(more)}</button>` : "")
+      || muted("–");
+  }
+
+  // Eine Zeile vollständig zeigen: ganze Beschreibung und alle Genres.
+  function toggleRow(button) {
+    const row = button.closest("tr");
+    if (!row) return;
+    const open = row.classList.toggle("cc-ag-open");
+    row.querySelectorAll('[data-list-action="expand"]').forEach((el) => el.setAttribute("aria-expanded", String(open)));
+  }
 
   const list = ccList.create({
     content: "artist-genres-content", refresh: "artist-genres-refresh", title: "Artist-Genres", api: API, showAll: true,
     note: "Änderungen wirken nach einem Bot-Neustart auf neue Downloads. Bereits getaggte Dateien bleiben unverändert.",
-    items: (data) => (data.sorted ||= [...data.entries].sort((a, b) => a.key.localeCompare(b.key, "de"))),
+    items: rows,
     key: (item) => item.key,
-    search: (item) => [item.key, item.primary, ...item.secondary, item.description || ""].join(" "),
+    search: (item) => [item.key, item.display_name, item.primary, ...item.secondary, item.description, ...(item.spellings || [])].join(" "),
     unit: "Artists",
     letter: (item) => item.key,
-    // Die häufigsten Genres als Knöpfe, alle übrigen im Auswahlfeld.
-    exclusive: true,
     pills: {
-      options: (data) => [
-        ...primaries(data).map((p) => [p, data.entries.filter((e) => e.primary === p).length]).sort((a, b) => b[1] - a[1])
-          .slice(0, 4).map(([p]) => [`p:${p}`, p]),
-        ...(data.entries.some((e) => !e.secondary.length) ? [["none", "Ohne Secondary", "yellow"]] : []),
-      ],
-      test: (item, value) => (value === "none" ? !item.secondary.length : value === `p:${item.primary}`),
+      initial: "manual",
+      options: () => [["manual", "Manuelle Zuordnung"], ["ok", "OK"], ["warning", "Warnungen", "yellow"], ["conflict", "Konflikte", "red"],
+        ["info", "Hinweise"], ["description", "Beschreibung fehlt"], ["primary", "Primary fehlt"]],
+      test: (item, value) => ({
+        manual: item.manual, conflict: hasConflict(item), primary: !item.primary,
+        description: item.manual && (item.description_missing || !item.description),
+        warning: item.status === "warning" || item.status === "error",
+      }[value] ?? item.status === value),
     },
     filters: [{
-      id: "primary", label: "Genre", options: (data) => primaries(data).map((p) => [p, p]),
-      test: (item, value) => item.primary === value,
+      id: "primary", label: "Genre", test: (item, value) => item.primary === value,
+      options: (data) => [...new Set(data.entries.map((e) => e.primary).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de")).map((p) => [p, p]),
     }],
-    head: ["<th>Artist</th>", wideHead("Primary"), wideHead("Secondary")],
+    notice: (data) => (data.source_errors?.length ? `<div class="alert alert-warning" role="alert">${ccIcon("alert", "me-2")}Nicht auswertbar:
+      ${esc(data.source_errors.join(", "))}. Status und Herkunft sind deshalb unvollständig.</div>` : ""),
+    tableClass: "cc-ag-table",
+    head: ["Artist", "Primary-Genre", "Secondary-Genres", "Beschreibung", "Status"].map((label) => `<th>${label}</th>`),
+    rowClass: (item) => (["warning", "error"].includes(item.status) ? "cc-list-todo" : ""),
     row: (item) => [
-      `<td class="text-break"><strong${item.description ? ` title="${esc(item.description)}"` : ""}>${esc(item.key)}</strong>
-        ${mobileLine(esc([item.primary, ...item.secondary].join(" · ")))}</td>`,
-      wide(`<span class="text-teal">${esc(item.primary)}</span>`, "text-nowrap"),
-      wide(`<span class="text-secondary">${esc(item.secondary.join(" · "))}</span>`),
+      `<td class="cc-ag-name"><button type="button" class="cc-ag-open-button" data-list-action="edit" data-key="${esc(item.key)}">${esc(item.display_name || item.key)}</button></td>`,
+      `<td class="cc-ag-primary">${item.primary ? `<strong class="text-teal">${esc(item.primary)}</strong>` : muted("fehlt")}</td>`,
+      `<td class="cc-ag-secondary"><div class="d-flex flex-wrap gap-1">${tagsHtml(item)}</div></td>`,
+      `<td class="cc-ag-description small">${descriptionHtml(item)}</td>`,
+      `<td class="cc-ag-status" title="${esc(issues(item).map((issue) => issue.message).join("\n"))}">${statusBadge(item)}</td>`,
     ],
-    actions: () => [{ id: "edit", icon: "edit", label: "Bearbeiten" }],
+    actions: (item) => [item.manual ? { id: "edit", icon: "edit", label: "Bearbeiten" } : { id: "edit", icon: "plus", label: "Zuordnung anlegen" }],
     create: { label: "Artist hinzufügen", run: () => openEditor(null) },
-    onAction: (_action, item) => openEditor(item),
+    onAction: (action, item, button) => ({ edit: openEditor, recheck, expand: () => toggleRow(button) })[action](item),
     emptyText: "Du kannst einen neuen Artist hinzufügen.",
   });
 
+  // ── Seitenpanel ────────────────────────────────────────────────────────
+
+  function statusHtml(item) {
+    const tone = { error: "text-red", warning: "text-yellow", info: "text-secondary" };
+    return `<div class="mb-3"><div class="d-flex align-items-center gap-2 mb-1">${statusBadge(item)}
+        <button type="button" class="btn btn-sm ms-auto" data-list-action="recheck" data-key="${esc(item.key)}">${ccIcon("scan", "icon-sm me-1")}Konsistenz prüfen</button></div>
+      ${issues(item).map((issue) => `<div class="small ${tone[issue.severity] || ""}">${ccIcon(issue.severity === "info" ? "info" : "alert", "icon-sm me-1")}${esc(issue.message)}</div>`).join("")}</div>`;
+  }
+
+  function sourcesHtml(item) {
+    const entry = (source) => {
+      const id = source.filename === "auto_learned_artist_aliases.json" ? "auto-learn-alias" : source.source;
+      const [label, page] = SOURCES[id] || [source.source, ""];
+      return `<div class="list-group-item px-0 py-2"><div class="d-flex align-items-center gap-2"><strong>${esc(label)}</strong>
+          ${page ? `<a class="ms-auto small" href="${esc(apiUrl(`${page}?q=${encodeURIComponent(source.name)}`))}">Eintrag öffnen</a>` : ""}</div>
+        <div class="small text-break">${esc(source.name)} <span class="text-secondary">${esc(source.detail)}</span></div>
+        <div class="text-secondary small">${esc(source.filename)}</div></div>`;
+    };
+    const spellings = item.spellings || [];
+    return `<div class="list-group list-group-flush">${(item.sources || []).map(entry).join("") || muted("Keine Quelle")}</div>
+      <h4 class="mt-3">Erkannte Schreibweisen</h4>
+      <div class="cc-list-chips">${spellings.map((name) => `<span class="badge bg-secondary-lt">${esc(name)}</span>`).join("") || muted("Keine")}</div>`;
+  }
+
   function openEditor(item, notice) {
+    const existing = item?.manual;
+    const options = `<datalist id="ag-genres">${(list.data.known_genres || []).map((name) => `<option value="${esc(name)}"></option>`).join("")}</datalist>`;
     const secondary = chipField({
-      id: "ag-secondary", label: "Secondary-Genres", items: item?.secondary, max: 20,
+      id: "ag-secondary", label: "Secondary-Genres", items: item?.secondary, max: 20, list: "ag-genres",
       placeholder: "Genre hinzufügen", taken: () => [panel.value("ag-primary")],
     });
+    const form = `${item ? statusHtml(item) : ""}<h4>Artist-Informationen</h4>`
+      + field({ id: "ag-name", label: "Artist", value: item?.key, readonly: !!item })
+      + `<div class="mb-3"><label class="form-label" for="ag-description">Beschreibung</label>
+          <textarea class="form-control" id="ag-description" rows="6" maxlength="1000">${esc(item?.description || "")}</textarea></div>
+        <h4>Genre-Zuordnungen</h4>`
+      + field({ id: "ag-primary", label: "Primary-Genre", value: item?.primary, list: "ag-genres" }) + secondary.html() + options;
+    const tab = (id, label, active) => `<li class="nav-item" role="presentation"><button type="button" class="nav-link${active ? " active" : ""}" role="tab"
+      data-bs-toggle="tab" data-bs-target="#${id}" aria-controls="${id}" aria-selected="${!!active}">${label}</button></li>`;
     panel.open({
-      sub: "Artist-Genres", title: item ? item.key : "Artist hinzufügen", notice, fields: [secondary],
-      html: field({ id: "ag-name", label: "Artist", value: item?.key, readonly: !!item })
-        + field({ id: "ag-primary", label: "Primary-Genre", value: item?.primary }) + secondary.html()
-        + `<div><label class="form-label" for="ag-description">Beschreibung</label>
-          <textarea class="form-control" id="ag-description" rows="3" maxlength="1000">${esc(item?.description || "")}</textarea></div>`,
-      save: () => save(item, secondary.items),
-      remove: item && { label: "Löschen", run: () => remove(item) },
+      sub: "Artist-Genres", title: item ? item.display_name || item.key : "Artist hinzufügen", notice, fields: [secondary],
+      html: item ? `<ul class="nav nav-tabs cc-area-tabs mb-3" role="tablist">${tab("ag-tab-details", "Details", true)}${tab("ag-tab-sources", `Quellen (${fmt((item.sources || []).length)})`)}</ul>
+        <div class="tab-content"><div class="tab-pane active show" id="ag-tab-details" role="tabpanel">${form}</div>
+          <div class="tab-pane" id="ag-tab-sources" role="tabpanel">${sourcesHtml(item)}</div></div>` : form,
+      save: () => save(existing ? item : null, secondary.items),
+      // Einen Eintrag ohne Primary-Genre löscht das Backend nicht; er lässt sich nur vervollständigen.
+      remove: existing && item.primary ? { label: "Löschen", run: () => remove(item) } : undefined,
     });
+  }
+
+  // Status neu berechnen lassen und den aktuellen Stand im Panel zeigen.
+  async function recheck(item) {
+    if (panel.dirty()) { ccToast("warning", "Ungespeicherte Änderungen", "Die Prüfung gilt für den gespeicherten Stand. Bitte zuerst speichern."); return; }
+    await list.load();
+    const fresh = list.find(item.key);
+    if (!fresh) { panel.close(); return; }
+    openEditor(fresh);
+    ccToast("ok", "Konsistenz geprüft", issues(fresh).length ? `${fmt(issues(fresh).length)} Hinweis(e) gefunden.` : "Keine Auffälligkeiten.");
+  }
+
+  // Was sich ändert, in Worten: Grundlage der Bestätigung vor dem Schreiben.
+  function changeText(item, body, preview) {
+    // Verglichen wird mit dem gespeicherten Stand, den auch die Vorschau zugrunde legt.
+    const before = preview.existing || item;
+    const lines = [];
+    if (!item) lines.push(`Neue Zuordnung mit Primary-Genre ${body.primary}.`);
+    else if (preview.primary_changed) lines.push(`Primary-Genre: ${before.primary || "fehlt"} → ${body.primary}`);
+    if (item && preview.added?.length) lines.push(`Neu: ${preview.added.join(", ")}`);
+    if (preview.removed?.length) lines.push(`Entfällt: ${preview.removed.join(", ")}`);
+    if (item && body.description !== (before.description || "")) lines.push(body.description ? "Die Beschreibung wird geändert." : "Die Beschreibung wird entfernt.");
+    if (!lines.length) lines.push("Die Genre-Angaben werden neu geordnet.");
+    return [...lines, ...(preview.warnings || []).map((text) => `Achtung: ${text}`)].join("\n");
   }
 
   async function save(item, secondary) {
@@ -68,7 +190,7 @@
       ccToast("warning", "Angaben fehlen", "Artist und Primary-Genre sind erforderlich.");
       return;
     }
-    const body = { primary, secondary, description: panel.value("ag-description") };
+    const body = { primary, secondary: [...secondary], description: panel.value("ag-description") };
     panel.setBusy(true);
     let etag = item?.etag;
     try {
@@ -81,8 +203,13 @@
         etag = current.etag;
       }
       const preview = await ccApi("POST", url(name, "/preview"), body);
-      if (preview.warnings?.length && !(await ccConfirm({
-        title: "Hinweise zur Genre-Zuordnung", text: preview.warnings.join(" "), confirmLabel: "Trotzdem speichern",
+      if (item && preview.change === "unchanged") {
+        ccToast("ok", "Nichts zu ändern", "Der Eintrag ist bereits so gespeichert.");
+        return;
+      }
+      if (!(await ccConfirm({
+        title: `${name}: Änderung speichern?`, text: changeText(item, body, preview),
+        confirmLabel: preview.warnings?.length ? "Trotzdem speichern" : "Speichern",
       }))) return;
     } catch (err) {
       if (err.status !== 401) ccToast("error", "Speichern fehlgeschlagen", err.message);

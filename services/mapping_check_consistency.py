@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Collection
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -380,8 +381,9 @@ _CHECKS = (
 def analyze(
     mapping_dir: Path,
     whitelist_path: Path | None = None,
+    checks: Collection[str] | None = None,
 ) -> AnalysisResult:
-    """Führt alle Konsistenzprüfungen read-only aus.
+    """Führt alle Konsistenzprüfungen read-only aus; `checks` beschränkt sie auf die genannten.
 
     Fehler eines einzelnen Prüfbereichs stoppen die übrigen Prüfungen nicht.
     """
@@ -392,6 +394,8 @@ def analyze(
     errors: list[CheckError] = []
 
     for check_name, check_fn in _CHECKS:
+        if checks is not None and check_name not in checks:
+            continue
         try:
             findings.extend(check_fn(mapping_dir))
         except Exception as exc:
