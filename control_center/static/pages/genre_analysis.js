@@ -252,6 +252,7 @@
       confirmLabel: "Übernehmen",
     });
     if (!accepted) return;
-    list.mutate(prepared.write, { ok: "Mapping gespeichert – Neustart erforderlich", fail: "Speichern fehlgeschlagen" });
+    const saved = await list.mutate(prepared.write, { ok: "Mapping gespeichert – Neustart erforderlich", fail: "Speichern fehlgeschlagen" });
+    if (saved) window.ccMappingRestart?.refresh();
   }
 })();
