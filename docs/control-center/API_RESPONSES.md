@@ -20,7 +20,7 @@ statisch nicht erkennbar sind. Die Listen können unvollständig sein.
 | `POST /api/v1/admin/maintenance/cover-edit/fetch-auto` | `apply_cover()` | `scope`, `target_count`, `success_count`, `failed_count`, `mime_type`, `outcomes` |
 | `POST /api/v1/admin/maintenance/cover-edit/debug-log` | Router | `status` |
 | `POST /api/v1/admin/debug-log` | Router | `status` |
-| `GET /api/v1/admin/artist-mapping/{area}` | `get_entries()` | `kind`, `filename`, `has_value`, `total`, `results`, `etag`, `error` |
+| `GET /api/v1/admin/artist-mapping/{area}` | `get_entries()` | `kind`, `filename`, `has_value`, `total`, `results` (je Eintrag `name`, `value`, `warnings`, `peer`, `same_name`), `etag`, `error` |
 | `POST /api/v1/admin/artist-mapping/{area}` | `create_entry()` | — |
 | `PUT /api/v1/admin/artist-mapping/{area}` | `update_entry()` | `changed`, `message`, `name`, `etag` |
 | `DELETE /api/v1/admin/artist-mapping/{area}` | `delete_entry()` | — |

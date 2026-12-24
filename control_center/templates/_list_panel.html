@@ -10,6 +10,9 @@
   <form id="list-panel-form" class="d-flex flex-column flex-fill overflow-hidden" autocomplete="off" novalidate>
     <div class="offcanvas-body" id="list-panel-body"></div>
     <div class="cc-mapping-footer p-3 d-flex flex-wrap gap-2 align-items-center">
+      <button type="button" class="btn btn-ghost-danger" id="list-panel-remove" hidden>
+        <svg class="icon me-1"><use href="#i-trash"/></svg><span id="list-panel-remove-label"></span>
+      </button>
       <span class="text-secondary small me-auto" id="list-panel-status" role="status"></span>
       <button type="button" class="btn" data-bs-dismiss="offcanvas">Schließen</button>
       <button type="submit" class="btn btn-primary" id="list-panel-save">

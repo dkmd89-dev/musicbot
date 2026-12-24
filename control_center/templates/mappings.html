@@ -10,8 +10,8 @@
 ] %}
 {% set area_text = "Genre-Aliase, Filter, Hierarchie, Channel-Genre und Spezialkanäle. Änderungen werden erst nach Vorschau und Bestätigung geschrieben." %}
 {% set area_actions %}
-<button id="mappings-reload-btn" type="button" class="btn">
-  <svg class="icon me-1"><use href="#i-refresh"/></svg>Neu laden
+<button id="mappings-reload-btn" type="button" class="btn" aria-label="Neu laden">
+  <svg class="icon"><use href="#i-refresh"/></svg><span class="cc-area-label">Neu laden</span>
 </button>
 {% endset %}
 {% include "_area_header.html" %}

@@ -13,28 +13,33 @@
   const status = (item) => String(item.confidence || "").toUpperCase();
   const genres = (item) => [item.primary, ...item.secondary].filter(Boolean);
 
+  // „Auto-learned via Last.fm (rule)“ → „Last.fm“
+  const shortSource = (text) => /^Auto-learned via (.+?) \(/.exec(text)?.[1] || text;
+
   const list = ccList.create({
     content: "auto-learn-content", refresh: "auto-learn-refresh", title: "Learn Genre", api: ENDPOINT,
     note: "Hier stehen OBSERVED- und LEARNED-Einträge. CONFIRMED gilt als abgeschlossen und wird nur gezählt.",
-    items: (data) => data.results,
+    // Zu prüfende Einträge zuerst, sonst bleibt die Reihenfolge des Backends.
+    items: (data) => (data.sorted ||= [...data.results].sort((a, b) => (status(b) === "OBSERVED") - (status(a) === "OBSERVED"))),
     key: (item) => item.artist,
     search: (item) => `${item.artist} ${genres(item).join(" ")}`,
-    kpis: (data) => ["OBSERVED", "LEARNED", "CONFIRMED"].map((s) => [s, data.counts?.[s] || 0]).concat([["Gesamt", data.total]]),
-    filters: [{
-      id: "status", label: "Status", options: () => [["OBSERVED", "OBSERVED"], ["LEARNED", "LEARNED"]],
+    pills: {
+      options: () => [["OBSERVED", "Zu prüfen", "yellow"], ["LEARNED", "Gelernt"]],
       test: (item, value) => status(item) === value,
-    }],
-    head: ["<th>Artist</th>", wideHead("Primary"), wideHead("Secondary"), wideHead("Quellen")],
+    },
+    info: (data) => `${fmt(data.counts?.CONFIRMED)} CONFIRMED abgeschlossen`,
+    rowClass: (item) => (status(item) === "OBSERVED" ? "cc-list-todo" : ""),
+    head: ["<th>Artist</th>", wideHead("Status"), wideHead("Genres"), wideHead("Beobachtet"), wideHead("Quelle")],
     row: (item) => [
       `<td class="text-break"><strong>${esc(item.artist)}</strong>
-        <div>${learnBadge(status(item))} <span class="text-secondary small">${esc(fmt(item.observations))}× beobachtet</span></div>
-        ${mobileLine(esc(genres(item).join(" · ")))}</td>`,
-      wide(esc(item.primary), "text-nowrap"),
-      wide(ccTags(item.secondary)),
-      wide(`<span class="text-secondary small">${esc((item.sources || []).join(", ") || "–")}</span>`),
+        ${mobileLine(`${learnBadge(status(item))}<div>${esc(genres(item).join(" · "))}</div>`)}</td>`,
+      wide(learnBadge(status(item)), "text-nowrap"),
+      wide(`<strong>${esc(item.primary)}</strong> <span class="text-secondary">${esc(item.secondary.map((g) => `· ${g}`).join(" "))}</span>`),
+      wide(`${esc(fmt(item.observations))}×`, "text-nowrap"),
+      wide(`<span class="text-secondary small">${esc((item.sources || []).map(shortSource).join(", ") || "–")}</span>`),
     ],
     actions: (item) => [
-      ...(status(item) === "OBSERVED" ? [{ id: "promote", icon: "check", label: "OBSERVED → LEARNED", tone: "success" }] : []),
+      ...(status(item) === "OBSERVED" ? [{ id: "promote", icon: "check", label: "OBSERVED → LEARNED", tone: "primary", text: "Als gelernt" }] : []),
       { id: "transfer", icon: "arrow-right", label: "In Artist-Genres übernehmen", tone: "primary" },
       { id: "edit", icon: "edit", label: "Bearbeiten" },
     ],

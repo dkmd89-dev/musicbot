@@ -90,7 +90,7 @@ Feste Zuordnung (Auszug, erweiterbar im Sprite):
   sind vorerst **nicht** Teil der Shell (Entscheidung CC-UI-1, 2026-09-28): sie
   bräuchten auf jeder Seite zusätzliche API-Abfragen. Eine Seite darf sie später
   nur ergänzen, wenn der Wert bereits aus einer vorhandenen API kommt.
-- **Verwaltungsbereiche** (Gruppe *Maintenance*, nach Health): **Genre-Verwaltung** (`/mappings`, `i-tag`), **Artist-Identität** (`/artist-identity`, `i-users`), **Auto Learn** (`/auto-learn`, `i-dna`), **Mapping Checks** (`/mapping-checks`, `i-check`). Je Bereich ein Eintrag **ohne Unterpunkte**; die Unterseiten sind Reiter im Seitenkopf (`_area_header.html`: Pretitle „Wartung“, Titel, Beschreibung, dann Reiter als Links mit `aria-current="page"`). Neue Unterseiten kommen als Reiter dazu, nicht in die Sidebar.
+- **Verwaltungsbereiche** (Gruppe *Maintenance*, nach Health): **Genre-Verwaltung** (`/mappings`, `i-tag`), **Artist-Identität** (`/artist-identity`, `i-users`), **Auto Learn** (`/auto-learn`, `i-dna`), **Mapping Checks** (`/mapping-checks`, `i-check`). Je Bereich ein Eintrag **ohne Unterpunkte**; die Unterseiten sind Reiter im Seitenkopf (`_area_header.html`: kompakter Kopf **ohne** Pretitle, Titel mit Beschreibung, daneben „Neu laden“, dann Reiter als Links mit `aria-current="page"`; unter `md` entfallen Beschreibung, Knopftext und Reitersymbole). Neue Unterseiten kommen als Reiter dazu, nicht in die Sidebar.
 - **Music Intelligence** ist eine eigene Gruppe (Überschrift wie *Maintenance*) mit **BPM Analyzer** (`/bpm-analyzer`, Icon `i-metronome`, Pretitle „Music Intelligence“), **Discover** (`/discover`, `i-compass`; Reiter Empfehlungen, Smart Playlists, Artist Intelligence). BPM ist kein Health-Reiter.
 - Administration unten abgesetzt (`mt-3`).
 - Header (auf dem Handy einzeilig: Menü, Theme, Abmelden; Titel und Benutzer erst ab `md`/`sm`): links Kontext „Control Center“, rechts Theme-Umschalter,
@@ -113,7 +113,7 @@ Feste Zuordnung (Auszug, erweiterbar im Sprite):
 <div class="page-body"><div class="container-xl"> … </div></div>
 ```
 
-- `page-pretitle` = Gruppe (Musik, System, Verwaltung); Titel = Name im Menü.
+- `page-pretitle` = Gruppe (Musik, System, Verwaltung); Titel = Name im Menü. Ausnahme: Die Verwaltungsbereiche (§4) haben keinen Pretitle.
 - Abschnittsüberschriften außerhalb von Karten:
   `<h3 class="text-uppercase text-secondary fs-5 mb-2">`.
 - Raster: `row row-cards`; Karten-Gruppen stapeln auf dem Handy.
@@ -296,7 +296,7 @@ WARNING yellow, ERROR/CRITICAL red). Inhalt weiterhin redigiert
    | Discover → Smart Playlists | `?tab=smart-playlists` | `smart_playlists.js` | Vorlagen als Kacheln (`aria-pressed`), Chips, „Weitere Filter“ mit Anzahl aktiver Filter, Vorschau mit Cover, „Deine Playlists“, Deep-Links `&similar_to=` / `&artist=` |
    | Statistics (Übersicht und Rückblick) | `/statistics` (Reiter „Rückblick“ lädt beim ersten Öffnen) | `statistics_widgets.js`, `statistics.js`, `statistics_recap.js`, `statistics_recap_details.js` | Sub-Tabs als `nav-pills` (mobil gleich breit, Icon über Text); Ranglisten mit Bild und „Mehr anzeigen“; eigene SVG-Diagramme `_stChart()` (eine Farbe, Tooltip, Lücken bleiben Lücken); Karten mit Türkis-Verlauf nur unter `.cc-stats`. Bento-Raster mit einzeiligem Kartenkopf (`.cc-st-sub` für den Bezug), Diagramme füllen die Zeilenhöhe, Sprungmarken `.cc-st-jump` unterhalb von `xl`. Regeln: [Statistics](STATISTICS.md) |
    | Discover → Artist Intelligence | `?tab=artist-intelligence&artist=` | `artist_intelligence.js` | reine Analyse: Kopfkarte, Kennzahlen, Genre-/BPM-/Jahresverteilung, gemeinsame Tracks; `/library/<name>` verlinkt hierher |
-   | Verwaltungslisten (Artist-Genres, Artist-Identität, Auto Learn, Konsistenzprüfung) | `/artist-genres`, `/artist-identity/…`, `/auto-learn/…`, `/mapping-checks` | `mapping_list.js` (`ccList`) + Seitenskript | Kennzahlen, Filter, Suche (`?q=` füllt sie vor), 25 je Seite, Aktionen als Symbol-Knöpfe mit `aria-label`; Bearbeiten im Offcanvas `#list-panel` statt in der Zeile. Unter `lg` stehen Nebenspalten unter dem Namen. Konflikt: neu laden, aktuellen Stand im Panel zeigen |
+   | Verwaltungslisten (Artist-Genres, Artist-Identität, Auto Learn, Konsistenzprüfung) | `/artist-genres`, `/artist-identity/…`, `/auto-learn/…`, `/mapping-checks` | `mapping_list.js` (`ccList`) + Seitenskript | Statt Kennzahl-Karten Filterknöpfe mit Anzahl (`pills`), in einer Leiste mit Suche (`?q=` füllt sie vor) und Anlegen, die beim Scrollen stehen bleibt. 25 je Seite (Artist-Genres und Artist-Identität: alle, `showAll`). Artist-Genres mit Sprungleiste A–Z (`letter`), Artist-Identität je Artist gebündelt (`body`). Zu klärende Einträge stehen oben und sind gelb markiert. Aktionen als Symbol-Knöpfe mit `aria-label`, die Hauptaktion mit Text; Bearbeiten im Offcanvas `#list-panel`, **Löschen nur dort** (`remove`), nie in der Zeile. Unter `lg` stehen Nebenspalten unter dem Namen. Konflikt: neu laden, aktuellen Stand im Panel zeigen |
    | Bibliothek-Kennzahlen | `/overview` (Block) | `overview_library.js` | `ccKpi`, `list-group` |
 
 ## 16. Schreibende Requests und Sicherheit (Ist-Stand)

@@ -11,5 +11,6 @@ window.initArtistMappingPage({
   warnings: {
     also_override_key: "Name ist auch Schlüssel in artist_overrides.json (Override hat Vorrang)",
   },
+  pillLabels: { also_override_key: "Auch Override" },
   relevantFinding: () => false,
 });

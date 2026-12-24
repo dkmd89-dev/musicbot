@@ -25,8 +25,9 @@ Maintenance
 
 `/auto-learn` leitet auf Learn Genre weiter. Eine Template-Datei (`auto_learn.html`) rendert alle
 Unterseiten; jede lädt ihr eigenes Modul. Die Sidebar zeigt je Bereich einen Eintrag,
-die Unterseiten sind Reiter im Seitenkopf. Listen sind durchsuchbar, filterbar und in Seiten zu 25 geteilt; bearbeitet
-wird im Seitenpanel (`mapping_list.js`).
+die Unterseiten sind Reiter im Seitenkopf. Die Auto-Learn-Listen sind durchsuchbar, über Knöpfe mit Anzahl filterbar und in
+Seiten zu 25 geteilt. Zu prüfende Einträge (OBSERVED) stehen oben und haben den Knopf „Als gelernt“; bearbeitet, verworfen
+und gelöscht wird im Seitenpanel (`mapping_list.js`).
 
 ## 2. Dateien und Zuständigkeiten
 
@@ -55,7 +56,7 @@ Wie bei Learn Genre werden `OBSERVED` und `LEARNED` bearbeitet; `CONFIRMED` wird
 | Aktion | Wirkung |
 |---|---|
 | Speichern | Name (`canonical`, inkl. Umbenennen mit Kollisionsprüfung) und `primary_artists` (max. 10) ändern. Beobachtungen, Status und Quellen bleiben. |
-| OBSERVED → LEARNED | setzt `status` und `manual_confidence_floor` = `LEARNED` (plus `manual_confidence` mit `updated_at`/`updated_by`). Es werden keine Beobachtungen erfunden. Die Pipeline stuft den Status danach nicht unter den Floor zurück. |
+| Als gelernt (OBSERVED → LEARNED) | setzt `status` und `manual_confidence_floor` = `LEARNED` (plus `manual_confidence` mit `updated_at`/`updated_by`). Es werden keine Beobachtungen erfunden. Die Pipeline stuft den Status danach nicht unter den Floor zurück. |
 | Verwerfen | entfernt den Eintrag; bei erneutem Auftreten beginnt die Pipeline wieder bei OBSERVED. |
 
 Featured Artists werden nur beobachtet. Außer den Mapping Checks liest sie kein Laufzeitpfad. Die

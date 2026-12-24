@@ -11,35 +11,37 @@
   const primaries = (data) => [...new Set(data.entries.map((e) => e.primary))].sort((a, b) => a.localeCompare(b, "de"));
 
   const list = ccList.create({
-    content: "artist-genres-content", refresh: "artist-genres-refresh", title: "Artist-Genres", api: API,
+    content: "artist-genres-content", refresh: "artist-genres-refresh", title: "Artist-Genres", api: API, showAll: true,
     note: "Änderungen wirken nach einem Bot-Neustart auf neue Downloads. Bereits getaggte Dateien bleiben unverändert.",
     items: (data) => (data.sorted ||= [...data.entries].sort((a, b) => a.key.localeCompare(b.key, "de"))),
     key: (item) => item.key,
     search: (item) => [item.key, item.primary, ...item.secondary, item.description || ""].join(" "),
-    kpis: (data) => [
-      ["Artists", data.entries.length],
-      ["Primary-Genres", primaries(data).length],
-      ["Ohne Secondary", data.entries.filter((e) => !e.secondary.length).length],
-      ["Ohne Beschreibung", data.entries.filter((e) => !e.description).length],
-    ],
+    unit: "Artists",
+    letter: (item) => item.key,
+    // Die häufigsten Genres als Knöpfe, alle übrigen im Auswahlfeld.
+    exclusive: true,
+    pills: {
+      options: (data) => [
+        ...primaries(data).map((p) => [p, data.entries.filter((e) => e.primary === p).length]).sort((a, b) => b[1] - a[1])
+          .slice(0, 4).map(([p]) => [`p:${p}`, p]),
+        ...(data.entries.some((e) => !e.secondary.length) ? [["none", "Ohne Secondary", "yellow"]] : []),
+      ],
+      test: (item, value) => (value === "none" ? !item.secondary.length : value === `p:${item.primary}`),
+    },
     filters: [{
-      id: "primary", label: "Primary", options: (data) => primaries(data).map((p) => [p, p]),
+      id: "primary", label: "Genre", options: (data) => primaries(data).map((p) => [p, p]),
       test: (item, value) => item.primary === value,
     }],
     head: ["<th>Artist</th>", wideHead("Primary"), wideHead("Secondary")],
     row: (item) => [
-      `<td class="text-break"><strong>${esc(item.key)}</strong>
-        ${mobileLine(esc([item.primary, ...item.secondary].join(" · ")))}
-        ${item.description ? `<div class="text-secondary small d-none d-lg-block cc-list-clamp" title="${esc(item.description)}">${esc(item.description)}</div>` : ""}</td>`,
-      wide(esc(item.primary), "text-nowrap"),
-      wide(ccTags(item.secondary)),
+      `<td class="text-break"><strong${item.description ? ` title="${esc(item.description)}"` : ""}>${esc(item.key)}</strong>
+        ${mobileLine(esc([item.primary, ...item.secondary].join(" · ")))}</td>`,
+      wide(`<span class="text-teal">${esc(item.primary)}</span>`, "text-nowrap"),
+      wide(`<span class="text-secondary">${esc(item.secondary.join(" · "))}</span>`),
     ],
-    actions: () => [
-      { id: "edit", icon: "edit", label: "Bearbeiten" },
-      { id: "delete", icon: "trash", label: "Löschen", tone: "danger" },
-    ],
+    actions: () => [{ id: "edit", icon: "edit", label: "Bearbeiten" }],
     create: { label: "Artist hinzufügen", run: () => openEditor(null) },
-    onAction: (action, item) => (action === "edit" ? openEditor(item) : remove(item)),
+    onAction: (_action, item) => openEditor(item),
     emptyText: "Du kannst einen neuen Artist hinzufügen.",
   });
 
@@ -55,6 +57,7 @@
         + `<div><label class="form-label" for="ag-description">Beschreibung</label>
           <textarea class="form-control" id="ag-description" rows="3" maxlength="1000">${esc(item?.description || "")}</textarea></div>`,
       save: () => save(item, secondary.items),
+      remove: item && { label: "Löschen", run: () => remove(item) },
     });
   }
 
@@ -89,11 +92,12 @@
     }
     // Der ETag stammt vom Öffnen, nicht aus der Vorschau: Sonst überschriebe das
     // Speichern eine Änderung, die während der Bearbeitung dazugekommen ist.
-    list.mutate(() => ccApi("PUT", url(name), { ...body, etag }), {
-      ok: "Artist-Genre gespeichert", fail: "Speichern fehlgeschlagen",
-      reopen: (text) => { const fresh = list.find(name); if (fresh) openEditor(fresh, text); else panel.close(); },
-    });
+    list.mutate(() => ccApi("PUT", url(name), { ...body, etag }),
+      { ok: "Artist-Genre gespeichert", fail: "Speichern fehlgeschlagen", reopen: reopen(name) });
   }
+
+  // Nach einem Änderungskonflikt: aktuellen Stand im Panel zeigen.
+  const reopen = (key) => (text) => { const fresh = list.find(key); if (fresh) openEditor(fresh, text); else panel.close(); };
 
   async function remove(item) {
     const accepted = await ccConfirm({
@@ -104,6 +108,6 @@
     if (!accepted) return;
     // Der ETag aus der Liste schützt vor dem Löschen eines inzwischen geänderten Eintrags.
     list.mutate(() => ccApi("DELETE", url(item.key), { etag: item.etag }),
-      { ok: "Artist gelöscht", fail: "Löschen fehlgeschlagen" });
+      { ok: "Artist gelöscht", fail: "Löschen fehlgeschlagen", reopen: reopen(item.key) });
   }
 })();

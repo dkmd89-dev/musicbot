@@ -1,19 +1,19 @@
 {# Gemeinsamer Kopf der vier Verwaltungsbereiche (Genre-Verwaltung, Artist-Identität,
    Auto Learn, Mapping Checks): Überschrift, Beschreibung, Reiter mit Trennlinie. Jeder
    Reiter ist ein echter Link (wie _logs_header.html), damit Direktaufrufe funktionieren
-   und nur das Skript der offenen Seite läuft.
+   und nur das Skript der offenen Seite läuft. Auf dem Handy bleiben nur Titel, Reiter
+   und Symbol-Knopf, damit die Liste weit oben beginnt.
    Erwartet: area_title, area_icon, area_text, area_tabs = [(aktiv, Pfad, Icon, Name)],
    optional area_actions (per set-Block). #}
-<div class="page-header d-print-none mb-3">
-  <div class="row g-2 align-items-center">
-    <div class="col-12 col-md">
-      <div class="page-pretitle">Wartung</div>
+<div class="page-header d-print-none mb-3 cc-area-head">
+  <div class="row g-2 align-items-center flex-nowrap">
+    <div class="col min-w-0">
       <h2 class="page-title"><svg class="icon me-2 text-teal"><use href="#i-{{ area_icon }}"/></svg>{{ area_title }}</h2>
-      <div class="text-secondary mt-1">{{ area_text }}</div>
+      <div class="text-secondary mt-1 cc-area-text">{{ area_text }}</div>
     </div>
-    {% if area_actions %}<div class="col-12 col-md-auto ms-md-auto"><div class="btn-list">{{ area_actions }}</div></div>{% endif %}
+    {% if area_actions %}<div class="col-auto"><div class="btn-list">{{ area_actions }}</div></div>{% endif %}
   </div>
-  <ul class="nav nav-tabs cc-st-subtabs mt-3" id="area-subnav" aria-label="{{ area_title }}">
+  <ul class="nav nav-tabs cc-st-subtabs cc-area-tabs mt-2" id="area-subnav" aria-label="{{ area_title }}">
     {% for active, path, icon, label in area_tabs %}
     <li class="nav-item">
       <a href="{{ base_path }}{{ path }}" class="nav-link{{ ' active' if active else '' }}"{% if active %} aria-current="page"{% endif %}>

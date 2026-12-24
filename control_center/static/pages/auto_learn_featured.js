@@ -7,7 +7,6 @@
 
   const API = "/api/v1/admin/auto-learn/featured-artists";
   const MAX_PRIMARY = 10;
-  const STATUSES = ["OBSERVED", "LEARNED", "CONFIRMED"];
   const { panel, esc, fmt, mobileLine, wide, wideHead, field, learnBadge, chipField } = ccList;
 
   const url = (artist, extra = "") => `${API}${extra}?name=${encodeURIComponent(artist)}`;
@@ -17,28 +16,29 @@
   const list = ccList.create({
     content: "auto-learn-content", refresh: "auto-learn-refresh", title: "Featured Artists", api: API,
     note: "Verworfene Namen beginnen bei erneutem Auftreten wieder bei OBSERVED. CONFIRMED-Einträge sind nur lesbar.",
-    items: (data) => data.results,
+    // Zu prüfende Einträge zuerst, sonst bleibt die Reihenfolge des Backends.
+    items: (data) => (data.sorted ||= [...data.results].sort((a, b) => (b.status === "OBSERVED") - (a.status === "OBSERVED"))),
     key: (item) => item.artist,
     search: (item) => `${item.artist} ${item.canonical} ${item.primary_artists.join(" ")}`,
-    kpis: (data) => [["Einträge", data.total], ...STATUSES.map((s) => [s, data.counts?.[s] || 0])],
-    filters: [{
-      id: "status", label: "Status", options: () => STATUSES.map((s) => [s, s]),
+    pills: {
+      options: () => [["OBSERVED", "Zu prüfen", "yellow"], ["LEARNED", "Gelernt"], ["CONFIRMED", "Abgeschlossen"]],
       test: (item, value) => item.status === value,
-    }],
-    head: ["<th>Artist</th>", wideHead("Primary Artists"), wideHead("Letzter Track")],
+    },
+    rowClass: (item) => (item.status === "OBSERVED" ? "cc-list-todo" : ""),
+    head: ["<th>Artist</th>", wideHead("Status"), wideHead("Primary Artists"), wideHead("Beobachtet"), wideHead("Letzter Track")],
     row: (item) => [
       `<td class="text-break"><strong>${esc(item.artist)}</strong>${item.canonical !== item.artist ? ` <span class="text-secondary">→ ${esc(item.canonical)}</span>` : ""}
-        <div>${badge(item)} <span class="text-secondary small">${esc(fmt(item.observations))}× beobachtet</span></div>
-        ${mobileLine(esc(item.primary_artists.join(", ")))}</td>`,
+        ${mobileLine(`${badge(item)}<div>${esc(item.primary_artists.join(", "))}</div>`)}</td>`,
+      wide(badge(item), "text-nowrap"),
       wide(esc(item.primary_artists.join(", "))),
+      wide(`${esc(fmt(item.observations))}×`, "text-nowrap"),
       wide(item.last_observed_track ? `<span class="text-secondary small">${esc(item.last_observed_track)}</span>` : ""),
     ],
     actions: (item) => (editable(item) ? [
-      ...(item.status === "OBSERVED" ? [{ id: "promote", icon: "check", label: "OBSERVED → LEARNED", tone: "success" }] : []),
+      ...(item.status === "OBSERVED" ? [{ id: "promote", icon: "check", label: "OBSERVED → LEARNED", tone: "primary", text: "Als gelernt" }] : []),
       { id: "edit", icon: "edit", label: "Bearbeiten" },
-      { id: "delete", icon: "trash", label: "Verwerfen", tone: "danger" },
     ] : [{ id: "edit", icon: "eye", label: "Details" }]),
-    onAction: (action, item) => ({ edit: openEditor, promote, delete: discard })[action](item),
+    onAction: (action, item) => ({ edit: openEditor, promote })[action](item),
     emptyText: "Es wurden noch keine Gast-Artists beobachtet.",
   });
 
@@ -63,6 +63,7 @@
     panel.open({
       sub: "Featured Artists", title: item.artist, notice, fields: [primary],
       html: field({ id: "feat-name", label: "Artist", value: item.canonical || item.artist }) + primary.html() + details(item),
+      remove: { label: "Verwerfen", run: () => discard(item) },
       save: () => {
         const canonical = panel.value("feat-name");
         if (!canonical) { ccToast("warning", "Name fehlt", "Bitte einen Artist-Namen eintragen."); return; }
@@ -70,11 +71,14 @@
           canonical, primary_artists: primary.items, expected_etag: list.data.etag,
         }), {
           ok: "Gespeichert", fail: "Speichern fehlgeschlagen",
-          reopen: (text) => { const fresh = list.find(item.artist); if (fresh) openEditor(fresh, text); else panel.close(); },
+          reopen: reopen(item.artist),
         });
       },
     });
   }
+
+  // Nach einem Änderungskonflikt: aktuellen Stand im Panel zeigen.
+  const reopen = (key) => (text) => { const fresh = list.find(key); if (fresh) openEditor(fresh, text); else panel.close(); };
 
   async function promote(item) {
     const accepted = await ccConfirm({
@@ -95,6 +99,6 @@
     });
     if (!accepted) return;
     list.mutate(() => ccApi("DELETE", `${url(item.artist)}&expected_etag=${encodeURIComponent(list.data.etag)}`),
-      { ok: "Verworfen", fail: "Verwerfen fehlgeschlagen" });
+      { ok: "Verworfen", fail: "Verwerfen fehlgeschlagen", reopen: reopen(item.artist) });
   }
 })();

@@ -249,6 +249,19 @@ def _warnings(spec: _Spec, name: str, value: str | None, mapping_dir: Path, cach
     return found
 
 
+# Hinweis auf einen Widerspruch -> Bereich, in dem der gleichnamige Eintrag steht.
+_PEER_AREAS = {"case_preserve_differs": AREA_CASE_PRESERVE, "overrides_differs": AREA_OVERRIDES}
+
+
+def _peer_name(name: str, warnings: list[str], cache: dict[str, Any]) -> str | None:
+    """Exakter Schlüssel des widersprechenden Eintrags in der anderen Datei."""
+    for warning in warnings:
+        if warning in _PEER_AREAS:
+            # Der letzte Treffer gilt, wie beim Vergleich in _warnings.
+            return [k for k in cache[_PEER_AREAS[warning]] if k.lower() == name.lower()][-1]
+    return None
+
+
 def get_entries(area: str, mapping_dir: Path) -> dict[str, Any]:
     """Alle Eintraege (read-only) samt Etag und Warnungen; Datenfehler kommen als ``error``."""
     spec = _spec(area)
@@ -260,10 +273,11 @@ def get_entries(area: str, mapping_dir: Path) -> dict[str, Any]:
             return {"kind": area, "filename": spec.filename, "total": 0, "results": [], "error": str(exc)}
     cache: dict[str, Any] = {}
     items = list(data.items()) if spec.has_value else [(n, None) for n in data]
-    results = [
-        {"name": n, "value": v, "warnings": _warnings(spec, n, v, mapping_dir, cache)}
-        for n, v in sorted(items, key=lambda kv: kv[0].casefold())
-    ]
+    results = []
+    for n, v in sorted(items, key=lambda kv: kv[0].casefold()):
+        warnings = _warnings(spec, n, v, mapping_dir, cache)
+        results.append({"name": n, "value": v, "warnings": warnings, "peer": _peer_name(n, warnings, cache),
+                        "same_name": v is None or n.lower() == v.lower()})
     return {
         "kind": area, "filename": spec.filename, "has_value": spec.has_value,
         "total": len(results), "results": results, "etag": _etag_of(raw),

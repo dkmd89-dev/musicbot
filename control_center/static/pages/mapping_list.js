@@ -1,11 +1,11 @@
 // control_center/static/pages/mapping_list.js
 // Gemeinsamer Baustein der Verwaltungslisten (Artist-Genres, Artist-Identität,
-// Auto Learn, Konsistenzprüfung): Kennzahlen, Filter, Suche, Blättern, Zeilenaktionen
+// Auto Learn, Konsistenzprüfung): Filterknöpfe mit Anzahl, Suche, Blättern, Zeilenaktionen
 // und das Bearbeiten-Panel (_list_panel.html). Die Seiten liefern nur Beschriftungen,
 // Zeileninhalt und API-Aufrufe; Fachregeln entscheidet allein das Backend.
 //
-// Suchfeld und Filter werden einmal gezeichnet. Neu gezeichnet werden nur Kennzahlen,
-// Tabelle und Fuß, damit Fokus und Eingaben beim Tippen erhalten bleiben.
+// Suchfeld und Filter werden einmal gezeichnet. Neu gezeichnet werden nur Filterknöpfe,
+// Einträge und Fuß, damit Fokus und Eingaben beim Tippen erhalten bleiben.
 (function () {
   "use strict";
 
@@ -18,14 +18,14 @@
   // ── Bearbeiten-Panel ───────────────────────────────────────────────────
 
   const panel = {
-    current: null, busy: false, force: false,
+    current: null, busy: false, force: false, note: "",
 
     instance() {
       const Offcanvas = window.tabler && window.tabler.Offcanvas;
       return Offcanvas ? Offcanvas.getOrCreateInstance($("list-panel")) : null;
     },
 
-    // opts: { sub, title, html, notice, saveLabel, save(), fields: [chipField …] }
+    // opts: { sub, title, html, notice, saveLabel, save(), remove: { label, run() }, fields: [chipField …] }
     // Ohne `save` ist das Panel reine Anzeige.
     open(opts) {
       this.current = opts;
@@ -33,9 +33,12 @@
       $("list-panel-sub").textContent = opts.sub || "";
       $("list-panel-title").textContent = opts.title;
       $("list-panel-body").innerHTML = (opts.notice
-        ? `<div class="alert alert-warning" role="alert">${ccIcon("alert", "me-2")}${esc(opts.notice)}</div>` : "") + opts.html;
+        ? `<div class="alert alert-warning" role="alert">${ccIcon("alert", "me-2")}${esc(opts.notice)}</div>` : "") + opts.html
+        + (opts.save && this.note ? `<div class="text-secondary small mt-3">${ccIcon("info", "icon-sm me-1")}${esc(this.note)}</div>` : "");
       $("list-panel-status").textContent = "";
       $("list-panel-save").hidden = !opts.save;
+      $("list-panel-remove").hidden = !opts.remove;
+      $("list-panel-remove-label").textContent = opts.remove?.label || "";
       $("list-panel-save-label").textContent = opts.saveLabel || "Speichern";
       this.setBusy(false);
       opts.initial = this.snapshot();
@@ -54,6 +57,7 @@
       this.busy = busy;
       if (!$("list-panel")) return;
       $("list-panel-save").disabled = busy;
+      $("list-panel-remove").disabled = busy;
       $("list-panel-body").querySelectorAll("[data-list-action]").forEach((button) => { button.disabled = busy; });
       $("list-panel-status").textContent = busy ? "Wird gespeichert …" : "";
     },
@@ -73,6 +77,7 @@
     });
     root.addEventListener("hidden.bs.offcanvas", () => { panel.current = null; });
     window.addEventListener("beforeunload", (event) => { if (panel.dirty()) event.preventDefault(); });
+    $("list-panel-remove").addEventListener("click", () => { if (!panel.busy) panel.current?.remove?.run(); });
     $("list-panel-form").addEventListener("submit", (event) => {
       event.preventDefault();
       if (panel.busy || !panel.current?.save) return;
@@ -144,15 +149,21 @@
 
   // ── Liste ──────────────────────────────────────────────────────────────
 
-  // cfg: { content, refresh, title, unit, api, items(data), key(item), kpis(data),
-  //        note, filters: [{ id, label, options(data), test(item, value) }], search(item),
-  //        head: [html], row(item): [html], actions(item): [{ id, icon, label, tone }],
-  //        create: { label, run }, onAction(id, item, button), emptyText, extra(data) }
+  // cfg: { content, refresh, title, api, items(data), key(item), search(item), note,
+  //        pills: { options(data): [[value, label, tone]], test(item, value) }  Filterknöpfe mit Anzahl,
+  //        filters: [{ id, label, options(data), test(item, value) }]           zusätzliche Auswahlfelder,
+  //        exclusive (Knopf und Auswahlfeld ersetzen einander), info(data, gefundene) Text im Fuß, unit,
+  //        head: [html], row(item): [html], rowClass(item)   Tabelle, oder  body(items): html,
+  //        actions(item): [{ id, icon, label, tone, text }]  `text` zeigt die Beschriftung im Knopf,
+  //        letter(item) Sprungleiste A–Z, showAll (alle Einträge ohne Blättern),
+  //        create: { label, run }, onAction(id, item, button), emptyText, notice(data), extra(data) }
+  // Löschen gehört ins Bearbeiten-Panel (panel.open: `remove`), nicht in die Zeile.
   function create(cfg) {
     const content = $(cfg.content);
-    const list = { data: null, busy: false, page: 1, query: "", filter: {}, load, mutate, find, render };
+    const list = { data: null, busy: false, page: 1, query: "", pill: "", filter: {}, load, mutate, find, render };
     if (!content) return list;
     list.query = ccQueryParam("q");
+    panel.note = cfg.note || "";
     const part = (name) => content.querySelector(`[data-part="${name}"]`);
 
     function find(key) { return list.data ? cfg.items(list.data).find((item) => cfg.key(item) === key) : undefined; }
@@ -160,24 +171,37 @@
     function visible() {
       const needle = fold(list.query.trim());
       return cfg.items(list.data).filter((item) =>
-        (cfg.filters || []).every((f) => !list.filter[f.id] || f.test(item, list.filter[f.id]))
+        (!list.pill || cfg.pills.test(item, list.pill))
+        && (cfg.filters || []).every((f) => !list.filter[f.id] || f.test(item, list.filter[f.id]))
         && (!needle || fold(cfg.search(item)).includes(needle)));
     }
 
     function frame() {
       const filters = (cfg.filters || []).map((f) => `<select class="form-select form-select-sm w-auto" data-filter="${f.id}" aria-label="${esc(f.label)}"></select>`).join("");
-      content.innerHTML = `<div class="row row-cards g-2 mb-3" data-part="kpis"></div>
-        ${cfg.note ? `<div class="text-secondary small mb-3">${ccIcon("info", "icon-sm me-1")}${esc(cfg.note)}</div>` : ""}
-        <div data-part="notice"></div>
-        <div class="card"><div class="card-header">
-          <h3 class="card-title me-auto">${esc(cfg.title)} <span class="text-secondary fw-normal" data-part="count"></span></h3>
-          ${filters}
+      content.innerHTML = `<div data-part="notice"></div>
+        <div class="card"><h3 class="visually-hidden">${esc(cfg.title)}</h3><div class="cc-list-bar">
           <div class="input-icon cc-list-search"><span class="input-icon-addon">${ccIcon("search")}</span>
-            <input type="search" class="form-control form-control-sm" data-part="search" placeholder="Suchen …"
+            <input type="search" class="form-control" data-part="search" placeholder="Suchen …"
               aria-label="${esc(cfg.title)} durchsuchen" value="${esc(list.query)}"></div>
-          ${cfg.create ? `<button type="button" class="btn btn-sm btn-primary" data-list-create>${ccIcon("plus", "me-1")}${esc(cfg.create.label)}</button>` : ""}
+          <div class="cc-list-pills" data-part="pills" role="group" aria-label="Filter"></div>${filters}
+          ${cfg.create ? `<button type="button" class="btn btn-primary cc-list-create" data-list-create aria-label="${esc(cfg.create.label)}">${ccIcon("plus")}<span>${esc(cfg.create.label)}</span></button>` : ""}
+          ${cfg.letter ? '<div class="cc-list-letters" data-part="letters" role="group" aria-label="Zum Buchstaben springen"></div>' : ""}
+          <span class="visually-hidden" data-part="count" role="status"></span>
         </div><div data-part="body"></div><div class="card-footer py-2" data-part="foot" hidden></div></div>
+        ${cfg.note ? `<div class="text-secondary small mt-2">${ccIcon("info", "icon-sm me-1")}${esc(cfg.note)}</div>` : ""}
         <div data-part="extra"></div>`;
+    }
+
+    function renderPills() {
+      const items = cfg.items(list.data);
+      const options = cfg.pills ? cfg.pills.options(list.data) : [];
+      if (!options.some(([value]) => value === list.pill)) list.pill = "";
+      part("pills").innerHTML = [["", "Alle"], ...options].map(([value, label, tone]) => {
+        const count = value ? items.filter((item) => cfg.pills.test(item, value)).length : items.length;
+        const active = value === list.pill && !(cfg.exclusive && Object.values(list.filter).some(Boolean));
+        return `<button type="button" class="cc-list-pill${active ? " active" : ""}${tone && count ? ` text-${tone}` : ""}" data-list-pill="${esc(value)}"
+          aria-pressed="${active}">${esc(label)} <strong>${fmt(count)}</strong></button>`;
+      }).join("");
     }
 
     // Auswahl je Filter mit aktueller Anzahl; eine nicht mehr vorhandene Auswahl fällt auf „Alle“ zurück.
@@ -194,32 +218,59 @@
     }
 
     function actionButtons(item) {
-      return cfg.actions(item).map((a) => `<button type="button" class="btn btn-sm btn-icon btn-ghost-${a.tone || "secondary"}"
+      return cfg.actions(item).map((a) => `<button type="button" class="btn btn-sm ${a.text ? `btn-outline-${a.tone || "secondary"}` : `btn-icon btn-ghost-${a.tone || "secondary"}`}"
         data-list-action="${a.id}" data-key="${esc(cfg.key(item))}" title="${esc(a.label)}" aria-label="${esc(`${cfg.key(item)}: ${a.label}`)}"
-        ${list.busy ? "disabled" : ""}>${ccIcon(a.icon)}</button>`).join("");
+        ${list.busy ? "disabled" : ""}>${ccIcon(a.icon, a.text ? "icon-sm me-1" : "")}${a.text ? esc(a.text) : ""}</button>`).join("");
+    }
+
+    const letterOf = (item) => {
+      const first = String(cfg.letter(item)).normalize("NFD").charAt(0).toLocaleUpperCase("de-DE");
+      return /[A-Z]/.test(first) ? first : "#";
+    };
+
+    function tableHtml(items) {
+      let last = "";
+      const rows = items.map((item) => {
+        const letter = cfg.letter ? letterOf(item) : "";
+        const mark = letter !== last ? letter : "";
+        last = letter;
+        const cls = cfg.rowClass ? cfg.rowClass(item) : "";
+        return `<tr${cls ? ` class="${cls}"` : ""}${mark ? ` data-letter="${mark}"` : ""}>${cfg.letter ? `<td class="cc-list-letter">${mark}</td>` : ""}${cfg.row(item).join("")}
+          <td class="text-nowrap text-end">${actionButtons(item)}</td></tr>`;
+      }).join("");
+      return `<div class="table-responsive"><table class="table table-vcenter card-table cc-list-table">
+        <thead><tr>${cfg.letter ? '<th class="cc-list-letter"><span class="visually-hidden">Buchstabe</span></th>' : ""}${cfg.head.join("")}<th class="w-1"><span class="visually-hidden">Aktionen</span></th></tr></thead>
+        <tbody>${rows}</tbody></table></div>`;
     }
 
     function renderBody() {
       const all = cfg.items(list.data);
       const found = visible();
-      const pages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
+      const size = cfg.showAll ? Math.max(1, found.length) : PAGE_SIZE;
+      const pages = Math.max(1, Math.ceil(found.length / size));
       list.page = Math.min(Math.max(1, list.page), pages);
-      part("count").textContent = found.length === all.length ? `· ${fmt(all.length)}` : `· ${fmt(found.length)} von ${fmt(all.length)}`;
+      part("count").textContent = found.length === all.length ? `${fmt(all.length)} Einträge` : `${fmt(found.length)} von ${fmt(all.length)} Einträgen`;
       const foot = part("foot");
       foot.hidden = !found.length;
+      if (cfg.letter) {
+        part("letters").innerHTML = [...new Set(found.map(letterOf))].map((letter) =>
+          `<button type="button" data-list-letter="${letter}">${letter}</button>`).join("");
+      }
       if (!found.length) {
         ccState.empty(part("body"), all.length ? "Keine Treffer" : cfg.emptyTitle || "Keine Einträge",
           all.length ? "Kein Eintrag passt zu Suche und Filter." : cfg.emptyText || "");
         return;
       }
-      const from = (list.page - 1) * PAGE_SIZE;
-      const slice = found.slice(from, from + PAGE_SIZE);
-      part("body").innerHTML = `<div class="table-responsive"><table class="table table-vcenter card-table cc-list-table">
-        <thead><tr>${cfg.head.join("")}<th class="w-1"><span class="visually-hidden">Aktionen</span></th></tr></thead>
-        <tbody>${slice.map((item) => `<tr>${cfg.row(item).join("")}<td class="text-nowrap text-end">${actionButtons(item)}</td></tr>`).join("")}</tbody>
-        </table></div>`;
+      const from = (list.page - 1) * size;
+      const slice = found.slice(from, from + size);
+      part("body").innerHTML = cfg.body ? cfg.body(slice) : tableHtml(slice);
+      const info = cfg.info ? cfg.info(list.data, found) : "";
       const step = (to, icon, label, off) => `<button type="button" class="btn btn-sm btn-icon" data-list-page="${to}" aria-label="${label}" ${off ? "disabled" : ""}>${icon}</button>`;
-      foot.innerHTML = `<div class="d-flex align-items-center"><span class="text-secondary small">${fmt(from + 1)}–${fmt(from + slice.length)} von ${fmt(found.length)}</span>
+      const unit = cfg.unit || "Einträge";
+      const count = cfg.showAll
+        ? `${info ? `${esc(info)} · ` : ""}${fmt(found.length)} ${esc(unit)}`
+        : `${fmt(from + 1)}–${fmt(from + slice.length)} von ${fmt(found.length)}${info ? ` · ${esc(info)}` : ""}`;
+      foot.innerHTML = `<div class="d-flex align-items-center"><span class="text-secondary small">${count}</span>
         ${pages > 1 ? `<div class="btn-list ms-auto flex-nowrap align-items-center">${step(list.page - 1, "‹", "Vorherige Seite", list.page <= 1)}
           <span class="text-secondary small">Seite ${fmt(list.page)} / ${fmt(pages)}</span>${step(list.page + 1, "›", "Nächste Seite", list.page >= pages)}</div>` : ""}</div>`;
     }
@@ -227,9 +278,9 @@
     function render() {
       if (!list.data) return;
       if (!part("body")) frame();
-      part("kpis").innerHTML = cfg.kpis(list.data).map(([label, value, sub]) => ccKpi(label, typeof value === "number" ? fmt(value) : value, sub)).join("");
       if (cfg.notice) part("notice").innerHTML = cfg.notice(list.data);
       renderFilters();
+      renderPills();
       renderBody();
       if (cfg.extra) part("extra").innerHTML = cfg.extra(list.data);
     }
@@ -295,6 +346,16 @@
 
     content.addEventListener("click", (event) => {
       if (event.target.closest("[data-list-create]")) { cfg.create.run(); return; }
+      const pill = event.target.closest("[data-list-pill]");
+      if (pill) {
+        list.pill = pill.dataset.listPill;
+        if (cfg.exclusive) list.filter = {};
+        list.page = 1;
+        render();
+        return;
+      }
+      const letter = event.target.closest("[data-list-letter]");
+      if (letter) { content.querySelector(`[data-letter="${letter.dataset.listLetter}"]`)?.scrollIntoView({ block: "start" }); return; }
       const page = event.target.closest("[data-list-page]");
       if (page) { list.page = Number(page.dataset.listPage); renderBody(); return; }
       runAction(event);
@@ -308,7 +369,9 @@
     content.addEventListener("change", (event) => {
       if (!event.target.dataset.filter) return;
       list.filter[event.target.dataset.filter] = event.target.value;
+      if (cfg.exclusive) list.pill = "";
       list.page = 1;
+      renderPills();
       renderBody();
     });
     $("list-panel-body")?.addEventListener("click", runAction);

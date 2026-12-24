@@ -46,7 +46,7 @@ async def test_mappings_page_is_served_with_page_script(client):
 async def test_mappings_page_follows_ui_standard_header(client):
     html = (await client.get("/mappings")).text
 
-    assert '<div class="page-pretitle">Wartung</div>' in html
+    assert "page-pretitle" not in html  # kompakter Kopf der Verwaltungsbereiche
     assert '<h2 class="page-title">' in html
     assert '<use href="#i-tag"/>' in html
 

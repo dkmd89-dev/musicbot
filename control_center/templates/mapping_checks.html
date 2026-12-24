@@ -9,8 +9,8 @@
 ] %}
 {% set area_text = "Prüft die Mapping-Dateien, ohne sie zu verändern. Nur Bestätigungen werden in der Whitelist gespeichert." %}
 {% set area_actions %}
-<button id="mapping-checks-refresh" type="button" class="btn btn-primary">
-  <svg class="icon me-1"><use href="#i-refresh"/></svg>Prüfung starten
+<button id="mapping-checks-refresh" type="button" class="btn btn-primary" aria-label="Prüfung starten">
+  <svg class="icon"><use href="#i-refresh"/></svg><span class="cc-area-label">Prüfung starten</span>
 </button>
 {% endset %}
 {% include "_area_header.html" %}

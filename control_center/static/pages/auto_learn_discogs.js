@@ -89,10 +89,11 @@
     items: (data) => data.results,
     key: (item) => item.key,
     search: (item) => `${item.artist} ${item.discogs_artist_name || ""} ${item.discogs_artist_id || ""}`,
-    kpis: (data) => [["Einträge", data.total], ...Object.entries(STATUS_LABEL).map(([id, [, label]]) => [label, data.counts?.[id] || 0])],
+    pills: {
+      options: () => Object.entries(STATUS_LABEL).map(([id, [kind, label]]) => [id, label, kind === "warn" ? "yellow" : ""]),
+      test: (item, value) => item.status === value,
+    },
     filters: [
-      { id: "status", label: "Status", options: () => Object.entries(STATUS_LABEL).map(([id, [, label]]) => [id, label]),
-        test: (item, value) => item.status === value },
       { id: "role", label: "Rolle", options: () => [["main", "Main"], ["featured", "Featured"]], test: (item, value) => item.role === value },
     ],
     head: ["<th>Artist</th>", wideHead("Discogs"), wideHead("Häufigste Genres"), wideHead("Letzter Track")],
@@ -104,11 +105,8 @@
       wide(ccTags(topGenres(item))),
       wide(`${esc(item.track_title || "–")}<div class="text-secondary small">${esc((item.last_checked || "–").replace("T", " ").slice(0, 16))}</div>`),
     ],
-    actions: () => [
-      { id: "details", icon: "edit", label: "Genres ansehen und übernehmen" },
-      { id: "delete", icon: "trash", label: "Verwerfen", tone: "danger" },
-    ],
-    onAction: (action, item) => (action === "details" ? openDetails(item) : discard(item)),
+    actions: () => [{ id: "details", icon: "edit", label: "Genres ansehen und übernehmen" }],
+    onAction: (_action, item) => openDetails(item),
     emptyText: "Es wurden noch keine Artists bei Discogs aufgelöst.",
   });
 
@@ -122,6 +120,7 @@
       sub: `Discogs Artist · ${roleLabel(item)}`, title: item.artist, notice,
       html: `<div id="disc-details">${detailsHtml(item)}</div>`, fields: [choice],
       saveLabel: "Als Secondary übernehmen",
+      remove: { label: "Verwerfen", run: () => discard(item) },
       save: item.manual?.exists ? () => applySecondary(item) : undefined,
     });
     document.getElementById("disc-details").onclick = (event) => {
@@ -132,6 +131,9 @@
       document.getElementById("disc-details").innerHTML = detailsHtml(item);
     };
   }
+
+  // Nach einem Änderungskonflikt: aktuellen Stand im Panel zeigen.
+  const reopen = (key) => (text) => { const fresh = list.find(key); if (fresh) openDetails(fresh, text); else panel.close(); };
 
   async function applySecondary(item) {
     const picked = [...selected];
@@ -145,7 +147,7 @@
     if (!accepted) return;
     list.mutate(() => ccApi("POST", `${API}/secondary-genres`, { key: item.key, genres: picked, expected_etag: item.manual.etag }), {
       ok: "Übernommen", fail: "Übernehmen fehlgeschlagen",
-      reopen: (text) => { const fresh = list.find(item.key); if (fresh) openDetails(fresh, text); else panel.close(); },
+      reopen: reopen(item.key),
     });
   }
 
@@ -158,6 +160,6 @@
     });
     if (!accepted) return;
     list.mutate(() => ccApi("DELETE", `${API}?key=${encodeURIComponent(item.key)}&expected_etag=${encodeURIComponent(list.data.etag)}`),
-      { ok: "Verworfen", fail: "Verwerfen fehlgeschlagen" });
+      { ok: "Verworfen", fail: "Verwerfen fehlgeschlagen", reopen: reopen(item.key) });
   }
 })();

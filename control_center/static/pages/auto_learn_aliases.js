@@ -25,22 +25,19 @@
     items: (data) => data.results,
     key: (item) => item.raw,
     search: (item) => `${item.raw} ${item.canonical}`,
-    kpis: (data) => [
-      ["Aliase", data.total],
-      ["Mit Hinweis", data.results.filter((item) => item.warnings.length).length],
-    ],
+    pills: {
+      options: (data) => (data.results.some((item) => item.warnings.length) ? [["warning", "Mit Hinweis", "yellow"]] : []),
+      test: (item) => item.warnings.length > 0,
+    },
     head: ["<th>Alias</th>", wideHead("Kanonischer Artist")],
     row: (item) => [
       `<td class="text-break"><strong>${esc(item.raw)}</strong>${mobileLine(`→ ${esc(item.canonical)}`)}
         ${item.warnings.map((w) => `<div class="text-warning small">${ccIcon("alert", "icon-sm me-1")}${esc(WARNINGS[w] || w)}</div>`).join("")}</td>`,
       wide(esc(item.canonical)),
     ],
-    actions: () => [
-      { id: "edit", icon: "edit", label: "Bearbeiten" },
-      { id: "delete", icon: "trash", label: "Löschen", tone: "danger" },
-    ],
+    actions: () => [{ id: "edit", icon: "edit", label: "Bearbeiten" }],
     create: { label: "Neuer Alias", run: () => openEditor(null) },
-    onAction: (action, item) => (action === "edit" ? openEditor(item) : removeAlias(item)),
+    onAction: (_action, item) => openEditor(item),
     emptyText: "Es wurden noch keine Aliase erlernt oder angelegt.",
   });
 
@@ -50,6 +47,7 @@
       html: field({ id: "alias-raw", label: "Alias (Rohname)", value: item?.raw, readonly: !!item })
         + field({ id: "alias-canonical", label: "Kanonischer Artist", value: item?.canonical }),
       save: () => save(item),
+      remove: item && { label: "Löschen", run: () => removeAlias(item) },
     });
   }
 
@@ -64,9 +62,15 @@
       ? ccApi("PUT", url(item.raw), { canonical, expected_etag: list.data.etag })
       : ccApi("POST", API, { raw, canonical, expected_etag: list.data.etag })), {
       ok: item ? "Alias gespeichert" : "Alias angelegt", fail: "Speichern fehlgeschlagen",
-      reopen: (notice) => { const fresh = item && list.find(item.raw); if (fresh || !item) openEditor(fresh, notice); else panel.close(); },
+      reopen: reopen(item),
     });
   }
+
+  // Nach einem Änderungskonflikt: aktuellen Stand im Panel zeigen.
+  const reopen = (item) => (notice) => {
+    const fresh = item && list.find(item.raw);
+    if (fresh || !item) openEditor(fresh, notice); else panel.close();
+  };
 
   async function removeAlias(item) {
     const accepted = await ccConfirm({
@@ -76,6 +80,6 @@
     });
     if (!accepted) return;
     list.mutate(() => ccApi("DELETE", `${url(item.raw)}&expected_etag=${encodeURIComponent(list.data.etag)}`),
-      { ok: "Alias gelöscht", fail: "Löschen fehlgeschlagen" });
+      { ok: "Alias gelöscht", fail: "Löschen fehlgeschlagen", reopen: reopen(item) });
   }
 })();

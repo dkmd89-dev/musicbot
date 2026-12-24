@@ -164,7 +164,7 @@
     const st = runtimeStatusOf(id);
     if (!st) return "";
     const def = runtimeDef(st);
-    return `<div class="mt-1" title="${_escapeHtml(st.message)}">${ccStatusBadge(def.kind, def.label)}</div>`;
+    return `<div class="mt-1 cc-mapping-runtime" title="${_escapeHtml(st.message)}">${ccStatusBadge(def.kind, def.label)}</div>`;
   }
 
   function renderRuntimeStatus() {
@@ -220,8 +220,7 @@
                 data-action="tab" data-type="${_escapeHtml(type.id)}" role="tab" aria-selected="${active}">
           <div class="card-body">
             <div class="d-flex align-items-center gap-2 mb-1">
-              <span class="avatar avatar-sm bg-teal-lt d-none d-sm-flex">${ccIcon(type.icon)}</span>
-              <span class="subheader mb-0">${_escapeHtml(type.title)}</span>
+              ${ccIcon(type.icon, "text-teal")}<span class="subheader mb-0">${_escapeHtml(type.title)}</span>
             </div>
             <div class="d-flex align-items-baseline gap-2">${value}${badge}</div>
             ${runtimeBadgeHtml(type.id)}

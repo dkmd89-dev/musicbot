@@ -1006,6 +1006,15 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 .cc-mapping-tile { border: 1px solid var(--tblr-border-color); cursor: pointer; }
 .cc-mapping-tile .badge { max-width: 100%; white-space: normal; text-align: left; }
 .cc-mapping-tile.active { border-color: var(--tblr-primary); box-shadow: 0 0 0 1px var(--tblr-primary) inset; }
+.cc-mapping-tile .card-body { padding: 0.6rem 0.8rem; }
+/* Schmal: Kacheln seitlich wischen; den Runtime-Stand zeigt die Karte des gewählten Typs. */
+@media (max-width: 767.98px) {
+  #mappings-tiles { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #mappings-tiles > * { flex: 0 0 auto; width: 9.5rem; }
+  #mappings-tiles .icon { flex: none; }
+  #mappings-tiles .subheader { min-width: 0; overflow-wrap: anywhere; }
+  #mappings-tiles .cc-mapping-runtime { display: none; }
+}
 .cc-mapping-scroll { max-height: 60vh; overflow: auto; }
 .cc-mapping-prio { width: 1.75rem; height: 1.75rem; }
 
@@ -1189,15 +1198,63 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   .cc-st-subtabs .icon { margin: 0 0 0.15rem !important; }
 }
 
-/* Verwaltungslisten (static/pages/mapping_list.js): Filter und Suche in einer Zeile,
-   auf dem Handy über die volle Breite; kompakte Zeilen. */
-.cc-list-search { width: 14rem; }
-.cc-stats .card-header .form-select { max-width: 14rem; }
-.cc-list-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+/* Verwaltungsbereiche: kompakter Kopf (_area_header.html). */
+.cc-area-head { margin-top: 0.75rem; }
+.cc-area-tabs .nav-link { border: 0; background: none; }
+.cc-area-tabs .nav-link.active { color: var(--tblr-primary); background: none; box-shadow: inset 0 -3px 0 var(--tblr-primary); }
+.cc-area-head .btn .icon, .cc-list-create .icon { margin: 0; }
+.cc-area-label { margin-left: 0.4rem; }
+@media (max-width: 767.98px) {
+  .cc-area-text, .cc-area-label, .cc-area-tabs .icon { display: none; }
+  .cc-area-tabs .nav-link { padding: 0.5rem 0.25rem; }
+}
+/* Verwaltungslisten (static/pages/mapping_list.js): Suche, Filterknöpfe und Anlegen in
+   einer Leiste, die beim Scrollen stehen bleibt; kompakte Zeilen. */
+.cc-list-bar {
+  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+  padding: 0.6rem 1rem; background: var(--tblr-bg-surface); border-bottom: 1px solid var(--tblr-border-color); border-radius: 8px 8px 0 0;
+}
+.cc-list-search { flex: 0 1 14rem; }
+.cc-list-bar .form-select { max-width: 13rem; }
+.cc-list-pills { display: flex; flex: 1 1 0; gap: 0.35rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.cc-list-pill {
+  flex: none; padding: 0.25rem 0.7rem; font-size: 0.85rem; color: inherit; background: none;
+  border: 1px solid var(--tblr-border-color); border-radius: 999px;
+}
+.cc-list-pill:hover { border-color: var(--tblr-primary); }
+.cc-list-pill.active { color: var(--tblr-primary) !important; border-color: var(--tblr-primary); background: rgba(var(--tblr-primary-rgb), 0.15); }
+.cc-list-create span { margin-left: 0.4rem; }
+/* Sprungleiste und Auswahlfeld teilen sich die zweite Zeile. */
+.cc-list-letters { display: flex; order: 5; flex: 1 1 60%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.cc-list-bar:has(.cc-list-letters) .form-select { order: 6; }
+.cc-list-bar:has(.cc-list-letters) .cc-list-pills { flex-basis: 20rem; }
+.cc-list-letters button { flex: none; min-width: 1.6rem; padding: 0.1rem 0.25rem; font-size: 0.8rem; color: var(--tblr-secondary); background: none; border: 0; border-radius: 4px; }
+.cc-list-letters button:hover { color: var(--tblr-primary); background: rgba(var(--tblr-primary-rgb), 0.1); }
+.cc-list-letter { width: 1px; padding-right: 0 !important; font-size: 0.8rem; font-weight: 600; color: var(--tblr-primary); }
+.cc-list-table tr[data-letter] { scroll-margin-top: 2.5rem; }
 .cc-list-table > :not(caption) > * > * { padding-top: 0.4rem; padding-bottom: 0.4rem; }
-@media (max-width: 576px) {
-  .cc-list-search { flex: 1 1 100%; width: auto; }
-  .cc-stats .card-header .form-select { flex: 1 1 40%; min-width: 0; max-width: 100%; }
+.cc-list-todo > td:first-child { border-radius: 0; }
+.cc-list-todo > td:first-child, .cc-list-line.cc-list-todo { box-shadow: inset 3px 0 0 var(--tblr-yellow); }
+/* Artist-Identität: je Artist eine Zeile mit allen Schreibungen. */
+.cc-list-group { padding: 0.35rem 1rem; font-size: 0.8rem; font-weight: 600; color: var(--tblr-secondary); background: rgba(127, 140, 160, 0.07); border-bottom: 1px solid var(--tblr-border-color); }
+.cc-list-line { display: grid; grid-template-columns: 14rem minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 1rem; padding: 0.4rem 1rem; border-bottom: 1px solid var(--tblr-border-color); }
+.cc-list-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.cc-list-chip { max-width: 100%; padding: 0.1rem 0.5rem; font-size: 0.85rem; color: inherit; overflow-wrap: anywhere; background: rgba(127, 140, 160, 0.08); border: 1px solid var(--tblr-border-color); border-radius: 6px; }
+.cc-list-chip:hover { border-color: var(--tblr-primary); color: var(--tblr-primary); }
+.cc-list-pill:focus-visible, .cc-list-chip:focus-visible, .cc-list-letters button:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 1px; }
+@media (max-width: 991.98px) { .cc-list-create span { display: none; } }
+@media (max-width: 767.98px) {
+  .cc-list-bar { padding: 0.5rem 0.6rem; }
+  .cc-list-search { flex: 1 1 0; }
+  .cc-list-create { order: 1; }
+  .cc-list-pills { order: 2; flex: 1 1 100%; }
+  .cc-list-bar .form-select { order: 3; flex: 1 1 40%; min-width: 0; max-width: 100%; }
+  .cc-list-letters { flex: 1 1 0; }
+  .cc-list-bar:has(.cc-list-letters) .form-select { flex: 0 0 9rem; }
+  .cc-list-bar:has(.cc-list-letters) .cc-list-pills { flex-basis: 100%; }
+  .cc-list-table tr[data-letter] { scroll-margin-top: 5.5rem; }
+  .cc-list-line { grid-template-columns: minmax(0, 1fr) auto; padding: 0.4rem 0.6rem; }
+  .cc-list-line > .cc-list-forms { grid-row: 2; grid-column: 1 / -1; }
 }
 /* Die ältere Regel für Text- und Suchfelder begrenzt deren Breite. */
 .cc-list-search .form-control, #list-panel .form-control { max-width: none; }

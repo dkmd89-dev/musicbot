@@ -32,9 +32,10 @@
 
     function render(data) {
       const results = [...(data.results || [])].sort((a, b) => Number(a.ok) - Number(b.ok));
-      content.innerHTML = `<div class="row row-cards g-2 mb-3">
-          ${ccKpi("Dateien geprüft", data.total, "", "col-4")}${ccKpi("Gültig", data.valid, "", "col-4")}${ccKpi("Fehlerhaft", data.invalid, "", "col-4")}
-        </div><div class="card"><div class="card-header"><h3 class="card-title">${label}</h3></div><div id="mapping-checks-table"></div></div>`;
+      content.innerHTML = `<div class="card"><div class="card-header"><h3 class="card-title me-auto">${label}
+            <span class="text-secondary fw-normal">· ${esc(data.total)} Dateien</span></h3>
+          ${ccStatusBadge("ok", `${data.valid} gültig`)} ${ccStatusBadge(data.invalid ? "error" : "neutral", `${data.invalid} fehlerhaft`)}
+        </div><div id="mapping-checks-table"></div></div>`;
       const table = document.getElementById("mapping-checks-table");
       if (!results.length) {
         ccState.empty(table, "Keine Dateien gefunden", "Im Mapping-Verzeichnis gibt es keine passenden Dateien.");
@@ -71,7 +72,6 @@
     const SEVERITY = { error: ["error", "Fehler"], warning: ["warn", "Warnung"], info: ["neutral", "Hinweis"] };
     const RANK = { error: 0, warning: 1, info: 2 };
     const severity = (item) => (SEVERITY[item.severity] ? item.severity : "warning");
-    const count = (data, test) => data.findings.filter(test).length;
     const position = (item) => `${item.filename || "–"}${item.line ? `, Zeile ${item.line}` : ""}`;
 
     const list = ccList.create({
@@ -82,20 +82,16 @@
         Number(a.whitelisted) - Number(b.whitelisted) || RANK[severity(a)] - RANK[severity(b)])),
       key: (item) => `${item.check} ${item.key}`,
       search: (item) => `${item.label} ${item.key} ${item.message} ${item.filename || ""}`,
-      kpis: (data) => [
-        ["Offen", data.summary.open, `von ${ccList.fmt(data.summary.total)} Befunden`],
-        ["Offene Fehler", count(data, (f) => !f.whitelisted && severity(f) === "error")],
-        ["Offene Warnungen", count(data, (f) => !f.whitelisted && severity(f) === "warning")],
-        ["Bestätigt", data.summary.confirmed, `${ccList.fmt(data.summary.whitelist_entries)} Whitelist-Einträge`],
-      ],
+      // Ein Knopf je Aufgabe: die ersten vier zeigen nur offene Befunde.
+      pills: {
+        options: () => [["open", "Offen"], ["error", "Fehler", "red"], ["warning", "Warnungen", "yellow"], ["info", "Hinweise"], ["confirmed", "Bestätigt"]],
+        test: (item, value) => (value === "confirmed" ? item.whitelisted : !item.whitelisted && (value === "open" || severity(item) === value)),
+      },
+      info: (data) => `${ccList.fmt(data.summary.whitelist_entries)} Whitelist-Einträge`,
       notice: (data) => (data.errors.length
         ? `<div class="alert alert-danger" role="alert">${ccIcon("alert", "me-2")}<strong>Nicht prüfbar:</strong>
           ${data.errors.map((e) => `<div class="mt-1 text-break">${esc(e.check)}: ${esc(e.message)}</div>`).join("")}</div>` : ""),
       filters: [
-        { id: "state", label: "Status", options: () => [["open", "Offen"], ["confirmed", "Bestätigt"]],
-          test: (item, value) => item.whitelisted === (value === "confirmed") },
-        { id: "severity", label: "Schweregrad", options: () => Object.entries(SEVERITY).map(([id, [, label]]) => [id, label]),
-          test: (item, value) => severity(item) === value },
         { id: "check", label: "Prüfbereich",
           options: (data) => [...new Map(data.findings.map((f) => [f.check, f.label]))],
           test: (item, value) => item.check === value },
@@ -112,7 +108,7 @@
         ...(item.link ? [{ id: "open", icon: "arrow-right", label: "Eintrag öffnen", tone: "primary" }] : []),
         item.whitelisted
           ? { id: "unconfirm", icon: "x", label: "Bestätigung zurücknehmen" }
-          : { id: "confirm", icon: "check", label: "Als korrekt bestätigen", tone: "success" },
+          : { id: "confirm", icon: "check", label: "Als korrekt bestätigen", tone: "primary" },
       ],
       onAction: (action, item) => {
         if (action === "open") window.location.href = apiUrl(item.link);

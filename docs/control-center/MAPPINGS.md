@@ -134,17 +134,11 @@ Jeder Befund hat einen Schweregrad: **Fehler** (`error`), **Warnung** (`warning`
 
 ### Ergebnisdarstellung
 
-Die Oberfläche zeigt:
-
-- Gesamtzahl der gefundenen Befunde
-- Anzahl offener Befunde
-- Anzahl bestätigter Befunde
-- Anzahl der Whitelist-Einträge
-- Anzahl fehlerhafter Prüfbereiche
+Filterknöpfe zeigen die Anzahl und filtern zugleich: Alle, Offen, Fehler, Warnungen, Hinweise (jeweils nur offene Befunde) und Bestätigt. Die Zahl der Whitelist-Einträge steht unter der Liste, fehlerhafte Prüfbereiche erscheinen als Hinweis darüber.
 
 Jeder Befund enthält Informationen zum Prüfbereich, zum betroffenen Eintrag, zur Auffälligkeit und – sofern verfügbar – zur Quelldatei.
 
-Offene Befunde stehen zuerst, danach nach Schweregrad. Filter gibt es nach Status, Schweregrad und Prüfbereich. „Eintrag öffnen“ führt zum betroffenen Eintrag in der passenden Verwaltung (Feld `link`).
+Offene Befunde stehen zuerst, danach nach Schweregrad. Zusätzlich lässt sich nach Prüfbereich filtern. „Eintrag öffnen“ führt zum betroffenen Eintrag in der passenden Verwaltung (Feld `link`).
 
 Fehler eines einzelnen Prüfbereichs verhindern nicht automatisch die Ausführung der übrigen Prüfungen.
 
@@ -198,7 +192,7 @@ Bereits hochgestufte Artists verschwinden nicht aus der Learn-Genre-Ansicht.
 
 Sie bleiben sichtbar und können nachträglich korrigiert werden.
 
-Die OBSERVED-Kennzahl zählt ausschließlich OBSERVED-Einträge. LEARNED-Einträge werden separat berücksichtigt und verfälschen diese Kennzahl nicht.
+OBSERVED-Einträge stehen oben, sind gelb markiert und haben den Knopf „Als gelernt“ (setzt LEARNED). Die Filterknöpfe „Zu prüfen“ (OBSERVED) und „Gelernt“ (LEARNED) zählen getrennt; CONFIRMED wird nur unter der Liste gezählt.
 
 ## 3.3 Angezeigte Informationen
 
@@ -309,10 +303,9 @@ Die Liste zeigt:
 - Artist
 - Primäres Genre
 - Sekundäre Genres
-- Beschreibung
-- Verfügbare Aktionen
+- Beschreibung (als Hinweis am Namen und im Seitenpanel)
 
-Die Anzeige ist alphabetisch sortiert, mit 25 Einträgen je Seite. Die Reihenfolge in der YAML-Datei ändert sich dadurch nicht.
+Die Anzeige ist alphabetisch sortiert, zeigt alle Einträge ohne Blättern und hat eine Sprungleiste A–Z. Filterknöpfe gibt es für die vier häufigsten Primary-Genres und „Ohne Secondary“, alle übrigen Genres stehen im Auswahlfeld. Die Reihenfolge in der YAML-Datei ändert sich dadurch nicht.
 
 Zusätzlich gibt es eine Suchfunktion.
 
@@ -370,7 +363,7 @@ Auch die Beschreibung kann vollständig geändert oder geleert werden.
 
 ## 4.5 Artists entfernen
 
-Über die Aktion „Löschen“ kann eine manuelle Artist-Genre-Zuordnung entfernt werden.
+Über „Löschen“ im Seitenpanel kann eine manuelle Artist-Genre-Zuordnung entfernt werden.
 
 Vor dem Löschvorgang wird eine Bestätigung angefordert.
 
@@ -666,12 +659,15 @@ Der Bot lädt die Dateien beim Start; Änderungen wirken erst nach einem Bot-Neu
 
 ## 12.2 Funktionen
 
-Je Unterseite: Übersicht (nach Name sortiert), Suche, Anlegen, Bearbeiten (Zielwert und/oder Name), Löschen mit Bestätigung, die den exakten Eintrag nennt, Warn-Badges und „Neu prüfen“ (ruft die bestehende `GET /api/v1/admin/mapping-checks/all` auf und zeigt Syntax und Konsistenzbefunde zur Datei).
+Je Unterseite: Übersicht aller Einträge ohne Blättern, Suche, Filterknöpfe, Anlegen, Bearbeiten (Zielwert und/oder Name), Löschen im Seitenpanel mit Bestätigung, die den exakten Eintrag nennt, Hinweise und „Neu prüfen“ (ruft die bestehende `GET /api/v1/admin/mapping-checks/all` auf und zeigt Syntax und Konsistenzbefunde zur Datei).
 
+- **Darstellung:** Artist Overrides und Case Preserve bündeln alle Schreibungen je Ziel-Artist in einer Zeile; ein Klick auf eine Schreibung öffnet sie, „+“ ergänzt eine weitere. Widersprüche stehen oben. Einträge, die nur die Groß-/Kleinschreibung festlegen (Feld `same_name`), stehen kompakt darunter.
 - **Duplikate:** normalisierter Vergleich (`2PAC` ≙ `2pac`, `Beyonce` ≙ `Beyoncé`); Anlegen und Umbenennen werden abgelehnt.
 - **Löschen/Ändern** identifiziert den Eintrag über den exakten gespeicherten Namen (kein Teiltreffer).
 - **Schreibweisen:** Namen und Zielwerte werden nur getrimmt, nie umgeschrieben. Ein `case_preserve`-Schlüssel mit Großbuchstaben wird mit Hinweis abgelehnt, nicht stillschweigend klein geschrieben (der Bot sucht per `name.lower()`).
-- **Warnungen (nicht blockierend):** `identity` (Ziel = Name bis auf Schreibweise; als ruhige Notiz „Nur Schreibweise“, da meist gewollt), `case_preserve_differs` / `overrides_differs` (spiegeln den Konsistenzcheck `case_preserve_vs_overrides`), `solo_group` (spiegelt `case_preserve_solo_group_mapping`), `also_override_key` (known_artists-Name ist auch Override-Schlüssel).
+- **Warnungen (nicht blockierend):** `identity` (Ziel = Name bis auf Schreibweise; kein Hinweis in der Oberfläche, da meist gewollt), `case_preserve_differs` / `overrides_differs` (spiegeln den Konsistenzcheck `case_preserve_vs_overrides`), `solo_group` (spiegelt `case_preserve_solo_group_mapping`), `also_override_key` (known_artists-Name ist auch Override-Schlüssel).
+
+- **Widerspruch direkt angleichen:** Steht derselbe Schlüssel mit anderem Wert in `artist_overrides.json` und `case_preserve.yaml`, bietet der Hinweis in beiden Reitern einen Knopf, der den Eintrag der jeweils anderen Datei im Seitenpanel bearbeitet. Geschrieben wird nur diese andere Datei, mit ihrem eigenen ETag. Den zugehörigen Schlüssel liefert die API je Eintrag im Feld `peer` (sonst `null`).
 
 ## 12.3 API
 
