@@ -1,5 +1,5 @@
 """
-P0-A (docs/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 27):
+P0-A (docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 27):
 services/metadata/auto_learn.py verletzte sowohl INV-01 (Event-Loop-Blockierung -
 alle drei Schreibpfade liefen synchron im Event-Loop-Thread) als auch INV-02
 (keine atomare Persistenz - direktes open(mode="w"), kein tmp+replace).

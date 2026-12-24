@@ -1,5 +1,5 @@
 """
-Bot-Wartungsmodus (docs/MusicBot_TELEGRAM_MENU_SYSTEM.md, Ein-/Ausschalten
+Bot-Wartungsmodus (docs/telegram/MENU_SYSTEM.md, Ein-/Ausschalten
 über Telegram-Inline-Buttons) - end-to-end über die 6 Einstiegspunkte auf
 RichMenuHandler (handle_start_command/handle_menu_command/handle_help/
 handle_help_callback/handle_url_message/handle_text_message).

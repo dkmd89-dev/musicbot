@@ -759,7 +759,7 @@ async def test_artist_detail_page_title_edit_uses_track_picker_not_free_text_pat
 @pytest.mark.asyncio
 async def test_artist_detail_page_execute_errors_do_not_claim_network_failure(client):
     """Schreibvorgaenge sind synchron hinter einem Reverse Proxy ohne
-    explizites proxy_read_timeout (docs/CONTROL_CENTER_REVERSE_PROXY.md) - ein
+    explizites proxy_read_timeout (docs/infrastructure/REVERSE_PROXY.md) - ein
     abgebrochener Request kann serverseitig fertig geschrieben worden sein.
     Ihr Fehlertext behauptet deshalb keinen Netzwerkfehler, sondern ein
     unbekanntes Ergebnis."""

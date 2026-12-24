@@ -9,7 +9,7 @@ Paare (makko / "Bequem", makko / "Grad mal ein Jahr") NIE als gemeinsame
 Duplicate-Gruppe erkannt wurden, weil der Single-Tag ein umschließendes
 Anführungszeichen-Paar trägt ('"Bequem"'), der Album-Tag jedoch nicht
 ('Bequem') - beide Kopien tragen dieselbe MusicBrainz Recording ID und
-identische Duration (siehe docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md).
+identische Duration (siehe docs/audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md).
 
 Dieser Test deckt:
   - services/duplicate/classification.py::normalize_title_for_identity()

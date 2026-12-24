@@ -1,5 +1,5 @@
 // control_center/static/pages/admin.js
-// Administration-Seite nach docs/CONTROL_CENTER_UI_STANDARD.md (CC-UI
+// Administration-Seite nach docs/control-center/UI_STANDARD.md (CC-UI
 // Administration): System-Status, Bot, Wartungsmodus, Backups, Duplikat-
 // Cache, Fehlerstatistik (read-only), Nutzer/Rollen. Nutzt die gemeinsamen
 // Helfer aus common.js und ausschließlich die Admin-APIs unter /api/v1/admin.

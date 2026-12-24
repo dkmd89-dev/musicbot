@@ -467,7 +467,7 @@ def _split_issues_by_finding_status(
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """Trennt Issues nach `finding_status` in (offen, repariert, akzeptiert)
     — im Report gerendert als 🔴 Offen / 🟢 Repariert / ⚪ Akzeptiert
-    (`RESOLVED` bzw. `FALSE_POSITIVE`, siehe docs/LIBRARY_HEALTH.md §1a).
+    (`RESOLVED` bzw. `FALSE_POSITIVE`, siehe docs/library/LIBRARY_HEALTH.md §1a).
 
     Ein Issue OHNE `finding_status`-Feld gilt als offen - das ist der
     Normalfall fuer jeden Report, der (noch) keine Findings-Registry-

@@ -1,5 +1,5 @@
 // control_center/static/pages/downloads.js
-// Downloads-Seite nach docs/CONTROL_CENTER_UI_STANDARD.md (CC-UI Downloads).
+// Downloads-Seite nach docs/control-center/UI_STANDARD.md (CC-UI Downloads).
 // Endpunkte, Polling (Job 1 s, Verlauf 30 s) und Rehydrate unverändert.
 
 let _currentDownloadJobId = null;

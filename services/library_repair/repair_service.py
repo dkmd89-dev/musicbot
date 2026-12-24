@@ -38,7 +38,7 @@ keine zweite Repair-Engine, kein zweiter Safety-/Rollback-Mechanismus:
 
 Über Telegram bewusst NUR SAFE_AUTOMATIC ausführbar - identische
 Sicherheitsgrenze wie MusicBot Doctor (siehe
-handlers/library_doctor_handler.py, docs/LIBRARY_REPAIR.md §3). Das Control
+handlers/library_doctor_handler.py, docs/library/LIBRARY_REPAIR.md §3). Das Control
 Center führt zusätzlich L3 pro Artist (execute_level3_repair()) und die
 Cover-Reparatur der vier ARTWORK_*-Codes (execute_cover_repair(), arbeitet
 auf dem gespeicherten Report ohne Health-Scan) aus. LOUDNESS/DUPLICATE/
@@ -229,7 +229,7 @@ def _wrote_to_disk(entry: dict) -> bool:
     (der frühere L2-Pfad markierte pro Issue-Code SKIPPED, obwohl die
     volle Pipeline andere Felder geschrieben haben konnte; L2 ist seit
     CC-LIB-FINAL entfernt, der defensive sha-Vergleich bleibt erhalten,
-    siehe docs/LIBRARY_REPAIR.md §12/§5. Der sha-Vergleich fängt bewusst auch
+    siehe docs/library/LIBRARY_REPAIR.md §12/§5. Der sha-Vergleich fängt bewusst auch
     FAILED-mit-fehlgeschlagenem-Rollback ab - die Datei bleibt dabei real
     verändert). UNRESOLVED zählt als geändert, weil die Datei geschrieben
     wurde - nur die Verifikation schlug fehl (identische Definition wie
@@ -484,7 +484,7 @@ async def execute_safe_automatic_repair(
 # Level 3 — Pro-Artist-Reparatur (ARCH-033, ADR-0003/ADR-0004)
 #
 # Level 2 (METADATA_REPROCESSING) wurde in CC-LIB-FINAL entfernt (siehe
-# docs/audits/CC-LIB-FINAL_2026-09-27.md); geblieben ist die Pro-Artist-
+# docs/audits/CC-LIB-FINAL_PHASE_C_SERVICE_LAYER_AUDIT_2026-09-27.md); geblieben ist die Pro-Artist-
 # Ausfuehrung von L3 (EXTERNAL_METADATA: nur MusicBrainz-IDs/ISRC
 # nachtragen, ueberschreibt keine manuellen Tags). execute_safe_automatic_
 # repair() oben bleibt unveraendert.

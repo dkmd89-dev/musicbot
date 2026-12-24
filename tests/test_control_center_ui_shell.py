@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 CC-UI-1 — Shell, Theme und gemeinsame UI-Helfer nach
-docs/CONTROL_CENTER_UI_STANDARD.md.
+docs/control-center/UI_STANDARD.md.
 
 Geprüft wird der echte Produktionscode: gerenderte Seiten über die echte
 App (httpx.ASGITransport), die ausgelieferten Dateien common.css /

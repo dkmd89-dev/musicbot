@@ -158,7 +158,7 @@ async def handle_error_admin_callback(
 # Menu"): von den 12 zuvor als Platzhalter geführten "status_*"-Buttons
 # sind 11 jetzt mit echten, auf bereits vorhandenen Datenquellen
 # basierenden Implementierungen verdrahtet (siehe
-# docs/MusicBot_STATUS_MENU_CLOSURE.md für die vollständige
+# docs/telegram/STATUS_MENU.md für die vollständige
 # Fall-A/B/C/D-Entscheidung je Callback). Nur "status_storage_cleanup"
 # bleibt bewusst ein Platzhalter (UNAVAILABLE_BY_DESIGN) - eine echte
 # Implementierung wäre eine destruktive Aktion auf realen Server-Pfaden
@@ -205,7 +205,7 @@ async def handle_status_callback(
         # STATUS-MENU-CLOSURE (Master-Phase): 11 zuvor als Platzhalter
         # geführte Callbacks jetzt auf echte, datenbasierte
         # Implementierungen geroutet (siehe enhanced_status_handler.py
-        # und docs/MusicBot_STATUS_MENU_CLOSURE.md).
+        # und docs/telegram/STATUS_MENU.md).
         "status_users": status_handler.show_users_status,
         "status_trends": status_handler.show_trends,
         "status_system_detail": status_handler.show_system_detail,

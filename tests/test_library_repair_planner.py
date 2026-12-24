@@ -131,7 +131,7 @@ def test_former_l2_codes_are_manual_review_and_not_actionable():
 
 
 def test_lyrics_codes_are_repairable_via_the_lyrics_level():
-    """Seit dem Lyrics-Executor (docs/LIBRARY_REPAIR.md §6e) sind die drei
+    """Seit dem Lyrics-Executor (docs/library/LIBRARY_REPAIR.md §6e) sind die drei
     Lyrics-Codes ausfuehrbar (Level LYRICS, Aktion LYRICS_FETCH). Sie
     laufen nie im Default-/SAFE_AUTOMATIC-Lauf, sondern nur auf
     ausdrueckliche Anforderung (--level LYRICS bzw. --issue LYRICS_*)."""

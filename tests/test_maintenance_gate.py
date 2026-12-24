@@ -1,5 +1,5 @@
 """
-Bot-Wartungsmodus (docs/MusicBot_TELEGRAM_MENU_SYSTEM.md, Ein-/Ausschalten
+Bot-Wartungsmodus (docs/telegram/MENU_SYSTEM.md, Ein-/Ausschalten
 über Telegram-Inline-Buttons): Tests für den gemeinsamen Gate-Check
 handlers/menu/maintenance_gate.py::is_blocked_by_maintenance(), isoliert
 von RichMenuHandler/RichMenuSystem.

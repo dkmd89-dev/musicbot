@@ -4,7 +4,7 @@
 CC-UI Logs/Logger — gemeinsamer Kopf mit Reitern "Logdateien" (/logs) und
 "Logger-Einstellungen" (/logger), ein Sidebar-Eintrag "Logs" für beide
 Seiten (Nutzerentscheidung 2026-09-28), Log-Zeilen im Terminal-Stil
-(docs/CONTROL_CENTER_UI_STANDARD.md §10), ccConfirm statt window.confirm()
+(docs/control-center/UI_STANDARD.md §10), ccConfirm statt window.confirm()
 vor "Konfiguration anwenden", keine Emojis.
 
 Regression (eigener Fehler aus PR #356): beim Entfernen der

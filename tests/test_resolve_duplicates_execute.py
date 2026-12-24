@@ -5,7 +5,7 @@ Tests für scripts/resolve_duplicates.py --execute (MusicBot — Duplicate
 Resolution Phase 3: SAFE EXECUTE IMPLEMENTATION).
 
 SICHERHEITSREGEL DIESER TESTDATEI (nicht verhandelbar, siehe der reale
-Vorfall in docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md Abschnitt
+Vorfall in docs/audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md Abschnitt
 23): JEDER Aufruf von `rd.main([..., "--execute", ...])` in dieser Datei
 MUSS explizit mit `--path str(isolated_test_dir)` oder `--artist
 <eindeutiger-uuid-name>` auf ein isoliertes, für genau diesen Test

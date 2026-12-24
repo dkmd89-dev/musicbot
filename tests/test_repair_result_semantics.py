@@ -23,7 +23,7 @@ die tatsächlich geschrieben wurden - das schließt UNRESOLVED-Einträge ein
 (Datei wurde geschrieben, nur die Verifikation schlug fehl; ARCH-033-F1
 Fix (b), identisch zu scripts/library_repair.py::wrote_to_disk für den
 Navidrome-Scan). Im Fall B mit je eigener Datei pro Eintrag ist changed
-daher 7, nicht 5. Siehe docs/LIBRARY_REPAIR.md.
+daher 7, nicht 5. Siehe docs/library/LIBRARY_REPAIR.md.
 """
 
 import asyncio

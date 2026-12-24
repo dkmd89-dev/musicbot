@@ -1,6 +1,6 @@
 // Music Intelligence › BPM Analyzer
 //
-// Strikte Trennung (siehe docs/BPM_ANALYZER.md):
+// Strikte Trennung (siehe docs/music-intelligence/BPM_ANALYZER.md):
 //   Scan     POST /scan      liest Tags, schreibt nichts
 //   Analyse  POST /analyze   Subprozess, schreibt nichts
 //   Vorschau GET  /preview   read-only

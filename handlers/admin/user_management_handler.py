@@ -69,7 +69,7 @@ class UserManagementHandler:
         CC-AC-10G (Client Consolidation Phase A, A.3/A.9 "Single Write
         Path"): duenner Delegator auf services/user_data.py::save_user_data()
         (dieselbe atomare write-tmp+rename-Implementierung, die zuvor hier
-        dupliziert war, siehe INV-02/docs/MusicBot_ARCHITECTURE_EVOLUTION.md
+        dupliziert war, siehe INV-02/docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md
         Abschnitt 27, P0-C). Cache wird weiterhin nur bei Erfolg aktualisiert
         - unveraendertes Verhalten fuer tests/test_user_management_atomic_persistence.py.
         """

@@ -13,7 +13,7 @@
    folgen damit dem Theme-Umschalter (data-bs-theme) statt dem
    Betriebssystem (vorher @media prefers-color-scheme). Namen bleiben
    unverändert, alle bestehenden Seiten-Styles funktionieren weiter.
-   Türkis als Akzent: docs/CONTROL_CENTER_UI_STANDARD.md Abschnitt 2. */
+   Türkis als Akzent: docs/control-center/UI_STANDARD.md Abschnitt 2. */
 :root, [data-bs-theme] {
   --tblr-primary: #0ca678;
   --tblr-primary-rgb: 12, 166, 120;

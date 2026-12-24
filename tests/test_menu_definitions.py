@@ -330,7 +330,7 @@ def test_populate_registry_mutates_in_place_and_recurses():
 def test_admin_navidrome_not_in_static_tree():
     """admin_navidrome wird ausschließlich dynamisch von
     RichMenuHandler._register_system_handlers() ergänzt (siehe
-    docs/MusicBot_ARCH-024_Menu_File_Decomposition.md Abschnitt 1.6) -
+    docs/archive/arch/MusicBot_ARCH-024_Menu_File_Decomposition.md Abschnitt 1.6) -
     build_menu_tree() allein darf es nicht enthalten."""
     system = _FakeSystem()
     root = definitions.build_menu_tree(system)

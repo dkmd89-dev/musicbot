@@ -39,7 +39,7 @@ Führt selbst KEINEN Scan durch (das macht weiterhin ausschließlich
 scripts/library_health_check.py) und modifiziert NIEMALS eine Datei in
 der Music Library - ausschließlich die Findings-Registry außerhalb der
 Library wird geschrieben (siehe Read-only-Garantie in
-docs/LIBRARY_HEALTH.md).
+docs/library/LIBRARY_HEALTH.md).
 """
 
 from __future__ import annotations

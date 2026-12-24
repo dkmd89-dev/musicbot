@@ -3,7 +3,7 @@
 r"""
 Duplicate Resolution Phase 1 — Domain-Modelle + Album/Single-Klassifikation.
 
-Basis: docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md, Abschnitt 18
+Basis: docs/audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md, Abschnitt 18
 (Implementation Boundary), Schritt 1. POST-DOWNLOAD/LIBRARY-Resolution -
 komplett getrennt von services/duplicate/detector.py (PRE-DOWNLOAD
 Prevention, siehe dortiger Modul-Docstring). detector.py/cache.py werden
@@ -48,7 +48,7 @@ Titel (konservativ: eher False Negative als ein wiederholter False Positive).
 
 ## Phase 2 — Safety-Gate-Evidenz (Real Findings Audit, Phase 1.1)
 
-Phase 1.1 (reiner Audit, docs/MusicBot_DUPLICATE_RESOLUTION_ARCHITECTURE.md
+Phase 1.1 (reiner Audit, docs/audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md
 war zu diesem Zeitpunkt noch nicht um Phase 2 ergänzt) hat anhand der
 echten Testbibliothek konkret belegt, dass "Artist+Titel identisch +
 eindeutige Pfadklassifikation" allein NICHT ausreicht, um einen

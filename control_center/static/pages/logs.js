@@ -8,7 +8,7 @@
 // hergibt - Master-Prompt Regel 38). Inhalte sind serverseitig bereits redigiert
 // (redact_secrets), hier zusätzlich durchgehend escaped.
 // CC-UI Logs/Logger: aus dem Template ausgelagert (vorher Inline-Script),
-// Darstellung im Terminal-Stil nach docs/CONTROL_CENTER_UI_STANDARD.md §10.
+// Darstellung im Terminal-Stil nach docs/control-center/UI_STANDARD.md §10.
 
 // Level -> Farbklasse im Terminal (Standard Abschnitt 10).
 const _LOG_LEVEL_TERM_CLASS = {

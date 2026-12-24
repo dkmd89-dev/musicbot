@@ -74,7 +74,7 @@ class TagWriter:
             self.logger.warning(f"⚠️ Unbekanntes Format: {ext}")
             return
 
-        # AE-11 (docs/MusicBot_ARCHITECTURE_EVOLUTION.md): mutagen schreibt
+        # AE-11 (docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md): mutagen schreibt
         # via audio.save() in-place in die bereits ausgelieferte Library-Datei
         # (rb+, chunk-basiertes Byte-Shifting, kein Tempfile/Rename - direkt
         # im installierten mutagen-Quellcode verifiziert). Ein Fehler oder
@@ -96,7 +96,7 @@ class TagWriter:
         # move_to_library()) akzeptiertes Restrisiko, keine neue,
         # inkonsistente Ausnahme nur fuer diese eine Datei.
         #
-        # Korrektur (AE-12, docs/MusicBot_ARCHITECTURE_EVOLUTION.md
+        # Korrektur (AE-12, docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md
         # Abschnitt 29): write_tags() lief zum Zeitpunkt der AE-11-
         # Entscheidung noch synchron direkt im Event-Loop-Thread, dort war
         # die INV-01-Vermeidung ein zusaetzliches Argument gegen fsync().

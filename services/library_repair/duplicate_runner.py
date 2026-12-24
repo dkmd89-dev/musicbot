@@ -20,7 +20,7 @@ erste Stufe CLI-only:
     scripts/library_repair.py --allow-delete --artist <Name> --apply
 
 (dockt intern bereits an exakt dieses Skript an, siehe
-docs/LIBRARY_REPAIR.md §6d). Eine Telegram-Anbindung des Löschens selbst
+docs/library/LIBRARY_REPAIR.md §6d). Eine Telegram-Anbindung des Löschens selbst
 wäre eine eigene, spätere Entscheidung (ADR-0003-artiges Muster: erst
 Preview etablieren, Execute-Freigabe separat).
 

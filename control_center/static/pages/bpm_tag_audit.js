@@ -5,7 +5,7 @@
 //   Laden  GET /tag-audit   read-only
 // Diese Seite ist rein lesend: sie bietet keine Freigabe, keine Korrektur und keinen Schreibzugriff
 // und ruft keinen anderen Endpunkt auf. Eine Prüfstufe ist eine Information zur Reihenfolge einer
-// manuellen Prüfung, kein Urteil über den richtigen Wert (siehe docs/BPM_ANALYZER.md, Abschnitt 13).
+// manuellen Prüfung, kein Urteil über den richtigen Wert (siehe docs/music-intelligence/BPM_ANALYZER.md, Abschnitt 13).
 
 const _BAUD_API = "/api/v1/music-intelligence/bpm/tag-audit";
 const _BAUD_PAGE_SIZE = 25;

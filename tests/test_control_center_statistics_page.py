@@ -1,7 +1,7 @@
 # tests/test_control_center_statistics_page.py
 # -*- coding: utf-8 -*-
 """
-CC-UI Statistics — Seite nach docs/CONTROL_CENTER_UI_STANDARD.md:
+CC-UI Statistics — Seite nach docs/control-center/UI_STANDARD.md:
 Sprite-Icons statt Emojis, Zustände über ccState, Laden über ccApi,
 Music DNA als Blickfang (Nutzerentscheidung 2026-09-28).
 

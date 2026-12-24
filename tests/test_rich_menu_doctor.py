@@ -11,7 +11,7 @@ Handler-Logik hat eigene Tests in tests/test_library_doctor_handler.py,
 die Subprozess-Orchestrierung eigene Tests in tests/test_doctor_runner.py.
 Testmuster analog zu tests/test_rich_menu_reprocessing.py - Unterschied:
 Doctor ist ADMIN-Level, nicht OWNER-only (SAFE_AUTOMATIC ist verlustfrei,
-kein Netzwerk, siehe docs/LIBRARY_REPAIR.md §3).
+kein Netzwerk, siehe docs/library/LIBRARY_REPAIR.md §3).
 """
 
 import asyncio

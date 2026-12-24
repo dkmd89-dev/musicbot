@@ -13,7 +13,7 @@ Warum Essentia statt librosa (gemessen auf Python 3.14.4): Essentia liest
 M4A/AAC nativ ueber seinen eigenen Loader, librosa/soundfile erkennt M4A nicht
 und braucht einen ffmpeg-Umweg plus numba/llvmlite/scipy/scikit-learn.
 Essentia steht unter AGPL-3.0; fuer dieses private, nicht verbreitete Projekt
-unkritisch (siehe docs/BPM_ANALYZER.md).
+unkritisch (siehe docs/music-intelligence/BPM_ANALYZER.md).
 
 Essentia wird erst beim ersten Aufruf importiert. Fehlt es, meldet
 engine_available() False und analyze_file() wirft EngineUnavailableError -

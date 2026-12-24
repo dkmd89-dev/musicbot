@@ -1,6 +1,6 @@
 // control_center/static/pages/statistics.js
 // Hörstatistik des angemeldeten Nutzers (GET /api/v1/statistics/me*).
-// CC-UI Statistics nach docs/CONTROL_CENTER_UI_STANDARD.md: Sprite-Icons
+// CC-UI Statistics nach docs/control-center/UI_STANDARD.md: Sprite-Icons
 // statt Emojis, Zustände über ccState, Laden über ccApi, Music DNA als
 // Blickfang (Nutzerentscheidung 2026-09-28). Endpunkte und Berechnungen
 // unverändert - alle Werte kommen fertig aus der API.

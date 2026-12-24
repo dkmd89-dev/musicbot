@@ -366,7 +366,7 @@ function _initSidebarToggle() {
 document.addEventListener("DOMContentLoaded", _initSidebarToggle);
 
 // ══════════════════════════════════════════════════════════════════════
-// CC-UI-1: gemeinsame UI-Helfer nach docs/CONTROL_CENTER_UI_STANDARD.md
+// CC-UI-1: gemeinsame UI-Helfer nach docs/control-center/UI_STANDARD.md
 // (Abschnitte 2, 3, 7, 8, 12). Rein additiv - keine bestehende Funktion
 // ist verändert; Seiten stellen erst in ihren eigenen PRs darauf um.
 // ══════════════════════════════════════════════════════════════════════

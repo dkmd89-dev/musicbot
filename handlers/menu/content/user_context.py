@@ -29,7 +29,7 @@ Konsument dieses Felds (content/help.py::send_help_message()) zeigte
 diese erfundenen Befehle direkt im /help-Text an. Feld ersatzlos
 entfernt statt mit echten Werten befüllt, da die tatsächliche
 Bedienung ausschließlich über /menu (Inline-Buttons) erfolgt - siehe
-docs/MusicBot_TELEGRAM_MENU_SYSTEM.md.
+docs/telegram/MENU_SYSTEM.md.
 """
 
 import json

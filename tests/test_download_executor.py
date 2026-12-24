@@ -14,7 +14,7 @@ nicht-existenten yt-dlp-Options-Key gesetzt - wirkungslos. build_ydl_opts()
 (die tatsaechlich genutzte Methode) kannte MAX_DURATION gar nicht.
 _build_duration_match_filter() implementiert das jetzt echt, mit Ausnahme
 fuer als Podcast erkannte Kanaele. (AE-05,
-docs/MusicBot_ARCHITECTURE_EVOLUTION.md: YTDL_BASE_OPTIONS selbst spaeter
+docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md: YTDL_BASE_OPTIONS selbst spaeter
 komplett entfernt.)
 """
 

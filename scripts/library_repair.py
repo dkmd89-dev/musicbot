@@ -25,7 +25,7 @@ nichts und ruft keinen externen Dienst. Der Health-Scan selbst
                           NUR apply_cover_repairs() fuer die vier ARTWORK_*-
                           Codes: kein ALBUM_COVER_INCONSISTENT-Unify und
                           KEIN Verification-Health-Scan danach (Control-
-                          Center-Cover-Reiter, docs/LIBRARY_REPAIR.md §5a).
+                          Center-Cover-Reiter, docs/library/LIBRARY_REPAIR.md §5a).
                           Optional mit --issue ARTWORK_* fuer genau einen Typ.
     --album-consistency-only --issue ALBUM_COVER_INCONSISTENT
                           NUR apply_album_cover_unify() fuer EIN Album des
@@ -39,7 +39,7 @@ nichts und ruft keinen externen Dienst. Der Health-Scan selbst
                           NUR apply_bpm_write(): schreibt das tmpo-Atom der im
                           Snapshot ausdruecklich freigegebenen Tracks (Control
                           Center, Music Intelligence -> BPM Analyzer, siehe
-                          docs/BPM_ANALYZER.md). Kein Health-Scan/Report.
+                          docs/music-intelligence/BPM_ANALYZER.md). Kein Health-Scan/Report.
     --level EXTERNAL_METADATA   zusaetzlich L3 MusicBrainz-IDs (extern)
     --level LOUDNESS      zusaetzlich Loudness-Executor — schreibt einen
                           verlustfreien replaygain_track_gain-Tag (Ziel -16
@@ -59,7 +59,7 @@ ein eigener, von --apply unabhaengiger Pfad (siehe oben).
 Library-Maintenance-Actions (ARCH-032 Phase 3D) — Command-getrieben,
 KEIN Health-Finding-Bezug (ARCH-031 B.1), loest
 scripts/fix_artist_casing.py / scripts/remove_legacy_genre_atom.py /
-scripts/set_genre.py ab (siehe docs/LIBRARY_REPAIR.md §11):
+scripts/set_genre.py ab (siehe docs/library/LIBRARY_REPAIR.md §11):
 
     --maintenance-action artist-casing --artist X [--apply]
     --maintenance-action legacy-genre-cleanup --artist X [--apply]
@@ -978,7 +978,7 @@ def main(argv=None) -> int:
 
 
 def _run_bpm_apply(args) -> int:
-    """--bpm-only: schreibt tmpo fuer die Auftraege des Snapshots (docs/BPM_ANALYZER.md).
+    """--bpm-only: schreibt tmpo fuer die Auftraege des Snapshots (docs/music-intelligence/BPM_ANALYZER.md).
 
     Der Snapshot stammt vom Control Center (bpm_service.execute_bpm_apply) und
     ist dort bereits serverseitig validiert; der Executor prueft trotzdem jede

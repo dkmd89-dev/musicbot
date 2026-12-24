@@ -1308,7 +1308,7 @@ class EnhancedMetadataProcessor(SingletonMixin):
             # Analyse ~9 s) — der Audio-Stream bleibt byte-identisch, Navidrome
             # bringt die Datei über den RG-Tag auf Ziel-Lautheit. Deckt sich
             # mit der Nutzer-Entscheidung 2026-09-04 für den Repair-Pfad
-            # (docs/LIBRARY_REPAIR.md §6b) und schließt das offene DEFER-
+            # (docs/library/LIBRARY_REPAIR.md §6b) und schließt das offene DEFER-
             # Finding "Schritt 15b LUFS-Ziel verifizieren".
             self.logger.info("🔊 1️⃣5️⃣b ReplayGain-Analyse + Tag (kein Re-Encode)...")
             report_step("ReplayGain-Analyse…")

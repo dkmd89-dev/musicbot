@@ -7,7 +7,7 @@ Fähigkeit in Metadata Management (Master-Prompt Abschnitt 7, "Metadata
 bearbeiten").
 
 Spiegelt die bestehende, bereits produktive Telegram-/CLI-Fähigkeit
-"✏️ Genre setzen" (ARCH-032, docs/LIBRARY_REPAIR.md §11.3/§14.1) — ruft
+"✏️ Genre setzen" (ARCH-032, docs/library/LIBRARY_REPAIR.md §11.3/§14.1) — ruft
 ausschließlich services/library_repair/maintenance_service.py::
 preview_set_genre()/execute_set_genre() auf, die wiederum
 executor.py::apply_set_genre() nutzen (Backup + SHA-256- +

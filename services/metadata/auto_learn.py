@@ -364,7 +364,7 @@ class AutoLearnManager:
     Liest NIEMALS aus artist_overrides.yaml oder artist_genre.yaml heraus,
     aber prüft diese als Duplikat-Schutz.
 
-    INV-01/INV-02 (docs/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 27):
+    INV-01/INV-02 (docs/archive/MusicBot_ARCHITECTURE_EVOLUTION.md, Abschnitt 27):
     Alle drei Schreibpfade liefen frueher synchron (open(mode="w")) direkt
     im Event-Loop-Thread, ohne asyncio.to_thread() und ohne Lock. Die
     Read-Modify-Write-Sequenz enthielt keinen await-Punkt, wodurch
