@@ -18,7 +18,7 @@
 | v14-Freeze-Stand | `7555674` (2026-12-23) |
 | Stand `main` | 2026-12-24, nach PR #459 (Vorgänger `6b6b007`, PR #458) |
 | Commits seit `7555674` | `86145ac` (Freeze-Commit PR #438: Doku und zwei Testdateien), `6eb6ec7` (nur Doku), `0231ad4` (PR #439: Doku und eine Zeile `.gitignore`), `6d04c38` (PR #440: nur Doku), danach Doku (#441 bis #446) und Produktivcode: #447 (Discovery), #448, #449, #452, #453, #455 (Statistics), #456 (Discover), #457 (Verwaltungsbereiche), #458 (Artist-Genres), #459 (Artist-Identität). |
-| Letzte Full-Suite-Zahl | 9000 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-24, Codestand PR #456, vom Nutzer freigegebener Lauf in drei parallelen Teilen) |
+| Letzte Full-Suite-Zahl | 9186 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-24, Codestand PR #459 `18ad643`, vom Nutzer freigegebener Lauf in drei parallelen Teilen; der reihenfolgeabhängige Fund zu `test_control_center_repair_api.py` bleibt offen, beide Dateien liefen in getrennten Teilen) |
 
 ---
 
@@ -41,7 +41,7 @@
 
 ## 3. Offen vor einem Freeze
 
-- [x] Vollsuite nach dem Freeze (2026-12-24: 9000 passed, Abschnitt 1); vor dem Freeze-Gate mit dem dann aktuellen Stand wiederholen
+- [x] Vollsuite nach dem Freeze (2026-12-24: 9186 passed, Abschnitt 1); vor dem Freeze-Gate mit dem dann aktuellen Stand wiederholen
 - [ ] Control Center und Bot neu starten (Genre-Änderungen wirken erst danach)
 - [ ] Freeze-Gate-Audit (Abschnitt 6 nach v14-Vorbild) und Statuswechsel auf FROZEN
 - [ ] Referenzen in `README.md`, `docs/INDEX.md`, `CLAUDE.md` §30 auf v15 umstellen, v14 nach `docs/archive/`
