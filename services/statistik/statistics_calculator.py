@@ -800,9 +800,9 @@ class StatisticsCalculator:
         strukturierte Liste, ein zusätzliches String-Parsing wäre
         fehleranfällig und unnötig. Keine rückwirkende Rekonstruktion aus
         Datei-Tags oder der aktuellen Library - ausschließlich bereits
-        persistierte PlayHistory-Daten. Läuft über die bestehende
-        `PLAY_HISTORY_RETENTION_DAYS`-Bereinigung aus, keine dauerhafte
-        Datenlücke.
+        persistierte PlayHistory-Daten. Der
+        Verlauf bleibt vollständig erhalten, ältere Plays ohne Genre
+        bleiben daher dauerhaft ohne Genre-Angabe.
 
         Returns:
             Optional[Dict[str, Any]]: {

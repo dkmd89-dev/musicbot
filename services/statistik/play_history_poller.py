@@ -458,7 +458,10 @@ class PlayHistoryPoller:
         }
 
     def _append_history_entry(self, username: str, track: Dict[str, Any]) -> None:
-        """Hängt einen neuen History-Eintrag an und speichert."""
+        """Hängt einen neuen History-Eintrag an und speichert.
+
+        Bewusst ohne cleanup_old_entries(): der Verlauf bleibt vollständig
+        erhalten, damit Rückblick und Jahresvergleich möglich sind."""
         history = self.repository.load(username)
         entry = {
             "timestamp": datetime.now().isoformat(),
@@ -466,7 +469,6 @@ class PlayHistoryPoller:
         }
         history.append(entry)
         self.repository.save(history, username)
-        self.repository.cleanup_old_entries(username)
 
     async def _run_history_updater(self):
 
