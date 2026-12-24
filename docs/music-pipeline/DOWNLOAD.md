@@ -46,7 +46,7 @@ wird vor dem Playlist-Track entfernt, damit das Album vollständig bleibt
 
 ## Konfiguration
 `AUDIO_FORMAT`, `AUDIO_QUALITY`, `COOKIES_FILE` (YouTube-Cookies,
-`cookie_handler.py`); siehe [Konfiguration](../CONFIGURATION.md).
+`cookie_handler.py`); siehe [Konfiguration](../infrastructure/CONFIGURATION.md).
 
 ## Tests
 `tests/test_download_*.py`, `tests/test_playlist_*.py`

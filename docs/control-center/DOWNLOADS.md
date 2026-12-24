@@ -1,6 +1,6 @@
 # Control Center — Downloads
 
-[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](../API_REFERENCE.md) · [Index](../INDEX.md)
+[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) · [Index](../INDEX.md)
 
 ## Zweck
 `/downloads`: einen Download starten, laufende Jobs verfolgen und abbrechen, den

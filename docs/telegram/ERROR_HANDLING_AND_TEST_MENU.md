@@ -1,6 +1,6 @@
 # Telegram-Bot — Fehlerbehandlung und Test-System
 
-[Hauptdokumentation](../TELEGRAM_BOT.md) · [Menü-System](../MusicBot_TELEGRAM_MENU_SYSTEM.md) · [Index](../INDEX.md)
+[Hauptdokumentation](../TELEGRAM_BOT.md) · [Menü-System](MENU_SYSTEM.md) · [Index](../INDEX.md)
 
 ## Fehlerbehandlung
 
@@ -74,7 +74,7 @@ Der Lauf startet `pytest` als Unterprozess; je Nutzer läuft höchstens ein Test
 **Aktueller Zustand:** Keines der drei Verzeichnisse existiert im Repository (die
 Tests liegen direkt in `tests/`). Jeder Menüpunkt antwortet deshalb mit „Keine
 Tests gefunden“ ([Findings](../FINDINGS_INDEX.md), DOC-13). Tests werden über die
-Kommandozeile ausgeführt, siehe [Testen](../TESTING.md).
+Kommandozeile ausgeführt, siehe [Testen](../engineering/TESTING.md).
 
 ## Tests
 

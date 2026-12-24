@@ -1,6 +1,6 @@
 # Control Center — Artist-Detail
 
-[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](../API_REFERENCE.md) · [Index](../INDEX.md)
+[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) · [Index](../INDEX.md)
 
 ## Zweck
 `/library/{artist}`: alle Alben und Tracks eines Artists und sämtliche
@@ -20,7 +20,7 @@ Metadaten-Aktionen dafür.
 | Artist-Profil (Plays, Discogs, Genres) | `music-intelligence/artist-profile` | `services/music_intelligence/profile.py` |
 
 Schreibende Aktionen folgen dem Muster **Vorschau → Bestätigung → Ausführen**;
-Details zu Backup, Verifikation und Journal in [Library Repair](../LIBRARY_REPAIR.md)
+Details zu Backup, Verifikation und Journal in [Library Repair](../library/LIBRARY_REPAIR.md)
 (§11, §14–§18). Mindestrolle: ADMIN.
 
 ## Implementierung

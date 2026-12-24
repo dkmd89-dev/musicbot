@@ -1,6 +1,6 @@
 # Control Center — Administration
 
-[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](../API_REFERENCE.md) · [Index](../INDEX.md)
+[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) · [Index](../INDEX.md)
 
 ## Zweck
 `/admin`: Nutzer und Rollen, Backups, Wartungsmodus, Bot-Neustart, System-Status,

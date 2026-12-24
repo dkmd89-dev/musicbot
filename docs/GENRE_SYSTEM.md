@@ -283,12 +283,12 @@ rein Opt-in/manuell ausgelöste Optionen — die ARCH-022-Entscheidung
 Fällen unangetastet:
 
 - ~~`scripts/reprocess_artist_metadata.py` (siehe
-  `docs/METADATA_REPROCESSING.md`) — volle Metadaten-Neuverarbeitung
+  `docs/archive/METADATA_REPROCESSING.md`) — volle Metadaten-Neuverarbeitung
   eines Artists (nicht nur Genre)~~ **entfernt (CC-LIB-FINAL,
   2026-09-27)** — hätte manuell gesetzte Genre-/Artist-/Titel-/Album-Tags
   überschreiben können.
 - **Controlled Genre Revalidation** (Library Genre Management v2, Chat-
-  Charakterisierung 2026-09-15, siehe `docs/LIBRARY_REPAIR.md` §14.3) —
+  Charakterisierung 2026-09-15, siehe `docs/library/LIBRARY_REPAIR.md` §14.3) —
   gezielt NUR für Genre, mit eigenem Dry-Run/Preview/Confirm/Execute und
   optionaler Telegram-Integration (`libmaint:gr:*`):
   `services/library_repair/genre_revalidation.py::run_genre_revalidation()`
@@ -300,7 +300,7 @@ Fällen unangetastet:
   (`artist_genre.yaml`) sind dabei absolut geschützt: ein Treffer dort
   blockiert jede weitere Aktion, bevor Last.fm überhaupt befragt wird.
   Läuft als Subprozess (`scripts/revalidate_genre.py`), nicht in-process
-  (Singleton-Risiko, siehe `docs/LIBRARY_REPAIR.md` §14.3).
+  (Singleton-Risiko, siehe `docs/library/LIBRARY_REPAIR.md` §14.3).
 
 ## 7. Bekannte Grenzen
 
@@ -420,4 +420,4 @@ Normalisierungs-Fixes nicht zu verlieren). Siehe
 
 ## Zugehörige Dokumentationen
 
-[Music Pipeline](MUSIC_PIPELINE.md) · [Discogs](DISCOGS_INTEGRATION.md) · [Mappings im Control Center](control-center/MAPPINGS.md) · [Auto Learn](control-center/AUTO_LEARN.md) · [Index](INDEX.md)
+[Music Pipeline](MUSIC_PIPELINE.md) · [Discogs](music-pipeline/DISCOGS_INTEGRATION.md) · [Mappings im Control Center](control-center/MAPPINGS.md) · [Auto Learn](control-center/AUTO_LEARN.md) · [Index](INDEX.md)

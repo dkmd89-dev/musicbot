@@ -16,7 +16,7 @@ Die Nummern entsprechen den Logzeilen.
 | 5.5–5.6 | Spezialkanal-Vorprüfung, Roh-Artist bereinigen | |
 | 6 | Artist bestimmen (inkl. „Titel - Artist“-Tausch, Kollaborationen) | [Artist & Titel](ARTIST_TITLE.md) |
 | 7 | Titel bereinigen | `title_cleaner.py` |
-| nach 7 | [Discogs](../DISCOGS_INTEGRATION.md): Artist-IDs für Haupt- und Featured-Artists auflösen; für den Hauptartist ggf. Secondary-Genres ins Mapping schreiben. Läuft auch bei Cache-Treffern. | `discogs_artist_id_resolver.py`, `discogs_genre_secondary.py` |
+| nach 7 | [Discogs](DISCOGS_INTEGRATION.md): Artist-IDs für Haupt- und Featured-Artists auflösen; für den Hauptartist ggf. Secondary-Genres ins Mapping schreiben. Läuft auch bei Cache-Treffern. | `discogs_artist_id_resolver.py`, `discogs_genre_secondary.py` |
 | 8 | Duplikat-Hinweis | |
 | 9 | Genre | [Genre-System](../GENRE_SYSTEM.md) |
 | 9b | MusicBrainz-IDs aus der Genre-Bestimmung übernehmen (nur leere Felder) | `enhanced_metadata_processor.py` |

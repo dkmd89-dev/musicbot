@@ -36,7 +36,7 @@ python3 -m uvicorn control_center.app:app --host 127.0.0.1 --port 8420
 
 Produktiv als systemd-Unit `control-center.service` (siehe
 [Infrastruktur](INFRASTRUCTURE.md)), von außen über nginx
-([Reverse Proxy](CONTROL_CENTER_REVERSE_PROXY.md)). Eigene Logdatei
+([Reverse Proxy](infrastructure/REVERSE_PROXY.md)). Eigene Logdatei
 `control_center.log`, damit nicht zwei Prozesse `bot.log` rotieren.
 
 ## Authentifizierung und Berechtigungen
@@ -66,7 +66,7 @@ Nutzdaten; die Daten kommen über die geschützte API.
 | `/library/{artist}` | Artist-Detail | [Artist](control-center/LIBRARY_ARTIST.md) |
 | `/statistics` | Statistiken | [Statistics](control-center/STATISTICS.md) |
 | `/navidrome` | Musik-Bereich | [Navidrome](control-center/NAVIDROME.md) |
-| `/bpm-analyzer`, `/discovery`, `/smart-playlists` | Music Intelligence | [Music Intelligence](MUSIC_INTELLIGENCE.md), [BPM Analyzer](BPM_ANALYZER.md) |
+| `/bpm-analyzer`, `/discovery`, `/smart-playlists` | Music Intelligence | [Music Intelligence](MUSIC_INTELLIGENCE.md), [BPM Analyzer](music-intelligence/BPM_ANALYZER.md) |
 | `/health` | Health und Reparatur | [Health & Repair](control-center/HEALTH_REPAIR.md) |
 | `/mappings`, `/mapping-checks…`, `/artist-genres` | Mapping-Verwaltung | [Mappings](control-center/MAPPINGS.md) |
 | `/auto-learn/…` | Auto Learn | [Auto Learn](control-center/AUTO_LEARN.md) |
@@ -83,8 +83,8 @@ nach einem Neustart ist die Job-Liste leer.
 
 ## Übergreifende Regeln
 
-- UI: [`CONTROL_CENTER_UI_STANDARD.md`](CONTROL_CENTER_UI_STANDARD.md) (normativ).
-- API: [`API_REFERENCE.md`](API_REFERENCE.md).
+- UI: [`UI_STANDARD.md`](control-center/UI_STANDARD.md) (normativ).
+- API: [`API_REFERENCE.md`](control-center/API_REFERENCE.md).
 - Alle URLs im Frontend über `apiUrl()`/`base_path` (Subpath-Betrieb).
 - Bot und Control Center teilen Dateien; gemeinsam beschriebene Dateien werden mit
   `utils/file_lock.py::cross_process_lock` geschützt.
@@ -101,7 +101,7 @@ Meldungen selbst darstellen.
 | `404` | Meldung der API im betroffenen Bereich (`_loadInto`) |
 | `5xx`, Netzwerk | Fehlermeldung, je nach Aufrufer mit „Erneut versuchen“ |
 
-Fehlercodes je Route: [API-Referenz](API_REFERENCE.md).
+Fehlercodes je Route: [API-Referenz](control-center/API_REFERENCE.md).
 
 ## Zugehörige Dokumentationen
 
@@ -118,9 +118,9 @@ Fehlercodes je Route: [API-Referenz](API_REFERENCE.md).
 | [Auto Learn](control-center/AUTO_LEARN.md) | Gelernte Daten verwalten |
 | [Logs](control-center/LOGS.md) | Log-Ansicht und Logger-Verwaltung |
 | [Administration](control-center/ADMINISTRATION.md) | Nutzer, Backup, Wartung, Neustart |
-| [Reverse Proxy](CONTROL_CENTER_REVERSE_PROXY.md) | nginx und Subpath |
-| [UI-Standard](CONTROL_CENTER_UI_STANDARD.md) | verbindliche UI-Regeln |
-| [API-Referenz](API_REFERENCE.md) | alle Endpunkte |
-| [Template](control-center/_TEMPLATE.md) | Vorlage für neue Detaildokumente |
+| [Reverse Proxy](infrastructure/REVERSE_PROXY.md) | nginx und Subpath |
+| [UI-Standard](control-center/UI_STANDARD.md) | verbindliche UI-Regeln |
+| [API-Referenz](control-center/API_REFERENCE.md) | alle Endpunkte |
+| [Template](engineering/DOCUMENTATION_TEMPLATE.md) | Vorlage für neue Detaildokumente |
 
 Historie: [Architekturvorschlag](audits/CONTROL_CENTER_ARCHITECTURE_2026-09-15.md).

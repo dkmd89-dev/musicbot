@@ -1,6 +1,6 @@
 # Control Center — Library
 
-[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](../API_REFERENCE.md) · [Index](../INDEX.md)
+[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) · [Index](../INDEX.md)
 
 ## Zweck
 `/library`: Einstieg in die Metadaten-Arbeit — Artists mit ihren Problemen,
@@ -11,7 +11,7 @@ Health-Kennzahlen, Suche und Sprung ins [Artist-Detail](LIBRARY_ARTIST.md).
 |---|---|
 | Seite | `templates/library.html`, `static/pages/library.js` |
 | Router | `routers/library_overview.py`, `routers/metadata.py`, `routers/health.py` |
-| Datenquelle | der zuletzt gespeicherte Health-Report ([Library Health](../LIBRARY_HEALTH.md)) |
+| Datenquelle | der zuletzt gespeicherte Health-Report ([Library Health](../library/LIBRARY_HEALTH.md)) |
 
 ## API
 | Methode & Route | Zweck |

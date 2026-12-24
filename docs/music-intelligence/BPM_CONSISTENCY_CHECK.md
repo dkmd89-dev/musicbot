@@ -130,4 +130,4 @@ BPM-Angaben in der Reihenfolge: Essentia (RhythmExtractor2013), Percival, zweite
 
 ## Zugehörige Dokumentationen
 
-[BPM Analyzer](BPM_ANALYZER.md) · [Index](INDEX.md)
+[BPM Analyzer](BPM_ANALYZER.md) · [Index](../INDEX.md)

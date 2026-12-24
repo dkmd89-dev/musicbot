@@ -1,6 +1,6 @@
 # Control Center — Logs und Logger
 
-[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](../API_REFERENCE.md) · [Index](../INDEX.md)
+[Hauptdokumentation](../CONTROL_CENTER.md) · [API-Referenz](API_REFERENCE.md) · [Index](../INDEX.md)
 
 ## Zweck
 `/logs` zeigt Logzeilen aus `Config.LOG_DIR`; `/logger` verwaltet Log-Dateien und die

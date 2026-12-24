@@ -1,10 +1,10 @@
 # MusicBot — Telegram Inline-Menü-System
 
-[Hauptdokumentation: Telegram-Bot](TELEGRAM_BOT.md) · [Index](INDEX.md) · Status: **CURRENT**
+[Hauptdokumentation: Telegram-Bot](../TELEGRAM_BOT.md) · [Index](../INDEX.md) · Status: **CURRENT**
 
 Aktuelle technische Referenz für Menübaum, Callback-Routing, Berechtigungen und
 Erweiterungsmuster. Frühere Phasenprotokolle, entfernte Funktionen und alte
-Testzahlen: [Archiv](archive/MusicBot_TELEGRAM_MENU_SYSTEM_PHASE_HISTORY.md)
+Testzahlen: [Archiv](../archive/MusicBot_TELEGRAM_MENU_SYSTEM_PHASE_HISTORY.md)
 (Abschnittsnummern in Code-Kommentaren beziehen sich darauf).
 
 ## 1. Architektur
@@ -30,14 +30,14 @@ Telegram-Update → ExtendedBot (bot.py) → RichMenuHandler → RichMenuSystem
 | Eingabe | Wirkung |
 |---|---|
 | `/start`, `/menu`, `/help` | Begrüßung mit Hauptmenü, Hauptmenü, Hilfe |
-| `/error_stats`, `/error_report`, `/recent_errors`, `/reset_error_stats` | [Fehlerverwaltung](telegram/ERROR_HANDLING_AND_TEST_MENU.md) (Admin) |
+| `/error_stats`, `/error_report`, `/recent_errors`, `/reset_error_stats` | [Fehlerverwaltung](ERROR_HANDLING_AND_TEST_MENU.md) (Admin) |
 | Text mit `http://` oder `https://` | Download-Verarbeitung |
 | sonstiger Text | laufender Eingabe-Dialog |
 | `cancel`, `abbrechen` | laufenden Dialog abbrechen |
 
 Die Hilfe und einige Dialoge nennen auch `/cancel`. Nach Code-Analyse erreicht
 dieser Befehl den Dialog nicht, weil der Text-Handler Befehle ausschließt
-([Findings](FINDINGS_INDEX.md), DOC-14). `/status` steht im Befehlsmenü, hat aber
+([Findings](../FINDINGS_INDEX.md), DOC-14). `/status` steht im Befehlsmenü, hat aber
 keinen Handler (DOC-01).
 
 ## 3. Menübaum
@@ -73,10 +73,10 @@ Hauptmenü
     └── Meine Playlists · Favoriten · Zuletzt gespielt · Entdecken · Statistiken
 ```
 
-Details: [Navidrome-Menü](MusicBot_NAVIDROME_MENU_ARCHITECTURE.md),
-[Status-Menü](MusicBot_STATUS_MENU_CLOSURE.md),
-[Doctor, Repair und Wartung](LIBRARY_REPAIR.md),
-[Test-System](telegram/ERROR_HANDLING_AND_TEST_MENU.md).
+Details: [Navidrome-Menü](NAVIDROME_MENU.md),
+[Status-Menü](STATUS_MENU.md),
+[Doctor, Repair und Wartung](../library/LIBRARY_REPAIR.md),
+[Test-System](ERROR_HANDLING_AND_TEST_MENU.md).
 
 Die Menüpunkte „Einzelner Track“ und „Playlist“ existieren noch im Baum, werden aber
 nicht mehr angezeigt, weil „Downloads“ eine eigene Ansicht rendert.
@@ -128,7 +128,7 @@ Fortschritt kommt aus dem `ProgressTracker` des laufenden Downloads,
 `services/downloader/active_downloads.py` hält einen aktiven Download je Chat,
 `download_history.py` den Verlauf. In diesen Ansichten wird bewusst kein
 `parse_mode` gesetzt, weil Titel und URLs Markdown-Zeichen enthalten können.
-Pipeline: [Download](music-pipeline/DOWNLOAD.md).
+Pipeline: [Download](../music-pipeline/DOWNLOAD.md).
 
 ## 6. Family Hub
 
@@ -172,7 +172,7 @@ Mitglieder werden nicht automatisch angelegt.
 5. Keine toten Buttons.
 6. Tests für Rendering, Dispatch, Berechtigung und bei Langläufern für
    Nicht-Blockieren.
-7. Dieses Dokument und bei Bedarf die [Findings](FINDINGS_INDEX.md) aktualisieren.
+7. Dieses Dokument und bei Bedarf die [Findings](../FINDINGS_INDEX.md) aktualisieren.
 
 ## Tests
 

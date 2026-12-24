@@ -13,7 +13,7 @@ Dokuments geschlossen, keine offenen Punkte mehr.
 `handlers/menu/actions/navidrome.py`, `services/clients/navidrome_api.py`
 und ihre unmittelbaren Kollaborateure (Personal-Statistics-Domain nur
 insoweit sie über `nav_recent`/`nav_link_stats` verlinkt wird).
-**Verwandtes Dokument:** `docs/MusicBot_TELEGRAM_MENU_SYSTEM.md`
+**Verwandtes Dokument:** `docs/telegram/MENU_SYSTEM.md`
 (Gesamtmenü-Architektur, Routing-Ebenen, ARCH-021/023/024/025/029).
 
 ---
@@ -127,7 +127,7 @@ Verbindungsfehler-Screen zeigt.
 
 > **Stand 2026-09-13, bezogen auf das Telegram-Menü.** Stream, Cover, Favoriten
 > setzen und Scrobble nutzt inzwischen das Control Center (Navidrome-Seite, siehe
-> [UI-Standard](CONTROL_CENTER_UI_STANDARD.md) §15); die Spalte „Fehlt vollständig“
+> [UI-Standard](../control-center/UI_STANDARD.md) §15); die Spalte „Fehlt vollständig“
 > gilt dafür nicht mehr.
 
 Vollständige Dreispalten-Matrix (Navidrome-Fakt / Codebefund / Bewertung)
@@ -390,4 +390,4 @@ Priorität):
 
 ## Zugehörige Dokumentationen
 
-[Telegram-Bot](TELEGRAM_BOT.md) · [Index](INDEX.md)
+[Telegram-Bot](../TELEGRAM_BOT.md) · [Index](../INDEX.md)

@@ -1,6 +1,6 @@
 # MusicBot — Testen
 
-[Index](INDEX.md) · Status: **CURRENT** · Verbindliche Regeln: `CLAUDE.md` §6–§9
+[Index](../INDEX.md) · Status: **CURRENT** · Verbindliche Regeln: `CLAUDE.md` §6–§9
 
 ## Ausführen
 ```bash

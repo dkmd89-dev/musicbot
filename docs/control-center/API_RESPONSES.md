@@ -1,6 +1,6 @@
 # Control Center — API-Antworten
 
-[API-Referenz](API_REFERENCE.md) · [Hauptdokumentation: Control Center](CONTROL_CENTER.md) · [Index](INDEX.md)
+[API-Referenz](API_REFERENCE.md) · [Hauptdokumentation: Control Center](../CONTROL_CENTER.md) · [Index](../INDEX.md)
 
 Felder der Antworten, statisch aus dem Code gelesen. Verbindlich bleibt das
 Laufzeit-Schema unter `/openapi.json`.

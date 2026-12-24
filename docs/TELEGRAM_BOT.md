@@ -52,7 +52,7 @@ den laufenden Eingabe-Dialog (`text_workflow_dispatcher.py`).
 | Administration | Bibliothek & Navidrome, Bot & Betrieb, Diagnose & Monitoring, Duplikat-Verwaltung, Benutzerverwaltung | ADMIN |
 | Test-System | Testläufe; derzeit ohne Wirkung, weil die erwarteten Testverzeichnisse fehlen ([Details](telegram/ERROR_HANDLING_AND_TEST_MENU.md)) | ADMIN |
 
-Der vollständige Menübaum steht in [Menü-System](MusicBot_TELEGRAM_MENU_SYSTEM.md).
+Der vollständige Menübaum steht in [Menü-System](telegram/MENU_SYSTEM.md).
 
 ## Berechtigungen und Wartungsmodus
 
@@ -80,9 +80,9 @@ Abbruch ist über „Aktive Downloads“ möglich. Details: [Download](music-pip
 
 | Dokumentation | Inhalt |
 |---|---|
-| [Menü-System](MusicBot_TELEGRAM_MENU_SYSTEM.md) | Routing, Menübaum, Download-Control-Center, Family Hub, Erweiterungsmuster |
-| [Navidrome-Menü](MusicBot_NAVIDROME_MENU_ARCHITECTURE.md) | Callback-Matrix und API-Fähigkeiten |
-| [Status-Menü](MusicBot_STATUS_MENU_CLOSURE.md) | System-Status-Handler |
+| [Menü-System](telegram/MENU_SYSTEM.md) | Routing, Menübaum, Download-Control-Center, Family Hub, Erweiterungsmuster |
+| [Navidrome-Menü](telegram/NAVIDROME_MENU.md) | Callback-Matrix und API-Fähigkeiten |
+| [Status-Menü](telegram/STATUS_MENU.md) | System-Status-Handler |
 | [Fehlerbehandlung und Test-System](telegram/ERROR_HANDLING_AND_TEST_MENU.md) | Error-Handler, Fehlerbefehle, Test-Menü |
 | [Music Pipeline](MUSIC_PIPELINE.md) | was nach einem Link passiert |
-| [Library Repair](LIBRARY_REPAIR.md) | Doctor, Repair und Wartung im Menü (§9–§12) |
+| [Library Repair](library/LIBRARY_REPAIR.md) | Doctor, Repair und Wartung im Menü (§9–§12) |

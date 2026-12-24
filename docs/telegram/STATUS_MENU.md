@@ -592,4 +592,4 @@ Verhaltensänderung).
 
 ## Zugehörige Dokumentationen
 
-[Telegram-Bot](TELEGRAM_BOT.md) · [Index](INDEX.md)
+[Telegram-Bot](../TELEGRAM_BOT.md) · [Index](../INDEX.md)
