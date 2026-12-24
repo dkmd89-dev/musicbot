@@ -17,7 +17,7 @@ Metadaten-Aktionen dafür.
 | Cover einbetten / automatisch suchen | `admin/maintenance/cover-edit` | `services/library_repair/cover_embed.py` |
 | Lyrics suchen und reparieren | `library/artists/{artist}/lyrics` | `lyrics_repairs.py` |
 | Genre revalidieren, Duplikat-Check, MusicBrainz-IDs nachtragen | `jobs/genre-revalidation-*`, `jobs/duplicate-check`, `jobs/repair-level3` | Jobs |
-| Artist-Profil (Plays, Discogs, Genres) | `music-intelligence/artist-profile` | `services/music_intelligence/profile.py` |
+| „In Discover öffnen“ (Analyse: Plays, Genres, BPM, Discogs) | keine, Link auf `/discover?tab=artist-intelligence&artist=` | [Music Intelligence](../MUSIC_INTELLIGENCE.md) |
 
 Schreibende Aktionen folgen dem Muster **Vorschau → Bestätigung → Ausführen**;
 Details zu Backup, Verifikation und Journal in [Library Repair](../library/LIBRARY_REPAIR.md)
@@ -29,7 +29,7 @@ Details zu Backup, Verifikation und Journal in [Library Repair](../library/LIBRA
 `library_artist_lyrics.py`, `library_overview.py`.
 
 ## Berechtigungen und Fehlerverhalten
-Daten und Aktionen: ADMIN. Die Karte aus Music Intelligence (`artist-profile`): USER.
+Daten und Aktionen: ADMIN. Die verlinkte Analyse in Discover: USER.
 
 - `404 ARTIST_NOT_FOUND`/`LIBRARY_REPORT_MISSING`: Artist nicht im Report bzw. kein Report.
 - `409 REPAIR_ALREADY_RUNNING`: eine andere Reparatur hält den Lock.
@@ -41,4 +41,5 @@ Allgemeines Verhalten bei `401`/`403` und Netzwerkfehlern:
 
 ## Tests
 `tests/test_control_center_artist_page.py`, `…_admin_maintenance_api.py`,
-`…_genre_mapping_api.py`, `…_genre_revalidation_jobs.py`, `…_duplicate_check_job.py`
+`…_genre_mapping_api.py`, `…_genre_revalidation_jobs.py`, `…_duplicate_check_job.py`,
+`…_discover_page.py` (Link zu Discover)
