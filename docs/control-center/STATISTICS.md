@@ -5,13 +5,35 @@
 ## Zweck
 `/statistics`: eigene Hörstatistiken, Genres, Music DNA, Timeline und Rückblick.
 
-Die Seite hat zwei Reiter: **Übersicht** (mit Zeitraum-Auswahl) und **Rückblick**
-(eigene Filter Jahr/Monat, lädt beim ersten Öffnen).
+Die Seite hat zwei Reiter mit eigenem Filter im Seitenkopf:
 
-Der Rückblick zeigt Kennzahlen mit Vergleich zur Vorperiode, die Nummer 1 je
-Kategorie, eine Bestenliste (Reiter Artists, Tracks, Alben), Genres,
-BPM-Verteilung, neu entdeckte Artists und die Entwicklung je Monat. Alle Werte
-kommen aus `/recap`; nur die prozentuale Veränderung rechnet der Browser.
+- **Übersicht** (Woche, Monat, Jahr): Kennzahlen, Music DNA, Höraktivität
+  (Plays oder Hörzeit), Top Artists, Top Genres und die heutige Timeline. Der
+  Zeitraum gilt für Plays, Höraktivität und Top Artists; alles andere ist
+  All-Time und so beschriftet.
+- **Rückblick** (Jahr, Monat; lädt beim ersten Öffnen) mit drei Sub-Tabs aus
+  einer gemeinsamen Abfrage:
+  - *Zusammenfassung*: Kennzahlen, Nummer 1 je Kategorie, Bestenlisten, Genres
+  - *Musikprofil*: Music DNA, Tageszeit, Heavy Rotation, BPM, neu entdeckte Artists
+  - *Entwicklung*: Verlauf je Monat, Top des Monats, BPM-Median, Jahresvergleich,
+    Tabelle. Zeigt immer das ganze Jahr, auch wenn ein Monat gewählt ist.
+
+### Regeln für die Anzeige
+- Artists sind überall aufgeteilt: „A • B“ zählt für A und für B.
+- Genre-Anteile beziehen sich auf Plays **mit Genre-Angabe**. Ein Song hat oft
+  mehrere Genres, die Summe liegt über 100 %. Deshalb Balken und ein Ring für
+  das Top-Genre, kein Tortendiagramm.
+- Veränderungen und Jahresvergleich erscheinen nur, wenn die Vorperiode
+  vollständig aufgezeichnet ist.
+- Monate ohne Aufzeichnung bleiben im Diagramm eine Lücke.
+- Uhrzeiten sind der Moment, in dem der Poller den Play erkannt hat, nicht der
+  sekundengenaue Start.
+
+### Bilder
+Der Verlauf kennt Artist, Titel und Album nur als Text. `CoverIndex`
+(`services/music_intelligence/covers.py`) ordnet sie dem Navidrome-Katalog zu;
+abgerufen werden die Bilder über den Cover-Proxy. Alben brauchen einen Treffer
+für Artist **und** Album. Ohne Treffer oder ohne Navidrome bleibt das Icon stehen.
 
 ## Datenfluss
 `PlayHistoryPoller` (läuft **im Bot-Prozess**) fragt Navidrome-`playCount` ab und
@@ -22,8 +44,9 @@ erhalten, alte Einträge werden nicht automatisch gelöscht.
 ## API
 | Methode & Route | Zweck | Mindestrolle |
 |---|---|---|
-| `GET /api/v1/statistics/me` | Top-Listen | USER |
+| `GET /api/v1/statistics/me` | Top-Listen, Höraktivität | USER |
 | `GET /api/v1/statistics/me/genres`, `/music-dna`, `/timeline`, `/recap` | Auswertungen | USER |
+| `GET /api/v1/music-intelligence/artist-covers` | Artist-Bilder zuordnen | USER |
 | `GET /api/v1/statistics/{navidrome_username}` | fremde Statistik | ADMIN |
 
 Der eigene Navidrome-Benutzer kommt aus `data/user_data.json`
@@ -31,7 +54,9 @@ Der eigene Navidrome-Benutzer kommt aus `data/user_data.json`
 
 ## Implementierung
 `routers/statistics.py`, `services/statistik_service.py`, `services/statistik/`,
-`static/pages/statistics.js`, `statistics_recap.js`.
+`static/pages/statistics_widgets.js` (gemeinsame Ranglisten, Ring, SVG-Diagramme),
+`statistics.js` (Übersicht), `statistics_recap.js` (Laden, Zusammenfassung),
+`statistics_recap_details.js` (Musikprofil, Entwicklung).
 
 ## Berechtigungen und Fehlerverhalten
 Eigene Statistik: USER. Fremde Statistik: ADMIN.
@@ -44,4 +69,4 @@ Allgemeines Verhalten bei `401`/`403` und Netzwerkfehlern:
 ## Tests
 `tests/test_control_center_statistics_api.py`, `…_statistics_page.py`,
 `tests/test_control_center_music_intelligence.py` (Reiter „Rückblick“),
-`tests/test_play_history_poller.py`
+`tests/test_statistics_dashboard_data.py`, `tests/test_play_history_poller.py`

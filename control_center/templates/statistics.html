@@ -3,9 +3,8 @@
 {% block title %}Statistics – MusicBot Control Center{% endblock %}
 
 {% block content %}
-{# CC-UI Statistics nach docs/control-center/UI_STANDARD.md. Music DNA ist
-   der Blickfang der Seite (Nutzerentscheidung 2026-09-28). Element-IDs sind
-   Vertrag mit static/pages/statistics.js und tests/test_control_center_ui.py. #}
+{# Statistics nach docs/control-center/UI_STANDARD.md. Element-IDs sind Vertrag
+   mit static/pages/statistics*.js und tests/test_control_center_statistics_page.py. #}
 <div class="page-header d-print-none mb-3">
   <div class="row g-2 align-items-center">
     <div class="col-12 col-md">
@@ -15,11 +14,20 @@
     </div>
     <div class="col-12 col-md-auto" id="stats-period-box">
       <div class="input-group">
-        <span class="input-group-text"><svg class="icon me-1"><use href="#i-clock"/></svg>Zeitraum</span>
+        <span class="input-group-text"><svg class="icon me-1"><use href="#i-calendar"/></svg>Zeitraum</span>
         <select id="statistics-period" class="form-select" aria-label="Zeitraum">
           <option value="week">Woche</option>
           <option value="month" selected>Monat</option>
           <option value="year">Jahr</option>
+        </select>
+      </div>
+    </div>
+    <div class="col-12 col-md-auto d-none" id="recap-filter-box">
+      <div class="input-group">
+        <span class="input-group-text"><svg class="icon"><use href="#i-calendar"/></svg></span>
+        <select class="form-select" id="recap-year" aria-label="Jahr"></select>
+        <select class="form-select" id="recap-month" aria-label="Monat">
+          <option value="">Ganzes Jahr</option>
         </select>
       </div>
     </div>
@@ -38,43 +46,43 @@
   </ul>
 </div>
 
-<div class="tab-content">
+<div class="tab-content cc-stats">
 <div class="tab-pane active show" id="stats-tab-overview" role="tabpanel" aria-labelledby="stats-tab-overview-link">
 <!-- Kennzahlen: jede mit sichtbarem Bezug (Zeitraum bzw. All-Time) -->
 <div class="row row-cards mb-3" id="kpi-header">
   <div class="col-6 col-lg-3">
     <div class="card card-sm h-100"><div class="card-body"><div class="row align-items-center g-3">
-      <div class="col-auto"><span class="avatar bg-teal-lt"><svg class="icon"><use href="#i-headphones"/></svg></span></div>
+      <div class="col-auto d-none d-sm-block"><span class="avatar bg-teal-lt"><svg class="icon"><use href="#i-player-play"/></svg></span></div>
       <div class="col min-w-0">
         <div class="subheader">Plays</div>
-        <div class="h2 mb-0" id="kpi-plays">–</div>
+        <div class="h2 mb-0 text-truncate" id="kpi-plays">–</div>
         <div class="text-secondary small text-truncate" id="kpi-plays-scope">Zeitraum</div>
       </div>
     </div></div></div>
   </div>
   <div class="col-6 col-lg-3">
     <div class="card card-sm h-100"><div class="card-body"><div class="row align-items-center g-3">
-      <div class="col-auto"><span class="avatar bg-purple-lt"><svg class="icon"><use href="#i-music"/></svg></span></div>
+      <div class="col-auto d-none d-sm-block"><span class="avatar bg-teal-lt"><svg class="icon"><use href="#i-music"/></svg></span></div>
       <div class="col min-w-0">
         <div class="subheader">Songs</div>
-        <div class="h2 mb-0" id="kpi-songs">–</div>
+        <div class="h2 mb-0 text-truncate" id="kpi-songs">–</div>
         <div class="text-secondary small text-truncate">All-Time, verschiedene</div>
       </div>
     </div></div></div>
   </div>
   <div class="col-6 col-lg-3">
     <div class="card card-sm h-100"><div class="card-body"><div class="row align-items-center g-3">
-      <div class="col-auto"><span class="avatar bg-blue-lt"><svg class="icon"><use href="#i-repeat"/></svg></span></div>
+      <div class="col-auto d-none d-sm-block"><span class="avatar bg-teal-lt"><svg class="icon"><use href="#i-repeat"/></svg></span></div>
       <div class="col min-w-0">
         <div class="subheader">Repeat-Rate</div>
-        <div class="h2 mb-0" id="kpi-repeat">–</div>
+        <div class="h2 mb-0 text-truncate" id="kpi-repeat">–</div>
         <div class="text-secondary small text-truncate">All-Time</div>
       </div>
     </div></div></div>
   </div>
   <div class="col-6 col-lg-3">
     <div class="card card-sm h-100"><div class="card-body"><div class="row align-items-center g-3">
-      <div class="col-auto"><span class="avatar bg-orange-lt"><svg class="icon"><use href="#i-tag"/></svg></span></div>
+      <div class="col-auto d-none d-sm-block"><span class="avatar bg-teal-lt"><svg class="icon"><use href="#i-tag"/></svg></span></div>
       <div class="col min-w-0">
         <div class="subheader">Top-Genre</div>
         <div class="h2 mb-0 text-truncate" id="kpi-genres">–</div>
@@ -84,80 +92,101 @@
   </div>
 </div>
 
-<!-- MUSIC DNA — Blickfang -->
+<!-- Music DNA — Blickfang -->
 <div class="card mb-3 cc-dna-hero" id="music-dna-card">
   <div class="card-header">
     <div>
-      <h3 class="card-title"><span class="avatar avatar-sm bg-teal text-white me-2"><svg class="icon"><use href="#i-dna"/></svg></span>Music DNA</h3>
-      <div class="card-subtitle">Dein persönliches Hörprofil</div>
+      <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-dna"/></svg>Music DNA</h3>
+      <div class="card-subtitle mt-1">Dein persönliches Hörprofil, All-Time</div>
     </div>
-    <div class="card-actions"><span class="badge bg-teal-lt">All-Time</span></div>
+    <div class="card-actions"><button type="button" class="btn btn-sm btn-ghost-teal" id="stats-dna-details">Details<svg class="icon ms-1"><use href="#i-chevron-right"/></svg></button></div>
   </div>
-  <div class="card-body" id="music-dna-content">
-    <div class="placeholder-glow">
-      <div class="placeholder col-6 mb-3"></div><div class="placeholder col-12 mb-2"></div><div class="placeholder col-9"></div>
-    </div>
-  </div>
+  <div class="card-body" id="music-dna-content"><div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div>
 </div>
 
-<!-- Rankings + Heute -->
-<div class="row row-cards mb-3">
-  <div class="col-md-6 col-lg-4">
-    <div class="card h-100">
+<div class="row row-cards">
+  <div class="col-12">
+    <div class="card">
       <div class="card-header">
-        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-microphone"/></svg>Top Künstler</h3>
-        <div class="card-actions"><span class="badge bg-secondary-lt" id="monthly-artists-period"></span></div>
+        <div>
+          <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-activity"/></svg>Höraktivität</h3>
+          <div class="card-subtitle mt-1" id="stats-activity-period"></div>
+        </div>
+        <div class="card-actions">
+          <div class="btn-group" role="group" aria-label="Messwert">
+            <button type="button" class="btn btn-sm btn-primary" data-activity="plays" aria-pressed="true">Plays</button>
+            <button type="button" class="btn btn-sm" data-activity="hours" aria-pressed="false">Hörzeit</button>
+          </div>
+        </div>
       </div>
-      <div class="card-body" id="monthly-artists">
-        <div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div>
-      </div>
+      <div class="card-body"><div class="cc-st-chart" id="stats-activity"><div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div></div>
     </div>
   </div>
-
-  <div class="col-md-6 col-lg-4">
+  <div class="col-lg-6">
     <div class="card h-100">
-      <div class="card-header">
+      <div class="card-header"><div>
+        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-microphone"/></svg>Top Artists</h3>
+        <div class="card-subtitle mt-1" id="monthly-artists-period"></div>
+      </div></div>
+      <div class="card-body" id="monthly-artists"><div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><div>
         <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-tag"/></svg>Top Genres</h3>
-        <div class="card-actions"><span class="badge bg-secondary-lt">All-Time</span></div>
-      </div>
-      <div class="card-body" id="all-time-genres">
-        <div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div>
-      </div>
+        <div class="card-subtitle mt-1">All-Time, Anteil der Plays mit Genre-Angabe</div>
+      </div></div>
+      <div class="card-body" id="all-time-genres"><div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div>
     </div>
   </div>
-
-  <div class="col-md-12 col-lg-4">
-    <div class="card h-100">
-      <div class="card-header">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header"><div>
         <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-history"/></svg>Music Timeline</h3>
-        <div class="card-actions"><span class="badge bg-secondary-lt">Heute</span></div>
-      </div>
-      <div class="card-body" id="music-timeline">
-        <div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div>
-      </div>
+        <div class="card-subtitle mt-1">Heute gehört</div>
+      </div></div>
+      <div class="card-body" id="music-timeline"><div class="placeholder-glow"><div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div></div></div>
     </div>
   </div>
 </div>
-
 </div>
 
-<!-- Rückblick: Jahr oder Monat, mit Entwicklung je Monat -->
+<!-- Rückblick: Jahr oder Monat, drei Sub-Tabs aus einer Abfrage -->
 <div class="tab-pane" id="stats-tab-recap" role="tabpanel" aria-labelledby="stats-tab-recap-link">
-<div class="mb-3" id="recap-card">
-  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-    <h3 class="text-uppercase text-secondary fs-5 mb-0 me-auto">Rückblick</h3>
-    <select class="form-select form-select-sm w-auto" id="recap-year" aria-label="Jahr"></select>
-    <select class="form-select form-select-sm w-auto" id="recap-month" aria-label="Monat">
-      <option value="">Ganzes Jahr</option>
-    </select>
+  <ul class="nav nav-pills mb-3 gap-1 flex-nowrap cc-st-subtabs" id="recap-tabs" role="tablist" aria-label="Bereiche des Rückblicks">
+    <li class="nav-item" role="presentation">
+      <a href="#recap-summary" id="recap-tab-summary-link" class="nav-link active" data-bs-toggle="tab" role="tab" aria-selected="true">
+        <svg class="icon me-1"><use href="#i-layout-grid"/></svg>Zusammenfassung
+      </a>
+    </li>
+    <li class="nav-item" role="presentation">
+      <a href="#recap-profile" id="recap-tab-profile-link" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false">
+        <svg class="icon me-1"><use href="#i-headphones"/></svg>Musikprofil
+      </a>
+    </li>
+    <li class="nav-item" role="presentation">
+      <a href="#recap-trends" id="recap-tab-trends-link" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false">
+        <svg class="icon me-1"><use href="#i-trending-up"/></svg>Entwicklung
+      </a>
+    </li>
+  </ul>
+  <div id="recap-state"></div>
+  <div id="recap-panes" hidden>
+    <div class="tab-content mb-3">
+      <div class="tab-pane active show" id="recap-summary" role="tabpanel" aria-labelledby="recap-tab-summary-link"></div>
+      <div class="tab-pane" id="recap-profile" role="tabpanel" aria-labelledby="recap-tab-profile-link"></div>
+      <div class="tab-pane" id="recap-trends" role="tabpanel" aria-labelledby="recap-tab-trends-link"></div>
+    </div>
+    <div id="recap-coverage"></div>
   </div>
-  <div id="recap-content"></div>
-</div>
 </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ base_path }}/static/pages/statistics_widgets.js"></script>
 <script src="{{ base_path }}/static/pages/statistics.js"></script>
+<script src="{{ base_path }}/static/pages/statistics_recap_details.js"></script>
 <script src="{{ base_path }}/static/pages/statistics_recap.js"></script>
 {% endblock %}

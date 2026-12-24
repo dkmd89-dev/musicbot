@@ -169,11 +169,15 @@ async def test_recap_is_a_sub_tab_of_statistics(client):
     html = (await client.get("/statistics")).text
     assert 'id="stats-tabs"' in html and 'href="#stats-tab-recap"' in html
     overview, recap = html.index('id="stats-tab-overview"'), html.index('id="stats-tab-recap"')
-    assert overview < html.index('id="kpi-header"') < recap < html.index('id="recap-card"')
+    assert overview < html.index('id="kpi-header"') < recap < html.index('id="recap-tabs"')
     js = (await client.get("/static/pages/statistics_recap.js")).text
     assert '"shown.bs.tab", _recapLoad, { once: true }' in js and "ccState.denied(" in js
     # Bestenliste mit Reitern; eine überholte Antwort darf die Anzeige nicht überschreiben.
     assert "card-header-tabs" in js and "if (request !== _recapState.request) return;" in js
+    for pane in ("recap-summary", "recap-profile", "recap-trends"):
+        assert f'href="#{pane}"' in html and f'id="{pane}"' in html
     # BPM kommt nach Tempo sortiert: Balken am größten Wert skalieren, ohne Rang.
-    stats_js = (await client.get("/static/pages/statistics.js")).text
-    assert "Math.max(0, ...items.map(valueFn))" in stats_js and '"Keine BPM-Daten.", false' in js
+    widgets = (await client.get("/static/pages/statistics_widgets.js")).text
+    details = (await client.get("/static/pages/statistics_recap_details.js")).text
+    assert "Math.max(0, ...items.map((i) => i.count))" in widgets
+    assert 'noRank: true, limit: 20, empty: "Keine BPM-Daten."' in details
