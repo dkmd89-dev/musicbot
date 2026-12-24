@@ -175,7 +175,7 @@ standen, hier:
 | `genre_filters.yaml` | Liste `IGNORE_SECONDARY`: Tags werden mit `lower().strip()` gegen die Liste geprüft, Einträge müssen also kleingeschrieben sein. Ein Filter gilt nur für **Sekundär**-Genres; erkennbare Genres wie `pop`/`rock`/`indie` dienen als Notnagel, wenn sonst nur Nicht-Genre-Tags übrig bleiben. Die Gruppierung der Datei (Übergenres, Länder, Künstler-Beschreibungen, Zeitangaben, Produktion, Stimmung, Plattform, Nicht-Genre-Tags, Künstlernamen, MusicBrainz/Last.fm-Tags) bilden die Kategorien im Control Center; der Bot liest eine flache Liste. |
 
 
-**Genre-Analyse und Alias-Entfernung (2026-12-24):** `services/genre_analysis.py` bewertet die Navidrome-Genre-Tags gegen die Mappings (nur lesend, deterministisch), `services/genre_resolution.py` löst Namen mit der unveränderten Produktionslogik aus dem aktuellen Dateistand auf, `services/genre_alias_removal.py` entfernt einzelne Aliase mit Vorschau. Bedienung, Statuswerte und Schutzkonzept: [Mappings](control-center/MAPPINGS.md), Abschnitte 2.5 und 2.6.
+**Genre-Analyse und Alias-Entfernung (2026-12-24):** `services/genre_analysis.py` bewertet die Navidrome-Genre-Tags gegen die Mappings (nur lesend, deterministisch), `services/genre_resolution.py` löst Namen mit der unveränderten Produktionslogik aus dem aktuellen Dateistand auf, `services/genre_alias_removal.py` entfernt einzelne Aliase mit Vorschau, `services/genre_solutions.py` beschreibt je Befund die Lösungen, `services/genre_merge.py` führt ein Genre mit seinem Alias-Ziel zusammen. Bedienung, Statuswerte und Schutzkonzept: [Mappings](control-center/MAPPINGS.md), Abschnitte 2.5 und 2.6.
 
 ### 3.2 Genre-Hierarchie und Genre-Regeln (M6/M7)
 

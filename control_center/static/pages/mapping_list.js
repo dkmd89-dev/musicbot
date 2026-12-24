@@ -32,6 +32,7 @@
     // opts: { sub, title, html, notice, saveLabel, save(), remove: { label, run() }, fields: [chipField …] }
     // Ohne `save` ist das Panel reine Anzeige.
     open(opts) {
+      if (!this.current) this.back = ccRememberFocus();
       this.current = opts;
       this.force = false;
       $("list-panel-sub").textContent = opts.sub || "";
@@ -79,7 +80,7 @@
       });
       if (discard) panel.close();
     });
-    root.addEventListener("hidden.bs.offcanvas", () => { panel.current = null; });
+    root.addEventListener("hidden.bs.offcanvas", () => { panel.current = null; panel.back?.(); });
     window.addEventListener("beforeunload", (event) => { if (panel.dirty()) event.preventDefault(); });
     $("list-panel-remove").addEventListener("click", () => { if (!panel.busy) panel.current?.remove?.run(); });
     $("list-panel-form").addEventListener("submit", (event) => {
@@ -163,6 +164,7 @@
   //        letter(item) Sprungleiste A–Z, pinned(item) „Zu klären“ vor A–Z (items liefert diese zuerst),
   //        searchHint Platzhalter der Suche, showAll (ohne Blättern bis MAX_ROWS),
   //        create: { label, run }, onAction(id, item, button), emptyText, notice(data), extra(data),
+  //        empty(data, eingegrenzt) → [title, text, html]  eigene leere Liste, sonst gilt die allgemeine,
   //        chips: { options(data), test(item, value) }  zweite Filterebene, zählt innerhalb der Auswahl von `pills`,
   //        sorts: [[value, label, compare]]  Auswahl der Sortierung, die erste ist voreingestellt,
   //        groups: { options: [[id, label, tone, collapsed]], of(item) }  Abschnitte in dieser Reihenfolge; `collapsed`
@@ -207,10 +209,12 @@
 
     const inScope = (item) => !list.pill || cfg.pills.test(item, list.pill);
 
+    const narrowedBy = (...own) => !!(list.query.trim() || own.some(Boolean) || Object.values(list.filter).some(Boolean));
+
     // Treffer je Abschnitt, sortiert; leere Abschnitte entfallen. Ohne `groups` ein einziger ohne Überschrift.
     function sections(found) {
       const compare = (cfg.sorts || []).find(([value]) => value === list.sort)?.[2];
-      const narrowed = !!(list.query.trim() || list.pill || list.chip || Object.values(list.filter).some(Boolean));
+      const narrowed = narrowedBy(list.pill, list.chip);
       return (cfg.groups ? cfg.groups.options : [[""]]).map(([id, label, tone, collapsed]) => {
         const items = cfg.groups ? found.filter((item) => cfg.groups.of(item) === id) : [...found];
         if (compare) items.sort(compare);
@@ -347,6 +351,8 @@
           `<button type="button" data-list-letter="${letter}"${letter === PINNED ? ' class="text-warning" title="Zu klären" aria-label="Zu klären"' : ""}>${letter}</button>`).join("");
       }
       if (!found.length) {
+        const own = cfg.empty?.(list.data, narrowedBy(list.chip));
+        if (own) { ccState.empty(part("body"), ...own); return; }
         // Der Typ hat in der gewählten Auswahl keine Treffer, sonst aber schon.
         const elsewhere = list.pill && list.chip ? all.filter((item) => cfg.chips.test(item, list.chip)).length : 0;
         ccState.empty(part("body"), all.length ? "Keine Treffer" : cfg.emptyTitle || "Keine Einträge",

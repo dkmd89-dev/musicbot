@@ -28,7 +28,7 @@ ROWS = [
 
 def _list(steps="", rows=ROWS, **extra):
     body = {"available": True, "message": "", "rows": rows}
-    return _run(["genre_analysis.js"], "mapping-checks-content", {_API: ok(body)}, steps, tab="genres", **extra)
+    return _run(["genre_solutions.js", "genre_analysis.js"], "mapping-checks-content", {_API: ok(body)}, steps, tab="genres", **extra)
 
 
 def _names(out):
@@ -110,6 +110,6 @@ def test_slash_focuses_the_search_but_not_while_typing():
 
 
 def test_without_admin_role_only_the_denied_state_is_shown():
-    out = _run(["genre_analysis.js"], "mapping-checks-content",
+    out = _run(["genre_solutions.js", "genre_analysis.js"], "mapping-checks-content",
                {_API: {"status": 403, "body": {"error": {"code": "FORBIDDEN", "message": "x"}}}}, tab="genres")
     assert "Keine Berechtigung" in out["content"] and "data-list-action" not in out["content"]

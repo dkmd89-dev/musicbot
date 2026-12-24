@@ -54,6 +54,7 @@ class Guidance:
     summary: str
     today: List[str]
     solutions: List[Solution] = field(default_factory=list)
+    todo: str = "Nichts zu tun"  # Aufgabe in einem Satz, für Listen
 
 
 def _q(name: object) -> str:
@@ -175,7 +176,8 @@ def _runtime(row: GenreRow, resolver: GenreResolver, tracks: Mapping[str, int]) 
         f"Der Alias macht aus {_q(row.genre)} das Genre {_q(target)}, in der Hierarchie ist {_q(row.genre)} aber {place}.",
         [f"Kommt {_q(row.genre)} von MusicBrainz oder Last.fm, gewinnt der Alias: Der Track bekommt {_q(target)}.",
          *_direct_assignments(row)],
-        [merge, separate])
+        [merge, separate],
+        f"Entscheiden: {_q(target)} oder {_q(row.genre)}?")
 
 
 def _filter(row: GenreRow, resolver: GenreResolver) -> Guidance:
@@ -192,7 +194,8 @@ def _filter(row: GenreRow, resolver: GenreResolver) -> Guidance:
          Solution(
             UNLIST, f"{_q(row.genre)} ausfiltern", [f"{_q(row.genre)} aus der Genre-Hierarchie entfernen"],
             f"{_q(row.genre)} wird nicht mehr als eigenes Genre erkannt.", destructive=True, notes=[*later, *_untouched(row)],
-            blocked=removal_blocker(resolver, genre), changes=_changes(row, hierarchy="nicht enthalten"), genres=[row.genre])])
+            blocked=removal_blocker(resolver, genre), changes=_changes(row, hierarchy="nicht enthalten"), genres=[row.genre])],
+        "Entscheiden: verwenden oder ausfiltern?")
 
 
 def _proposal(row: GenreRow) -> Guidance:
@@ -208,7 +211,8 @@ def _proposal(row: GenreRow) -> Guidance:
              if indirect else f"Für {_q(row.genre)} gibt es noch keine Regel.", *_direct_assignments(row)],
             [Solution("alias", f"{_q(row.genre)} ist {_q(target)}", [f"Alias {_q(row.genre)} → {_q(target)} anlegen"],
                       f"Neue Downloads bekommen fest {_q(target)}.{_old_tags(row)}", basis, target, recommended=True,
-                      changes=_changes(row, alias=f"{row.genre} → {target}"), genres=[row.genre, str(target)])])
+                      changes=_changes(row, alias=f"{row.genre} → {target}"), genres=[row.genre, str(target)])],
+            f"Prüfen, ob {_q(target)} gemeint ist")
     if rec.action == "subgenre":
         return Guidance(
             "Dieses Genre fehlt in der Hierarchie", f"Der Name {_q(row.genre)} passt als Untergenre zu {_q(target)}.",
@@ -217,13 +221,15 @@ def _proposal(row: GenreRow) -> Guidance:
                       [f"{_q(row.genre)} in der Genre-Hierarchie unter {_q(target)} eintragen"],
                       f"Neue Downloads können {_q(row.genre)} bekommen. Es hat dann Vorrang vor {_q(target)}.", basis, target,
                       recommended=True, changes=_changes(row, hierarchy=f"eigenes Genre unter {_q(target)}"),
-                      genres=[row.genre, str(target)])])
+                      genres=[row.genre, str(target)])],
+            f"Prüfen, ob es unter {_q(target)} gehört")
     return Guidance(
         "Dieses Genre wird nicht gebraucht", f"Kein Track nutzt {_q(row.genre)}, und nichts verweist darauf.",
         ["Es stört nicht, macht die Hierarchie aber unübersichtlicher."],
         [Solution("remove", f"{_q(row.genre)} entfernen", [f"{_q(row.genre)} aus der Genre-Hierarchie entfernen"],
                   f"Tags mit {_q(row.genre)} werden danach nicht mehr als eigenes Genre erkannt.", basis, recommended=True,
-                  destructive=True, changes=_changes(row, hierarchy="nicht enthalten"), genres=[row.genre])])
+                  destructive=True, changes=_changes(row, hierarchy="nicht enthalten"), genres=[row.genre])],
+        "Prüfen, ob es weg kann")
 
 
 def _settled(row: GenreRow) -> Guidance:
@@ -251,4 +257,5 @@ def build_guidance(row: GenreRow, resolver: GenreResolver, tracks: Dict[str, int
     if row.recommendation.action in ("alias", "subgenre", "remove"):
         return _proposal(row)
     return Guidance("Für dieses Genre gibt es keine Regel", f"Für {_q(row.genre)} passt keine Regel, und einen Vorschlag gibt es nicht.",
-                    ["Der Tag wird keinem Genre der Hierarchie zugeordnet.", *_direct_assignments(row)])
+                    ["Der Tag wird keinem Genre der Hierarchie zugeordnet.", *_direct_assignments(row)],
+                    todo="Selbst einordnen, behalten oder zurückstellen")

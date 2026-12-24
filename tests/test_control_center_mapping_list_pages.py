@@ -49,8 +49,8 @@ global.document = {
 };
 global.window = { addEventListener() {}, location: { pathname: "/", search: sc.search || "" }, confirm: (text) => { confirms.push(text); return sc.confirm !== false; },
   prompt: () => (sc.prompt === undefined ? "" : sc.prompt) };
-// Im Browser ist window.ccList zugleich ein globaler Name.
-Object.defineProperty(global, "ccList", { get: () => window.ccList });
+// Im Browser sind diese Eigenschaften von window zugleich globale Namen.
+for (const name of ["ccList", "ccGenreSolutions"]) Object.defineProperty(global, name, { get: () => window[name] });
 global.fetch = async (url, opts) => {
   const method = (opts && opts.method) || "GET";
   calls.push({ call: method + " " + url, body: opts && opts.body ? JSON.parse(opts.body) : null });

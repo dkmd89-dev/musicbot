@@ -1062,6 +1062,34 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 .cc-mapping-tree-focus { outline: 1px solid var(--tblr-primary); outline-offset: -1px; border-radius: var(--tblr-border-radius); }
 /* Genre-Analyse, Seitenpanel: Aktionen umbrechen statt quetschen, groß genug für den Finger. */
 .cc-genre-actions .btn { min-height: 2.75rem; flex: 1 1 auto; }
+/* Lösungskarten und Vorher/Nachher; die empfohlene Lösung ist hervorgehoben. */
+.cc-genre-solution { padding: 0.875rem; border: 1px solid var(--tblr-border-color); border-radius: var(--tblr-border-radius); }
+.cc-genre-solution + .cc-genre-solution { margin-top: 0.75rem; }
+.cc-genre-solution-best { border-color: var(--tblr-primary); background: rgba(var(--tblr-primary-rgb), 0.07); }
+.cc-genre-solution > .btn { min-height: 2.75rem; white-space: normal; }
+.cc-genre-more { border-top: 1px solid var(--tblr-border-color); }
+.cc-genre-more > summary { display: flex; align-items: center; min-height: 2.75rem; }
+/* Genre-Analyse, Übersicht: nächster Schritt, Auswahl zum Entfernen, Liste ohne Daten. */
+.cc-genre-next { border-left: 3px solid var(--tblr-yellow); }
+.cc-genre-next-conflict { border-left-color: var(--tblr-red); }
+.cc-genre-next .btn { flex: none; max-width: 100%; }
+.cc-genre-pick { display: inline-flex; padding: 0.6rem; margin: -0.6rem; }
+.cc-genre-offline .cc-list-bar { display: none; }
+/* Aufgabe am Filterknopf, nur bei Treffern (dann hat er eine Farbe) und mit genug Platz. */
+@media (min-width: 992px) {
+  [data-check-tab="genres"] [data-list-chip="conflict"].text-red::after { content: " – zuerst klären"; }
+  [data-check-tab="genres"] [data-list-chip="decision"].text-yellow::after { content: " – bitte einordnen"; }
+  [data-check-tab="genres"] [data-list-chip="stale"].text-secondary::after { content: " – nur Info"; }
+}
+/* Der Name bricht nicht mitten im Wort um, solange andere Spalten nachgeben können. */
+@media (min-width: 992px) { .cc-genre-name { min-width: 9rem; } }
+/* Handy: beschriftete Zeilenknöpfe untereinander, damit der Name Platz behält und nichts abgeschnitten wird. */
+@media (max-width: 767.98px) {
+  [data-check-tab="genres"] .cc-list-table td:last-child { width: 7.5rem; min-width: 7.5rem; padding-left: 0; white-space: normal !important; }
+  [data-check-tab="genres"] .cc-list-table td.w-1:first-child { padding-left: 0.75rem; padding-right: 0; }
+  [data-check-tab="genres"] .cc-list-table td:last-child .btn { width: 100%; min-height: 2.5rem; white-space: normal; }
+  [data-check-tab="genres"] .cc-list-table td:last-child .btn + .btn { margin-top: 0.35rem; }
+}
 .cc-mapping-tree-toggle, .cc-mapping-tree-spacer { flex: none; width: 1.75rem; height: 1.75rem; }
 .cc-mapping-tree-spacer { display: inline-block; }
 .cc-mapping-tree-toggle .icon { transition: transform 0.15s; }

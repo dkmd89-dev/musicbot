@@ -525,10 +525,26 @@ function ccConfirm(opts) {
   });
 }
 
+// Merkt sich das fokussierte Element und liefert die Rückkehr dorthin, denn beim
+// Schließen von Dialog und Seitenpanel fiele der Fokus sonst an den Seitenanfang.
+// Ein neu gezeichneter Listenknopf wird über Aktion und Schlüssel wiedergefunden.
+function ccRememberFocus() {
+  const el = document.activeElement;
+  if (!el || el === document.body) return () => {};
+  const { listAction, key } = el.dataset;
+  return () => {
+    const target = el.isConnected || !listAction ? el
+      : [...document.querySelectorAll("[data-list-action]")].find((b) => b.dataset.listAction === listAction && b.dataset.key === key);
+    if (target && target.isConnected) target.focus();
+  };
+}
+
 // Bestätigung mit Eingabefeld statt prompt() + confirm() (Standard
 // Abschnitt 8, CC-UI Health). Liefert den eingegebenen Text (getrimmt) oder
 // null bei Abbruch. required: OK erst bei nicht-leerer Eingabe. Ohne
-// Tabler-JS Rückfall auf prompt().
+// Tabler-JS Rückfall auf prompt(). `html` ersetzt im Dialog den Text durch
+// eine gegliederte Vorschau (vom Aufrufer escaped) und macht ihn breiter;
+// `text` bleibt für den Rückfall Pflicht. Danach kehrt der Fokus zurück.
 function ccPrompt(opts) {
   const o = opts || {};
   const Modal = window.tabler && window.tabler.Modal;
@@ -559,7 +575,10 @@ function ccPrompt(opts) {
   }
   el.querySelector(".modal-status").className = "modal-status " + (o.danger ? "bg-danger" : "bg-teal");
   el.querySelector(".cc-prompt-title").textContent = o.title || "";
-  el.querySelector(".cc-prompt-text").textContent = o.text || "";
+  el.querySelector(".modal-dialog").classList.toggle("modal-lg", !!o.html);
+  const text = el.querySelector(".cc-prompt-text");
+  text.classList.toggle("text-secondary", !o.html);
+  if (o.html) text.innerHTML = o.html; else text.textContent = o.text || "";
   el.querySelector(".cc-prompt-label").textContent = (o.label || "") + (o.required ? " (Pflichtfeld)" : " (optional)");
   const input = el.querySelector(".cc-prompt-input");
   input.value = o.value || "";
@@ -570,6 +589,7 @@ function ccPrompt(opts) {
   const form = el.querySelector(".cc-prompt-form");
   const syncOk = () => { okBtn.disabled = !!o.required && !input.value.trim(); };
   syncOk();
+  const back = ccRememberFocus();
   return new Promise((resolve) => {
     let result = null;
     const modal = Modal.getOrCreateInstance(el);
@@ -585,6 +605,7 @@ function ccPrompt(opts) {
       input.removeEventListener("input", syncOk);
       el.removeEventListener("shown.bs.modal", onShown);
       el.removeEventListener("hidden.bs.modal", onHidden);
+      back();
       resolve(result);
     };
     form.addEventListener("submit", onSubmit);

@@ -121,3 +121,9 @@ def test_applying_a_solution_closes_the_finding(tmp_path, genre, solution):
     after = _rows(tmp_path, tracks, **changed)[genre]
     assert not after.open
     assert after.normalized == ("Deutscher Pop" if solution == "merge" else genre)
+
+
+def test_every_open_finding_names_its_task(tmp_path):
+    rows = _rows(tmp_path, **GERMAN)
+    assert rows["Deutsch Pop"].guidance.todo == "Entscheiden: „Deutscher Pop“ oder „Deutsch Pop“?"
+    assert all((row.guidance.todo == "Nichts zu tun") is not row.open for row in rows.values())
