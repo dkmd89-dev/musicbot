@@ -10,7 +10,7 @@ M1 deckt nur channel-genre ab; weitere Mapping-IDs folgen in M2.
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -246,10 +246,14 @@ class GenreFilterListResponse(BaseModel):
     etag: str
     warnings: List[str] = Field(default_factory=list)
     bot_reload_required: bool = True
+    categories: List[str] = Field(default_factory=list)
+    value_categories: List[Optional[str]] = Field(default_factory=list)
+    hierarchy_genres: Dict[str, Optional[str]] = Field(default_factory=dict)
 
 
 class GenreFilterBody(BaseModel):
     values: List[str]
+    value_categories: Optional[Dict[str, Optional[str]]] = None
 
 
 class GenreFilterSaveBody(GenreFilterBody):
@@ -265,6 +269,9 @@ class GenreFilterPreviewResponse(BaseModel):
     warnings: List[str] = Field(default_factory=list)
     etag: str
     comment_warning: Optional[str] = None
+    categories: List[str] = Field(default_factory=list)
+    value_categories: List[Optional[str]] = Field(default_factory=list)
+    moved: List[str] = Field(default_factory=list)
 
 
 class GenreFilterSaveResponse(GenreFilterPreviewResponse):
@@ -292,9 +299,12 @@ def genre_filter_plan_to_preview(plan: GenreFilterPlan) -> GenreFilterPreviewRes
         etag=plan.etag,
         comment_warning=(
             GENRE_FILTER_COMMENT_WARNING
-            if plan.change in ("update", "cleanup")
+            if plan.change in ("update", "cleanup") and plan.comments_lost
             else None
         ),
+        categories=list(plan.categories),
+        value_categories=list(plan.value_categories),
+        moved=list(plan.moved),
     )
 
 

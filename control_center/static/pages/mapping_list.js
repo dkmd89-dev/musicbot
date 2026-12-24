@@ -162,7 +162,9 @@
   //        actions(item): [{ id, icon, label, tone, text }]  `text` zeigt die Beschriftung im Knopf,
   //        letter(item) Sprungleiste A–Z, pinned(item) „Zu klären“ vor A–Z (items liefert diese zuerst),
   //        searchHint Platzhalter der Suche, showAll (ohne Blättern bis MAX_ROWS),
-  //        create: { label, run }, onAction(id, item, button), emptyText, notice(data), extra(data) }
+  //        create: { label, run }, onAction(id, item, button), emptyText, notice(data), extra(data),
+  //        detail(item) Zusatzzeile, die ein Knopf mit data-list-action="details" auf- und zuklappt,
+  //        onDetails(key, offen) meldet den neuen Zustand vor dem Neuzeichnen }
   // Löschen gehört ins Bearbeiten-Panel (panel.open: `remove`), nicht in die Zeile.
   // Eine Zeile vollständig zeigen: gekürzter Text und eingeklappte Badges.
   function toggleRow(button) {
@@ -170,11 +172,15 @@
     if (!row) return;
     const open = row.classList.toggle("cc-ag-open");
     row.querySelectorAll('[data-list-action="expand"]').forEach((el) => el.setAttribute("aria-expanded", String(open)));
+    return open;
   }
 
   function create(cfg) {
     const content = $(cfg.content);
     const list = { data: null, busy: false, page: 1, query: "", pill: "", filter: {}, load, mutate, find, render };
+    // Aufgeklappte Zeilen überstehen das Neuzeichnen: `details` Zusatzzeile, `expanded` gekürzter Text.
+    const details = new Set();
+    const expanded = new Set();
     if (!content) return list;
     list.query = ccQueryParam("q");
     // Ein Direktlink auf einen Eintrag sucht in allen, sonst gilt der voreingestellte Filterknopf.
@@ -254,9 +260,12 @@
         const letter = cfg.letter ? letterOf(item) : "";
         const mark = letter !== last ? letter : "";
         last = letter;
-        const cls = cfg.rowClass ? cfg.rowClass(item) : "";
+        const key = cfg.key(item);
+        const cls = [cfg.rowClass ? cfg.rowClass(item) : "", expanded.has(key) ? "cc-ag-open" : ""].filter(Boolean).join(" ");
+        const columns = cfg.head.length + (cfg.letter ? 2 : 1);
+        const detail = cfg.detail && details.has(key) ? `<tr class="cc-list-detail"><td colspan="${columns}">${cfg.detail(item)}</td></tr>` : "";
         return `<tr${cls ? ` class="${cls}"` : ""}${mark ? ` data-letter="${mark}"` : ""}>${cfg.letter ? `<td class="cc-list-letter">${mark === PINNED ? '<span class="text-warning"><span class="d-none d-lg-inline">!</span><span class="d-lg-none">Zu klären</span></span>' : mark}</td>` : ""}${cfg.row(item).join("")}
-          <td class="text-nowrap text-end">${actionButtons(item)}</td></tr>`;
+          <td class="text-nowrap text-end">${actionButtons(item)}</td></tr>${detail}`;
       }).join("");
       return `<div class="table-responsive"><table class="table table-vcenter card-table cc-list-table${cfg.tableClass ? ` ${cfg.tableClass}` : ""}">
         <thead><tr>${cfg.letter ? '<th class="cc-list-letter"><span class="visually-hidden">Buchstabe</span></th>' : ""}${cfg.head.join("")}<th class="w-1 text-end" aria-label="Aktionen"><span class="d-none d-lg-inline">Aktionen</span></th></tr></thead>
@@ -308,6 +317,7 @@
       if (cfg.extra) part("extra").innerHTML = cfg.extra(list.data);
     }
 
+    // true, wenn aktuelle Daten geladen und gezeichnet sind.
     async function load() {
       if (!list.data) ccState.loading(content);
       const seq = (list.seq = (list.seq || 0) + 1);
@@ -319,9 +329,10 @@
         if (data.error) {
           list.data = null;
           ccState.error(content, data.error, load);
-          return;
+          return false;
         }
         render();
+        return true;
       } catch (err) {
         if (seq !== list.seq || err.status === 401) return;
         list.data = null;
@@ -329,6 +340,7 @@
         const retryable = !err.status || err.status >= 500;
         ccState.error(content, `${cfg.title} nicht erreichbar: ${err.message || "Unbekannter Fehler"}`, retryable ? load : undefined);
       }
+      return false;
     }
 
     // Ein Schreibvorgang: Erfolg meldet erst die Antwort des Backends. Bei einem
@@ -353,8 +365,8 @@
           ccToast("warning", known[code], err.message);
         } else if (err.status === 409) {
           ccToast("warning", "Änderungskonflikt", "Die Daten wurden zwischenzeitlich geändert. Es wurde nichts überschrieben; der aktuelle Stand ist geladen.");
-          await load();
-          if (panel.current && reopen) reopen("Die Daten wurden zwischenzeitlich geändert. Hier steht der aktuelle Stand; deine Eingabe wurde nicht gespeichert.");
+          // Ohne frischen Stand bleibt das Panel mit dem Entwurf offen.
+          if (await load() && panel.current && reopen) reopen("Die Daten wurden zwischenzeitlich geändert. Hier steht der aktuelle Stand; deine Eingabe wurde nicht gespeichert.");
           return false;
         } else {
           ccToast("error", fail, err.message || "Unbekannter Fehler");
@@ -417,10 +429,21 @@
       row.scrollIntoView({ block: "start" });
     }
 
+    function toggleDetails(key) {
+      if (!details.delete(key)) details.add(key);
+      cfg.onDetails?.(key, details.has(key));
+      renderBody();
+      [...content.querySelectorAll('[data-list-action="details"]')].find((el) => el.dataset.key === key)?.focus();
+    }
+
     function runAction(event) {
       const button = event.target.closest("[data-list-action]");
       if (!button || list.busy) return;
-      if (button.dataset.listAction === "expand") { toggleRow(button); return; }
+      if (button.dataset.listAction === "expand") {
+        if (toggleRow(button)) expanded.add(button.dataset.key); else expanded.delete(button.dataset.key);
+        return;
+      }
+      if (button.dataset.listAction === "details") { toggleDetails(button.dataset.key); return; }
       const item = find(button.dataset.key);
       if (item) cfg.onAction(button.dataset.listAction, item, button);
     }

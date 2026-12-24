@@ -26,10 +26,20 @@
 
   const issues = (item) => item.issues || [];
   const hasConflict = (item) => issues(item).some((issue) => issue.conflict);
-  const statusBadge = (item) => {
-    const [kind, label] = STATUS[item.status] || STATUS.info;
-    return ccStatusBadge(kind, hasConflict(item) ? "Konflikt" : label);
+  const statusBadge = (item) => (hasConflict(item)
+    ? ccStatusBadge("error", "Konflikt")
+    : ccStatusBadge(...(STATUS[item.status] || STATUS.info)));
+  const issueHtml = (issue) => {
+    const tone = issue.conflict ? "text-red" : { error: "text-red", warning: "text-yellow", info: "text-secondary" }[issue.severity] || "";
+    return `<div class="small ${tone}">${ccIcon(issue.severity === "info" ? "info" : "alert", "icon-sm me-1")}${esc(issue.message)}</div>`;
   };
+  // Mit Hinweisen ist der Status ein Knopf: Die Texte klappen unter der Zeile auf.
+  const statusCell = (item) => (issues(item).length
+    ? `<button type="button" class="cc-ag-status-button" data-list-action="details" data-key="${esc(item.key)}" aria-expanded="${open.has(item.key)}"
+        aria-label="${esc(item.display_name || item.key)}: Hinweise zum Status">${statusBadge(item)}${ccIcon("chevron-down", "icon-sm")}</button>`
+    : statusBadge(item));
+  // Spiegel des Aufklapp-Zustands der Liste, nur für aria-expanded.
+  const open = new Set();
   // Jede Bezeichnung nur einmal zeigen; gespeichert wird unverändert.
   const tags = (item) => [...new Set(item.secondary)].filter((name) => name !== item.primary);
 
@@ -94,13 +104,15 @@
       ${esc(data.source_errors.join(", "))}. Status und Herkunft sind deshalb unvollständig.</div>` : ""),
     tableClass: "cc-ag-table",
     head: ["Artist", "Primary-Genre", "Secondary-Genres", "Beschreibung", "Status"].map((label) => `<th>${label}</th>`),
-    rowClass: (item) => (["warning", "error"].includes(item.status) ? "cc-list-todo" : ""),
+    rowClass: (item) => (hasConflict(item) ? "cc-list-todo cc-list-conflict" : ["warning", "error"].includes(item.status) ? "cc-list-todo" : ""),
+    detail: (item) => issues(item).map(issueHtml).join(""),
+    onDetails: (key, shown) => { if (shown) open.add(key); else open.delete(key); },
     row: (item) => [
       `<td class="cc-ag-name"><button type="button" class="cc-ag-open-button" data-list-action="edit" data-key="${esc(item.key)}">${esc(item.display_name || item.key)}</button></td>`,
       `<td class="cc-ag-primary">${item.primary ? `<strong class="text-teal">${esc(item.primary)}</strong>` : muted("fehlt")}</td>`,
       `<td class="cc-ag-secondary"><div class="d-flex flex-wrap gap-1">${tagsHtml(item)}</div></td>`,
       `<td class="cc-ag-description small">${descriptionHtml(item)}</td>`,
-      `<td class="cc-ag-status" title="${esc(issues(item).map((issue) => issue.message).join("\n"))}">${statusBadge(item)}</td>`,
+      `<td class="cc-ag-status">${statusCell(item)}</td>`,
     ],
     actions: (item) => [item.manual ? { id: "edit", icon: "edit", label: "Bearbeiten" } : { id: "edit", icon: "plus", label: "Zuordnung anlegen" }],
     create: { label: "Artist hinzufügen", run: () => openEditor(null) },
@@ -111,10 +123,9 @@
   // ── Seitenpanel ────────────────────────────────────────────────────────
 
   function statusHtml(item) {
-    const tone = { error: "text-red", warning: "text-yellow", info: "text-secondary" };
     return `<div class="mb-3"><div class="d-flex align-items-center gap-2 mb-1">${statusBadge(item)}
         <button type="button" class="btn btn-sm ms-auto" data-list-action="recheck" data-key="${esc(item.key)}">${ccIcon("scan", "icon-sm me-1")}Konsistenz prüfen</button></div>
-      ${issues(item).map((issue) => `<div class="small ${tone[issue.severity] || ""}">${ccIcon(issue.severity === "info" ? "info" : "alert", "icon-sm me-1")}${esc(issue.message)}</div>`).join("")}</div>`;
+      ${issues(item).map(issueHtml).join("")}</div>`;
   }
 
   function sourcesHtml(item) {
@@ -132,6 +143,19 @@
       <div class="cc-list-chips">${spellings.map((name) => `<span class="badge bg-secondary-lt">${esc(name)}</span>`).join("") || muted("Keine")}</div>`;
   }
 
+  // Meldung direkt unter einem Pflichtfeld; leer bleibt sie unsichtbar.
+  const errorSlot = (id) => `<div class="cc-field-error" id="${id}-error" role="alert"></div>`;
+
+  function requireField(id, label) {
+    const missing = !panel.value(id);
+    const input = document.getElementById(id);
+    input?.classList.toggle("is-invalid", missing);
+    input?.setAttribute("aria-invalid", String(missing));
+    input?.setAttribute("aria-describedby", `${id}-error`);
+    document.getElementById(`${id}-error`).textContent = missing ? `${label} ist erforderlich.` : "";
+    return !missing;
+  }
+
   function openEditor(item, notice) {
     const existing = item?.manual;
     const options = `<datalist id="ag-genres">${(list.data.known_genres || []).map((name) => `<option value="${esc(name)}"></option>`).join("")}</datalist>`;
@@ -140,11 +164,11 @@
       placeholder: "Genre hinzufügen", taken: () => [panel.value("ag-primary")],
     });
     const form = `${item ? statusHtml(item) : ""}<h4>Artist-Informationen</h4>`
-      + field({ id: "ag-name", label: "Artist", value: item?.key, readonly: !!item })
+      + field({ id: "ag-name", label: "Artist", value: item?.key, readonly: !!item }) + errorSlot("ag-name")
       + `<div class="mb-3"><label class="form-label" for="ag-description">Beschreibung</label>
           <textarea class="form-control" id="ag-description" rows="6" maxlength="1000">${esc(item?.description || "")}</textarea></div>
         <h4>Genre-Zuordnungen</h4>`
-      + field({ id: "ag-primary", label: "Primary-Genre", value: item?.primary, list: "ag-genres" }) + secondary.html() + options;
+      + field({ id: "ag-primary", label: "Primary-Genre", value: item?.primary, list: "ag-genres" }) + errorSlot("ag-primary") + secondary.html() + options;
     const tab = (id, label, active) => `<li class="nav-item" role="presentation"><button type="button" class="nav-link${active ? " active" : ""}" role="tab"
       data-bs-toggle="tab" data-bs-target="#${id}" aria-controls="${id}" aria-selected="${!!active}">${label}</button></li>`;
     panel.open({
@@ -161,7 +185,10 @@
   // Status neu berechnen lassen und den aktuellen Stand im Panel zeigen.
   async function recheck(item) {
     if (panel.dirty()) { ccToast("warning", "Ungespeicherte Änderungen", "Die Prüfung gilt für den gespeicherten Stand. Bitte zuerst speichern."); return; }
-    await list.load();
+    if (!(await list.load())) {
+      ccToast("error", "Prüfung fehlgeschlagen", "Der aktuelle Stand konnte nicht geladen werden.");
+      return;
+    }
     const fresh = list.find(item.key);
     if (!fresh) { panel.close(); return; }
     openEditor(fresh);
@@ -185,10 +212,9 @@
   async function save(item, secondary) {
     const name = panel.value("ag-name");
     const primary = panel.value("ag-primary");
-    if (!name || !primary) {
-      ccToast("warning", "Angaben fehlen", "Artist und Primary-Genre sind erforderlich.");
-      return;
-    }
+    // Beide prüfen, damit beide Meldungen gleichzeitig erscheinen.
+    const complete = [requireField("ag-name", "Artist"), requireField("ag-primary", "Primary-Genre")].every(Boolean);
+    if (!complete) return;
     const body = { primary, secondary: [...secondary], description: panel.value("ag-description") };
     panel.setBusy(true);
     let etag = item?.etag;

@@ -16,11 +16,11 @@
 {% endset %}
 {% include "_area_header.html" %}
 
-{# Element-IDs sind Vertrag mit static/pages/mappings.js. Kacheln = Tabs, darunter
+{# Element-IDs sind Vertrag mit static/pages/mappings.js. Typ-Auswahl als Tab-Leiste, darunter
    die Karte des gewählten Mapping-Typs (Mockup: docs/designs/control-center-ui/mappings-editor.html). #}
 <div id="mappings-root" class="cc-stats">
-  <div id="mappings-tiles" class="row row-cards mb-3" role="tablist" aria-label="Mapping-Typen"></div>
-  <div class="card" id="mappings-pane">
+  <div id="mappings-tiles" class="cc-mapping-tabs mb-3" role="tablist" aria-label="Mapping-Typen"></div>
+  <div class="card" id="mappings-pane" role="tabpanel">
     <div id="mappings-pane-head" class="card-header flex-wrap gap-2"></div>
     <div id="mappings-pane-status" class="card-body py-2 border-bottom" hidden></div>
     <div id="mappings-pane-body">
@@ -53,6 +53,7 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/mappings.js"></script>
+<script src="{{ base_path }}/static/pages/mappings_filters.js"></script>
 <script src="{{ base_path }}/static/pages/mappings_editor.js"></script>
 <script src="{{ base_path }}/static/pages/mappings_editor_lists.js"></script>
 <script src="{{ base_path }}/static/pages/mappings_editor_tree.js"></script>

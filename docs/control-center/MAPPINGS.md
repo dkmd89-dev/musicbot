@@ -320,6 +320,12 @@ Filterknöpfe: Alle, Manuelle Zuordnung (voreingestellt), OK, Warnungen (mit Feh
 
 Die Suche berücksichtigt Namen, Schreibweisen, Genres und Beschreibungen. Die Anzeige ist alphabetisch sortiert, hat eine Sprungleiste A–Z und zeigt bis 500 Einträge ohne Blättern. Die Reihenfolge in der YAML-Datei ändert sich dadurch nicht. „Neu laden“ holt den aktuellen Stand.
 
+Hat ein Eintrag Hinweise, ist der Status ein Knopf: Die Texte klappen unter der Zeile auf (seit 2026-12-24, vorher nur Tooltip). Konflikte sind rot markiert. Unter `lg` ist die Filterleiste flach (A–Z neben dem Primary-Filter, Filterknöpfe wischbar); auf dem Tablet stehen die Genres links und die Beschreibung rechts. Fehlende Pflichtfelder werden im Panel direkt am Feld gemeldet. Schlägt „Konsistenz prüfen“ fehl, bleibt das Panel offen.
+
+**Genre-Mappings (Reiter eins):** Die fünf Typen stehen als Tab-Leiste mit Anzahl (Pfeiltasten, Pos1/Ende); ein Symbol zeigt nur einen Runtime-Stand, der nicht „Angewendet“ ist, den Wortlaut nennt die Statuszeile. Unter 576 px ist die Leiste wischbar. Backend-Hinweise bleiben auch bei leerer Liste oder leerer Suche sichtbar. Der Editor fragt vor dem Schließen mit ungespeicherten Eingaben „Änderungen verwerfen?“.
+
+**Genre-Filter (Regel-Manager):** Kategorien links (unter `lg` als Auswahl), je Wert ein Prüfstatus („Gültig“, „Root-Genre“, „Untergenre von …“), Suche, 25 Werte je Seite. Anlegen (mit Hinweis bei Duplikat oder Hierarchie-Genre), Entfernen und Verschieben werden nur vorgemerkt; „Prüfen und speichern“ zeigt die Vorschau und schreibt nach Bestätigung mit ETag. Hat sich die Datei inzwischen geändert, wird neu geladen und die Vormerkungen gelten für den neuen Stand. Vormerkungen überstehen den Wechsel des Typs, nicht das Neuladen der Seite (der Browser fragt nach). Kategorien stammen aus den Überschriften der Datei.
+
 Das Seitenpanel hat die Reiter „Details“ (Status mit Hinweisen, Beschreibung, Genres) und „Quellen“ (Herkunft mit Link zur jeweiligen Verwaltung, erkannte Schreibweisen). „Konsistenz prüfen“ berechnet den Status des gespeicherten Stands neu.
 
 ## 4.3 Neue Artists hinzufügen

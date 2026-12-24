@@ -57,6 +57,13 @@ statisch nicht erkennbar sind. Die Listen können unvollständig sein.
 | `GET /api/v1/navidrome/cover/{cover_id}` | Binärdaten (Bild) | — |
 | `GET /api/v1/navidrome/stream/{song_id}` | Audio-Stream (Range-fähig) | — |
 
+`genre-filters`: Die Liste liefert zusätzlich `categories` (Namen in Dateireihenfolge),
+`value_categories` (je Wert aus `values` der Name oder `null`) und `hierarchy_genres`
+(Genre in Kleinschreibung → Eltern-Genre, `null` = Wurzel). Vorschau und Speichern
+liefern zusätzlich `categories`, `value_categories` und `moved` (Text „wert: alt → neu“).
+`values` kommt nach Kategorie geordnet zurück; eine unbekannte Kategorie ergibt
+`422 MAPPING_INVALID_INPUT`.
+
 ## Response-Modelle
 
 Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.

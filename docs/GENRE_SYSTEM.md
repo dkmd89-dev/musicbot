@@ -121,10 +121,19 @@ deshalb `bot_reload_required`.
 
 **Kommentarverlust:** Das Speichern schreibt die Datei über `yaml.safe_dump`
 neu, Kommentarzeilen gehen dabei verloren (die API meldet das als
-`comment_warning`). **Vor jedem Schreiben wird die bisherige Datei unverändert
+`comment_warning`). Ausnahme `genre_filters.yaml`: Kommentare bleiben erhalten
+(siehe unten). **Vor jedem Schreiben wird die bisherige Datei unverändert
 (mit Kommentaren) als Version unter `<DATA_DIR>/mapping_backups/<mapping_id>/`
 abgelegt (letzte 20 je Mapping); ein Restore schreibt eine Version unverändert
 zurück, ist Etag-geschützt und legt selbst wieder eine Version an.**
+
+**Kategorien der Genre-Filter:** Die Kommentar-Überschriften der Form `# 1. Name`
+gliedern die Liste. `services/genre_filter_categories.py` liest sie und schreibt die
+Datei so zurück, dass Überschriften und übrige Kommentare erhalten bleiben; die Werte
+stehen danach nach Kategorie geordnet (ohne Kategorie zuerst). Für den Bot bleibt
+`IGNORE_SECONDARY` eine flache Liste. Kategorien werden nur im YAML-Editor angelegt
+oder umbenannt. `comment_warning` erscheint nur noch, wenn die Datei nicht als
+Block-Liste unter dem Root-Key aufgebaut ist.
 
 **YAML-Editor (Rohtext, für Fortgeschrittene):** Knopf „YAML“ je Mapping-Typ. Der Text
 wird unverändert geschrieben, **Kommentare bleiben erhalten**. Der Server prüft vorher
@@ -153,7 +162,7 @@ standen, hier:
 |---|---|
 | `special_channel.yaml` | Die **Reihenfolge der Kategorien ist die Priorität**: Podcast → Compilations → Playlist. Steht ein Kanalname in mehreren Kategorien, gewinnt die frühere. Kategorien, die nur in `Config.SPECIAL_CHANNELS` stehen, kommen danach. Ziel-Pfade: Podcast `PODCAST_DIR/<Kanal>/<Episodentitel>.m4a`, Compilations `library/Compilations/<Kanal>/<Künstler> - <Titel>.m4a`, Playlist `library/Playlist/<Name>/<Künstler> - <Titel>.m4a` (nur, wenn der Name in keiner anderen Kategorie steht). Die Runtime merged die YAML weiterhin mit `Config.SPECIAL_CHANNELS`; die Administration verwaltet nur die YAML-Quelle. |
 | `genre_aliases.yaml` | Keys werden zur Laufzeit lowercased (`GenreProcessor`, `GenreMapper`); Groß-/Kleinschreibung des Keys ist damit ohne Wirkung, die des Zielwerts (`canonical`) bleibt erhalten. |
-| `genre_filters.yaml` | Liste `IGNORE_SECONDARY`: Tags werden mit `lower().strip()` gegen die Liste geprüft, Einträge müssen also kleingeschrieben sein. Ein Filter gilt nur für **Sekundär**-Genres; erkennbare Genres wie `pop`/`rock`/`indie` dienen als Notnagel, wenn sonst nur Nicht-Genre-Tags übrig bleiben. Die Gruppierung der Datei (Übergenres, Länder, Künstler-Beschreibungen, Zeitangaben, Produktion, Stimmung, Plattform, Nicht-Genre-Tags, Künstlernamen, MusicBrainz/Last.fm-Tags) ist rein organisatorisch und wird beim Speichern zu einer flachen Liste. |
+| `genre_filters.yaml` | Liste `IGNORE_SECONDARY`: Tags werden mit `lower().strip()` gegen die Liste geprüft, Einträge müssen also kleingeschrieben sein. Ein Filter gilt nur für **Sekundär**-Genres; erkennbare Genres wie `pop`/`rock`/`indie` dienen als Notnagel, wenn sonst nur Nicht-Genre-Tags übrig bleiben. Die Gruppierung der Datei (Übergenres, Länder, Künstler-Beschreibungen, Zeitangaben, Produktion, Stimmung, Plattform, Nicht-Genre-Tags, Künstlernamen, MusicBrainz/Last.fm-Tags) bilden die Kategorien im Control Center; der Bot liest eine flache Liste. |
 
 
 ### 3.2 Genre-Hierarchie und Genre-Regeln (M6/M7)

@@ -26,6 +26,7 @@ COMMON_JS = CC_DIR / "static" / "common.js"
 PAGE_JS = CC_DIR / "static" / "pages" / "mappings.js"
 EDITOR_JS = CC_DIR / "static" / "pages" / "mappings_editor.js"
 # Kern zuerst, danach die Modus-Dateien (Ladereihenfolge wie im Template).
+FILTERS_JS = CC_DIR / "static" / "pages" / "mappings_filters.js"
 EDITOR_FILES = [EDITOR_JS] + [CC_DIR / "static" / "pages" / f"mappings_editor_{name}.js" for name in ("lists", "tree", "yaml", "versions")]
 TEMPLATE = CC_DIR / "templates" / "mappings.html"
 _NODE = shutil.which("node")
@@ -134,7 +135,7 @@ def _run(tmp_path, responses=None, ops=None, confirms=True):
     scenario = {"responses": _base(**(responses or {})), "ops": ops or [], "confirms": confirms}
     script = tmp_path / "editor_harness.js"
     script.write_text(_HARNESS, encoding="utf-8")
-    out = subprocess.run([_NODE, str(script), str(COMMON_JS), str(PAGE_JS), ",".join(map(str, EDITOR_FILES)), json.dumps(scenario)],
+    out = subprocess.run([_NODE, str(script), str(COMMON_JS), str(PAGE_JS), ",".join(map(str, [FILTERS_JS, *EDITOR_FILES])), json.dumps(scenario)],
                          capture_output=True, text=True, timeout=60, check=True)
     return json.loads(out.stdout.strip().splitlines()[-1])
 
@@ -513,53 +514,63 @@ def _previews(out, path_suffix="/preview"):
     return [c for c in out["calls"] if c["call"].startswith("POST") and c["call"].endswith(path_suffix)]
 
 
+def _tab(type_):
+    return _ev("mappings-root", "click", {"action": "tab", "type": type_})
+
+
+def _manager(dataset):
+    return _ev("mappings-root", "click", dataset)
+
+
+def _add(value):
+    return _ev("mappings-root", "keydown", {"field": "flt-add-value"}, value, "Enter")
+
+
+def _review(*changes):
+    return [_tab(_F), *changes, _edit_list(_F)]
+
+
 @needs_node
-def test_filter_editor_loads_list_renders_chips_and_previews_without_key(tmp_path):
-    responses = {f"GET /api/v1/admin/mappings/{_F}": _filters_list(["rock", "indie", "seen live"]),
-                 f"POST /api/v1/admin/mappings/{_F}/preview": _filters_preview("unchanged", comment=None)}
-    out = _run(tmp_path, responses=responses, ops=[_edit_list(_F)])
-    body = _el(out, "mappings-editor-body")["html"]
+def test_filter_review_previews_pending_changes_without_key(tmp_path):
+    responses = {f"GET /api/v1/admin/mappings/{_F}": _filters_list(["rock", "indie"]),
+                 f"POST /api/v1/admin/mappings/{_F}/preview": _filters_preview("update", added=["favorites"], removed=["indie"], etag="EF0")}
+    out = _run(tmp_path, responses=responses, ops=_review(
+        _add("Favorites"), _add("ROCK"), _add("   "), _manager({"action": "flt-remove", "value": "indie"})))
 
     assert "show" in _el(out, "mappings-editor")["cls"]
-    assert _calls(out).count(f"GET /api/v1/admin/mappings/{_F}") == 2   # Seite + Editor
-    assert body.count('data-action="flt-remove"') == 3 and "Filter suchen (3 Einträge)" in body
+    assert _calls(out).count(f"GET /api/v1/admin/mappings/{_F}") == 1   # Entwurf aus dem geladenen Stand
     assert _previews(out)[0]["call"] == f"POST /api/v1/admin/mappings/{_F}/preview"   # kein ?key=
-    assert _previews(out)[0]["body"] == {"values": ["rock", "indie", "seen live"]}
-    assert _el(out, "mappings-editor-save")["disabled"] is True                     # unverändert
-
-
-@needs_node
-def test_filter_add_remove_search_and_duplicates(tmp_path):
-    responses = {f"GET /api/v1/admin/mappings/{_F}": _filters_list(["rock", "indie"]),
-                 f"POST /api/v1/admin/mappings/{_F}/preview": _filters_preview("update", added=["favorites"], removed=["indie"])}
-    add = lambda v: _ev("mappings-editor", "keydown", {"field": "flt-input"}, v, "Enter")
-    out = _run(tmp_path, responses=responses, ops=[
-        _edit_list(_F), add("favorites"), add("ROCK"), add("   "), _ev("mappings-editor", "click", {"action": "flt-remove", "value": "indie"})])
-
-    assert _previews(out)[-1]["body"] == {"values": ["rock", "favorites"]}   # Duplikat (case-insensitiv) und Leeres übersprungen
+    assert _previews(out)[0]["body"] == {"values": ["rock", "favorites"], "value_categories": {"favorites": None}}
     preview = _el(out, "mappings-editor-preview")["html"]
     assert "favorites" in preview and "cc-mapping-diff-add" in preview and "cc-mapping-diff-del" in preview
     assert _el(out, "mappings-editor-save")["disabled"] is False
-
-    out = _run(tmp_path, responses=responses, ops=[_edit_list(_F), _ev("mappings-editor", "input", {"field": "flt-search"}, "ind")])
-    chips = _el(out, "mappings-f-chips")["html"]
-    assert "indie" in chips and "rock" not in chips
-    assert len(_previews(out)) == 1                                           # Suche ist nur Anzeige, keine neue Vorschau
 
 
 @needs_node
 def test_filter_cleanup_is_writable_and_put_has_no_key(tmp_path):
     responses = {f"GET /api/v1/admin/mappings/{_F}": _filters_list(["rock", "indie"]),
-                 f"POST /api/v1/admin/mappings/{_F}/preview": _filters_preview("cleanup", warnings=["Die Datei enthaelt unsaubere Eintraege (15 Duplikate)."]),
+                 f"POST /api/v1/admin/mappings/{_F}/preview": _filters_preview("cleanup", warnings=["Die Datei enthaelt unsaubere Eintraege (15 Duplikate)."], etag="EF0", comment=None),
                  f"PUT /api/v1/admin/mappings/{_F}": {"status": 200, "body": {"written": True, "message": "Mapping gespeichert. Wirkt nach Neustart."}}}
-    out = _run(tmp_path, responses=responses, ops=[_edit_list(_F), _save()])
+    out = _run(tmp_path, responses=responses, ops=[*_review(), _save()])
     put = [c for c in out["calls"] if c["call"].startswith("PUT ")]
 
     assert "Bereinigung" in _el(out, "mappings-editor-preview")["html"]
     assert "unsaubere Eintraege" in _el(out, "mappings-editor-message")["html"]
-    assert put[0]["call"] == f"PUT /api/v1/admin/mappings/{_F}" and put[0]["body"] == {"values": ["rock", "indie"], "etag": "EF1"}
+    assert put[0]["call"] == f"PUT /api/v1/admin/mappings/{_F}"
+    assert put[0]["body"] == {"values": ["rock", "indie"], "value_categories": {}, "etag": "EF0"}
     assert out["toasts"] == ["ok|Mapping gespeichert|Mapping gespeichert. Wirkt nach Neustart."]
-    assert len(out["confirms"]) == 1 and "ersetzt die Datei" in out["confirms"][0]
+    assert len(out["confirms"]) == 1 and "Kommentare bleiben erhalten" in out["confirms"][0]
+
+
+@needs_node
+def test_filter_review_reloads_when_the_stored_state_changed(tmp_path):
+    responses = {f"GET /api/v1/admin/mappings/{_F}": _filters_list(["rock"]),
+                 f"POST /api/v1/admin/mappings/{_F}/preview": _filters_preview("update", added=["neu"], etag="ANDERS")}
+    out = _run(tmp_path, responses=responses, ops=_review(_add("neu")))
+
+    assert _calls(out).count(f"GET /api/v1/admin/mappings/{_F}") == 2
+    assert any("Stand wurde geändert" in t for t in out["toasts"])
+    assert _previews(out)[-1]["body"]["values"] == ["rock", "neu"]   # Vormerkung bleibt
 
 
 # ── 5.3: Spezialkanäle (Kategorien, Priorität) ───────────────────────────
@@ -841,3 +852,48 @@ def test_all_mapping_scripts_build_urls_only_through_apiurl_for_subpath_operatio
         for literal in re.findall(r'"(/[a-z][^"]*)"', js):
             assert literal.startswith("/api/v1/admin/mappings") or literal == "/admin", (f.name, literal)
     assert 'apiUrl("/admin")' in PAGE_JS.read_text(encoding="utf-8")
+
+
+# ── Ungespeicherte Änderungen ─────────────────────────────────────────────
+
+
+def _close():
+    return _ev("mappings-editor", "hide.bs.offcanvas")
+
+
+@needs_node
+def test_closing_with_unsaved_entry_asks_and_closes_after_confirming(tmp_path):
+    out = _run(tmp_path, ops=[_edit(), *_type_field("canonical", "Neo"), _close()])
+
+    assert len(out["confirms"]) == 1 and "noch nicht gespeichert" in out["confirms"][0]
+    assert "show" not in _el(out, "mappings-editor")["cls"]
+
+
+@needs_node
+def test_declined_discard_keeps_panel_open(tmp_path):
+    out = _run(tmp_path, ops=[_edit(), *_type_field("canonical", "Neo"), _close()], confirms=False)
+
+    assert "show" in _el(out, "mappings-editor")["cls"]
+
+
+@needs_node
+def test_closing_an_untouched_or_saved_editor_does_not_ask(tmp_path):
+    assert _run(tmp_path, ops=[_edit(), _close()])["confirms"] == []
+    saved = _run(tmp_path, ops=[_edit(), *_type_field("canonical", "Neo"), _save(), _close()])
+    assert len(saved["confirms"]) == 1  # nur die Speicherbestätigung
+
+
+@needs_node
+def test_closing_the_filter_review_keeps_pending_changes_without_asking(tmp_path):
+    responses = {f"POST /api/v1/admin/mappings/{_F}/preview": _filters_preview("update", added=["neu"], etag="e")}
+    out = _run(tmp_path, responses=responses, ops=[*_review(_add("neu")), _close(), _edit_list(_F)])
+
+    assert out["confirms"] == []
+    assert _previews(out)[-1]["body"]["values"] == ["neu"]
+
+
+@needs_node
+def test_preview_shows_no_raw_change_value(tmp_path):
+    preview = _el(_run(tmp_path, ops=[_edit()]), "mappings-editor-preview")["html"]
+
+    assert "Änderung" in preview and "change:" not in preview

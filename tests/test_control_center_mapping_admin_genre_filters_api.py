@@ -106,7 +106,7 @@ async def test_preview_add(client, mapping_dir):
     assert body["change"] == "update"
     assert body["added"] == ["jazz"]
     assert body["removed"] == []
-    assert body["comment_warning"] is not None
+    assert body["comment_warning"] is None  # Kommentare bleiben beim Schreiben erhalten
 
 
 @pytest.mark.asyncio
@@ -183,3 +183,21 @@ async def test_put_cleanup(client, mapping_dir):
     assert r.status_code == 200, r.text
     assert r.json()["written"] is True
     assert _read(mapping_dir) == ["rock", "indie"]
+
+
+@pytest.mark.asyncio
+async def test_categories_are_listed_and_kept_by_put(client, mapping_dir):
+    (mapping_dir / "genre_filters.yaml").write_text(
+        "IGNORE_SECONDARY:\n  # 1. LAND\n  - usa\n  # 2. STIMMUNG\n  - chill\n", encoding="utf-8")
+    listed = (await client.get("/api/v1/admin/mappings/genre-filters")).json()
+    assert listed["categories"] == ["LAND", "STIMMUNG"]
+    assert listed["value_categories"] == ["LAND", "STIMMUNG"]
+
+    r = await client.put(
+        "/api/v1/admin/mappings/genre-filters",
+        json=dict(values=["usa", "chill", "france"], value_categories={"france": "LAND"}, etag=listed["etag"]),
+        headers=_SAME_ORIGIN,
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["values"] == ["usa", "france", "chill"]
+    assert "# 2. STIMMUNG" in (mapping_dir / "genre_filters.yaml").read_text(encoding="utf-8")

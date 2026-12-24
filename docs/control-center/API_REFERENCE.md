@@ -395,6 +395,6 @@ Für `POST /api/v1/admin/mappings/{mapping_id}/preview` und
 |---|---|---|
 | `channel-genres` | Pflicht | `primary`, `secondary` (Liste), `description` |
 | `genre-aliases` | Pflicht | `canonical` |
-| `genre-filters` | – | `values` (Liste) |
+| `genre-filters` | – | `values` (Liste), optional `value_categories` (Objekt Wert → Kategoriename oder `null`; nicht genannte Werte behalten ihre Kategorie, neue haben keine) |
 | `genre-hierarchy` | – | `entries` (Liste aus `genre`, `parent`) |
 | `special-channels` | – | `categories` (Liste aus `name`, `channels`) |

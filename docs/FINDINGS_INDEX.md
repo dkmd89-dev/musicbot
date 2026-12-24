@@ -94,6 +94,8 @@ Baseline-Tabellen sind eingefrorene Schnappschüsse (aktuell
 
 | ID | Status | Priorität | Bereich | Kurzbeschreibung | Quelle |
 |---|---|---|---|---|---|
+| — (Control Center: Speichern der Genre-Filter verwarf alle Kommentare und damit die Kategorien) | CLOSED (2026-12-24) | war P2 | Genre/Mapping | Kategorien werden aus den Überschriften gelesen und beim Schreiben erhalten. | `docs/GENRE_SYSTEM.md` |
+| — (Control Center: Mapping-Editor verwarf ungespeicherte Eingaben ohne Rückfrage; veraltete Ladeantworten, verdeckte Backend-Hinweise, Artist-Warnungen nur als Tooltip) | CLOSED (2026-12-24) | war P2 | Control Center | Verwerfen-Schutz für alle Editor-Modi, Sequenzprüfung beim Laden, Hinweise auch bei leerer Liste, aufklappbare Warnungen. | `docs/control-center/MAPPINGS.md`, Abschnitt 4.2 |
 | — (`config.py`, Konfigurationsblock für MusicBrainz mit einer personenbezogenen Angabe im Klartext) | CLOSED (2026-12-24) | war P3 | Metadaten | Block am 2026-12-24 entfernt; er hatte keinen Verbraucher. Die Angabe steht weiterhin in der Git-Historie. | [Detail](audits/FINDINGS_DETAILS_2026-12-23.md#f-254) |
 | DOC-02 | CLOSED (2026-12-24) | war P2 | Konfiguration | Block am 2026-12-24 entfernt; er hatte keinen Verbraucher. Die Angabe steht weiterhin in der Git-Historie. | [Detail](audits/FINDINGS_DETAILS_2026-12-23.md#f-265) |
 | DOC-16 | CLOSED (2026-12-24) | war P3 | Dokumentation | 17 relative Links in drei archivierten Dokumenten und vier Textpfade in Register, Code und Tests zeigten ins Leere; beim Umzug der Dokumentation korrigiert. | [Detail](audits/FINDINGS_DETAILS_2026-12-23.md#f-279) |

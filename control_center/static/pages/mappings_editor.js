@@ -40,7 +40,7 @@
   const ed = {
     mode: null, typeId: null, isNew: false, key: "", form: {}, preview: null,
     seq: 0, timer: null, saving: false, version: null, versionPreview: null,
-    draft: {}, filterQuery: "", yamlText: "", yamlMeta: null,
+    draft: {}, yamlText: "", yamlMeta: null, baseline: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -68,7 +68,31 @@
     const t = $("mappings-editor-title"); if (t) t.textContent = title;
   }
 
+  // ── Ungespeicherte Änderungen ──────────────────────────────────────────
+
+  // Entwurf aller Modi als Text; `baseline` ist der Stand nach dem Öffnen.
+  const draftSnapshot = () => JSON.stringify([ed.key, ed.form, ed.draft, ed.yamlText, ed.tree ? [ed.tree.entries, ed.tree.removed] : null]);
+
+  // Eingetippt, aber noch nicht in den Entwurf übernommen.
+  function hasPendingInput() {
+    const fields = '[data-field="sec-input"],[data-field="ch-input"],[data-field="cat-name"],[data-field="tree-name"]';
+    const body = $("mappings-editor-body");
+    return [...((body && body.querySelectorAll && body.querySelectorAll(fields)) || [])].some((el) => String(el.value || "").trim());
+  }
+
+  const isDirty = () => ed.baseline !== null && (draftSnapshot() !== ed.baseline || hasPendingInput());
+
+  async function onHide(event) {
+    if (!isDirty()) return;
+    event.preventDefault();
+    const discard = await ccConfirm({ title: "Änderungen verwerfen?", text: "Deine Eingaben sind noch nicht gespeichert.", confirmLabel: "Verwerfen", danger: true });
+    if (!discard) return;
+    ed.baseline = null;
+    panel().hide();
+  }
+
   function setFooter(showSave, status) {
+    ed.baseline = null;
     const save = $("mappings-editor-save");
     if (save) { save.hidden = !showSave; save.disabled = true; }
     const st = $("mappings-editor-status");
@@ -137,6 +161,8 @@
   // ── Eintrag: Vorschau ──────────────────────────────────────────────────
 
   function scheduleFormPreview() {
+    // Der erste Aufruf folgt direkt auf das Laden: Vergleichsstand für den Verwerfen-Schutz.
+    if (ed.baseline === null) ed.baseline = draftSnapshot();
     clearTimeout(ed.timer);
     ed.seq += 1;
     ed.preview = null;
@@ -217,7 +243,7 @@
     const lines = body.change === "unchanged" ? '<div class="text-secondary">Keine Änderung gegenüber dem gespeicherten Stand.</div>' : formDiff(body);
     const comment = body.comment_warning
       ? `<div class="alert alert-info mt-2 mb-0" role="note"><div class="d-flex">${ccIcon("info", "me-2")}<div>${_escapeHtml(body.comment_warning)}</div></div></div>` : "";
-    el.innerHTML = `<div class="mb-2">${changeBadge(body.change)} <span class="text-secondary small ms-1">change: ${_escapeHtml(body.change)}</span></div>${lines}${comment}`;
+    el.innerHTML = `<div class="mb-2">${changeBadge(body.change)}</div>${lines}${comment}`;
     const msg = $("mappings-editor-message");
     if (msg) msg.innerHTML = warningsHtml(body.warnings)
       + `<div class="alert alert-info" role="note"><div class="d-flex">${ccIcon("info", "me-2")}<div>Der Bot lädt die Mapping-Dateien beim Start: die Änderung wirkt nach Bot-Neustart. Die bisherige Datei wird vorher als Version gesichert.</div></div></div>`;
@@ -256,6 +282,7 @@
     try {
       const res = await ccApi("PUT", request.url, Object.assign({}, request.payload, { etag: ed.preview.etag }));
       ccToast("ok", res.written ? request.toastTitle : "Keine Änderung", res.message);
+      ed.baseline = null;
       panel().hide();
       window.ccMappingsPage.reloadType(ed.typeId);
     } catch (err) {
@@ -269,12 +296,15 @@
 
   // 409: nichts wurde überschrieben. Der Nutzer entscheidet: Entwurf verwerfen und neu laden, oder weiterarbeiten.
   async function onConflict(err) {
+    // Manche Modi bauen den Entwurf aus vorgemerkten Änderungen neu auf.
+    const keeps = !!modes[ed.mode].keepsDraft?.();
     const reload = await ccConfirm({
       title: "Andere Änderung erkannt",
-      text: `${err.message} Neu laden verwirft deinen Entwurf.`,
-      confirmLabel: "Neu laden und verwerfen",
+      text: `${err.message} ${keeps ? "Deine vorgemerkten Änderungen bleiben erhalten." : "Neu laden verwirft deinen Entwurf."}`,
+      confirmLabel: keeps ? "Neu laden" : "Neu laden und verwerfen",
     });
-    if (!reload) return;
+    // Zurück in das Panel, sonst erreicht die Escape-Taste es nicht mehr.
+    if (!reload) { $("mappings-editor")?.focus?.(); return; }
     await window.ccMappingsPage.reloadType(ed.typeId);
     await modes[ed.mode].reopen();
   }
@@ -355,7 +385,9 @@
       editor.addEventListener("click", onClick);
       editor.addEventListener("input", onInput);
       editor.addEventListener("keydown", onKeydown);
+      editor.addEventListener("hide.bs.offcanvas", onHide);
     }
+    window.addEventListener("beforeunload", (event) => { if (isDirty()) event.preventDefault(); });
   }
 
   // Schnittstelle für die Modus-Dateien (werden nach dieser Datei geladen).
