@@ -179,7 +179,8 @@ Vergleicht die Genre-Tags aus Navidrome mit Aliasen, Hierarchie, Filtern und Art
 
 Widerspricht eine weitere Quelle (Filter, Artist-/Channel-Zuordnung), sinkt die Konfidenz um 0,3. Die Konfidenz beschreibt die Sicherheit der Regel, nicht die fachliche Richtigkeit.
 
-- **Prüfen** öffnet das Seitenpanel mit Begründung, Datenquellen, Abhängigkeiten, Artists, Beispiel-Tracks und Laufzeit-Auflösung.
+- **Konfliktursache:** Statt „Konflikt“ zeigt das Badge „Laufzeit-Konflikt“ (externe Tags werden umgeschrieben) und/oder „Filter-Konflikt“ (Untergenre steht im Genre-Filter), Feld `conflict_kinds`. Trägt kein Track das Genre, kommt „Ungenutzt“ hinzu.
+- **Prüfen** öffnet das Seitenpanel. Oben stehen Badges, Tracks/Alben/Artists und die Begründung, darunter Empfehlung, Nebenwirkungen, häufigste Artists und Beispiel-Tracks (nur bei Verwendung), Abhängigkeiten, Laufzeit-Auflösung und Datenquellen.
 - **Änderung übernehmen** (Alias, Untergenre, Entfernen) läuft nach Vorschau und Bestätigung über die bestehenden Mapping-Endpunkte.
 - **Eigenständig behalten** (Ablehnen der Empfehlung, `reason=rejected`) **/ Ignorieren / Zurückstellen** speichert `check`, `key`, `reason` in `data/consistency_whitelist.json`; „Wieder öffnen“ entfernt den Eintrag. Bereits bestätigte Konsistenzbefunde (auch die der CLI-Whitelist, nur gelesen) werden bei Konflikten nicht erneut gemeldet.
 - Direktlinks aus „Genre-Aliase“ und „Genre-Hierarchie“ setzen den Bereichsfilter (`&topic=alias|hierarchy`). Zurück führen die Links im Seitenpanel: `?type=genre-aliases&q=<Genre>` bzw. `?type=genre-hierarchy&focus=<Genre>` (Pfad aufgeklappt, Eintrag hervorgehoben).

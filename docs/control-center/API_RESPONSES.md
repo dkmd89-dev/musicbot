@@ -73,7 +73,7 @@ liefern zusätzlich `categories`, `value_categories` und `moved` (Text „wert: 
 `values` kommt nach Kategorie geordnet zurück; eine unbekannte Kategorie ergibt
 `422 MAPPING_INVALID_INPUT`.
 
-Genre-Analyse (`GET /api/v1/admin/genre-analysis`): `available`, `message`, `rows`. Je Zeile `genre`, `status`, `flags`, `recommendation` (`action`, `target`, `confidence`, `confidence_reason`, `reasons`, `sources`, `side_effects`), Verwendung (`tracks`, `albums`, `artists`, `primary_tracks`, `top_artists`, `sample_tracks`), Abhängigkeiten, `check`, `key`, `decision`, `open`. Modelle in `control_center/schemas/genre_analysis.py`. Die Alias-Vorschau liefert `after`, `outcome` (`same`/`case_only`/`other_genre`/`unresolved`), `pipeline_before`/`pipeline_after`, `tracks` (`null`, wenn Navidrome nicht lesbar ist), Zuordnungen, `requires_acknowledgement` und `etag`.
+Genre-Analyse (`GET /api/v1/admin/genre-analysis`): `available`, `message`, `rows`. Je Zeile `genre`, `status`, `flags`, `recommendation` (`action`, `target`, `confidence`, `confidence_reason`, `reasons`, `sources`, `side_effects`), Verwendung (`tracks`, `albums`, `artists`, `primary_tracks`, `top_artists`, `sample_tracks`), Abhängigkeiten, `check`, `key`, `decision`, `conflict_kinds` (nur bei `CONFLICT` gefüllt: `runtime`, `filter`), `open`. Modelle in `control_center/schemas/genre_analysis.py`. Die Alias-Vorschau liefert `after`, `outcome` (`same`/`case_only`/`other_genre`/`unresolved`), `pipeline_before`/`pipeline_after`, `tracks` (`null`, wenn Navidrome nicht lesbar ist), Zuordnungen, `requires_acknowledgement` und `etag`.
 
 ## Response-Modelle
 

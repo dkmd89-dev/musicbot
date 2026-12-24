@@ -75,6 +75,18 @@ def test_runtime_rewrite_of_a_deeper_genre_is_a_conflict_without_alias_proposal(
     assert any("Indie" in reason for reason in row.recommendation.reasons)
 
 
+def test_conflict_kinds_name_every_cause_and_only_for_conflicts(tmp_path, paths):
+    rows = _rows(*paths)
+    assert rows["Indie Pop"].conflict_kinds == ["runtime"]
+    assert all(bool(row.conflict_kinds) == (row.status == "CONFLICT") for row in rows.values())
+    # Ein Untergenre im Filter ist ein eigener Widerspruch; beide können zugleich bestehen.
+    mapping_dir = write_mappings(tmp_path / "filter", filters=["techno", "indie pop"])
+    rows = {row.genre: row for row in analyze_genres(mapping_dir, [])}
+    assert rows["Techno"].conflict_kinds == ["filter"]
+    assert rows["Indie Pop"].conflict_kinds == ["runtime", "filter"]
+    assert len(rows["Indie Pop"].recommendation.reasons) == 2
+
+
 def test_unused_leaf_may_be_removed_but_referenced_or_root_genres_are_kept(tmp_path):
     mapping_dir = write_mappings(tmp_path / "mapping")
     rows = {row.genre: row for row in analyze_genres(mapping_dir, [])}

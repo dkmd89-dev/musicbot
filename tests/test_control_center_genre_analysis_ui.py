@@ -27,7 +27,7 @@ global.ccIcon = () => "";
 global.ccStatusBadge = (k, l) => l;
 new Function(fs.readFileSync(process.argv[2], "utf-8"))();
 cfg.onAction("review", data.rows[0]);
-console.log(JSON.stringify({ html: panel.html, pills: cfg.pills.options(data), chips: cfg.chips.options(data) }));
+console.log(JSON.stringify({ html: panel.html, row: cfg.row(data.rows[0]).join(""), pills: cfg.pills.options(data), chips: cfg.chips.options(data) }));
 """
 
 
@@ -76,3 +76,33 @@ def test_hints_explain_what_is_counted(tmp_path):
     assert hints[""].startswith("1 in Navidrome verwendete Genre-Tags")
     assert "2 Hierarchie-Genres ohne Track (1 „Ungenutzt“, 1 „Konflikt“)" in hints[""]
     assert {"open", "stale", "unused"} <= set(hints)
+
+
+def _conflict(**overrides):
+    rec = {"action": "manual_review", "target": None, "confidence": 0, "confidence_reason": "x",
+           "reasons": ["Ursache <1>"], "sources": [], "side_effects": []}
+    return _row(**{"status": "CONFLICT", "conflict_kinds": ["runtime"], "recommendation": rec, **overrides})
+
+
+def test_conflict_badges_name_the_cause(tmp_path):
+    out = _render(tmp_path, _conflict(conflict_kinds=["runtime", "filter"], tracks=0))
+    for html in (out["row"], out["html"]):
+        assert "Laufzeit-Konflikt Filter-Konflikt Ungenutzt" in html
+    assert "Ungenutzt" not in _render(tmp_path, _conflict())["row"]
+    # Eine unbekannte oder fehlende Ursache bleibt als Konflikt erkennbar.
+    assert "Konflikt" in _render(tmp_path, _conflict(conflict_kinds=["neu"]))["row"]
+    assert "Konflikt" in _render(tmp_path, _conflict(conflict_kinds=[]))["row"]
+
+
+def test_unused_status_is_shown_once(tmp_path):
+    html = _render(tmp_path, _row(status="UNUSED", tracks=0, albums=0, artists=0))["html"]
+    assert html.count("Ungenutzt") == 1
+
+
+def test_summary_leads_with_usage_and_cause_without_repeating_them(tmp_path):
+    html = _render(tmp_path, _conflict(tracks=228, albums=12, artists=7))["html"]
+    head = html.split("<h4", 1)[0]
+    for text in ("Laufzeit-Konflikt", ">228<", ">12<", ">7<", "Ursache <1>"):
+        assert text in head and html.count(text) == 1
+    unused = _render(tmp_path, _conflict(tracks=0, albums=0, artists=0))["html"]
+    assert "Verwendung in Navidrome" not in unused
