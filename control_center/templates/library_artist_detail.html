@@ -56,11 +56,15 @@
   </div></div>
 </div>
 
-<div class="card mt-3" id="artist-intelligence" hidden>
+{# Analyse liegt in Discover; hier bleibt die Pflege. #}
+<div class="card card-sm mt-3" id="artist-intelligence">
   <div class="card-header">
     <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-dna"/></svg>Artist Intelligence</h3>
   </div>
-  <div class="card-body" id="artist-intelligence-content"></div>
+  <div class="card-body d-flex flex-wrap align-items-center gap-2">
+    <span class="text-secondary flex-fill">Musikalisches Profil, gemeinsame Tracks und ähnliche Künstler.</span>
+    <a class="btn btn-sm" id="artist-discover-link" href="{{ base_path }}/discover?tab=artist-intelligence"><svg class="icon me-1"><use href="#i-compass"/></svg>In Discover öffnen</a>
+  </div>
 </div>
 
 <!-- Track-Detail als Tabler-Offcanvas (Standard §6; vorher eigener Drawer).
@@ -399,7 +403,6 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/library_artist.js"></script>
-<script src="{{ base_path }}/static/pages/library_artist_intelligence.js"></script>
 <script src="{{ base_path }}/static/pages/library_artist_overview.js?v=2"></script>
 <script src="{{ base_path }}/static/pages/library_artist_lyrics.js"></script>
 <script src="{{ base_path }}/static/pages/library_artist_cover.js?v=2"></script>

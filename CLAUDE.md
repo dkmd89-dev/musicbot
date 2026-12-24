@@ -1171,7 +1171,7 @@ Befund). Referenziert von
 passed) liegt unverändert unter `docs/archive/`.
 
 Eine DRAFT-`docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` existiert seit
-2026-12-23 (Zwischenstand nach dem v14-Freeze, noch ohne Einträge).
+2026-12-23 (Zwischenstand nach dem v14-Freeze).
 `docs/FINDINGS_INDEX.md` bleibt die lebende Findings-Quelle.
 
 Der aktuelle Stand aller offenen/zurückgestellten Punkte steht ab sofort

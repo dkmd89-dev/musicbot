@@ -1,0 +1,50 @@
+{% extends "_base.html" %}
+
+{% block title %}Discover – MusicBot Control Center{% endblock %}
+
+{% block content %}
+{# Discover: ein Seitenkopf, drei Reiter. Der Reiter steht in der Adresse
+   (?tab=…), Umschalten und Laden übernimmt static/pages/discover.js. #}
+<div class="page-header d-print-none mb-3">
+  <div class="page-pretitle">Music Intelligence</div>
+  <h2 class="page-title"><svg class="icon me-2 text-teal"><use href="#i-compass"/></svg>Discover</h2>
+  <div class="text-secondary mt-1 d-none d-md-block">Empfehlungen, Smart Playlists und Künstler-Intelligenz auf Basis deiner Library und deines Hörverlaufs.</div>
+  <ul class="nav nav-tabs cc-st-subtabs mt-3" id="discover-tabs" aria-label="Bereiche von Discover">
+    <li class="nav-item">
+      <a class="nav-link" href="{{ base_path }}/discover?tab=recommendations" data-discover-tab="recommendations"><svg class="icon me-1"><use href="#i-star"/></svg>Empfehlungen</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="{{ base_path }}/discover?tab=smart-playlists" data-discover-tab="smart-playlists"><svg class="icon me-1"><use href="#i-playlist"/></svg>Smart Playlists</a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="{{ base_path }}/discover?tab=artist-intelligence" data-discover-tab="artist-intelligence"><svg class="icon me-1"><use href="#i-trending-up"/></svg>Artist Intelligence</a>
+    </li>
+  </ul>
+</div>
+
+<div class="cc-stats cc-discover">
+  <section id="discover-recommendations" hidden>{% include "_discover_recommendations.html" %}</section>
+  <section id="discover-smart-playlists" hidden>{% include "_discover_playlists.html" %}</section>
+  <section id="discover-artist-intelligence" hidden>
+    <div class="card card-sm mb-3">
+      <div class="card-header">
+        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-microphone"/></svg>Künstler</h3>
+        <span class="cc-st-sub">Lese- und Analyseansicht</span>
+        <div class="card-actions">
+          <select class="form-select form-select-sm" id="ai-artist" aria-label="Künstler wählen"><option value="">Künstler wählen</option></select>
+        </div>
+      </div>
+      <div class="card-body" id="ai-start"></div>
+    </div>
+    <div id="ai-content"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ base_path }}/static/pages/statistics_widgets.js"></script>
+<script src="{{ base_path }}/static/pages/discovery.js"></script>
+<script src="{{ base_path }}/static/pages/smart_playlists.js"></script>
+<script src="{{ base_path }}/static/pages/artist_intelligence.js"></script>
+<script src="{{ base_path }}/static/pages/discover.js"></script>
+{% endblock %}

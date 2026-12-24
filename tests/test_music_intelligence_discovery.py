@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from datetime import datetime, timedelta
 
 from services.music_intelligence import catalog as cat
 from services.music_intelligence import discovery as dc
@@ -69,3 +70,52 @@ def test_rediscover_needs_history_and_names_the_match():
 def test_playlist_similar_to_limits_to_artist_and_neighbours():
     result = build_playlist(_catalog(), PlaylistRules(similar_to="Beta", limit=200), _plays())
     assert {t.primary_artist for t in result.tracks} == {"Alpha", "Beta"}
+
+
+# --- lange nicht gehört -------------------------------------------------------
+
+_NOW = datetime(2026, 12, 24, 12, 0)
+
+
+def _heard(artist, title, times, days_ago):
+    """`times` Plays, der letzte vor `days_ago` Tagen."""
+    return [(_NOW - timedelta(days=days_ago + i), {"artist": artist, "title": title}) for i in range(times)]
+
+
+def _history(*parts):
+    return sorted((p for part in parts for p in part), key=lambda p: p[0])
+
+
+def test_long_unplayed_lists_former_favorites_with_date_and_count():
+    history = _history(
+        _heard("Beta", "b0", 7, 60), _heard("Beta", "b1", 4, 80),  # Artist: 11 Plays, zuletzt vor 60 Tagen
+        _heard("Gamma", "c0", 5, 45),                              # nur der Track reicht
+        _heard("Alpha", "a0", 30, 0),                              # läuft noch
+    )
+    result = dc.long_unplayed(_catalog(), history)
+    assert [(e["kind"], e["name"]) for e in result] == [("artist", "Beta"), ("track", "c0")]
+    beta, track = result
+    assert beta["plays"] == 11 and beta["last_played"] == "2026-10-25"
+    assert track["artist"] == "Gamma" and track["cover_id"] == "c0" and track["plays"] == 5
+
+
+def test_long_unplayed_ignores_rarely_heard_missing_and_recent_tracks():
+    history = _history(
+        _heard("Beta", "b0", 4, 60),         # zu selten
+        _heard("Nicht da", "Weg", 50, 60),   # nicht mehr in der Library
+        _heard("Gamma", "c0", 20, 29),       # noch keine 30 Tage
+        _heard("Alpha", "a0", 1, 0),
+    )
+    assert dc.long_unplayed(_catalog(), history) == []
+    assert dc.long_unplayed(_catalog(), []) == []
+
+
+def test_long_unplayed_measures_from_the_last_recorded_play():
+    """Fällt die Aufzeichnung aus, gilt nicht plötzlich alles als vergessen."""
+    assert dc.long_unplayed(_catalog(), _heard("Beta", "b0", 40, 200)) == []
+
+
+def test_discover_keeps_existing_fields_without_history():
+    result = dc.discover(_catalog(), _plays())
+    assert set(result) == {"favorites", "new_artists", "rediscover", "long_unplayed", "artists"}
+    assert [e["name"] for e in result["rediscover"]] == ["Beta"] and result["long_unplayed"] == []

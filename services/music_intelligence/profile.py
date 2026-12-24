@@ -65,6 +65,9 @@ def artist_profile(catalog: Catalog, plays: Counter, name: str) -> Optional[dict
         "description": profile.description,
         "genres": list(profile.genres),
         "genre_source": profile.genre_source,
+        # Track-Tags, unabhängig von den kanonischen Genres oben. Ein Track hat
+        # oft mehrere Genres, die Summe liegt daher über der Trackzahl.
+        "genre_distribution": _ranked(Counter(g for t in tracks for g in set(t.genres)), 8),
         "own_tracks": len(profile.own_tracks),
         "appearances": len(profile.all_tracks),
         "albums": len({t.album for t in profile.own_tracks if t.album}),

@@ -94,11 +94,24 @@ class ArtistSuggestion(BaseModel):
     sample_tracks: list[str] = Field(default_factory=list)
 
 
+class LongUnplayed(BaseModel):
+    """Früher oft gehört, seit mindestens 30 Tagen nicht mehr."""
+
+    kind: Literal["artist", "track"]
+    name: str
+    artist: str
+    cover_id: Optional[str] = None
+    bpm: Optional[int] = None
+    plays: int
+    last_played: str
+
+
 class DiscoveryResponse(BaseModel):
     history_available: bool
     favorites: list[ArtistSuggestion]
     new_artists: list[ArtistSuggestion]
     rediscover: list[ArtistSuggestion]
+    long_unplayed: list[LongUnplayed] = Field(default_factory=list)
     artists: list[str]
 
 
@@ -118,6 +131,7 @@ class ArtistProfileResponse(BaseModel):
     description: str
     genres: list[str]
     genre_source: Literal["mapping", "tracks"]
+    genre_distribution: list[CountedName] = Field(default_factory=list)
     own_tracks: int
     appearances: int
     albums: int

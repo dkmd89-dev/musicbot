@@ -16,14 +16,19 @@ from __future__ import annotations
 import math
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from statistics import median
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
-from services.music_intelligence.catalog import Catalog, Track
+from services.music_intelligence.catalog import Catalog, Track, track_key
 
 # Ab so vielen eigenen Tracks gilt ein Artist als "schon in der Library".
 ESTABLISHED_TRACKS = 3
 FAVORITE_COUNT = 10
+# "Früher oft gehört, lange nicht mehr": Mindest-Plays und Abstand in Tagen.
+LONG_UNPLAYED_DAYS = 30
+LONG_UNPLAYED_TRACK_PLAYS = 5
+LONG_UNPLAYED_ARTIST_PLAYS = 10
 
 _GENRE_WEIGHT, _BPM_WEIGHT, _COLLAB_WEIGHT = 0.7, 0.15, 0.15
 _BPM_SPREAD = 40.0
@@ -208,11 +213,69 @@ def rediscover_artists(
     return result[:limit]
 
 
-def discover(catalog: Catalog, plays: Counter) -> dict:
+def long_unplayed(
+    catalog: Catalog, history: Sequence[Tuple[datetime, dict]], limit: int = 20,
+) -> List[dict]:
+    """Artists und Tracks der Library, die früher oft liefen und seither nicht mehr.
+
+    Zählt nur datierte Plays aus dem Verlauf; Navidromes Zähler kennt kein
+    Datum je Play. Gemessen wird ab dem letzten aufgezeichneten Play: Fällt die
+    Aufzeichnung aus, gilt nicht plötzlich alles als vergessen.
+    """
+    if not history:
+        return []
+    limit_date = max(when for when, _ in history) - timedelta(days=LONG_UNPLAYED_DAYS)
+    in_library = {}
+    for track in catalog.tracks:
+        in_library.setdefault(track.key, track)
+
+    counts: Counter = Counter()
+    last: Dict[tuple, datetime] = {}
+    names: Dict[str, str] = {}
+    for when, entry in history:
+        track = in_library.get(track_key(entry.get("artist"), entry.get("title")))
+        if track is None:
+            continue
+        artist = track.primary_artist.casefold()
+        names.setdefault(artist, track.primary_artist)
+        for key in (("artist", artist), ("track", track.key)):
+            counts[key] += 1
+            last[key] = max(when, last.get(key, when))
+
+    def forgotten(kind: str, minimum: int) -> list:
+        found = [k for k, n in counts.items() if k[0] == kind and n >= minimum and last[k] < limit_date]
+        return sorted(found, key=lambda k: (-counts[k], str(k[1])))
+
+    artists = forgotten("artist", LONG_UNPLAYED_ARTIST_PLAYS)
+    listed = {key for _, key in artists}
+    result = []
+    for item in artists + forgotten("track", LONG_UNPLAYED_TRACK_PLAYS):
+        kind, key = item
+        track = in_library[key] if kind == "track" else None
+        artist = track.primary_artist if track else names[key]
+        # Tracks eines bereits genannten Artists wären eine Wiederholung.
+        if track and artist.casefold() in listed:
+            continue
+        result.append({
+            "kind": kind,
+            "name": track.title if track else artist,
+            "artist": artist,
+            "cover_id": track.id if track else None,
+            "bpm": track.bpm if track else None,
+            "plays": counts[item],
+            "last_played": last[item].date().isoformat(),
+        })
+    return result[:limit]
+
+
+def discover(
+    catalog: Catalog, plays: Counter, history: Sequence[Tuple[datetime, dict]] = (),
+) -> dict:
     profiles = build_profiles(catalog, plays)
     return {
         "favorites": [_artist_entry(p, 0.0, []) for p in favorite_artists(profiles)],
         "new_artists": recommend_new_artists(profiles, plays),
         "rediscover": rediscover_artists(profiles, plays),
+        "long_unplayed": long_unplayed(catalog, history),
         "artists": sorted((p.name for p in profiles.values() if p.own_tracks), key=str.casefold),
     }

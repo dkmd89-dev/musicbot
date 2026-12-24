@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 import httpx
 import pytest
 import pytest_asyncio
@@ -99,8 +101,9 @@ async def test_endpoints_require_login(client, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_smart_playlists_page(client):
-    page = await client.get("/smart-playlists")
-    assert page.status_code == 200 and 'href="/smart-playlists"' in page.text
+    page = await client.get("/smart-playlists", follow_redirects=True)
+    assert page.status_code == 200 and 'href="/discover?tab=smart-playlists"' in page.text
+    assert "/static/pages/smart_playlists.js" in page.text and 'id="sp-form"' in page.text
     js = (await client.get("/static/pages/smart_playlists.js")).text
     assert f"{_BASE}/playlists/preview" in js and "ccConfirm" in js
 
@@ -114,6 +117,21 @@ async def test_discovery_and_similar_artists(client):
 
 
 @pytest.mark.asyncio
+async def test_new_fields_are_additive(client, monkeypatch, tmp_path):
+    """`long_unplayed` und `genre_distribution` kommen hinzu, alle bisherigen Felder bleiben."""
+    monkeypatch.setattr(Config, "GENRE_MAPPING_DIR", tmp_path)
+    history = [(datetime(2026, 1, 1), {"artist": "A", "title": "Schnell"})] * 6 \
+        + [(datetime(2026, 6, 1), {"artist": "B", "title": "Langsam"})]
+    monkeypatch.setattr(cat, "load_user_history", lambda username: history)
+    data = (await client.get(f"{_BASE}/discovery")).json()
+    assert {"history_available", "favorites", "new_artists", "rediscover", "artists"} <= set(data)
+    assert data["long_unplayed"] == [{"kind": "track", "name": "Schnell", "artist": "A", "cover_id": "1",
+                                      "bpm": 140, "plays": 6, "last_played": "2026-01-01"}]
+    profile = (await client.get(f"{_BASE}/artist-profile?artist=A")).json()
+    assert profile["genre_distribution"] == [{"name": "Deutschrap", "count": 1}]
+
+
+@pytest.mark.asyncio
 async def test_artist_covers_maps_names_to_ids(client, monkeypatch):
     songs = [{"id": "1", "title": "T", "artist": "Aa", "artists": [{"id": "ar1", "name": "Aa"}, {"name": "Ohne"}]}]
     monkeypatch.setattr(cat, "fetch_tracks", lambda api: [cat._to_track(s) for s in songs])
@@ -123,9 +141,11 @@ async def test_artist_covers_maps_names_to_ids(client, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_discovery_page(client):
-    page = await client.get("/discovery")
-    assert page.status_code == 200 and 'href="/discovery"' in page.text
-    assert f"{_BASE}/discovery" in (await client.get("/static/pages/discovery.js")).text
+    page = await client.get("/discovery", follow_redirects=True)
+    assert page.status_code == 200 and 'href="/discover?tab=recommendations"' in page.text
+    assert "/static/pages/discovery.js" in page.text and 'id="dc-new"' in page.text
+    assert f"{_BASE}/discovery" in (await client.get("/static/pages/discover.js")).text
+    assert f"{_BASE}/similar-artists" in (await client.get("/static/pages/discovery.js")).text
 
 
 @pytest.mark.asyncio
@@ -146,9 +166,9 @@ async def test_artist_intelligence_card_is_not_inside_the_editor(client):
 @pytest.mark.asyncio
 async def test_pages_follow_ui_standard(client):
     """Keine select-multiple-Felder, Schlagworte nicht als Badges."""
-    html = (await client.get("/smart-playlists")).text
+    html = (await client.get("/discover")).text
     assert " multiple" not in html and 'id="sp-presets"' in html and 'data-bs-target="#sp-more"' in html
-    for name in ("smart_playlists", "discovery", "statistics_recap", "library_artist_intelligence", "overview_library"):
+    for name in ("smart_playlists", "discovery", "statistics_recap", "discover", "artist_intelligence", "overview_library"):
         js = (await client.get(f"/static/pages/{name}.js")).text
         assert 'class="badge' not in js and "confirm(" not in js.replace("ccConfirm(", ""), name
 
@@ -157,10 +177,14 @@ async def test_pages_follow_ui_standard(client):
 async def test_discovery_states_follow_ui_standard(client):
     """Jeder Datenbereich hat Laden/Leer/Fehler/403, Retry nur bei 5xx/Netzwerk."""
     js = (await client.get("/static/pages/discovery.js")).text
-    assert '"dc-new", "dc-rediscover"' in js
-    assert "ccState.denied(" in js and "card-status-start bg-danger" in js
-    assert "err.status >= 500" in js
+    assert '"dc-new", "dc-rediscover", "dc-long"' in js
     assert "btn-primary" in js
+    # Die Fehleranzeige liegt im Rahmen; alle drei Bereiche nutzen sie.
+    shared = (await client.get("/static/pages/discover.js")).text
+    assert "ccState.denied(" in shared and "card-status-start bg-danger" in shared
+    assert "err.status >= 500" in shared
+    for name in ("discovery", "smart_playlists", "artist_intelligence"):
+        assert "_dsError(" in (await client.get(f"/static/pages/{name}.js")).text, name
 
 
 @pytest.mark.asyncio

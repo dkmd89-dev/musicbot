@@ -1,5 +1,5 @@
 // control_center/static/pages/statistics_widgets.js
-// Gemeinsame Bausteine für Übersicht und Rückblick von /statistics:
+// Gemeinsame Bausteine für /statistics (Übersicht, Rückblick) und /discover:
 // Zahlenformat, Ranglisten mit Bild, Ring, SVG-Diagramme. Keine Fachlogik -
 // alle Werte kommen aus der API, hier entstehen nur Anteile für die Anzeige.
 
@@ -73,7 +73,7 @@ function _stHydrateImages() {
     img.alt = "";
     img.loading = "lazy";
     img.addEventListener("error", () => img.remove());
-    img.src = apiUrl(`/api/v1/navidrome/cover/${encodeURIComponent(id)}?size=${box.classList.contains("avatar-xl") ? 300 : 96}`);
+    img.src = apiUrl(`/api/v1/navidrome/cover/${encodeURIComponent(id)}?size=${/avatar-2?xl/.test(box.className) ? 300 : 96}`);
     box.appendChild(img);
   });
 }
@@ -152,7 +152,7 @@ document.addEventListener("click", (event) => {
   btn.textContent = open ? "Weniger anzeigen" : btn.dataset.stMore;
 });
 
-// Rangliste. items: {label, count, sub?, image?, share?}. Der Balken bezieht
+// Rangliste. items: {label, count, sub?, image?, share?, href?}. Der Balken bezieht
 // sich auf den größten Wert - nicht jede Liste ist nach Größe sortiert (BPM).
 function _stRanked(items, opts) {
   const o = opts || {};
@@ -162,7 +162,8 @@ function _stRanked(items, opts) {
     + (o.noRank ? "" : `<span class="text-secondary flex-shrink-0 cc-st-rank">${i + 1}.</span>`)
     + (item.image || "")
     + '<div class="flex-fill min-w-0"><div class="d-flex align-items-baseline gap-2 mb-1">'
-    + `<span class="flex-fill text-truncate">${_escapeHtml(item.label)}</span>`
+    + `<span class="flex-fill text-truncate">${item.href
+      ? `<a class="text-reset" href="${_escapeHtml(item.href)}">${_escapeHtml(item.label)}</a>` : _escapeHtml(item.label)}</span>`
     + `<span class="fw-semibold flex-shrink-0">${o.shareOnly ? _stPct(item.share) : _stNum(item.count)}</span>`
     + (typeof item.share === "number" && !o.shareOnly
       ? `<span class="text-secondary small flex-shrink-0">${_stPct(item.share)}</span>` : "")

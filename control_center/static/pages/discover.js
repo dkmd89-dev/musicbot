@@ -1,0 +1,113 @@
+// control_center/static/pages/discover.js
+// Rahmen von /discover: Reiter, Adresse und gemeinsame Bausteine der drei
+// Bereiche (discovery.js, smart_playlists.js, artist_intelligence.js). Reiter
+// und Künstler stehen in der Adresse, damit Zurück, Vorwärts, Neu laden und
+// kopierte Links funktionieren. Wird zuletzt geladen.
+
+const _DS_TABS = {
+  "recommendations": () => showRecommendations(),
+  "smart-playlists": (params) => showSmartPlaylists(params),
+  "artist-intelligence": (params) => showArtistIntelligence(params),
+};
+
+// Zuletzt geöffnete Adresse je Reiter: Zurück zum Reiter = zurück zur Auswahl.
+const _dsLast = {};
+
+function _dsUrl(tab, params) {
+  return apiUrl(`/discover?${new URLSearchParams({ tab, ...(params || {}) })}`);
+}
+
+function _dsRoute() {
+  const params = new URLSearchParams(window.location.search);
+  const tab = Object.hasOwn(_DS_TABS, params.get("tab")) ? params.get("tab") : "recommendations";
+  _dsLast[tab] = window.location.pathname + window.location.search;
+  document.querySelectorAll("[data-discover-tab]").forEach((link) => {
+    const active = link.dataset.discoverTab === tab;
+    link.classList.toggle("active", active);
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  Object.keys(_DS_TABS).forEach((name) => {
+    document.getElementById(`discover-${name}`).hidden = name !== tab;
+  });
+  _DS_TABS[tab](params);
+}
+
+function _dsGo(url) {
+  if (url !== window.location.pathname + window.location.search) window.history.pushState(null, "", url);
+  window.scrollTo(0, 0);
+  _dsRoute();
+}
+
+// Links innerhalb von Discover wechseln ohne Neuladen. Neuer Tab, neues
+// Fenster und Sprungmarken (#…) bleiben Sache des Browsers.
+function _dsOnClick(event) {
+  const link = event.target.closest && event.target.closest("a[href]");
+  if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const url = new URL(link.href, window.location.href);
+  if (url.pathname !== window.location.pathname || url.origin !== window.location.origin || url.hash) return;
+  event.preventDefault();
+  _dsGo((link.dataset.discoverTab && _dsLast[link.dataset.discoverTab]) || url.pathname + url.search);
+}
+
+// --- gemeinsame Bausteine -------------------------------------------------------
+
+// Empfehlungen und Artist Intelligence brauchen dieselbe Antwort: ein Abruf.
+let _dsDiscoveryRequest = null;
+function _dsDiscovery() {
+  if (!_dsDiscoveryRequest) {
+    _dsDiscoveryRequest = ccApi("GET", "/api/v1/music-intelligence/discovery");
+    _dsDiscoveryRequest.catch(() => { _dsDiscoveryRequest = null; });
+  }
+  return _dsDiscoveryRequest;
+}
+
+function _dsError(el, err, retryFn) {
+  if (err.status === 401) return; // ccApi zeigt bereits die Login-Ansicht
+  if (err.status === 403) {
+    ccState.denied(el);
+    return;
+  }
+  el.innerHTML = '<div class="card"><div class="card-status-start bg-danger"></div><div class="card-body"></div></div>';
+  // Ohne Status = Netzwerkfehler; 4xx ändert sich durch Wiederholen nicht.
+  const retry = !err.status || err.status >= 500 ? retryFn : null;
+  ccState.error(el.querySelector(".card-body"), `Nicht erreichbar – ${err.message}`, retry);
+}
+
+// Bild als abgerundetes Quadrat (Kopfkarten); rund: _stArtistImg().
+function _dsArtistTile(name, sizeClass) {
+  return `<span class="avatar rounded cc-st-img ${sizeClass}" aria-hidden="true"`
+    + ` data-st-artist="${_escapeHtml(_stArtistKey(name))}">${ccIcon("microphone")}</span>`;
+}
+
+function _dsOptions(names, selected) {
+  return '<option value="">Künstler wählen</option>' + names
+    .map((n) => `<option value="${_escapeHtml(n)}"${n === selected ? " selected" : ""}>${_escapeHtml(n)}</option>`).join("");
+}
+
+// Gäste ohne eigene Tracks: Playlist aus den Tracks, auf denen sie mitwirken.
+function _dsPlaylistLink(name, ownTracks, cls) {
+  const [params, label] = ownTracks
+    ? [{ similar_to: name }, "Ähnliche Playlist"] : [{ artist: name }, "Playlist mit diesen Tracks"];
+  return `<a class="btn btn-sm ${cls || ""}" href="${_escapeHtml(_dsUrl("smart-playlists", params))}">${ccIcon("playlist", "me-1")}${label}</a>`;
+}
+
+// Künstler-Galerie: Bild, Name und worauf der Vorschlag beruht (noteFn).
+function _dsGallery(entries, noteFn) {
+  return `<div class="cc-dc-gallery${entries.length % 5 ? "" : " cc-dc-fives"}">${entries.map((e) =>
+    `<a class="cc-dc-person" href="${_escapeHtml(_dsUrl("artist-intelligence", { artist: e.name }))}">`
+    + _stArtistImg(e.name, "avatar-xl")
+    + `<span class="fw-semibold text-truncate mw-100">${_escapeHtml(e.name)}</span>`
+    + `<span class="text-secondary small">${_escapeHtml(noteFn(e))}</span></a>`).join("")}</div>`;
+}
+
+async function initPage() {
+  const who = await checkAuth();
+  if (!who) return;
+  document.addEventListener("click", _dsOnClick);
+  window.addEventListener("popstate", _dsRoute);
+  _dsRoute();
+  _stLoadArtistCovers();
+}
+
+initPage();
