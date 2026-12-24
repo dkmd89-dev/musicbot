@@ -10,6 +10,8 @@
   const refresh = document.getElementById("mapping-checks-refresh");
   if (!content) return;
 
+  // Die Genre-Analyse hat ein eigenes Skript (genre_analysis.js).
+  if (content.dataset.checkTab === "genres") return;
   if (content.dataset.checkTab === "consistency") initConsistency();
   else initSyntax(content.dataset.checkTab === "json" ? "json" : "yaml");
 

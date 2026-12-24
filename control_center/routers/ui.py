@@ -153,7 +153,7 @@ def mappings_page(request: Request) -> HTMLResponse:
     return _render(request, "mappings.html", "mappings")
 
 
-_CHECK_TABS = ("yaml", "json", "consistency")
+_CHECK_TABS = ("yaml", "json", "consistency", "genres")
 
 
 @router.get("/mapping-checks", response_class=HTMLResponse)

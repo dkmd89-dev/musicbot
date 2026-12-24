@@ -16,6 +16,7 @@
 | `BOT_USERNAME` | für das Web-Login-Widget | leer |
 | `NAVIDROME_URL`, `NAVIDROME_USER`, `NAVIDROME_PASS` | Navidrome (Passwort **geheim**) | leer |
 | `NAVIDROME_CONTAINER_NAME` | Docker-Container | `navidrome` |
+| `NAVIDROME_DB_PATH` | Pfad zur `navidrome.db`, nur lesend (Genre-Analyse) | leer (Analyse deaktiviert) |
 | `GENIUS_ACCESS_TOKEN` | Lyrics (**geheim**) | leer |
 | `LASTFM_API_KEY`, `LASTFM_API_SECRET` | Genre-Tags (**geheim**) | leer |
 | `FANART_API_KEY` | Cover (**geheim**) | leer |

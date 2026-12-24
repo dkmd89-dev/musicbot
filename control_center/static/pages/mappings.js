@@ -12,6 +12,8 @@
   "use strict";
 
   const PAGE_SIZE = 50;
+  // Typen mit Direktlink in die Genre-Analyse (Wert: dortiger Bereichsfilter).
+  const ANALYSIS_TOPICS = { "genre-aliases": "alias", "genre-hierarchy": "hierarchy" };
 
   const chips = (items) => (items || []).map((t) => `<span class="badge bg-secondary-lt me-1">${_escapeHtml(t)}</span>`).join("");
 
@@ -75,6 +77,9 @@
     state.active = ccQueryParam("type");
     state.byId[state.active].query = ccQueryParam("q");
   }
+  // &focus=<Genre>: im Baum den Pfad aufklappen, den Eintrag hervorheben und einmal hinscrollen.
+  state.focus = ccQueryParam("focus").toLowerCase();
+  let focusPending = !!state.focus;
 
   const typeById = (id) => MAPPING_TYPES.find((t) => t.id === id);
   const fmt = (n) => Number(n).toLocaleString("de-DE");
@@ -115,7 +120,8 @@
         : '<span class="cc-mapping-tree-spacer" aria-hidden="true"></span>';
       const depth = e.depth === undefined ? "" : `<span class="badge bg-secondary-lt">Tiefe ${_escapeHtml(String(e.depth))}</span>`;
       const count = total ? `<span class="badge bg-teal-lt">${_escapeHtml(fmt(total))} Unterelement${total === 1 ? "" : "e"}</span>` : "";
-      const row = `<div class="cc-mapping-tree-row d-flex flex-wrap align-items-center gap-1">${toggle}
+      const focused = o.focus && String(e.genre).toLowerCase() === o.focus ? " cc-mapping-tree-focus" : "";
+      const row = `<div class="cc-mapping-tree-row${focused} d-flex flex-wrap align-items-center gap-1">${toggle}
         <span class="cc-mapping-tree-name text-break">${_escapeHtml(e.genre)}</span>${depth}${count}${o.nodeExtras ? o.nodeExtras(e, total) : ""}
         <span class="ms-auto d-flex flex-nowrap gap-1">${o.nodeActions ? o.nodeActions(e, total) : ""}</span></div>`;
       return `<div class="cc-mapping-tree-node">${row}${open && kids.length ? `<div class="cc-mapping-tree-children">${kids.map(node).join("")}</div>` : ""}</div>`;
@@ -135,6 +141,17 @@
       : "";
     if (!shown.length && !detached.length) return '<div class="text-secondary">Kein Genre passt zur Suche.</div>';
     return `<div class="cc-mapping-tree">${shown.map(node).join("")}</div>${detachedHtml}`;
+  }
+
+  function openPathTo(entries, name) {
+    const byName = new Map(entries.map((e) => [e.genre, e]));
+    const seen = new Set();
+    let entry = entries.find((e) => String(e.genre).toLowerCase() === name);
+    while (entry && byName.has(entry.parent) && !seen.has(entry.parent)) {
+      seen.add(entry.parent);
+      state.treeOpen.add(entry.parent);
+      entry = byName.get(entry.parent);
+    }
   }
 
   // ── Kacheln ────────────────────────────────────────────────────────────
@@ -275,6 +292,7 @@
                value="${_escapeHtml(st.query)}">
       </div>
       <div class="btn-list">
+        ${ANALYSIS_TOPICS[type.id] ? `<a class="btn btn-sm" href="${_escapeHtml(apiUrl(`/mapping-checks?tab=genres&topic=${ANALYSIS_TOPICS[type.id]}`))}" title="Genre-Analyse" aria-label="Genre-Analyse">${ccIcon("scan", "me-1")}<span class="cc-mapping-btn-label">Genre-Analyse</span></a>` : ""}
         <button type="button" class="btn btn-sm" data-action="versions" data-type="${_escapeHtml(type.id)}" title="Versionen" aria-label="Versionen">${ccIcon("history", "me-1")}<span class="cc-mapping-btn-label">Versionen</span></button>
         ${type.noYaml ? "" : `<button type="button" class="btn btn-sm" data-action="yaml" data-type="${_escapeHtml(type.id)}" title="Rohtext bearbeiten (für Fortgeschrittene)" aria-label="YAML">${ccIcon("code", "me-1")}<span class="cc-mapping-btn-label">YAML</span></button>`}
         ${type.kind === "filters" ? `<button type="button" class="btn btn-sm btn-primary" data-action="flt-new">${ccIcon("plus", "me-1")}Neuer Filter</button>` : ""}
@@ -314,9 +332,13 @@
 
   function editCell(type, entry) {
     const label = `${entry.key} bearbeiten`;
-    return `<td><button type="button" class="btn btn-sm btn-icon btn-ghost-secondary" data-action="edit"
+    // Einzeln entfernen lässt sich nur ein Alias; die Aktion liegt in mappings_alias_delete.js.
+    const remove = type.id === "genre-aliases"
+      ? `<button type="button" class="btn btn-sm btn-icon btn-ghost-danger" data-action="alias-delete" data-key="${_escapeHtml(entry.key)}"
+          title="${_escapeHtml(`${entry.key} entfernen`)}" aria-label="${_escapeHtml(`${entry.key} entfernen`)}">${ccIcon("trash")}</button>` : "";
+    return `<td class="text-nowrap"><button type="button" class="btn btn-sm btn-icon btn-ghost-secondary" data-action="edit"
       data-type="${_escapeHtml(type.id)}" data-key="${_escapeHtml(entry.key)}"
-      title="${_escapeHtml(label)}" aria-label="${_escapeHtml(label)}">${ccIcon("edit")}</button></td>`;
+      title="${_escapeHtml(label)}" aria-label="${_escapeHtml(label)}">${ccIcon("edit")}</button>${remove}</td>`;
   }
 
   function renderBody() {
@@ -351,9 +373,14 @@
         + slice.map((e) => `<tr>${type.row(e)}${editCell(type, e)}</tr>`).join("") + "</tbody></table></div>";
       renderFoot(found.length, pages, st);
     } else if (type.kind === "tree") {
+      if (focusPending) openPathTo(type.items(st.body), state.focus);
       body.innerHTML = '<div class="card-body">' + warningsHtml(st.body.warnings)
         + '<div class="text-secondary small mb-2">Die Tiefe im Baum ist die Genre-Priorität: bei mehreren Tags gewinnt das tiefere (spezifischere) Genre.</div>'
-        + treeHtml(type.items(st.body), { query: st.query, open: state.treeOpen, toggleAction: "tree-toggle" }) + "</div>";
+        + treeHtml(type.items(st.body), { query: st.query, open: state.treeOpen, toggleAction: "tree-toggle", focus: state.focus }) + "</div>";
+      if (focusPending) {
+        focusPending = false;
+        body.querySelector?.(".cc-mapping-tree-focus")?.scrollIntoView({ block: "center" });
+      }
     } else {
       const q = st.query.trim().toLowerCase();
       const cats = type.items(st.body).map((c, i) => ({ c, i }))

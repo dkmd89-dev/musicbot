@@ -6,8 +6,9 @@
   (check_tab == "yaml", "/mapping-checks?tab=yaml", "code", "YAML-Prüfung"),
   (check_tab == "json", "/mapping-checks?tab=json", "copy", "JSON-Prüfung"),
   (check_tab == "consistency", "/mapping-checks?tab=consistency", "scan", "Konsistenzprüfung"),
+  (check_tab == "genres", "/mapping-checks?tab=genres", "hierarchy", "Genre-Analyse"),
 ] %}
-{% set area_text = "Prüft die Mapping-Dateien, ohne sie zu verändern. Nur Bestätigungen werden in der Whitelist gespeichert." %}
+{% set area_text = "Prüft die Mapping-Dateien, ohne sie zu verändern. Nur Bestätigungen und Entscheidungen werden in der Whitelist gespeichert." %}
 {% set area_actions %}
 <button id="mapping-checks-refresh" type="button" class="btn btn-primary" aria-label="Prüfung starten">
   <svg class="icon"><use href="#i-refresh"/></svg><span class="cc-area-label">Prüfung starten</span>
@@ -20,8 +21,10 @@
     <div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div>
   </div></div>
 </div>
+{% if check_tab == "genres" %}{% include "_list_panel.html" %}{% endif %}
 {% endblock %}
 {% block scripts %}
-{% if check_tab == "consistency" %}<script src="{{ base_path }}/static/pages/mapping_list.js"></script>
+{% if check_tab in ("consistency", "genres") %}<script src="{{ base_path }}/static/pages/mapping_list.js"></script>
 {% endif %}<script src="{{ base_path }}/static/pages/mapping_checks.js"></script>
-{% endblock %}
+{% if check_tab == "genres" %}<script src="{{ base_path }}/static/pages/genre_analysis.js"></script>
+{% endif %}{% endblock %}

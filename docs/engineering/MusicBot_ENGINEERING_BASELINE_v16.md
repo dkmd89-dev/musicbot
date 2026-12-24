@@ -14,7 +14,7 @@
 |---|---|
 | Baseline | v16 (DRAFT, 2026-12-24) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | siehe v15, Abschnitt 1 |
+| Letzte Full-Suite-Zahl | 9307 passed, 1 skipped, 11 subtests passed (2026-12-24, mit Genre-Analyse) |
 
 ---
 
@@ -22,6 +22,7 @@
 
 | Bereich | Referenz | Beschreibung |
 |---|---|---|
+| Genre/Control Center | [Mappings](../control-center/MAPPINGS.md) 2.5/2.6 | Genre-Analyse (nur lesend, neue Variable `NAVIDROME_DB_PATH`) und Entfernen einzelner Genre-Aliase mit Vorschau |
 
 ## Zugehörige Dokumentationen
 
