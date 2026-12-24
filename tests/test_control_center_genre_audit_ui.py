@@ -21,7 +21,7 @@ def _entry(**overrides):
 def _page(steps, audit=None, rows=None, **extra):
     responses = {_LIST: ok({"available": True, "message": "", "rows": rows or [_row()]}),
                  _AUDIT: audit or ok({"entries": [], "total": 0}), **extra.pop("responses", {})}
-    return _run(["genre_analysis.js", "genre_analysis_audit.js"], "mapping-checks-content", responses, steps, tab="genres", **extra)
+    return _run(["genre_solutions.js", "genre_analysis.js", "genre_analysis_audit.js"], "mapping-checks-content", responses, steps, tab="genres", **extra)
 
 
 def test_log_shows_entries_escaped_with_user_and_revert_mark():
@@ -57,7 +57,7 @@ def test_removing_a_genre_requires_a_reason():
     rows = [_row(genre="Chillwave", status="UNUSED", recommendation=rec)]
     responses = {f"GET {_HIERARCHY}": ok({"entries": [{"genre": "Chillwave", "parent": None}], "etag": "e"}),
                  f"POST {_HIERARCHY}/preview": ok({"warnings": []}), _REMOVE: ok({"message": "ok"})}
-    steps = 'await act("review", "Chillwave"); await save(); for (let i = 0; i < 40; i += 1) await tick();'
+    steps = 'await act("solve:remove", "Chillwave"); for (let i = 0; i < 40; i += 1) await tick();'
 
     def sent(prompt):
         return [c for c in _writes(_page(steps, rows=rows, prompt=prompt, responses=responses)) if c["call"] == _REMOVE]

@@ -53,6 +53,7 @@ class SolutionResponse(_FromService):
 class GuidanceResponse(_FromService):
     title: str
     summary: str
+    todo: str
     today: List[str]
     solutions: List[SolutionResponse]
 

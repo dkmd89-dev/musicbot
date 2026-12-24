@@ -76,7 +76,7 @@ _IGNORE = 'await act("ignored", "Indie Poprock");'
 _REOPEN = f"{_DECISION}/remove"
 _RESTORE = f"POST {_HIERARCHY}/backups/v1/restore"
 _CONFLICT = {"status": 409, "body": {"error": {"code": "MAPPING_CHANGED", "message": "x"}}}
-_APPLY = 'await act("review", "Chillwave"); await save(); for (let i = 0; i < 40; i += 1) await tick();'
+_APPLY = 'await act("solve:remove", "Chillwave"); for (let i = 0; i < 40; i += 1) await tick();'
 
 
 def _remove_page(steps="", saved=None, restore=None):

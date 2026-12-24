@@ -33,7 +33,7 @@ def _status(state="pending_restart", *, running=True, started="alt"):
 def _banner(status, steps="", restart=_REQUESTED, **extra):
     responses = {_LIST: ok({"available": True, "message": "", "rows": [_row()]}), _STATUS: status, _RESTART: restart,
                  **extra.pop("responses", {})}
-    out = _run(["mapping_restart_banner.js", "genre_analysis.js"], "mapping-checks-content", responses,
+    out = _run(["mapping_restart_banner.js", "genre_solutions.js", "genre_analysis.js"], "mapping-checks-content", responses,
                steps + '\npart("notice").innerHTML = els["mapping-restart-banner"].innerHTML;', tab="genres", **extra)
     return out["notice"], out
 
@@ -96,7 +96,7 @@ def test_rejected_restart_keeps_the_banner():
 
 
 def test_applying_a_recommendation_updates_the_banner():
-    steps = 'await act("review", "Indie Poprock"); await save(); for (let i = 0; i < 40; i += 1) await tick();'
+    steps = 'await act("solve:alias", "Indie Poprock"); for (let i = 0; i < 40; i += 1) await tick();'
     html, _ = _banner([_status("applied"), _status()], steps, responses={
         f"POST {_ALIASES}/preview": ok({"warnings": [], "comment_warning": "", "etag": "e"}),
         f"PUT {_ALIASES}": ok({"message": "ok"})})
