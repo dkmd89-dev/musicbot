@@ -12,12 +12,14 @@ from __future__ import annotations
 import json
 import logging
 import threading
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Iterable, List, Optional, Sequence, Set, Tuple
 
 from services import mapping_check_actions as actions
 from services.genre_resolution import SOURCE_FILES, GenreRefs, GenreResolver, GenreSourceError
+from services.genre_solutions import Guidance, build_guidance
 from utils.file_signature import file_signature
 from utils.navidrome_db import GenreUsage, NavidromeDbUnavailable, read_genre_usage
 
@@ -74,6 +76,7 @@ class GenreRow:
     key: str = ""
     decision: Optional[str] = None  # rejected | ignored | deferred | confirmed
     conflict_kinds: List[str] = field(default_factory=list)  # nur bei CONFLICT: runtime | filter
+    guidance: Optional[Guidance] = None  # Ursache und Lösungen in Worten
 
     @property
     def open(self) -> bool:
@@ -325,7 +328,12 @@ def analyze_genres(
         rows.append(_row(resolver, genre, status, [], recommendation, refs, None))
 
     own, cli = _confirmed_entries(whitelist_path), _confirmed_entries(cli_whitelist_path)
-    return [replace(row, decision=_decision(row, own, cli)) if row.check else row for row in rows]
+    rows = [replace(row, decision=_decision(row, own, cli)) if row.check else row for row in rows]
+    # Schreibweisen desselben Genres zählen für die Empfehlung zusammen.
+    tracks: Counter = Counter()
+    for row in rows:
+        tracks[row.key] += row.tracks
+    return [replace(row, guidance=build_guidance(row, resolver, tracks)) for row in rows]
 
 
 # Zuletzt berechneter Stand. Der Schluessel enthaelt alle Quelldateien, sodass jede
