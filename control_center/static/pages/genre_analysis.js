@@ -35,6 +35,10 @@
   const usage = (item) => (item.tracks
     ? `${count(item.tracks, "Track", "Tracks")} · ${count(item.albums, "Album", "Alben")}` : "Nicht verwendet");
 
+  const isStale = (item) => item.flags.includes("STALE_TAG");
+  // Jeder offene Befund steht oben, auch „Aus der Hierarchie entfernen“; „Info“ enthält nur, was nichts verlangt.
+  const groupOf = (item) => (item.status === "CONFLICT" ? "conflict" : item.open ? "decision" : "info");
+
   const topic = ccQueryParam("topic");
   const list = ccList.create({
     content: "mapping-checks-content", refresh: "mapping-checks-refresh", title: "Genres", api: API, unit: "Genres",
@@ -44,21 +48,38 @@
     search: (item) => `${item.genre} ${item.recommendation.target || ""} ${item.alias || ""}`,
     pills: {
       initial: topic ? "" : "open",
-      allHint: (data) => {
+      options: (data) => {
         const unused = data.rows.filter((r) => !r.tracks);
         const plain = unused.filter((r) => r.status === "UNUSED").length;
-        return `${fmt(data.rows.length - unused.length)} in Navidrome verwendete Genre-Tags (jede Schreibweise einzeln) und `
+        const all = `${fmt(data.rows.length - unused.length)} in Navidrome verwendete Genre-Tags (jede Schreibweise einzeln) und `
           + `${fmt(unused.length)} Hierarchie-Genres ohne Track (${fmt(plain)} „Ungenutzt“, ${fmt(unused.length - plain)} „Konflikt“).`;
+        return [
+          ["open", "Offen", "", "Befunde mit Handlungsbedarf ohne Entscheidung. Ungenutzte Genres, die bleiben müssen, zählen nicht."],
+          ["", "Alle", "", all],
+          ["decided", "Entschieden"]];
       },
-      options: () => [
-        ["open", "Offen", "", "Befunde mit Handlungsbedarf ohne Entscheidung. Ungenutzte Genres, die bleiben müssen, zählen nicht."],
-        ["CONFLICT", "Konflikte", "red"], ["UNMAPPED", "Ohne Zuordnung", "yellow"],
-        ["stale", "Alte Tags", "", "Verwendete Tags, die nur über einen Alias aufgelöst werden: Das Mapping wirkt, der Tag in Navidrome ist alt."],
-        ["UNUSED", "Ungenutzt", "", "Hierarchie-Genres ohne Track. Widersprüchliche zählen unter „Konflikte“."],
-        ["decided", "Entschieden"]],
-      test: (item, value) => (value === "open" ? item.open : value === "decided" ? !!item.decision
-        : value === "stale" ? item.flags.includes("STALE_TAG") : item.status === value),
+      test: (item, value) => (value === "open" ? item.open : !!item.decision),
     },
+    chips: {
+      options: () => [
+        ["conflict", "Konflikte", "red"],
+        ["decision", "Entscheidungen", "yellow", "Offene Befunde außer Konflikten."],
+        ["stale", "Alte Tags", "", "Verwendete Tags, die nur über einen Alias aufgelöst werden: Das Mapping wirkt, der Tag in Navidrome ist alt."],
+        ["unused", "Ungenutzt", "", "Hierarchie-Genres ohne Track. Widersprüchliche zählen unter „Konflikte“."]],
+      test: (item, value) => (value === "stale" ? isStale(item) : value === "unused" ? item.status === "UNUSED" : groupOf(item) === value),
+    },
+    groups: {
+      options: [
+        ["conflict", "Konflikte", "red"], ["decision", "Entscheidungen nötig", "yellow"],
+        ["info", "Info – kein Handlungsbedarf", "secondary", true]],
+      of: groupOf,
+    },
+    sorts: [
+      ["tracks", "Tracks", (a, b) => b.tracks - a.tracks || a.genre.localeCompare(b.genre, "de")],
+      ["name", "Name", (a, b) => a.genre.localeCompare(b.genre, "de")]],
+    pageSizes: [25, 50, 100],
+    slashSearch: true,
+    searchHint: "Genres durchsuchen …",
     filters: [{
       id: "topic", label: "Bereich", initial: topic,
       options: () => [["alias", "Genre-Aliase"], ["hierarchy", "Genre-Hierarchie"]],
