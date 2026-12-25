@@ -56,7 +56,7 @@ class TestGetBestMatchRejectsUnrelatedArtistWithMatchingTitle:
     def test_yearboox_sweetbox_live_case_is_rejected(self):
         """MB-01-Kernfall, real via Live-Download reproduziert."""
         normalizer = MagicMock()
-        normalizer.normalize.side_effect = lambda x: x
+        normalizer.normalize.side_effect = lambda x, **_: x
         client = _make_client(artist_normalizer=normalizer)
 
         recordings = [
@@ -74,7 +74,7 @@ class TestGetBestMatchRejectsUnrelatedArtistWithMatchingTitle:
 
     def test_correct_artist_with_same_title_still_wins_over_wrong_artist(self):
         normalizer = MagicMock()
-        normalizer.normalize.side_effect = lambda x: x
+        normalizer.normalize.side_effect = lambda x, **_: x
         client = _make_client(artist_normalizer=normalizer)
 
         recordings = [
@@ -93,7 +93,7 @@ class TestGetBestMatchStillAcceptsRealWorldNearMatches:
 
     def test_featuring_credit_difference_still_matches(self):
         normalizer = MagicMock()
-        normalizer.normalize.side_effect = lambda x: x
+        normalizer.normalize.side_effect = lambda x, **_: x
         client = _make_client(artist_normalizer=normalizer)
 
         recordings = [
@@ -107,7 +107,7 @@ class TestGetBestMatchStillAcceptsRealWorldNearMatches:
 
     def test_collaboration_credit_difference_still_matches(self):
         normalizer = MagicMock()
-        normalizer.normalize.side_effect = lambda x: x
+        normalizer.normalize.side_effect = lambda x, **_: x
         client = _make_client(artist_normalizer=normalizer)
 
         recordings = [
@@ -118,7 +118,7 @@ class TestGetBestMatchStillAcceptsRealWorldNearMatches:
 
     def test_case_and_spacing_variant_still_matches(self):
         normalizer = MagicMock()
-        normalizer.normalize.side_effect = lambda x: x
+        normalizer.normalize.side_effect = lambda x, **_: x
         client = _make_client(artist_normalizer=normalizer)
 
         recordings = [{"title": "Song", "artist-credit-phrase": "DJ SNAKE"}]
@@ -130,7 +130,7 @@ class TestGetBestMatchStillAcceptsRealWorldNearMatches:
         Treffer auf normalisierter (kanonischer) Ebene weiterhin
         durchgelassen werden - staerkeres Signal als die Heuristik."""
         normalizer = MagicMock()
-        normalizer.normalize.side_effect = lambda x: "Canonical Name"
+        normalizer.normalize.side_effect = lambda x, **_: "Canonical Name"
         client = _make_client(artist_normalizer=normalizer)
 
         recordings = [
@@ -143,7 +143,7 @@ class TestGetBestMatchStillAcceptsRealWorldNearMatches:
         """Deckungsgleich mit
         test_musicbrainz_client.py::TestGetBestMatch::test_selects_highest_scoring_recording_above_threshold."""
         normalizer = MagicMock()
-        normalizer.normalize.side_effect = lambda x: x
+        normalizer.normalize.side_effect = lambda x, **_: x
         client = _make_client(artist_normalizer=normalizer)
 
         recordings = [

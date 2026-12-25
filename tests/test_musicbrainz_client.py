@@ -179,7 +179,7 @@ class TestParseSearchTerms:
 class TestGetBestMatch:
     def test_selects_highest_scoring_recording_above_threshold(self):
         normalizer = MagicMock()
-        normalizer.normalize.side_effect = lambda x: x
+        normalizer.normalize.side_effect = lambda x, **_: x
         client = _make_client(artist_normalizer=normalizer)
 
         recordings = [
@@ -191,7 +191,7 @@ class TestGetBestMatch:
 
     def test_returns_none_when_all_scores_below_threshold(self):
         normalizer = MagicMock()
-        normalizer.normalize.side_effect = lambda x: x
+        normalizer.normalize.side_effect = lambda x, **_: x
         client = _make_client(artist_normalizer=normalizer)
 
         recordings = [
@@ -208,7 +208,7 @@ class TestGetBestMatch:
 class TestFetchMetadata:
     def test_combined_query_match_returns_built_metadata(self):
         normalizer = MagicMock()
-        normalizer.normalize.side_effect = lambda x: x
+        normalizer.normalize.side_effect = lambda x, **_: x
         client = _make_client(artist_normalizer=normalizer)
 
         recording = {
@@ -233,7 +233,7 @@ class TestFetchMetadata:
 
     def test_falls_back_to_title_only_search_when_combined_empty(self):
         normalizer = MagicMock()
-        normalizer.normalize.side_effect = lambda x: x
+        normalizer.normalize.side_effect = lambda x, **_: x
         client = _make_client(artist_normalizer=normalizer)
 
         recording = {
@@ -259,7 +259,7 @@ class TestFetchMetadata:
         rate-limitet auf 1 req/s) darf beim zweiten Aufruf für dieselbe
         Recording-MBID NICHT erneut laufen."""
         normalizer = MagicMock()
-        normalizer.normalize.side_effect = lambda x: x
+        normalizer.normalize.side_effect = lambda x, **_: x
         client = _make_client(artist_normalizer=normalizer)
 
         recording = {
@@ -289,7 +289,7 @@ class TestFetchMetadata:
 
     def test_no_results_anywhere_returns_empty_dict(self):
         normalizer = MagicMock()
-        normalizer.normalize.side_effect = lambda x: x
+        normalizer.normalize.side_effect = lambda x, **_: x
         client = _make_client(artist_normalizer=normalizer)
 
         empty_response = {"recording-list": [], "release-list": []}
@@ -319,7 +319,7 @@ class TestFetchMetadata:
         geloggt werden, sondern als WARNING ohne exc_info.
         """
         normalizer = MagicMock()
-        normalizer.normalize.side_effect = lambda x: x
+        normalizer.normalize.side_effect = lambda x, **_: x
         client = _make_client(artist_normalizer=normalizer)
 
         async def _raise_timeout(*args, **kwargs):

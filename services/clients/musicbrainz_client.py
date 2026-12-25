@@ -503,10 +503,14 @@ class MusicBrainzClient:
 
             normalized_artist_match = False
             if hasattr(self, "artist_normalizer"):
+                # Nur ein Vergleich: Die Suchtreffer enthalten fremde Namen,
+                # die nicht in case_preserve.yaml gehören.
                 normalized_rec_artist = self.artist_normalizer.normalize(
-                    rec_artist_phrase
+                    rec_artist_phrase, learn=False
                 )
-                normalized_clean_artist = self.artist_normalizer.normalize(clean_artist)
+                normalized_clean_artist = self.artist_normalizer.normalize(
+                    clean_artist, learn=False
+                )
                 normalized_artist_match = (
                     normalized_rec_artist == normalized_clean_artist
                     and normalized_rec_artist != "Unknown"
