@@ -44,7 +44,8 @@
 | Download | PR #486, [Download](../music-pipeline/DOWNLOAD.md) | Dateien im Download-Ordner tragen die Video-ID; zwei gleichnamige Videos brechen parallel nicht mehr mit „Quelldatei nicht gefunden“ ab |
 | Artist/Metadaten | PR #487, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Artists mit Trennzeichen im Namen („Earth, Wind & Fire“, „AC/DC“) werden nicht mehr zerlegt |
 | Metadaten | [Metadaten](../music-pipeline/METADATA.md) | Jahr eines Einzel-Downloads kommt aus der MusicBrainz-Release-Gruppe, sonst aus YouTube; Live-Mitschnitte verlieren bei gleicher Ähnlichkeit |
-| Genre/Metadaten | [Genre-System](../GENRE_SYSTEM.md) §2 | MusicBrainz-Genres werden nach Stimmen gewählt, kuratierte Genres kommen an; keine Genres mehr von ähnlich geschriebenen Artists, abgeleitete Genres werden nicht gelernt |
+| Genre/Metadaten | PR #490, [Genre-System](../GENRE_SYSTEM.md) §2 | MusicBrainz-Genres werden nach Stimmen gewählt, kuratierte Genres kommen an; keine Genres mehr von ähnlich geschriebenen Artists, abgeleitete Genres werden nicht gelernt |
+| Artist/Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Aliase, bekannte Artists und Schreibweisen werden erst nach zwei verschiedenen Songs gelernt |
 
 ## Zugehörige Dokumentationen
 

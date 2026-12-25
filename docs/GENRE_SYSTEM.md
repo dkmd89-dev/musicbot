@@ -103,6 +103,7 @@ erste zutreffende Regel gilt:
 | `case_preserve.yaml` | YAML | Hybrid: manuell + Bot-Ergänzung | `ArtistNormalizer` | `ArtistNormalizer`, Control Center (Artist-Identität › case_preserve) |
 | `auto_learned_genre.json` | **JSON** | auto | `GenreMapper` (Merge in `artist_map`) | `AutoLearnManager` |
 | `auto_learned_artist_aliases.json` | **JSON** | auto | `ArtistNormalizer` | `AutoLearnManager`, `ArtistNormalizer` |
+| `learning_candidates.json` | **JSON** | auto | `AutoLearnManager`, `ArtistNormalizer` (unbestätigte Aliase, Artists, Schreibweisen; ohne Wirkung) | `utils/learning_candidates.py` |
 | `auto_learned_featured_artists.json` | **JSON** | auto | `AutoLearnManager` (nur intern) | `AutoLearnManager` |
 
 **Endgültige Genre-Architektur (Stand 2026-12-23):** `genre_overrides.yaml`

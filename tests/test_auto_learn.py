@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from services.metadata.auto_learn import AutoLearnManager
 from utils.artist_map import ArtistNormalizer, ArtistConfig
 from utils.genre_map import GenreMapper
+from utils.learning_candidates import observing
 
 
 class TestAutoLearnManager(unittest.TestCase):
@@ -203,7 +204,9 @@ class TestAutoLearnAsync(unittest.TestCase):
                 )
                 return result
         
-        result = self.run_async(test())
+        for song in ("Song A", "Song B"):
+            with observing(song):
+                result = self.run_async(test())
         self.assertTrue(result)
     
     def test_learn_artist_invalid_source(self):
@@ -236,7 +239,9 @@ class TestAutoLearnAsync(unittest.TestCase):
             )
             return result
 
-        result = self.run_async(test())
+        for song in ("Song A", "Song B"):
+            with observing(song):
+                result = self.run_async(test())
         self.assertTrue(result)
 
         known_file = self.mapping_dir / "known_artists.yaml"
