@@ -51,5 +51,10 @@ wird vor dem Playlist-Track entfernt, damit das Album vollständig bleibt
 `AUDIO_FORMAT`, `AUDIO_QUALITY`, `COOKIES_FILE` (YouTube-Cookies,
 `cookie_handler.py`); siehe [Konfiguration](../infrastructure/CONFIGURATION.md).
 
+## Dateinamen im Download-Ordner
+Einzel-Downloads heißen dort `Titel [Video-ID].ext`: Zwei Videos mit gleichem
+Titel können so parallel laden, ohne sich dieselbe Datei zu teilen. Der Name in
+der Library wird davon unabhängig aus den Metadaten gebildet.
+
 ## Tests
 `tests/test_download_*.py`, `tests/test_playlist_*.py`
