@@ -237,6 +237,19 @@ def _no_live_protected_names(tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def _no_musicbrainz_recording_search(monkeypatch):
+    """Die Suche nach Artist-Namen darf in Tests nie das echte MusicBrainz ansprechen."""
+    import musicbrainzngs
+
+    monkeypatch.setattr(
+        musicbrainzngs,
+        "search_recordings",
+        lambda *args, **kwargs: {"recording-list": []},
+        raising=False,
+    )
+
+
+@pytest.fixture(autouse=True)
 def _no_musicbrainz_release_group_search(monkeypatch):
     """Die Jahressuche darf in Tests nie das echte MusicBrainz ansprechen."""
     import musicbrainzngs

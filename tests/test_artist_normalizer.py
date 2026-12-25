@@ -33,6 +33,7 @@ import json
 
 import pytest
 
+from services.metadata.artist_identity_resolver import ArtistIdentityResolver
 from utils.artist_map import ArtistConfig, ArtistNormalizer
 
 
@@ -82,7 +83,9 @@ class TestOverrides:
         override_file.write_text(json.dumps({"lil kex": "Lil Kex"}), encoding="utf-8")
         normalizer = make_normalizer(library_dir, override_file, mapping_dir)
         assert normalizer.normalize("lil kex") == "Lil Kex"
-        assert normalizer.normalize("LIL KEX") == "Lil Kex"
+        # Andere Schreibweisen löst der Resolver auf, nicht die String-Normalisierung.
+        resolver = ArtistIdentityResolver(normalizer, mapping_dir)
+        assert resolver.resolve("LIL KEX").canonical == "Lil Kex"
 
     def test_construction_does_not_write_override_file_from_library_dir(
         self, library_dir, override_file, mapping_dir
@@ -181,13 +184,13 @@ class TestCollaborationArchitectureCharacterization:
     determine_best_artist()-Ebene behoben, nicht hier.
     """
 
-    def test_single_feat_keyword_preserves_order_but_loses_styled_casing(
+    def test_single_feat_keyword_preserves_order_and_styled_casing(
         self, normalizer
     ):
         # "1986zig feat. GReeeN" -> Reihenfolge bleibt erhalten (1986zig zuerst),
-        # aber die stilisierte Schreibweise "GReeeN" wird zu "Greeen" verkuerzt.
+        # die stilisierte Schreibweise "GReeeN" ebenfalls.
         result = normalizer.normalize("1986zig feat. GReeeN")
-        assert result == "1986zig, Greeen"
+        assert result == "1986zig, GReeeN"
 
     def test_mixed_ampersand_and_feat_flattens_main_artist_to_peer(self, normalizer):
         # "GReeeN & 1986zig feat. Bausa": split_main_and_featuring wuerde
@@ -197,7 +200,7 @@ class TestCollaborationArchitectureCharacterization:
         # bevor irgendeine Haupt-/Feature-Unterscheidung stattfindet -
         # "1986zig" verliert seinen Platz im Haupt-Artist.
         result = normalizer.normalize("GReeeN & 1986zig feat. Bausa")
-        assert result == "Greeen, 1986zig, Bausa"
+        assert result == "GReeeN, 1986zig, Bausa"
 
 
 class TestArtistnorm001FeatFtWordBoundaryFix:
@@ -229,7 +232,7 @@ class TestArtistnorm001FeatFtWordBoundaryFix:
         # Regressionsschutz: der eigentliche Zweck des Patterns (echte
         # "Artist feat. Other"-Trennung) darf durch die \b-Ergaenzung nicht
         # verloren gehen - bereits oben in
-        # test_single_feat_keyword_preserves_order_but_loses_styled_casing
+        # test_single_feat_keyword_preserves_order_and_styled_casing
         # abgedeckt, hier zusaetzlich ohne Punkt und in Grossschreibung.
         assert normalizer.normalize("Artist FT Other") == "Artist, Other"
         assert normalizer.normalize("Artist ft Other") == "Artist, Other"

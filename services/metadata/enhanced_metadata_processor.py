@@ -15,7 +15,13 @@ from utils.artist_map import ArtistNormalizer, ArtistConfig
 from utils.genre_map import GenreMapper
 from utils.youtube_parser import parse_youtube_title
 from utils.learning_candidates import observing
-from utils.protected_artist_names import names_from_track, protecting
+from utils.protected_artist_names import (
+    add_track_names,
+    names_from_credits,
+    names_from_track,
+    names_in_text,
+    protecting,
+)
 from utils.filenamefixer import (
     FilenameFixerTool,
     get_special_category,
@@ -432,6 +438,12 @@ class EnhancedMetadataProcessor(SingletonMixin):
             data.get("title"),
             data.get("artists"),
         )
+        names.update(
+            names_in_text(
+                data.get("title"),
+                getattr(self.artist_normalizer, "library_artists", None),
+            )
+        )
         with protecting(names), observing(data.get("title") or ""):
             return await self._process_single_track(
                 track_metadata, filename_fixer, playlist_metadata, dominant_artist
@@ -613,8 +625,9 @@ class EnhancedMetadataProcessor(SingletonMixin):
                 track_metadata.get("playlist_channel") or channel_name
             )
             try:
+                # Ein Kanalname ist kein belegter Artist: nur nachschlagen.
                 _normalized_channel = self.artist_normalizer.normalize(
-                    _channel_for_special_detection
+                    _channel_for_special_detection, learn=False
                 )
                 if _normalized_channel and _normalized_channel.lower() not in (
                     "unknown",
@@ -632,6 +645,9 @@ class EnhancedMetadataProcessor(SingletonMixin):
                 channel_name.strip().lower() in _PODCAST_CHANNELS
                 or _channel_for_special_detection.strip().lower() in _PODCAST_CHANNELS
             )
+
+            if not _is_podcast_channel:
+                await self._protect_official_names(raw_title, raw_artist)
 
             # ── 4. YouTube-Titel parsen ──────────────────────────────────────
             self.logger.debug("📺 4️⃣ Parse YouTube-Titel...")
@@ -1820,6 +1836,48 @@ class EnhancedMetadataProcessor(SingletonMixin):
     # Genre-Bestimmung mit Statistik (delegiert an GenreProcessor)
     # ─────────────────────────────────────────────────────────────────────────
 
+    def _musicbrainz(self):
+        """MusicBrainz-Client, erst bei Bedarf erzeugt."""
+        if self._mb_client is None:
+            from services.clients.musicbrainz_client import MusicBrainzClient
+
+            self._mb_client = MusicBrainzClient()
+        return self._mb_client
+
+    async def _protect_official_names(
+        self, raw_title: str, raw_artist: Optional[str]
+    ) -> None:
+        """
+        Übernimmt die offizielle Schreibweise der Artists aus MusicBrainz.
+
+        Läuft vor dem Zerlegen des Titels, damit "Simon & Garfunkel" ein Artist
+        bleibt. Manuelle Einträge und vorhandene Library-Ordner entscheidet
+        danach der ArtistIdentityResolver, sie haben Vorrang. Ohne Treffer
+        bleibt es bei den Regeln des Parsers.
+        """
+        try:
+            parsed = parse_youtube_title(raw_title)
+            artist = parsed.get("raw_artist_string") or parsed.get("artist")
+            song = parsed.get("song_title") if artist else raw_title
+            artist = artist or self.artist_processor.clean_artist_before_normalization(
+                raw_artist, preserve_records=True
+            )
+            credits = await self._musicbrainz().fetch_artist_credits(song, artist)
+            names = names_from_credits(
+                [
+                    artist,
+                    *(parsed.get("all_artists") or []),
+                    *(parsed.get("featuring") or []),
+                ],
+                credits,
+            )
+        except Exception as e:
+            self.logger.debug(f"🎤 Offizielle Artist-Namen nicht verfügbar: {e}")
+            return
+        if names:
+            self.logger.info(f"🎤 Offizielle Artist-Namen: {sorted(set(names.values()))}")
+            add_track_names(names)
+
     async def _determine_genre_with_stats(
         self,
         track_metadata: Dict[str, Any],
@@ -1831,10 +1889,7 @@ class EnhancedMetadataProcessor(SingletonMixin):
         clean_title: str = None,
     ):
         # Lazy-Init MB/LFM Clients
-        if self._mb_client is None:
-            from services.clients.musicbrainz_client import MusicBrainzClient
-
-            self._mb_client = MusicBrainzClient()
+        self._musicbrainz()
 
         if self._lfm_client is None:
             from services.clients.lastfm_client import LastFMClient

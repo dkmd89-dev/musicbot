@@ -125,6 +125,10 @@ class PerformanceMonitor:
 # =============================================================================
 
 
+# Großbuchstabe nach einem Kleinbuchstaben, Initialen mit Punkten, Zeichen im Wort.
+_DELIBERATE_SPELLING = re.compile(r"[^\W\d_A-ZÄÖÜ][A-ZÄÖÜ]|(?:[A-ZÄÖÜ]\.){2,}|\w[!$]\w")
+
+
 class LRUCache:
     """🚀 Optimierter LRU-Cache mit TTL"""
 
@@ -480,7 +484,10 @@ class ArtistNormalizer(SingletonMixin):
         # Performance: Pre-kompilierte Patterns als Tupel speichern
         rule_defs = [
             # Basis-Reinigung
-            (r'[^\w\s\-–—\'"&,.]', "", "Sonderzeichen entfernen"),
+            (r'[^\w\s\-–—\'"&,.!$]', "", "Sonderzeichen entfernen"),
+            # "!" und "$" gehören zum Namen, wenn sie an einem Wort stehen
+            # ("P!nk", "A$AP Rocky", "Wham!").
+            (r"(?<![\w!$])[!$]+(?![\w!$])", "", "Lose Sonderzeichen entfernen"),
             # YouTube-spezifische Markierungen (optimiert)
             (
                 r"\s*\((?:Official|Offizielles?|Music|Lyric|Audio|Video|HD|4K|VEVO|Explicit|Clean|Live|Remix|Extended|Version|Remastered)[^)]*\)\s*",
@@ -575,7 +582,9 @@ class ArtistNormalizer(SingletonMixin):
             return protected
 
         # Cache-Check
-        cache_key = self._normalize_key(raw_name)
+        # Schlüssel ist die genaue Schreibweise: "TOTO" und "Toto" ergeben
+        # verschiedene Ergebnisse, die Reihenfolge der Songs darf nicht zählen.
+        cache_key = raw_name.strip()
         cached = self._normalize_cache.get(cache_key)
         if cached and not (learn and self._has_unconfirmed_case(cached)):
             return cached
@@ -786,6 +795,12 @@ class ArtistNormalizer(SingletonMixin):
 
             # Kurze All-Caps Wörter erhalten (max 3 Zeichen)
             if word.isupper() and len(word) <= 3:
+                capitalized.append(word)
+                continue
+
+            # Bewusste Schreibweise erhalten: "AnnenMayKantereit", "B.I.G.",
+            # "A$AP".
+            if _DELIBERATE_SPELLING.search(word):
                 capitalized.append(word)
                 continue
 

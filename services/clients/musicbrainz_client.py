@@ -35,6 +35,7 @@ import xml.etree.ElementTree as ElementTree
 import musicbrainzngs
 from musicbrainzngs import musicbrainz as _musicbrainz_api
 from cachetools import TTLCache
+from collections import Counter
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Optional, Dict, Any
@@ -42,6 +43,7 @@ from typing import Optional, Dict, Any
 from config import Config
 import async_timeout
 from logger import get_module_logger
+from utils.protected_artist_names import comparable
 
 # Suchanfragen und Wiederholungen gehören in dieselbe Datei wie der Client
 # (logs/musicbrainzclient.log), sonst ist ein Ausfall nicht von "kein Treffer"
@@ -388,6 +390,42 @@ class MusicBrainzClient:
                 years.append(int(date[:4]))
         return min(years, default=None)
 
+    async def fetch_artist_credits(self, title: str, artist: str) -> list:
+        """
+        Beteiligte Artists eines Songs als Paare `(am Song genannt, offiziell)`.
+
+        Ein Eintrag je Artist: Bands wie "Simon & Garfunkel" sind einer, "MoTrip
+        & LARY" zwei. Der häufigste Eintrag steht vorn; leer ohne Treffer oder
+        bei Ausfall.
+
+        @example await client.fetch_artist_credits("So What", "P!nk")
+        """
+        if not title or not artist:
+            return []
+        quoted_title, quoted_artist = (s.replace('"', " ") for s in (title, artist))
+        try:
+            async with async_timeout.timeout(Config.MUSICBRAINZ_TIMEOUT):
+                result = await cached_musicbrainz_search(
+                    f'recording:"{quoted_title}" AND artist:"{quoted_artist}"',
+                    "recording",
+                )
+        except asyncio.TimeoutError:
+            self.logger.warning(f"⏱️ Artist-Namen für '{artist}' nicht rechtzeitig geladen")
+            return []
+
+        if not result:
+            self.logger.warning(
+                f"🚫 Schreibweise von '{artist}' nicht geprüft: MusicBrainz antwortet nicht"
+            )
+        pairs = Counter()
+        for recording in result.get("recording-list", []):
+            for credit in recording.get("artist-credit", []):
+                # Zwischen den Artists stehen reine Texte wie " & ".
+                if isinstance(credit, dict):
+                    official = (credit.get("artist") or {}).get("name") or ""
+                    pairs[(credit.get("name") or official, official)] += 1
+        return [pair for pair, _ in pairs.most_common()]
+
     def parse_search_terms(self, title: str, artist: str) -> tuple[str, str]:
         """
         Optimiert Suchtitel und -artist für MusicBrainz.
@@ -728,7 +766,7 @@ class MusicBrainzClient:
         Die bestehende artist_id-Auswahl für andere Metadaten bleibt davon
         unberührt.
         """
-        target = " ".join(str(requested_artist or "").split()).casefold()
+        target = comparable(requested_artist)
         if not target:
             return None
 
@@ -737,9 +775,8 @@ class MusicBrainzClient:
             if not isinstance(credit, dict):
                 continue
             artist = credit.get("artist") or {}
-            name = " ".join(str(artist.get("name") or "").split()).casefold()
             artist_id = artist.get("id")
-            if name == target and artist_id:
+            if comparable(artist.get("name")) == target and artist_id:
                 matches.append(artist_id)
 
         unique_matches = list(dict.fromkeys(matches))
@@ -867,14 +904,14 @@ class MusicBrainzClient:
 
         mb_tags = [t["name"] for t in release_group.get("tags", [])]
 
-        artist_id = None
-        artist_credits = recording_info.get(
-            "artist-credit", match.get("artist-credit", [])
-        )
-        for credit in artist_credits:
-            if isinstance(credit, dict) and "artist" in credit:
-                artist_id = credit["artist"].get("id")
-                break
+        # ID des gesuchten Artists; nur wenn er nicht eindeutig genannt ist, die
+        # des zuerst genannten.
+        artist_id = genre_artist_id
+        if not artist_id:
+            for credit in artist_credits:
+                if isinstance(credit, dict) and "artist" in credit:
+                    artist_id = credit["artist"].get("id")
+                    break
 
         album_artist = first_release.get("artist-credit-phrase")
 
