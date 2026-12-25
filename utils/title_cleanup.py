@@ -21,6 +21,23 @@ from __future__ import annotations
 
 import re
 
+# Deutsches Kompositum "Musikvideo" als Zusatz: in Klammern mit beliebigen
+# weiteren Wörtern oder per "|" bzw. Bindestrich am Ende. Ohne Trennzeichen
+# bleibt das Wort stehen, weil es dann zum Songtitel gehören kann.
+_MUSIKVIDEO_MARKER = re.compile(
+    r"\s*[\(\[][^()\[\]]*\bmusik[\s-]?video\b[^()\[\]]*[\)\]]"
+    r"|\s+[-–—|]\s*(?:(?:das\s+)?offiziell\w*\s+)?musik[\s-]?video\s*$",
+    re.IGNORECASE,
+)
+
+
+def strip_musikvideo_marker(title: str) -> str:
+    """Entfernt "(Musikvideo)" und gleichbedeutende Zusätze aus einem Titel.
+
+    @example strip_musikvideo_marker("Niemandsland (Musikvideo)") == "Niemandsland"
+    """
+    return _MUSIKVIDEO_MARKER.sub("", title).strip()
+
 # Umschliessende Anfuehrungszeichen-Paare (gerade + gaengige typografische
 # Varianten deutsch/franzoesisch/englisch).
 _QUOTE_PAIRS = (
@@ -52,7 +69,7 @@ def light_title_cleanup(title: str, artist: str) -> str:
     if not title:
         return ""
 
-    cleaned = title.strip()
+    cleaned = strip_musikvideo_marker(title.strip())
 
     # META-11 (+ Nachtrag): "video"/"audio" ohne \b davor matchten auch
     # als reiner Teilstring innerhalb eines laengeren Wortes (deutsches

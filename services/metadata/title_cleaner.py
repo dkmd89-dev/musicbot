@@ -6,6 +6,7 @@ from typing import Optional
 
 from logger import get_module_logger
 from utils.title_cleanup import light_title_cleanup as _light_title_cleanup
+from utils.title_cleanup import strip_musikvideo_marker
 
 
 class TitleCleaner:
@@ -169,7 +170,7 @@ class TitleCleaner:
             # Ganzes erkannt (siehe Kommentar in light_title_cleanup()).
             r"\s*\(?\s*offiziell(?:es|er|em|en)?\s*(?:musik\s*)?video\s*\)?\s*$",
         ]
-        search = base
+        search = strip_musikvideo_marker(base)
         for p in version_patterns:
             search = re.sub(p, "", search, flags=re.IGNORECASE).strip()
 
