@@ -259,20 +259,24 @@ class ArtistIdentityResolver:
     # ─────────────────────────────────────────────────────────────────────────
 
     def resolve(
-        self, name: str, ctx: Optional[Dict[str, Any]] = None
+        self, name: str, ctx: Optional[Dict[str, Any]] = None, learn: bool = True
     ) -> ArtistIdentity:
         """Bestimmt die kanonische Artist-Identität für `name`.
 
         `ctx` darf enthalten: ``artist_mbid``, ``channel``, ``uploader``.
         Aktuell wird nur ``artist_mbid`` (Phase F, noch inaktiv) ausgewertet;
         ``channel``/``uploader`` sind reine Kontextinformationen.
+
+        `learn=False` für reines Nachschlagen: Ist `name` möglicherweise kein
+        Artist (z. B. ein Songtitel), darf der Normalizer dessen Schreibweise
+        nicht dauerhaft in case_preserve.yaml aufnehmen.
         """
         ctx = ctx or {}
         raw = (name or "").strip()
         if not raw:
             return ArtistIdentity(canonical="", source="parser", known=False)
 
-        canonical = self._string_normalize(raw)
+        canonical = self._string_normalize(raw, learn)
 
         # Beide Formen (roh + normalisiert) gegen jede Stufe prüfen, Stufen
         # streng nach Priorität. Reihenfolge deterministisch, unabhängig von
@@ -326,9 +330,9 @@ class ArtistIdentityResolver:
     # Stufen
     # ─────────────────────────────────────────────────────────────────────────
 
-    def _string_normalize(self, raw: str) -> str:
+    def _string_normalize(self, raw: str, learn: bool = True) -> str:
         try:
-            out = self._normalizer.normalize(raw)
+            out = self._normalizer.normalize(raw) if learn else self._normalizer.normalize(raw, learn=False)
         except Exception as e:
             self.logger.debug(f"normalize() fehlgeschlagen für {raw!r}: {e}")
             return raw

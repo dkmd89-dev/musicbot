@@ -26,6 +26,13 @@ Stufe mit Treffer gewinnt:
 | 6 | `musicbrainz_mbid` | **nicht implementiert** (`_resolve_mbid`) |
 | 7 | `parser` | keine Quelle, `known=False` |
 
+## Lernen von Schreibweisen
+`ArtistNormalizer.normalize()` speichert neue Schreibweisen (Akronyme, Präfixe
+wie `DJ`) in `mapping/case_preserve.yaml`. Wird ein Name nur nachgeschlagen oder
+verglichen und kann er auch ein Songtitel sein, ist `learn=False` zu übergeben
+(`normalize()` und `resolve()`): So bei der Erkennung vertauschter
+„Titel - Artist“-Angaben und im Duplikat-Check.
+
 ## Tests
 `tests/test_artist_*.py`, `tests/test_youtube_parser*.py`
 

@@ -35,6 +35,7 @@
 | Control Center | PR #477, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse mit Anleitung, Schritt 2 und 3 (Oberfläche): nächster Schritt, Aufgabe je Befund, Lösungskarten im Seitenpanel, Vorschau vorher/nachher und „Rückgängig“; Dialoge und Seitenpanel geben den Tastaturfokus zurück |
 | Genre/Mapping | PR #478, [Mappings](../control-center/MAPPINGS.md) 2.4 | Eine gemeinsame Whitelist für Control Center und Kommandozeilen-Prüfungen, Schreiben mit Sperre und Sicherung; HIER-1 abgeschlossen (`Afro-Hip` bleibt) |
 | Tests | PR #479 | Bekannte Spezifitäts-Paare 174 → 175 nach dem neuen Alias `indie poprock` → `Pop Rock` |
+| Artist/Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Songtitel werden nicht mehr als Artist-Schreibweise in `case_preserve.yaml` gelernt: Nachschlagen beim Titel-Tausch und im Duplikat-Check läuft mit `learn=False`; vorhandene Einträge bleiben unverändert |
 
 ## Zugehörige Dokumentationen
 
