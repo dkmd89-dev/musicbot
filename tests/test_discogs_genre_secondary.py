@@ -519,6 +519,7 @@ def test_processor_cache_hit_applies_discogs_genres_for_main_artist():
     proc = object.__new__(module.EnhancedMetadataProcessor)
     proc.logger = Mock()
     proc.config = SimpleNamespace(DOWNLOAD_DIR=None)
+    proc.artist_normalizer = SimpleNamespace(library_artists=set())
     proc.processing_stats = SimpleNamespace(total_processed=0, cache_hits=0, cache_misses=0)
     proc.cache_handler = Mock()
     proc.cache_handler.check.return_value = cache_result

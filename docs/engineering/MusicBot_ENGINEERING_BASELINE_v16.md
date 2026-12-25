@@ -14,7 +14,7 @@
 |---|---|
 | Baseline | v16 (DRAFT, angelegt 2026-12-24, Stand 2026-12-25) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | 9561 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-25, Stand PR #487 samt Jahres-Fix, in drei Teilen nacheinander) |
+| Letzte Full-Suite-Zahl | 9639 passed, 1 skipped, 11 subtests passed, 4 failed (2026-12-25, Stand PR #492, in drei Teilen parallel). Die 4 Fehlschläge lagen am Testaufbau zweier Discogs-Testdateien und sind behoben; die Suite wurde danach nicht wiederholt |
 
 ---
 
@@ -46,7 +46,7 @@
 | Metadaten | [Metadaten](../music-pipeline/METADATA.md) | Jahr eines Einzel-Downloads kommt aus der MusicBrainz-Release-Gruppe, sonst aus YouTube; Live-Mitschnitte verlieren bei gleicher Ähnlichkeit |
 | Genre/Metadaten | PR #490, [Genre-System](../GENRE_SYSTEM.md) §2 | MusicBrainz-Genres werden nach Stimmen gewählt, kuratierte Genres kommen an; keine Genres mehr von ähnlich geschriebenen Artists, abgeleitete Genres werden nicht gelernt |
 | Artist/Metadaten | PR #491, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Aliase, bekannte Artists und Schreibweisen werden erst nach zwei verschiedenen Songs gelernt |
-| Artist/Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Offizielle Artist-Namen aus dem MusicBrainz-Eintrag des Songs, Sonderzeichen bleiben erhalten, MusicBrainz-Artist-ID gehört zum Hauptartist |
+| Artist/Metadaten | PR #492, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Offizielle Artist-Namen aus dem MusicBrainz-Eintrag des Songs, Sonderzeichen bleiben erhalten, MusicBrainz-Artist-ID gehört zum Hauptartist |
 
 ## Zugehörige Dokumentationen
 
