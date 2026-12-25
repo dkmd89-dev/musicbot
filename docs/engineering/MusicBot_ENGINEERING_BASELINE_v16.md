@@ -14,7 +14,7 @@
 |---|---|
 | Baseline | v16 (DRAFT, 2026-12-24) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | 9478 passed, 1 skipped, 11 subtests passed (2026-12-25, Stand PR #477, in drei parallelen Teilen) |
+| Letzte Full-Suite-Zahl | 9493 passed, 1 skipped, 11 subtests passed (2026-12-25, Stand PR #479, in drei parallelen Teilen) |
 
 ---
 
@@ -33,7 +33,8 @@
 | Genre/Metadaten | PR #475, [Genre-System](../GENRE_SYSTEM.md) §2 | Genres aus externen Tags behalten die Schreibweise der Hierarchie (6 Abkürzungen, u. a. NDW, EDM, UK Drill) |
 | Genre/Control Center | PR #476, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse mit Anleitung, Schritt 1 (Backend): Feld `guidance` mit Ursache und Lösungen, Zusammenführen eines Genres mit seinem Alias-Ziel samt Rücknahme; Oberfläche folgt |
 | Control Center | PR #477, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse mit Anleitung, Schritt 2 und 3 (Oberfläche): nächster Schritt, Aufgabe je Befund, Lösungskarten im Seitenpanel, Vorschau vorher/nachher und „Rückgängig“; Dialoge und Seitenpanel geben den Tastaturfokus zurück |
-| Genre/Mapping | PR #478, [Mappings](../control-center/MAPPINGS.md) 2.4 | Eine gemeinsame Whitelist für Control Center und Kommandozeilen-Prüfungen, Schreiben mit Sperre und Sicherung; HIER-1 abgeschlossen (`Afro-Hip` bleibt). Thematische Tests, keine neue Vollsuite |
+| Genre/Mapping | PR #478, [Mappings](../control-center/MAPPINGS.md) 2.4 | Eine gemeinsame Whitelist für Control Center und Kommandozeilen-Prüfungen, Schreiben mit Sperre und Sicherung; HIER-1 abgeschlossen (`Afro-Hip` bleibt) |
+| Tests | PR #479 | Bekannte Spezifitäts-Paare 174 → 175 nach dem neuen Alias `indie poprock` → `Pop Rock` |
 
 ## Zugehörige Dokumentationen
 
