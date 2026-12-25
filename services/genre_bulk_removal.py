@@ -21,7 +21,7 @@ MAX_GENRES = 500
 
 def remove_unused_genres(
     mapping_dir: Path, db_path: str, genres: Sequence[str], *, reason: str, expected_etag: str,
-    whitelist_path: Optional[Path] = None, cli_whitelist_path: Optional[Path] = None,
+    whitelist_path: Optional[Path] = None,
     backup_dir: Optional[Path] = None,
 ) -> Tuple[HierarchyPlan, HierarchySaveResult]:
     """Entfernt alle genannten Genres in einem Schreibvorgang oder keines.
@@ -30,7 +30,7 @@ def remove_unused_genres(
     """
     if not reason.strip():
         raise ma.MappingInvalidInputError("Für das Entfernen ist eine Begründung nötig.")
-    report = get_report(mapping_dir, db_path, whitelist_path=whitelist_path, cli_whitelist_path=cli_whitelist_path)
+    report = get_report(mapping_dir, db_path, whitelist_path=whitelist_path)
     if not report.available:
         raise ma.MappingUnavailableError(report.message)
     removable = {row.genre for row in report.rows if row.open and row.recommendation.action == "remove"}

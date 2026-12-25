@@ -192,6 +192,8 @@ verhindert jedes Schreiben, das nicht exakt dem Zielbaum entspricht. Kein Umbene
 auf die Namen), kein YAML-Rohtext-Editor für diese Datei. Backup/Restore und Runtime-Status („gespeichert“ vs. „angewendet“)
 gelten wie bei den anderen Typen; der Bot lädt die Datei nur beim Start (Neustart nötig).
 
+`Afro-Hip` (Eltern-Genre `Afro`) ist gewollt: Der Alias `afro trap` zeigt darauf (Entscheidung 2026-12-25, HIER-1).
+
 **`genre_rules.yaml` (M7, Entscheidung: kein Editor).** Die Datei enthält `keyword_rules`, `artist_rules`, `title_rules`,
 der Loader erwartet aber `GENRE_RULES: [{pattern, replacement}]` — die Regel-Engine ist Runtime-tot.
 `keyword_rules` ist nur teilweise durch `genre_aliases.yaml` abgedeckt (9 von 13 Keywords mit gleichem Ziel; `deutschpop`,

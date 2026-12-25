@@ -1,7 +1,8 @@
 """Kontrollierte Schreibaktionen für die Mapping-Konsistenzprüfung.
 
 Die Analyse bleibt read-only. Dieses Modul verwaltet ausschließlich
-Bestätigungen in consistency_whitelist.json.
+Bestätigungen in consistency_whitelist.json. Control Center und die beiden
+Kommandozeilen-Prüfungen (scripts/check_*_consistency.py) teilen sich diese Datei.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Collection, Iterable, Iterator
 
 from services.mapping_check_consistency import CHECK_LABELS, analyze
 
@@ -195,6 +196,51 @@ def add_confirmation(
             "count": len(data["confirmed"]),
             "backup": backup_name,
         }
+
+
+def read_confirmations(whitelist_path: Path) -> list[dict[str, Any]]:
+    """Alle Einträge der Whitelist; eine beschädigte Datei ist ein Fehler, keine leere Liste."""
+    return _load(Path(whitelist_path)).get("confirmed", [])
+
+
+def add_known_confirmations(whitelist_path: Path, entries: Iterable[dict[str, Any]]) -> int:
+    """Trägt bereits geprüfte Bestätigungen in einem Schreibvorgang ein und liefert die Zahl der neuen.
+
+    Für die Kommandozeilen-Prüfungen: Sie haben den Befund selbst gerade ermittelt,
+    deshalb entfällt der Abgleich mit `analyze()`.
+
+    @example add_known_confirmations(path, [{"check": "genre_alias_target", "key": "neo pop"}])
+    """
+    whitelist_path = Path(whitelist_path)
+    with _LOCK, _process_lock(whitelist_path):
+        data = _load(whitelist_path)
+        stored = data.setdefault("confirmed", [])
+        known = {(e.get("check"), e.get("key")) for e in stored}
+        added = 0
+        for entry in entries:
+            identity = (entry["check"], entry["key"])
+            if identity in known:
+                continue
+            known.add(identity)
+            stored.append({"at": datetime.now().isoformat(timespec="seconds"), **entry})
+            added += 1
+        if added:
+            _backup(whitelist_path)
+            _atomic_write(whitelist_path, data)
+        return added
+
+
+def clear_confirmations(whitelist_path: Path, checks: Collection[str]) -> int:
+    """Entfernt nur die Bestätigungen der genannten Prüftypen und liefert ihre Zahl."""
+    whitelist_path = Path(whitelist_path)
+    with _LOCK, _process_lock(whitelist_path):
+        data = _load(whitelist_path)
+        stored = data.get("confirmed", [])
+        remaining = [e for e in stored if e.get("check") not in checks]
+        if len(remaining) != len(stored):
+            _backup(whitelist_path)
+            _atomic_write(whitelist_path, {**data, "confirmed": remaining})
+        return len(stored) - len(remaining)
 
 
 def set_decision(
