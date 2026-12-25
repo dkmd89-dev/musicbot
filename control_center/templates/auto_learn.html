@@ -3,6 +3,7 @@
 {% block content %}
 {% set area_title = "Auto Learn" %}{% set area_icon = "dna" %}
 {% set area_tabs = [
+  (page_id == "auto_learn_overview", "/auto-learn/overview", "dna", "Übersicht"),
   (page_id == "auto_learn_genre", "/auto-learn/learn-genre", "tag", "Learn Genre"),
   (page_id == "auto_learn_featured", "/auto-learn/featured-artists", "microphone", "Featured Artists"),
   (page_id == "auto_learn_aliases", "/auto-learn/artist-aliases", "link", "Artist Aliases"),
@@ -25,5 +26,6 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/mapping_list.js"></script>
+<script src="{{ base_path }}/static/pages/artist_detail.js"></script>
 <script src="{{ base_path }}/static/pages/{{ page_script }}"></script>
 {% endblock %}

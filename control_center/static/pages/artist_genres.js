@@ -124,13 +124,18 @@
       `<td class="cc-ag-description small">${descriptionHtml(item)}</td>`,
       `<td class="cc-ag-status">${statusCell(item)}</td>`,
     ],
-    actions: (item) => [item.manual ? { id: "edit", icon: "edit", label: "Bearbeiten" } : { id: "edit", icon: "plus", label: "Zuordnung anlegen" }],
+    actions: (item) => [
+      { id: "artist", icon: "users", label: "Artist-Details" },
+      item.manual ? { id: "edit", icon: "edit", label: "Bearbeiten" } : { id: "edit", icon: "plus", label: "Zuordnung anlegen" },
+    ],
     create: { label: "Artist hinzufügen", run: () => openEditor(null) },
-    onAction: (action, item, button) => ({ edit: openEditor, recheck, apply })[action](item, button),
+    onAction: (action, item, button) => ({ edit: openEditor, artist: openArtist, recheck, apply })[action](item, button),
     emptyText: "Du kannst einen neuen Artist hinzufügen.",
   });
 
   window.ccAliasBulk?.init(list);
+
+  const openArtist = (item) => window.ccArtistDetail?.open(item.key, { onChange: list.load });
 
   // ── Seitenpanel ────────────────────────────────────────────────────────
 
@@ -225,20 +230,6 @@
     if (chosen.length) await confirmAndWrite(item, item.key, replaced(item, chosen), item.etag);
   }
 
-  // Was sich ändert, in Worten: Grundlage der Bestätigung vor dem Schreiben.
-  function changeText(item, body, preview) {
-    // Verglichen wird mit dem gespeicherten Stand, den auch die Vorschau zugrunde legt.
-    const before = preview.existing || item;
-    const lines = [];
-    if (!item) lines.push(`Neue Zuordnung mit Primary-Genre ${body.primary}.`);
-    else if (preview.primary_changed) lines.push(`Primary-Genre: ${before.primary || "fehlt"} → ${body.primary}`);
-    if (item && preview.added?.length) lines.push(`Neu: ${preview.added.join(", ")}`);
-    if (preview.removed?.length) lines.push(`Entfällt: ${preview.removed.join(", ")}`);
-    if (item && body.description !== (before.description || "")) lines.push(body.description ? "Die Beschreibung wird geändert." : "Die Beschreibung wird entfernt.");
-    if (!lines.length) lines.push("Die Genre-Angaben werden neu geordnet.");
-    return [...lines, ...(preview.warnings || []).map((text) => `Achtung: ${text}`)].join("\n");
-  }
-
   async function save(item, secondary) {
     const name = panel.value("ag-name");
     const primary = panel.value("ag-primary");
@@ -267,7 +258,7 @@
         return;
       }
       if (!(await ccConfirm({
-        title: `${name}: Änderung speichern?`, text: changeText(item, body, preview),
+        title: `${name}: Änderung speichern?`, text: ccList.genreChangeText(item, body, preview),
         confirmLabel: preview.warnings?.length ? "Trotzdem speichern" : "Speichern",
       }))) return;
     } catch (err) {

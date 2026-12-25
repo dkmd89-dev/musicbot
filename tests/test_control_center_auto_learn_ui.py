@@ -10,6 +10,7 @@ import pytest
 import pytest_asyncio
 
 PAGES = {
+    "/auto-learn/overview": ("auto_learn_overview", "auto_learn_overview.js"),
     "/auto-learn/learn-genre": ("auto_learn_genre", "auto_learn_genre.js"),
     "/auto-learn/featured-artists": ("auto_learn_featured", "auto_learn_featured.js"),
     "/auto-learn/artist-aliases": ("auto_learn_aliases", "auto_learn_aliases.js"),

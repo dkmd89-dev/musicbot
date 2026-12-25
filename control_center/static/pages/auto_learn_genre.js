@@ -41,12 +41,15 @@
     actions: (item) => [
       ...(status(item) === "OBSERVED" ? [{ id: "promote", icon: "check", label: "OBSERVED → LEARNED", tone: "primary", text: "Als gelernt" }] : []),
       { id: "transfer", icon: "arrow-right", label: "In Artist-Genres übernehmen", tone: "primary" },
+      { id: "artist", icon: "users", label: "Artist-Details" },
       { id: "edit", icon: "edit", label: "Bearbeiten" },
     ],
-    onAction: (action, item) => ({ edit: openEditor, promote, transfer })[action](item),
+    onAction: (action, item) => ({ edit: openEditor, promote, transfer, artist: openArtist })[action](item),
     emptyTitle: "Keine Learn-Genre-Einträge",
     emptyText: "Aktuell gibt es keine Artists mit dem Status OBSERVED oder LEARNED.",
   });
+
+  const openArtist = (item) => window.ccArtistDetail?.open(item.artist, { onChange: list.load });
 
   function history(item) {
     const log = item.observation_log || [];
@@ -65,6 +68,7 @@
       sub: `Learn Genre · ${status(item)}`, title: item.artist, notice, fields: [secondary], saveLabel: "Genres speichern",
       html: field({ id: "learn-primary", label: "Primary-Genre", value: item.primary }) + secondary.html() + history(item),
       save: () => save(item, secondary.items),
+      remove: { label: "Löschen", run: () => window.ccArtistDetail?.remove(item.artist, list) },
     });
   }
 

@@ -134,6 +134,8 @@ Jeder Befund hat einen Schweregrad: **Fehler** (`error`), **Warnung** (`warning`
 
 ### Ergebnisdarstellung
 
+Jeder Befund liefert zusätzlich `state` (`open`, `confirmed`, `manual_priority`) und `guidance` mit der Handlungsempfehlung (`services/mapping_check_guidance.py`): Was ist los (die Meldung), warum relevant, betroffene Quellen, Auswirkungen, was tun, mögliche Aktion. Ein bestätigter Widerspruch zwischen Auto Learn und manuellem Mapping heißt „Durch manuelle Priorität übersteuert“. Die Zeile bietet „Handlungsempfehlung“ und bei Artist-Befunden „Artist-Details“ (3.10).
+
 Filterknöpfe zeigen die Anzahl und filtern zugleich: Alle, Offen, Fehler, Warnungen, Hinweise (jeweils nur offene Befunde) und Bestätigt. Die Zahl der Whitelist-Einträge steht unter der Liste, fehlerhafte Prüfbereiche erscheinen als Hinweis darüber.
 
 Jeder Befund enthält Informationen zum Prüfbereich, zum betroffenen Eintrag, zur Auffälligkeit und – sofern verfügbar – zur Quelldatei.
@@ -334,6 +336,46 @@ werden (`POST …/learn-genre/{artist}/transfer`, ADMIN, Same-Origin, ETag).
 
 ---
 
+## 3.9 Auto-Learn-Eintrag löschen
+
+`DELETE …/learn-genre/{artist}` (ADMIN, Same-Origin) entfernt einen OBSERVED- oder LEARNED-Eintrag
+samt Beobachtungen, Lernverlauf und manuellen Korrekturen aus `auto_learned_genre.json`.
+
+- Body: `expected_etag` und `reason` (Pflicht, höchstens 500 Zeichen). Die Begründung steht im Control-Center-Log.
+- Vor dem Schreiben entsteht eine Kopie unter `mapping/backups/`; ohne Backup wird nichts gelöscht.
+- `artist_genre.yaml` bleibt unverändert. Ohne manuelles Mapping beginnt Auto Learn beim nächsten Download wieder bei OBSERVED.
+- CONFIRMED-Einträge sind wie beim Bearbeiten ausgenommen.
+- Der laufende Bot übernimmt die Löschung nach einem Neustart.
+- Wiederherstellen: Es gibt keine Oberfläche dafür; die Sicherung wird von Hand zurückkopiert.
+
+Drei Vorgänge sind zu unterscheiden:
+
+| Vorgang | Schreibt | Datensatz |
+|---|---|---|
+| Befund bestätigen („Manuelles Mapping behalten“) | `consistency_whitelist.json` | bleibt |
+| Manuelles Mapping bearbeiten oder Auto Learn bearbeiten | die jeweilige Datei | geändert |
+| Eintrag löschen | `auto_learned_genre.json` | entfernt |
+
+Die Bestätigung gilt für Prüfbereich und Artist, nicht für bestimmte Genres: Ändert sich ein Genre
+später erneut, bleibt der Befund bestätigt, bis die Bestätigung zurückgenommen wird.
+
+## 3.10 Artist-Details
+
+Ein gemeinsames Seitenpanel (`static/pages/artist_detail.js`, `services/artist_mapping_profile.py`)
+zeigt je Artist die wirksame Zuordnung, die offenen und bestätigten Befunde mit Empfehlung, das
+manuelle Mapping, den Auto-Learn-Eintrag mit Lernverlauf sowie Schreibweisen und Herkunft. Darin
+lassen sich beide Zuordnungen bearbeiten, der Auto-Learn-Eintrag hochstufen oder löschen und Befunde
+bestätigen. Geschrieben wird ausschließlich über die vorhandenen Endpunkte mit deren ETags.
+
+Gibt es manuelles Mapping und Auto-Learn-Eintrag, stehen beide oben nebeneinander (auf dem Handy
+untereinander): Die wirksame Seite ist markiert, darunter liegen „Manuelles Mapping behalten“ und,
+räumlich abgesetzt, „Auto Learn löschen“. Die Handlungsempfehlung ist ab `md` zweispaltig.
+
+Geöffnet wird es über „Artist-Details“ in Artist-Genres, Artist-Identität, Auto Learn (Übersicht und
+Learn Genre) und Konsistenzprüfung, oder per Direktlink `?artist=<Name>` auf diesen Seiten.
+
+---
+
 # 4. Eigenständige Artist-Genres-Verwaltung
 
 ## 4.1 Zugriff und Navigation
@@ -479,7 +521,9 @@ Die zentrale Mapping-Prüfungs-API verwendet den Prefix:
 | GET | `/json` | JSON-Dateien prüfen |
 | GET | `/consistency` | Konsistenzprüfung ausführen |
 | GET | `/all` | YAML-, JSON- und Konsistenzprüfung zusammenführen |
-| GET | `/learn-genre` | OBSERVED- und LEARNED-Einträge laden |
+| GET | `/artist-profile?artist=` | Gesamtbild eines Artists (3.10) |
+| GET | `/learn-genre` | OBSERVED- und LEARNED-Einträge laden (`include_confirmed=true`: auch CONFIRMED) |
+| DELETE | `/learn-genre/{artist}` | OBSERVED- oder LEARNED-Eintrag löschen (3.9) |
 | PUT | `/learn-genre/{artist}` | Genre eines OBSERVED- oder LEARNED-Eintrags bearbeiten |
 | POST | `/learn-genre/{artist}/promote` | OBSERVED auf LEARNED hochstufen |
 | POST | `/learn-genre/{artist}/transfer` | Neuen Eintrag in `artist_genre.yaml` anlegen (3.8) |

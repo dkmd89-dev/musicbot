@@ -16,6 +16,7 @@ Maintenance
 ├── Genre-Verwaltung    /mappings, /artist-genres
 ├── Artist-Identität    /artist-identity/{artist-overrides,known-artists,case-preserve}
 ├── Auto Learn
+│   ├── Übersicht        /auto-learn/overview
 │   ├── Learn Genre      /auto-learn/learn-genre
 │   ├── Featured Artists /auto-learn/featured-artists
 │   ├── Artist Aliases   /auto-learn/artist-aliases
@@ -28,6 +29,13 @@ Unterseiten; jede lädt ihr eigenes Modul. Die Sidebar zeigt je Bereich einen Ei
 die Unterseiten sind Reiter im Seitenkopf. Die Auto-Learn-Listen sind durchsuchbar, über Knöpfe mit Anzahl filterbar und in
 Seiten zu 25 geteilt. Zu prüfende Einträge (OBSERVED) stehen oben und haben den Knopf „Als gelernt“; bearbeitet, verworfen
 und gelöscht wird im Seitenpanel (`mapping_list.js`).
+
+**Übersicht** (`auto_learn_overview.js`, nur lesend): alle gelernten Genres einschließlich CONFIRMED,
+Filter nach Lernstufe und die festen Schwellenwerte. Die Spalte „Manuell“ zeigt Abweichungen vom
+manuellen Primary-Genre („Konflikt offen“, „Abweichung“ bei OBSERVED, „Übersteuert“ nach Bestätigung);
+der Filter „Konflikt offen“ sammelt die unentschiedenen Fälle. Bearbeiten und Löschen laufen über die
+Artist-Details ([Mappings](MAPPINGS.md), 3.10). Einen Learn-Genre-Eintrag löschen: auch im
+Bearbeiten-Panel von Learn Genre, mit Pflicht-Begründung ([Mappings](MAPPINGS.md), 3.9).
 
 ## 2. Dateien und Zuständigkeiten
 

@@ -152,6 +152,29 @@
     });
   }
 
+  // Was sich ändert, in Worten: Grundlage der Bestätigung vor dem Schreiben.
+  function genreChangeText(item, body, preview) {
+    // Verglichen wird mit dem gespeicherten Stand, den auch die Vorschau zugrunde legt.
+    const before = preview.existing || item;
+    const lines = [];
+    if (!item) lines.push(`Neue Zuordnung mit Primary-Genre ${body.primary}.`);
+    else if (preview.primary_changed) lines.push(`Primary-Genre: ${before.primary || "fehlt"} → ${body.primary}`);
+    if (item && preview.added?.length) lines.push(`Neu: ${preview.added.join(", ")}`);
+    if (preview.removed?.length) lines.push(`Entfällt: ${preview.removed.join(", ")}`);
+    if (item && body.description !== (before.description || "")) lines.push(body.description ? "Die Beschreibung wird geändert." : "Die Beschreibung wird entfernt.");
+    if (!lines.length) lines.push("Die Genre-Angaben werden neu geordnet.");
+    return [...lines, ...(preview.warnings || []).map((text) => `Achtung: ${text}`)].join("\n");
+  }
+
+  // Die sechs Fragen zu einem Befund; ab `md` in zwei Spalten.
+  function guidanceHtml(finding) {
+    const hint = finding.guidance;
+    if (!hint) return "";
+    return `<dl class="row g-2 small mb-0">${[["Was ist los?", finding.message], ["Warum relevant?", hint.why],
+      ["Betroffene Quellen", hint.sources.join(", ")], ["Auswirkungen", hint.impact], ["Was tun?", hint.todo], ["Mögliche Aktion", hint.action]]
+      .map(([term, text]) => `<div class="col-12 col-md-6"><dt>${term}</dt><dd class="text-break mb-0">${esc(text)}</dd></div>`).join("")}</dl>`;
+  }
+
   // ── Liste ──────────────────────────────────────────────────────────────
 
   // cfg: { content, refresh, title, api, items(data), key(item), search(item), note,
@@ -578,7 +601,7 @@
   bindChips();
 
   window.ccList = {
-    create, panel, chipField, esc, fmt,
+    create, panel, chipField, genreChangeText, guidanceHtml, esc, fmt,
     // Zweite Zeile unter dem Namen: ersetzt auf schmalen Bildschirmen die ausgeblendeten Spalten.
     mobileLine: (html) => (html ? `<div class="d-lg-none text-secondary small text-break">${html}</div>` : ""),
     wide: (html, cls = "text-break") => `<td class="d-none d-lg-table-cell ${cls}">${html || '<span class="text-secondary">–</span>'}</td>`,

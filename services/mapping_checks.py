@@ -94,8 +94,12 @@ def check_all(
     }
 
 
-def get_learn_genre(mapping_dir: Path) -> dict[str, Any]:
-    """Liefert OBSERVED- und LEARNED-Einträge aus auto_learned_genre.json."""
+def get_learn_genre(mapping_dir: Path, *, include_confirmed: bool = False) -> dict[str, Any]:
+    """Liefert OBSERVED- und LEARNED-Einträge aus auto_learned_genre.json.
+
+    `include_confirmed` ergänzt die CONFIRMED-Einträge und die Schwellenwerte
+    der Lernstufen (für die reine Übersicht).
+    """
     import json
 
     source_path = Path(mapping_dir) / "auto_learned_genre.json"
@@ -130,6 +134,7 @@ def get_learn_genre(mapping_dir: Path) -> dict[str, Any]:
             "error": "ARTIST_GENRE_MAP fehlt oder hat ein ungültiges Format.",
         }
 
+    shown = {"OBSERVED", "LEARNED"} | ({"CONFIRMED"} if include_confirmed else set())
     results: list[dict[str, Any]] = []
     observed_count = 0
     counts: dict[str, int] = {}
@@ -144,7 +149,7 @@ def get_learn_genre(mapping_dir: Path) -> dict[str, Any]:
 
         confidence = confidence.upper()
         counts[confidence] = counts.get(confidence, 0) + 1
-        if confidence not in {"OBSERVED", "LEARNED"}:
+        if confidence not in shown:
             continue
 
         if confidence == "OBSERVED":
@@ -219,7 +224,7 @@ def get_learn_genre(mapping_dir: Path) -> dict[str, Any]:
 
     results.sort(key=lambda item: item["artist"].casefold())
 
-    return {
+    result = {
         "kind": "learn_genre",
         "total": len(artist_map),
         "observed": observed_count,
@@ -227,3 +232,12 @@ def get_learn_genre(mapping_dir: Path) -> dict[str, Any]:
         "results": results,
         "error": None,
     }
+    if include_confirmed:
+        from services.metadata import auto_learn
+
+        result["thresholds"] = {
+            "learned": auto_learn._LEARNED_THRESHOLD,
+            "confirmed": auto_learn._CONFIRMED_THRESHOLD,
+            "observation_log": auto_learn._MAX_OBSERVATION_LOG,
+        }
+    return result

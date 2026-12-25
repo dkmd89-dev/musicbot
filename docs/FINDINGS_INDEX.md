@@ -18,6 +18,9 @@ Baseline-Tabellen sind eingefrorene Schnappschüsse (aktuell
 
 | ID | Status | Priorität | Bereich | Kurzbeschreibung | Quelle |
 |---|---|---|---|---|---|
+| — (Befund-Bestätigung gilt unabhängig vom Genre) | OPEN (2026-12-25) | P3 | Mapping | Die Whitelist kennt nur Prüfbereich und Artist. Ändert sich nach „Manuelles Mapping behalten“ ein Genre erneut, bleibt der Befund bestätigt. | [Mappings](control-center/MAPPINGS.md) 3.9 |
+| — (CONFIRMED-Einträge sind nicht lösch- oder änderbar) | OPEN (2026-12-25, Entscheidung offen) | P3 | Mapping | Ein falsch bestätigter Wert (Namensgleichheit in externen Quellen) lässt sich nur durch ein manuelles Mapping übersteuern. | [Mappings](control-center/MAPPINGS.md) 3.9 |
+| — (Mapping Management 2.0: Restumfang) | OPEN (2026-12-25) | P3 | Control Center | Nicht umgesetzt: Genre-Baum-Umbau, eigene Identitätsverwaltung mit Konfliktbearbeitung, Empfehlungsschema in der Genre-Analyse, Wiederherstellen gelöschter Auto-Learn-Einträge in der Oberfläche. | [Mappings](control-center/MAPPINGS.md) 3.10 |
 | — (Jahr aus dem YouTube-Upload, wenn es keine passende Release-Gruppe gibt) | OPEN (2026-12-25) | P3 | Metadaten | Bewusster Rückfall: Album-Tracks ohne eigene Single, Remixe und andere Fassungen bekommen das Upload-Jahr; überlastetes MusicBrainz ebenso. Bereits geladene Dateien bleiben unverändert. | [Metadaten](music-pipeline/METADATA.md) |
 | — (MusicBrainz-IDs können von einer Live- oder Sampler-Fassung stammen) | OPEN (2026-12-25) | P3 | Metadaten | Liefert die Suche nur solche Fassungen, werden ihre IDs geschrieben (live: AC/DC „Thunderstruck“, Tyler „See You Again“). | — |
 | — (Artist-Schreibweise ungeprüft, wenn MusicBrainz nicht antwortet) | OPEN (akzeptiert, 2026-12-25) | P3 | Artist-Identität | Bei 503-Phasen gelten die Parser-Regeln, „Simon & Garfunkel“ wird dann getrennt; Warnung in `logs/musicbrainzclient.log`. | `docs/music-pipeline/ARTIST_TITLE.md` |

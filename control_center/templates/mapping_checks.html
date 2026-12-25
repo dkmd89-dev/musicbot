@@ -25,12 +25,13 @@
     <div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div>
   </div></div>
 </div>
-{% if check_tab == "genres" %}{% include "_list_panel.html" %}{% endif %}
+{% if check_tab in ("consistency", "genres") %}{% include "_list_panel.html" %}{% endif %}
 {% endblock %}
 {% block scripts %}
 {% if check_tab in ("consistency", "genres") %}<script src="{{ base_path }}/static/pages/mapping_list.js"></script>
 {% endif %}<script src="{{ base_path }}/static/pages/mapping_checks.js"></script>
-{% if check_tab == "genres" %}<script src="{{ base_path }}/static/pages/mapping_restart_banner.js"></script>
+{% if check_tab == "consistency" %}<script src="{{ base_path }}/static/pages/artist_detail.js"></script>
+{% endif %}{% if check_tab == "genres" %}<script src="{{ base_path }}/static/pages/mapping_restart_banner.js"></script>
 <script src="{{ base_path }}/static/pages/genre_solutions.js"></script>
 <script src="{{ base_path }}/static/pages/genre_analysis.js"></script>
 <script src="{{ base_path }}/static/pages/genre_analysis_audit.js"></script>

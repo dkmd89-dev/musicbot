@@ -67,7 +67,7 @@ const target = (dataset) => ({ dataset, closest(sel) {
 (async () => {
   new Function(files.split(",").map((f) => fs.readFileSync(f, "utf-8")).join("\n"))();
   for (let i = 0; i < 12; i += 1) await tick();
-  const content = els[sc.content];
+  const content = document.getElementById(sc.content);
   const act = (action, key) => content.fire("click", target({ listAction: action, key }));
   const pill = (value) => content.fire("click", target({ listPill: value }));
   const remove = () => els["list-panel-remove"].fire("click", {});
@@ -728,3 +728,79 @@ def test_conflict_reloads_and_reports_without_success():
     assert any("Stand wurde geändert" in t for t in out["toasts"])
     assert not any("übernommen" in t for t in out["toasts"])
     assert _reads(out, f"{_AG}/genre-mappings") == 2
+
+
+# ── Artist-Details ───────────────────────────────────────────────────────
+
+_PROFILE = "/api/v1/admin/mapping-checks/artist-profile"
+_CONSISTENCY = "/api/v1/admin/mapping-checks/consistency"
+
+
+def _drift_finding(whitelisted=False):
+    return {"check": "auto_learned_vs_manual", "label": "Genre-Drift", "key": "Ellice", "subject": "Ellice",
+            "message": "auto <Pop>", "filename": "auto_learned_genre.json", "severity": "warning", "link": None,
+            "whitelisted": whitelisted, "state": "manual_priority" if whitelisted else "open",
+            "guidance": {"why": "Warum-Text", "sources": ["artist_genre.yaml"], "impact": "i", "todo": "t", "action": "a"}}
+
+
+def _profile(confidence="LEARNED"):
+    return ok({
+        "artist": "Ellice", "display_name": "Ellice", "known": True, "manual_etag": "m1", "learned_etag": "e1",
+        "manual": {"key": "ellice", "primary": "Indie Pop", "secondary": [], "description": ""},
+        "learned": {"artist": "Ellice", "confidence": confidence, "primary": "Pop", "secondary": [], "observations": 2,
+                    "observation_log": [], "sources": [], "editable": confidence != "CONFIRMED"},
+        "effective": {"source": "manual", "primary": "Indie Pop", "secondary": []},
+        "spellings": [], "sources": [], "issues": [], "findings": [_drift_finding()], "known_genres": [], "source_errors": []})
+
+
+def _detail(responses, steps="", **extra):
+    return _run(["artist_detail.js"], "auto-learn-content", {f"GET {_PROFILE}": _profile(), **responses}, steps,
+                search="?artist=Ellice", **extra)
+
+
+def _click(action, **data):
+    dataset = json.dumps({"artistAction": action, **data})
+    return f'await els["list-panel-body"].fire("click", target({dataset}));'
+
+
+def test_detail_compares_assignments_and_offers_delete_only_when_editable():
+    panel = _detail({})["panel"]
+    assert "Indie Pop" in panel and "auto_learned_genre" not in panel.split("Auto Learn")[0]
+    assert "delete-learned" in panel and "Manuelles Mapping behalten" in panel and "Warum-Text" in panel
+    assert "auto &lt;Pop&gt;" in panel and "<Pop>" not in panel
+    confirmed = _detail({f"GET {_PROFILE}": _profile("CONFIRMED")})["panel"]
+    assert "delete-learned" not in confirmed and "edit-learned" not in confirmed
+
+
+def test_detail_shows_both_assignments_side_by_side_without_repeating_actions():
+    panel = _detail({})["panel"]
+    assert "Manuell und Auto Learn" in panel and "Wirkt" in panel and "Übersteuert" in panel
+    for action in ("edit-manual", "edit-learned", "delete-learned", "confirm"):
+        assert panel.count(f'data-artist-action="{action}"') == 1
+
+
+def test_detail_delete_sends_etag_and_reason():
+    out = _detail({f"DELETE {_LG}/Ellice": ok({"changed": True, "message": "gelöscht"})},
+                  _click("delete-learned"), prompt="Falsch gelernt")
+    assert _writes(out) == [{"call": f"DELETE {_LG}/Ellice", "body": {"expected_etag": "e1", "reason": "Falsch gelernt"}}]
+
+
+@pytest.mark.parametrize("reason", [None, "   "])
+def test_detail_delete_without_reason_writes_nothing(reason):
+    assert _writes(_detail({}, _click("delete-learned"), prompt=reason)) == []
+
+
+def test_keeping_manual_mapping_only_writes_the_whitelist():
+    out = _detail({f"POST {_CONSISTENCY}/confirm": ok({"changed": True})}, _click("confirm", index="0"))
+    assert _writes(out) == [{"call": f"POST {_CONSISTENCY}/confirm",
+                             "body": {"check": "auto_learned_vs_manual", "key": "Ellice"}}]
+    assert "kein Genre-Datensatz wird geändert oder gelöscht" in out["confirms"][0]
+
+
+def test_consistency_list_marks_manual_priority_and_links_artist_details():
+    findings = ok({"findings": [_drift_finding(True)], "errors": [],
+                   "summary": {"total": 1, "open": 0, "confirmed": 1, "whitelist_entries": 1, "check_errors": 0}})
+    out = _run(["mapping_checks.js"], "mapping-checks-content", {f"GET {_CONSISTENCY}": findings},
+               'await act("details", "auto_learned_vs_manual Ellice");')
+    assert "Durch manuelle Priorität übersteuert" in out["body"]
+    assert 'data-list-action="artist"' in out["body"] and "Warum-Text" in out["body"]

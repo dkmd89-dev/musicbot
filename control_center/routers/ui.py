@@ -242,6 +242,12 @@ def _auto_learn(request: Request, page_id: str, label: str, script: str, text: s
     return _render(request, "auto_learn.html", page_id, page_label=label, page_script=script, page_text=text)
 
 
+@router.get("/auto-learn/overview", response_class=HTMLResponse)
+def auto_learn_overview_page(request: Request) -> HTMLResponse:
+    return _auto_learn(request, "auto_learn_overview", "Übersicht", "auto_learn_overview.js",
+                       "Alle gelernten Genres mit Lernstufe. Bearbeiten und Löschen in den Artist-Details.")
+
+
 @router.get("/auto-learn/learn-genre", response_class=HTMLResponse)
 def auto_learn_genre_page(request: Request) -> HTMLResponse:
     return _auto_learn(request, "auto_learn_genre", "Learn Genre", "auto_learn_genre.js",
