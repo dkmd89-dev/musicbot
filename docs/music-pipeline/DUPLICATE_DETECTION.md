@@ -17,12 +17,17 @@
 | 2. URL gerade in Bearbeitung | `in_flight` |
 | 3. normalisierter Artist + Titel im Cache oder in Bearbeitung | `content`, `in_flight` |
 | 4. aus dem YouTube-Titel geparster Artist + Titel | Cache-Treffer |
-| 5. Library-Suche (`check_library_duplicate`) | vorhandene Datei |
+| 5. Library-Suche (`check_library_duplicate`) | vorhandene Datei (`library`) |
 | kein Treffer | URL und Inhalt werden reserviert |
 
 Artist und Titel stammen aus einer yt-dlp-Vorabfrage (ohne Download). Scheitert sie
 oder ist es eine Playlist, wirkt nur die URL-Stufe; Playlist-Tracks werden einzeln
 in der Pipeline geprüft.
+
+Bei Einzel-Links findet Stufe 5 auch nummerierte Album-Dateien (`06 - Titel`) und
+prüft zusätzlich den geparsten Titel („Artist x Gast - Titel“). Bei Playlists nicht:
+Sonst würde ein gleichnamiger Titel eines anderen Albums übersprungen und das Album
+bliebe unvollständig.
 
 ## Grenzen
 `in_flight` gilt nur innerhalb eines Prozesses; Bot und Control Center können

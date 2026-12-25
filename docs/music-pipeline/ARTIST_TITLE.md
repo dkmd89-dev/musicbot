@@ -36,7 +36,8 @@ Stufe mit Treffer gewinnt:
 wie `DJ`) in `mapping/case_preserve.yaml`. Wird ein Name nur nachgeschlagen oder
 verglichen und kann er auch ein Songtitel sein, ist `learn=False` zu übergeben
 (`normalize()` und `resolve()`): So bei der Erkennung vertauschter
-„Titel - Artist“-Angaben und im Duplikat-Check.
+„Titel - Artist“-Angaben, im Duplikat-Check und beim Vergleich der
+MusicBrainz-Suchtreffer.
 
 ## Tests
 `tests/test_artist_*.py`, `tests/test_youtube_parser*.py`

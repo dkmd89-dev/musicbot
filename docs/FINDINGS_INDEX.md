@@ -18,6 +18,7 @@ Baseline-Tabellen sind eingefrorene Schnappschüsse (aktuell
 
 | ID | Status | Priorität | Bereich | Kurzbeschreibung | Quelle |
 |---|---|---|---|---|---|
+| — (Großschreibung von Kanalnamen wird als Artist-Schreibweise gelernt) | OPEN (2026-12-25) | P3 | Genre/Mapping | Live: `REPLEKA` in `case_preserve.yaml`/`artist_overrides.json`, der Library-Ordner heißt `Repleka`. | — |
 | ARCH-031-Follow-up F2 (`tags_fingerprint()` rückwirkend für `apply_level1()`) | OPEN (DEFER, 2026-09-14) | P3 | Library | Bei ARCH-031 bewusst zurückgestellt, mit Library Genre Management v2 (2026-09-15) bewusst weiterhin NICHT angefasst (explizit außerhalb des Scopes dieser Phase, … | `docs/library/LIBRARY_REPAIR.md`, [Detail](audits/FINDINGS_DETAILS_2026-12-23.md#f-009) |
 | — (`utils/genre_map.py::GenreMapper.reload()`, ignoriert konfiguriertes `mapping_dir`) | OPEN (DEFER, 2026-09-15) | P3 | Genre/Mapping | Bei der Implementierung von Library Genre Management v2 entdeckt (nicht dadurch verursacht): `reload()` ruft intern `self._find_mapping_dir("mapping")` mit einem … | `docs/GENRE_SYSTEM.md`, [Detail](audits/FINDINGS_DETAILS_2026-12-23.md#f-012) |
 | — (`services/library_repair/run_tracking.py::compute_repair_statistics()`, aggregierte Repair-Statistik weist `UNRESOLVED` nicht separat aus) | OPEN (DEFER, 2026-09-27) | P3 | Library | Beim Fix von #4/#5/#6 gefunden, pre-existing: `total` summiert alle Status-Zähler inkl. | [Detail](audits/FINDINGS_DETAILS_2026-12-23.md#f-018) |
