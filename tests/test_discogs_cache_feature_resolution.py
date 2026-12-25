@@ -17,6 +17,7 @@ def make_cache_hit_processor(cache_result):
     # Der Cache-Treffer-Pfad benötigt DOWNLOAD_DIR für das Cleanup.
     # object.__new__() umgeht die reguläre Processor-Initialisierung.
     proc.config = SimpleNamespace(DOWNLOAD_DIR=None)
+    proc.artist_normalizer = SimpleNamespace(library_artists=set())
 
     proc.processing_stats = SimpleNamespace(
         total_processed=0,
