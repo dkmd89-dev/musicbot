@@ -358,13 +358,14 @@ class TestSpecificityPairCountRegressionGuard:
         # Stand 2026-12-24: 173 Paare, seit "soul" auf "Soul" statt "R&B" zeigt
         # ("blue-eyed soul" und "pop soul" sind damit spezifischer als "soul").
         # 174 Paare seit dem Alias "deutsch pop" -> "Deutscher Pop" (enthaelt "pop").
+        # Stand 2026-12-25: 175 Paare seit "indie poprock" -> "Pop Rock" (enthaelt "indie").
         pairs = _all_specificity_pairs(genre_processor)
-        assert len(pairs) == 174, (
-            f"Erwartete 174 bekannte Spezifitaets-Paare (55 aus ARCH-014 + "
+        assert len(pairs) == 175, (
+            f"Erwartete 175 bekannte Spezifitaets-Paare (55 aus ARCH-014 + "
             f"2 aus ARCH-015 Phase 2 + 1 aus dem 'indie-pop'-Mapping-Update "
             f"vom 2026-09-07 + 17 aus dem GENRE_INVALID-Mapping-Update vom "
             f"2026-09-15, Commit b67b56d + 18 aus der weiteren Alias-Pflege "
-            f"bis 2026-12-19 + 2 aus 'soul' -> 'Soul' und 1 aus 'deutsch pop' am 2026-12-24), gefunden: {len(pairs)}. Wenn dies "
+            f"bis 2026-12-19 + 2 aus 'soul' -> 'Soul' und 1 aus 'deutsch pop' am 2026-12-24 + 1 aus 'indie poprock' am 2026-12-25), gefunden: {len(pairs)}. Wenn dies "
             f"durch eine bewusste YAML-Aenderung verursacht wurde, ist das "
             f"kein Fehler - die ARCH-014/015-Dokumentation und diese Zahl "
             f"sollten dann gemeinsam aktualisiert werden."
