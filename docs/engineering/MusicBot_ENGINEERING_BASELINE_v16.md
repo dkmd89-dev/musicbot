@@ -47,6 +47,7 @@
 | Genre/Metadaten | PR #490, [Genre-System](../GENRE_SYSTEM.md) §2 | MusicBrainz-Genres werden nach Stimmen gewählt, kuratierte Genres kommen an; keine Genres mehr von ähnlich geschriebenen Artists, abgeleitete Genres werden nicht gelernt |
 | Artist/Metadaten | PR #491, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Aliase, bekannte Artists und Schreibweisen werden erst nach zwei verschiedenen Songs gelernt |
 | Artist/Metadaten | PR #492, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Offizielle Artist-Namen aus dem MusicBrainz-Eintrag des Songs, Sonderzeichen bleiben erhalten, MusicBrainz-Artist-ID gehört zum Hauptartist |
+| Artist/Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Eigene Einträge und Library-Ordner bestimmen auch den Zielordner; ein Album landet nicht mehr in zwei Ordnern |
 
 ## Zugehörige Dokumentationen
 

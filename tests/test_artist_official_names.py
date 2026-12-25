@@ -13,6 +13,7 @@ from services.metadata.artist_processor import ArtistProcessor
 from services.metadata.enhanced_metadata_processor import EnhancedMetadataProcessor
 from services.metadata.models import split_main_and_featuring
 from utils.artist_map import ArtistConfig, ArtistNormalizer
+from utils.filenamefixer import FilenameFixerTool
 from utils.protected_artist_names import (
     canonical,
     comparable,
@@ -127,6 +128,7 @@ def processor(tmp_path):
     built.logger = MagicMock()
     built.artist_normalizer = normalizer
     built.artist_processor = ArtistProcessor(normalizer)
+    built.artist_identity_resolver = ArtistIdentityResolver(normalizer, tmp_path)
     built._mb_client = SimpleNamespace(fetch_artist_credits=AsyncMock(return_value=[]))
     return built
 
@@ -195,6 +197,62 @@ def test_manual_entry_and_library_folder_win_over_musicbrainz(processor, tmp_pat
     with protecting({"motrip": "MoTrip", "a-ha": "a-ha"}):
         assert resolver.resolve("motrip").canonical == "MOTRIP"
         assert resolver.resolve("a-ha").canonical == "A-Ha"
+
+
+@pytest.mark.parametrize("entry", ["case_preserve", "override", "folder"])
+def test_known_spelling_also_decides_the_folder_and_feature_names(
+    processor, tmp_path, entry
+):
+    """Tag und Ordner müssen dieselbe Schreibweise tragen."""
+    if entry == "case_preserve":
+        processor.artist_normalizer.case_preserve["ion miles"] = "ION MILES"
+    elif entry == "override":
+        (tmp_path / "artist_overrides.json").write_text(
+            '{"ion miles": "ION MILES"}', "utf-8"
+        )
+    else:
+        (tmp_path / "ION MILES").mkdir()
+    processor.artist_identity_resolver.refresh()
+
+    config = SimpleNamespace(
+        LIBRARY_DIR=tmp_path,
+        DOWNLOAD_DIR=tmp_path / "downloads",
+        FAIL_DIR=tmp_path / "fail",
+        PROCESSED_DIR=tmp_path / "processed",
+        GENRE_MAPPING_DIR=tmp_path,
+        ARTIST_OVERRIDE_FILE=tmp_path / "artist_overrides.json",
+    )
+    fixer = FilenameFixerTool(config)
+    path, feature = _names_during_track(
+        processor,
+        "Ion Miles - POWERADE",
+        "Ion Miles",
+        [("Ion Miles", "Ion Miles")],
+        lambda: (
+            fixer.build_final_path("ION MILES", "POWERADE", album="Album", year="2022"),
+            split_main_and_featuring("Sira feat. Ion Miles")[1],
+        ),
+    )
+
+    assert path.relative_to(tmp_path).parts[0] == "ION MILES"
+    assert feature == ["ION MILES"]
+
+
+def test_entry_for_a_different_name_does_not_replace_the_official_one(
+    processor, tmp_path
+):
+    (tmp_path / "artist_overrides.json").write_text(
+        '{"fritz & paul": "Fritz Kalkbrenner"}', "utf-8"
+    )
+    processor.artist_identity_resolver.refresh()
+
+    assert _names_during_track(
+        processor,
+        "Fritz & Paul - Song",
+        "Kanal",
+        [("Fritz & Paul", "Fritz & Paul")],
+        lambda: canonical("fritz & paul"),
+    ) == "Fritz & Paul"
 
 
 def test_protected_name_keeps_a_word_that_looks_like_a_channel_suffix(processor):
