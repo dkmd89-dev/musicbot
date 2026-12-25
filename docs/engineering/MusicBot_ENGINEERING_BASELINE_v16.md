@@ -12,9 +12,9 @@
 
 | Feld | Wert |
 |---|---|
-| Baseline | v16 (DRAFT, 2026-12-24) |
+| Baseline | v16 (DRAFT, angelegt 2026-12-24, Stand 2026-12-25) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | 9493 passed, 1 skipped, 11 subtests passed (2026-12-25, Stand PR #479, in drei parallelen Teilen) |
+| Letzte Full-Suite-Zahl | 9528 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-25, Stand PR #484 samt angepasster Override-Whitelist, in drei Teilen nacheinander) |
 
 ---
 
@@ -36,10 +36,11 @@
 | Genre/Mapping | PR #478, [Mappings](../control-center/MAPPINGS.md) 2.4 | Eine gemeinsame Whitelist für Control Center und Kommandozeilen-Prüfungen, Schreiben mit Sperre und Sicherung; HIER-1 abgeschlossen (`Afro-Hip` bleibt) |
 | Tests | PR #479 | Bekannte Spezifitäts-Paare 174 → 175 nach dem neuen Alias `indie poprock` → `Pop Rock` |
 | Artist/Metadaten | PR #480, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Songtitel werden nicht mehr als Artist-Schreibweise in `case_preserve.yaml` gelernt: Nachschlagen beim Titel-Tausch und im Duplikat-Check läuft mit `learn=False`; vorhandene Einträge bleiben unverändert |
-| Download | [Download](../music-pipeline/DOWNLOAD.md) | Verwaiste Download-Slots (Server-Neustart, Absturz) werden automatisch freigegeben; vorher wartete nach einem Neustart jeder Download endlos |
-| Download/Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | „(Musikvideo)“ wird aus Titeln entfernt; MusicBrainz-Suchen und jeder wiederholte HTTP-Versuch stehen in `logs/musicbrainzclient.log`, ein Ausfall ist von „kein Treffer“ unterscheidbar |
-| Duplikate | [Download](../music-pipeline/DOWNLOAD.md) | Einzel-Downloads erkennen denselben Titel auch als nummerierte Album-Datei und bei „Artist x Gast - Titel“ |
-| Artist/Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | MusicBrainz-Suchtreffer werden nur verglichen, nicht mehr als Schreibweise gelernt |
+| Download | PR #481, [Download](../music-pipeline/DOWNLOAD.md) | Verwaiste Download-Slots (Server-Neustart, Absturz) werden automatisch freigegeben; vorher wartete nach einem Neustart jeder Download endlos |
+| Download/Metadaten | PR #482, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | „(Musikvideo)“ wird aus Titeln entfernt; MusicBrainz-Suchen und jeder wiederholte HTTP-Versuch stehen in `logs/musicbrainzclient.log`, ein Ausfall ist von „kein Treffer“ unterscheidbar |
+| Duplikate | PR #483, [Download](../music-pipeline/DOWNLOAD.md) | Einzel-Downloads erkennen denselben Titel auch als nummerierte Album-Datei und bei „Artist x Gast - Titel“ |
+| Artist/Metadaten | PR #484, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | MusicBrainz-Suchtreffer werden nur verglichen, nicht mehr als Schreibweise gelernt |
+| Konfiguration | PR #483, [Konfiguration](../infrastructure/CONFIGURATION.md) | Neue Variable `MUSICBRAINZ_CONTACT` für die Kennung an MusicBrainz |
 
 ## Zugehörige Dokumentationen
 
