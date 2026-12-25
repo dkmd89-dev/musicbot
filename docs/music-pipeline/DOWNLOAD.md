@@ -17,7 +17,8 @@ Links werden mit einer Meldung abgelehnt.
    Sind alle belegt, wird gewartet. Slots beendeter Prozesse oder von vor dem
    letzten Systemstart werden dabei freigegeben.
 2. Aktiven Download registrieren (`active_downloads.py`; Grundlage für Abbrechen).
-3. Duplikat-Prüfung mit yt-dlp-Vorabfrage ([Details](DUPLICATE_DETECTION.md)).
+3. Duplikat-Prüfung mit yt-dlp-Vorabfrage ([Details](DUPLICATE_DETECTION.md)). Bei
+   Einzel-Links zählen auch nummerierte Album-Dateien, bei Playlists nicht.
 4. `download_utils.py::enhanced_download_with_retry`: yt-dlp-Optionen bauen, bis zu
    3 Versuche, dann Playlist- oder Single-Pfad.
 5. Je Ergebnis Metadaten-Verarbeitung.

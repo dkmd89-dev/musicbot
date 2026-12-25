@@ -20,6 +20,7 @@
 | `GENIUS_ACCESS_TOKEN` | Lyrics (**geheim**) | leer |
 | `LASTFM_API_KEY`, `LASTFM_API_SECRET` | Genre-Tags (**geheim**) | leer |
 | `FANART_API_KEY` | Cover (**geheim**) | leer |
+| `MUSICBRAINZ_CONTACT` | Kontaktadresse in der Kennung an MusicBrainz (von dort verlangt; direkt gelesen in `musicbrainz_client.py`) | Platzhalter |
 | `DISCOGS_CONSUMER_KEY`, `DISCOGS_CONSUMER_SECRET` | Discogs (**geheim**); direkt gelesen in `discogs_artist_id_resolver.py` | leer |
 | `AUDIO_FORMAT` / `AUDIO_QUALITY` | Zielformat | `m4a` / `192` |
 | `PODCAST_DIR` | Podcast-Wurzel | `/mnt/musik_bilder/Podcast` |

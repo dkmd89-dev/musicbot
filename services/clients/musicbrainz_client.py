@@ -28,6 +28,7 @@ Siehe docs/archive/arch/MusicBot_ARCH-012_Genre_Logic_Characterization.md, Absch
 """
 
 import asyncio
+import os
 import time
 import musicbrainzngs
 from musicbrainzngs import musicbrainz as _musicbrainz_api
@@ -188,7 +189,13 @@ class MusicBrainzClient:
         """
         self.logger = logger or get_module_logger("MusicBrainzClient")
 
-        musicbrainzngs.set_useragent("yt_music_bot", "1.0", "support@example.com")
+        # MusicBrainz verlangt einen erreichbaren Kontakt. Er steht in .env und
+        # nicht im Code, weil das Repository öffentlich ist.
+        musicbrainzngs.set_useragent(
+            "yt_music_bot",
+            "1.0",
+            os.getenv("MUSICBRAINZ_CONTACT") or "support@example.com",
+        )
         configure_musicbrainz_retries()
 
         # Singleton-Referenz statt eigener Instanz

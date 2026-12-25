@@ -228,6 +228,7 @@ class DuplicateDetector:
         raw_artist: str = None,
         raw_title: str = None,
         track_metadata: Dict = None,
+        include_album_files: bool = False,
     ) -> Tuple[bool, Optional[DuplicateEntry], str]:
         self.stats["total_checks"] += 1
         self.logger.debug(f"🔍 Prüfe Duplikate für: {url}")
@@ -309,7 +310,17 @@ class DuplicateDetector:
             track_metadata and track_metadata.get("artist", "")
         )
         if artist_for_lib and title_for_lib:
-            lib_path = self.check_library_duplicate(artist_for_lib, title_for_lib)
+            lib_path = self.check_library_duplicate(
+                artist_for_lib, title_for_lib, include_album_files
+            )
+            if not lib_path and include_album_files:
+                # Der YouTube-Titel heißt oft "Artist x Gast - Titel"; in der
+                # Library steht nur der Titel.
+                parsed = parse_youtube_title(title_for_lib)
+                if parsed.get("artist") and parsed.get("song_title"):
+                    lib_path = self.check_library_duplicate(
+                        parsed["artist"], parsed["song_title"], include_album_files
+                    )
             if lib_path:
                 self.stats["content_duplicates_found"] += 1
                 self.stats["duplicates_skipped"] += 1
@@ -341,10 +352,16 @@ class DuplicateDetector:
         self.logger.debug("✅ Kein Duplikat gefunden")
         return False, None, "none"
 
-    def check_library_duplicate(self, artist: str, title: str):
+    def check_library_duplicate(
+        self, artist: str, title: str, include_album_files: bool = False
+    ):
         """
         🔎 Prüft direkt in der Library ob Artist/Titel bereits als Datei existiert.
         Fallback wenn der Cache-Eintrag fehlt (z.B. nach Neustart ohne register_download).
+
+        `include_album_files` findet auch nummerierte Album-Dateien
+        ("06 - Titel"). Nur für Einzel-Downloads: Beim Laden eines Albums würde
+        sonst ein gleichnamiger Titel eines anderen Albums übersprungen.
         """
         library_dir = getattr(self.config, "LIBRARY_DIR", None)
         if not library_dir:
@@ -378,6 +395,8 @@ class DuplicateDetector:
                     stem = file.stem
                     # Jahr-Prefix "2025 - " entfernen
                     stem = re.sub(r"^\d{4}\s*-\s*", "", stem)
+                    if include_album_files and file.parent.name.lower() != "singles":
+                        stem = re.sub(r"^\d{1,3}\s*-\s+", "", stem)
                     stem_clean = self._clean_title_for_comparison(
                         stem, normalized_artist
                     )

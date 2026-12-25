@@ -63,8 +63,8 @@ def test_every_failed_attempt_and_the_give_up_are_logged():
 
 
 def test_late_success_is_logged():
-    log = _read(_Opener(failures=2))
-    assert "Versuch 3" in log.info.call_args.args[0]
+    log = _read(_Opener(failures=1))
+    assert "Versuch 2" in log.info.call_args.args[0]
 
 
 def test_first_try_success_stays_quiet():
@@ -86,3 +86,11 @@ def test_outage_and_no_hit_are_told_apart(responses, expected):
     with patch.object(mb, "cached_musicbrainz_search", side_effect=responses):
         assert asyncio.run(client.fetch_metadata("XQ Titel", "XQ Artist")) == {}
     assert expected in logger.warning.call_args.args[0]
+
+
+@pytest.mark.parametrize("value, sent", [("kontakt-xq", "kontakt-xq"), ("", "support@example.com")])
+def test_contact_comes_from_the_environment(monkeypatch, value, sent):
+    monkeypatch.setenv("MUSICBRAINZ_CONTACT", value)
+    with patch.object(mb, "_get_artist_normalizer"), patch.object(mb.musicbrainzngs, "set_useragent") as agent:
+        mb.MusicBrainzClient(logger=MagicMock())
+    assert agent.call_args.args[2] == sent

@@ -171,7 +171,8 @@ class TestCheckDuplicatesBeforeDownload:
         )
 
         detector.check_for_duplicates.assert_called_once_with(
-            url="https://youtube.com/watch?v=x", raw_artist="A", raw_title="T"
+            url="https://youtube.com/watch?v=x", raw_artist="A", raw_title="T",
+            include_album_files=True,
         )
         assert result[0] is True
 
