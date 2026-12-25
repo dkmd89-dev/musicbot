@@ -26,7 +26,7 @@ from typing import Dict, List, Optional, Callable, Tuple, Any
 from dataclasses import dataclass, field
 
 from utils.protected_artist_names import split_protected
-from utils.title_cleanup import strip_musikvideo_marker
+from utils.title_cleanup import strip_musikvideo_marker, strip_quality_marker
 
 
 @dataclass
@@ -138,7 +138,7 @@ def _clean_title_suffixes(title: str) -> str:
     Wird NACH der Feature-Extraktion aufgerufen, um verbleibende
     (prod...), (feat...), (ft...) Reste zu bereinigen.
     """
-    title = strip_musikvideo_marker(title)
+    title = strip_quality_marker(strip_musikvideo_marker(title))
 
     if not title:
         return title
@@ -589,7 +589,7 @@ def parse_youtube_title(
     logger.info(f"📺 Starte Parsing für Titel: '{title}'")
     _true_original_title = title
     # Eckige Klammern entfernt die Bereinigung unten samt Gast, runde nicht.
-    title = _GUEST_IN_SQUARE_BRACKETS.sub(r"(\1)", title)
+    title = strip_quality_marker(_GUEST_IN_SQUARE_BRACKETS.sub(r"(\1)", title))
 
     # Live-Fund 2026-09-02 (Nutzer-Report, echter Testdownload): YouTube
     # trennt bei Feature-Collabs die komplette Artist-Liste ("Artist1,

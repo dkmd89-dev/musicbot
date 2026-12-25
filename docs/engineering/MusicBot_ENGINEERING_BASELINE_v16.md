@@ -48,7 +48,8 @@
 | Artist/Metadaten | PR #491, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Aliase, bekannte Artists und Schreibweisen werden erst nach zwei verschiedenen Songs gelernt |
 | Artist/Metadaten | PR #492, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Offizielle Artist-Namen aus dem MusicBrainz-Eintrag des Songs, Sonderzeichen bleiben erhalten, MusicBrainz-Artist-ID gehört zum Hauptartist |
 | Artist/Metadaten | PR #494, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Eigene Einträge und Library-Ordner bestimmen auch den Zielordner; ein Album landet nicht mehr in zwei Ordnern |
-| Artist/Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Gast-Artists kommen auch aus der Artist-Liste von YouTube Music, aus MusicBrainz und aus Titeln ohne Artist; „Stay With Me“ wird nicht mehr zu „Stay“ mit Gast „Me“ |
+| Artist/Metadaten | PR #496, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Gast-Artists kommen auch aus der Artist-Liste von YouTube Music, aus MusicBrainz und aus Titeln ohne Artist; „Stay With Me“ wird nicht mehr zu „Stay“ mit Gast „Me“ |
+| Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Hinweise auf die Tonqualität („BEST QUALITY“, „(HQ Audio)“) fallen aus Titel und MusicBrainz-Suche weg |
 
 ## Zugehörige Dokumentationen
 

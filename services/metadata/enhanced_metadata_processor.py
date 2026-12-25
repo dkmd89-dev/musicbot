@@ -16,6 +16,7 @@ from utils.genre_map import GenreMapper
 from utils.youtube_parser import parse_youtube_title
 from utils.learning_candidates import observing
 from utils.feature_artists import guests_from_artist_list, merge_guests
+from utils.title_cleanup import strip_quality_marker
 from utils.protected_artist_names import (
     add_track_names,
     comparable,
@@ -1889,7 +1890,11 @@ class EnhancedMetadataProcessor(SingletonMixin):
             parsed = parse_youtube_title(raw_title)
             artist = parsed.get("raw_artist_string") or parsed.get("artist")
             song_is_clean = artist or parsed.get("featuring")
-            song = parsed.get("song_title") if song_is_clean else raw_title
+            song = (
+                parsed.get("song_title")
+                if song_is_clean
+                else strip_quality_marker(raw_title)
+            )
             artist = artist or self.artist_processor.clean_artist_before_normalization(
                 raw_artist, preserve_records=True
             )

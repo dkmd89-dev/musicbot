@@ -38,6 +38,29 @@ def strip_musikvideo_marker(title: str) -> str:
     """
     return _MUSIKVIDEO_MARKER.sub("", title).strip()
 
+
+_QUALITY = (
+    r"(?:(?:best|high|highest|hq|hd|cd)[\s-]+quality|(?:beste|hohe|höchste)\s+qualität|hq)"
+    r"(?:\s+(?:audio|sound|version))?"
+)
+
+# In Klammern, nach "|" oder als letzte Wörter. Nach einem Bindestrich bleibt der
+# Text stehen: "Artist - High Quality" kann der Songtitel sein.
+_QUALITY_MARKER = re.compile(
+    rf"\s*[(\[]\s*{_QUALITY}\s*[)\]]"
+    rf"|(?<=[^\s\-–—:|])\s+(?:\|\s*)?{_QUALITY}(?=\s*(?:[(\[]|$))",
+    re.IGNORECASE,
+)
+
+
+def strip_quality_marker(title: str) -> str:
+    """Entfernt Hinweise auf die Tonqualität; ein Titel nur daraus bleibt stehen.
+
+    @example strip_quality_marker("Blueberry Yum Yum BEST QUALITY") == "Blueberry Yum Yum"
+    """
+    return _QUALITY_MARKER.sub("", title).strip() or title
+
+
 # Umschliessende Anfuehrungszeichen-Paare (gerade + gaengige typografische
 # Varianten deutsch/franzoesisch/englisch).
 _QUOTE_PAIRS = (
@@ -69,7 +92,7 @@ def light_title_cleanup(title: str, artist: str) -> str:
     if not title:
         return ""
 
-    cleaned = strip_musikvideo_marker(title.strip())
+    cleaned = strip_quality_marker(strip_musikvideo_marker(title.strip()))
 
     # META-11 (+ Nachtrag): "video"/"audio" ohne \b davor matchten auch
     # als reiner Teilstring innerhalb eines laengeren Wortes (deutsches

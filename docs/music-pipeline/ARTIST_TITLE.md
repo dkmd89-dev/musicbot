@@ -17,6 +17,10 @@
 entfernt (`utils/title_cleanup.py::strip_musikvideo_marker`). Ohne Klammer oder
 Trennzeichen bleibt das Wort Teil des Titels.
 
+Hinweise auf die Tonqualität („BEST QUALITY“, „(HQ Audio)“, „| High Quality“) fallen
+in Klammern und am Ende ebenfalls weg (`strip_quality_marker`). Nach einem
+Bindestrich bleiben sie stehen, weil „Artist - High Quality“ ein Songtitel sein kann.
+
 ## Identitätsauflösung
 `ArtistIdentityResolver.resolve()` prüft Rohform und normalisierte Form. Die erste
 Stufe mit Treffer gewinnt:
