@@ -136,11 +136,13 @@ Jeder Befund hat einen Schweregrad: **Fehler** (`error`), **Warnung** (`warning`
 
 Jeder Befund liefert zusätzlich `state` (`open`, `confirmed`, `manual_priority`) und `guidance` mit der Handlungsempfehlung (`services/mapping_check_guidance.py`): Was ist los (die Meldung), warum relevant, betroffene Quellen, Auswirkungen, was tun, mögliche Aktion. Ein bestätigter Widerspruch zwischen Auto Learn und manuellem Mapping heißt „Durch manuelle Priorität übersteuert“. Die Zeile bietet „Handlungsempfehlung“ und bei Artist-Befunden „Artist-Details“ (3.10).
 
-Filterknöpfe zeigen die Anzahl und filtern zugleich: Alle, Offen, Fehler, Warnungen, Hinweise (jeweils nur offene Befunde) und Bestätigt. Die Zahl der Whitelist-Einträge steht unter der Liste, fehlerhafte Prüfbereiche erscheinen als Hinweis darüber.
+Oben steht der **nächste Schritt**: der dringlichste offene Befund mit dem Weg, ihn zu klären (Artist-Details, Eintrag oder Empfehlung). Ist nichts offen, steht dort „Keine offenen Befunde“.
+
+Zwei Filterebenen mit Anzahl: zuerst Alle / Offen (voreingestellt) / Bestätigt, darin Fehler / Warnungen / Hinweise. Die Befunde stehen in Gruppen nach Schweregrad, sortierbar nach Status, Prüfbereich oder Eintrag; „/“ springt in die Suche. Ein Direktlink mit `?q=` sucht in allen Befunden. Die Zahl der Whitelist-Einträge steht unter der Liste, fehlerhafte Prüfbereiche erscheinen als Hinweis darüber.
 
 Jeder Befund enthält Informationen zum Prüfbereich, zum betroffenen Eintrag, zur Auffälligkeit und – sofern verfügbar – zur Quelldatei.
 
-Offene Befunde stehen zuerst, danach nach Schweregrad. Zusätzlich lässt sich nach Prüfbereich filtern. „Eintrag öffnen“ führt zum betroffenen Eintrag in der passenden Verwaltung (Feld `link`).
+Innerhalb einer Gruppe stehen offene Befunde zuerst. Zusätzlich lässt sich nach Prüfbereich filtern. „Eintrag öffnen“ führt zum betroffenen Eintrag in der passenden Verwaltung (Feld `link`).
 
 Fehler eines einzelnen Prüfbereichs verhindern nicht automatisch die Ausführung der übrigen Prüfungen.
 
