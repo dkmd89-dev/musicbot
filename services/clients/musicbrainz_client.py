@@ -43,6 +43,7 @@ from typing import Optional, Dict, Any
 from config import Config
 import async_timeout
 from logger import get_module_logger
+from utils.feature_artists import guests_from_recordings
 from utils.protected_artist_names import comparable
 
 # Suchanfragen und Wiederholungen gehören in dieselbe Datei wie der Client
@@ -400,6 +401,27 @@ class MusicBrainzClient:
 
         @example await client.fetch_artist_credits("So What", "P!nk")
         """
+        pairs = Counter()
+        for recording in await self._find_recordings(title, artist):
+            for credit in recording.get("artist-credit", []):
+                # Zwischen den Artists stehen reine Texte wie " & ".
+                if isinstance(credit, dict):
+                    official = (credit.get("artist") or {}).get("name") or ""
+                    pairs[(credit.get("name") or official, official)] += 1
+        return [pair for pair, _ in pairs.most_common()]
+
+    async def fetch_guest_artists(self, title: str, artist: str) -> list:
+        """
+        Gast-Artists, die MusicBrainz am Song neben `artist` nennt.
+
+        @example await client.fetch_guest_artists("ZOOM CALL", "Whitey En Vogue")
+        """
+        return guests_from_recordings(
+            await self._find_recordings(title, artist), title, artist
+        )
+
+    async def _find_recordings(self, title: str, artist: str) -> list:
+        """Aufnahmen zu Titel und Artist; leer ohne Treffer oder bei Ausfall."""
         if not title or not artist:
             return []
         quoted_title, quoted_artist = (s.replace('"', " ") for s in (title, artist))
@@ -417,14 +439,7 @@ class MusicBrainzClient:
             self.logger.warning(
                 f"🚫 Schreibweise von '{artist}' nicht geprüft: MusicBrainz antwortet nicht"
             )
-        pairs = Counter()
-        for recording in result.get("recording-list", []):
-            for credit in recording.get("artist-credit", []):
-                # Zwischen den Artists stehen reine Texte wie " & ".
-                if isinstance(credit, dict):
-                    official = (credit.get("artist") or {}).get("name") or ""
-                    pairs[(credit.get("name") or official, official)] += 1
-        return [pair for pair, _ in pairs.most_common()]
+        return result.get("recording-list", [])
 
     def parse_search_terms(self, title: str, artist: str) -> tuple[str, str]:
         """

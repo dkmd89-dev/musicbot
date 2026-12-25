@@ -14,7 +14,7 @@
 |---|---|
 | Baseline | v16 (DRAFT, angelegt 2026-12-24, Stand 2026-12-25) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | 9639 passed, 1 skipped, 11 subtests passed, 4 failed (2026-12-25, Stand PR #492, in drei Teilen parallel). Die 4 Fehlschläge lagen am Testaufbau zweier Discogs-Testdateien und sind behoben; die Suite wurde danach nicht wiederholt |
+| Letzte Full-Suite-Zahl | 9686 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-25, Stand nach PR #495 samt Gast-Artists, in drei Teilen parallel) |
 
 ---
 
@@ -47,7 +47,8 @@
 | Genre/Metadaten | PR #490, [Genre-System](../GENRE_SYSTEM.md) §2 | MusicBrainz-Genres werden nach Stimmen gewählt, kuratierte Genres kommen an; keine Genres mehr von ähnlich geschriebenen Artists, abgeleitete Genres werden nicht gelernt |
 | Artist/Metadaten | PR #491, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Aliase, bekannte Artists und Schreibweisen werden erst nach zwei verschiedenen Songs gelernt |
 | Artist/Metadaten | PR #492, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Offizielle Artist-Namen aus dem MusicBrainz-Eintrag des Songs, Sonderzeichen bleiben erhalten, MusicBrainz-Artist-ID gehört zum Hauptartist |
-| Artist/Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Eigene Einträge und Library-Ordner bestimmen auch den Zielordner; ein Album landet nicht mehr in zwei Ordnern |
+| Artist/Metadaten | PR #494, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Eigene Einträge und Library-Ordner bestimmen auch den Zielordner; ein Album landet nicht mehr in zwei Ordnern |
+| Artist/Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Gast-Artists kommen auch aus der Artist-Liste von YouTube Music, aus MusicBrainz und aus Titeln ohne Artist; „Stay With Me“ wird nicht mehr zu „Stay“ mit Gast „Me“ |
 
 ## Zugehörige Dokumentationen
 

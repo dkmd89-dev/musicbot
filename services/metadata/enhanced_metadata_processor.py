@@ -15,6 +15,7 @@ from utils.artist_map import ArtistNormalizer, ArtistConfig
 from utils.genre_map import GenreMapper
 from utils.youtube_parser import parse_youtube_title
 from utils.learning_candidates import observing
+from utils.feature_artists import guests_from_artist_list, merge_guests
 from utils.protected_artist_names import (
     add_track_names,
     comparable,
@@ -648,8 +649,11 @@ class EnhancedMetadataProcessor(SingletonMixin):
                 or _channel_for_special_detection.strip().lower() in _PODCAST_CHANNELS
             )
 
+            _musicbrainz_answered = False
             if not _is_podcast_channel:
-                await self._protect_official_names(raw_title, raw_artist)
+                _musicbrainz_answered = await self._protect_official_names(
+                    raw_title, raw_artist
+                )
 
             # ── 4. YouTube-Titel parsen ──────────────────────────────────────
             self.logger.debug("📺 4️⃣ Parse YouTube-Titel...")
@@ -981,6 +985,15 @@ class EnhancedMetadataProcessor(SingletonMixin):
                     clean_title = self.title_cleaner.light_title_cleanup(
                         raw_title, final_artist
                     )
+
+            if not _is_podcast_channel:
+                feat_artists = await self._complete_feature_artists(
+                    final_artist,
+                    clean_title,
+                    feat_artists,
+                    track_metadata.get("artists"),
+                    ask_musicbrainz=_musicbrainz_answered,
+                )
 
             # Discogs-IDs unabhängig vom Genre-Mapping aufbauen.
             # Hauptkünstler und Featured Artists werden getrennt geprüft.
@@ -1863,18 +1876,20 @@ class EnhancedMetadataProcessor(SingletonMixin):
 
     async def _protect_official_names(
         self, raw_title: str, raw_artist: Optional[str]
-    ) -> None:
+    ) -> bool:
         """
         Übernimmt die offizielle Schreibweise der Artists aus MusicBrainz.
 
         Läuft vor dem Zerlegen des Titels, damit "Simon & Garfunkel" ein Artist
         bleibt. Eigene Einträge und vorhandene Library-Ordner haben Vorrang.
-        Ohne Treffer bleibt es bei den Regeln des Parsers.
+        Ohne Treffer bleibt es bei den Regeln des Parsers. Liefert, ob
+        MusicBrainz den Song gefunden hat.
         """
         try:
             parsed = parse_youtube_title(raw_title)
             artist = parsed.get("raw_artist_string") or parsed.get("artist")
-            song = parsed.get("song_title") if artist else raw_title
+            song_is_clean = artist or parsed.get("featuring")
+            song = parsed.get("song_title") if song_is_clean else raw_title
             artist = artist or self.artist_processor.clean_artist_before_normalization(
                 raw_artist, preserve_records=True
             )
@@ -1889,11 +1904,52 @@ class EnhancedMetadataProcessor(SingletonMixin):
             )
         except Exception as e:
             self.logger.debug(f"🎤 Offizielle Artist-Namen nicht verfügbar: {e}")
-            return
+            return False
         names = self._prefer_known_spelling(names)
         if names:
             self.logger.info(f"🎤 Offizielle Artist-Namen: {sorted(set(names.values()))}")
             add_track_names(names)
+        return bool(credits)
+
+    async def _complete_feature_artists(
+        self,
+        main_artist: str,
+        title: str,
+        found: List[str],
+        listed_artists: Any,
+        *,
+        ask_musicbrainz: bool,
+    ) -> List[str]:
+        """
+        Ergänzt Gäste aus der Artist-Liste von YouTube Music und aus MusicBrainz.
+
+        ``found`` sind die Gäste aus dem Videotitel; sie bleiben vorn und
+        unverändert. Der Hauptartist wird nie geändert. ``ask_musicbrainz`` ist
+        aus, wenn dort schon die erste Suche leer blieb: Das spart bei einem
+        Ausfall die zweite Wartezeit.
+        """
+        additional = guests_from_artist_list(listed_artists, main_artist)
+        if ask_musicbrainz:
+            try:
+                additional += await self._musicbrainz().fetch_guest_artists(
+                    title, main_artist
+                )
+            except Exception as e:
+                self.logger.debug(f"🤝 Gäste aus MusicBrainz nicht verfügbar: {e}")
+        if not additional:
+            return found
+
+        spelling = self._prefer_known_spelling({name: name for name in additional})
+        guests = merge_guests(main_artist, found, spelling.values())
+        added = guests[len(found):]
+        if added:
+            self.logger.info(f"🤝 Gast-Artists ergänzt: {added}")
+            # Das Tag-Schreiben normalisiert Namen; ergänzte bleiben, wie sie sind.
+            # Teile des Hauptartists nicht schützen: "PAUL" änderte "Sean Paul".
+            add_track_names(
+                {n.lower(): n for n in added if n.lower() not in main_artist.lower()}
+            )
+        return guests
 
     async def _determine_genre_with_stats(
         self,

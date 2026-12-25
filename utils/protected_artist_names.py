@@ -115,6 +115,15 @@ def comparable(name: Optional[str]) -> str:
     return "".join(c for c in text if c.isalnum())
 
 
+def keyboard_form(name: Optional[str]) -> str:
+    """
+    Name mit Tastaturzeichen statt typografischer Striche und Apostrophe.
+
+    @example keyboard_form("a‐ha")  # "a-ha"
+    """
+    return str(name or "").translate(_TYPOGRAPHY).strip()
+
+
 def names_in_text(text: Optional[str], known: Iterable[str]) -> Dict[str, str]:
     """
     Bekannte Artist-Namen mit Trennzeichen, die in ``text`` vorkommen.
@@ -144,7 +153,7 @@ def names_from_credits(
     spellings: Dict[str, str] = {}
     for credited, official in credits:
         for spelling in (official, credited):
-            spelling = str(spelling or "").translate(_TYPOGRAPHY).strip()
+            spelling = keyboard_form(spelling)
             if comparable(spelling):
                 spellings.setdefault(comparable(spelling), spelling)
 
