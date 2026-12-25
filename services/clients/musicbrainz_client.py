@@ -31,6 +31,7 @@ import asyncio
 import os
 import re
 import time
+import xml.etree.ElementTree as ElementTree
 import musicbrainzngs
 from musicbrainzngs import musicbrainz as _musicbrainz_api
 from cachetools import TTLCache
@@ -48,6 +49,36 @@ from logger import get_module_logger
 request_logger = get_module_logger("MusicBrainzClient")
 
 _musicbrainz_result_cache = TTLCache(maxsize=200, ttl=3600)
+
+
+_MB_XML = "{http://musicbrainz.org/ns/mmd-2.0#}"
+
+
+def parse_with_genres(response: bytes) -> dict:
+    """Standard-Parser von musicbrainzngs, ergänzt um die kuratierten Genres.
+
+    musicbrainzngs kennt `genre-list` nicht und verwirft sie. Bei einem einzelnen
+    Artist oder einer Release-Gruppe kommt sie hier in derselben Form wie
+    `tag-list` hinzu, z. B. `[{"name": "pop rock", "count": "9"}]`.
+    """
+    result = _musicbrainz_api.mb_parser_xml(response)
+    for entity_type in ("artist", "release-group"):
+        if not isinstance(result.get(entity_type), dict):
+            continue
+        genres = ElementTree.fromstring(response).findall(
+            f"{_MB_XML}{entity_type}/{_MB_XML}genre-list/{_MB_XML}genre"
+        )
+        result[entity_type]["genre-list"] = [
+            {
+                "name": genre.findtext(f"{_MB_XML}name", ""),
+                "count": genre.get("count", "0"),
+            }
+            for genre in genres
+        ]
+    return result
+
+
+musicbrainzngs.set_parser(parse_with_genres)
 
 
 def similarity(a: str, b: str) -> float:

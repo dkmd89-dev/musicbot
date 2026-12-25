@@ -9,11 +9,12 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
-from musicbrainzngs import mbxml
+from musicbrainzngs import musicbrainz
 
+from services.clients.musicbrainz_client import parse_with_genres
 from services.metadata.genre_processor import GenreProcessor
 from utils.artist_map import ArtistConfig, ArtistNormalizer
-from utils.genre_map import GenreMapper, GenreResult
+from utils.genre_map import GenreMapper
 
 HIERARCHY = {
     "Rock": None,
@@ -67,7 +68,7 @@ class FakeMusicBrainz:
 
 
 @pytest.mark.asyncio
-async def test_known_defect_single_vote_beats_the_most_voted_genre(processor):
+async def test_most_voted_genre_wins_and_a_single_vote_is_dropped(processor):
     client = FakeMusicBrainz(
         artist_community_tags=[
             {"name": "pop rock", "count": "9"},
@@ -79,11 +80,12 @@ async def test_known_defect_single_vote_beats_the_most_voted_genre(processor):
 
     result = await processor._fetch_genre_from_musicbrainz("Toto", "Africa", client)
 
-    assert result.primary == "Black Metal"
+    assert result.primary == "Pop Rock"
+    assert result.secondary == ["Hard Rock"]
 
 
 @pytest.mark.asyncio
-async def test_known_defect_equally_specific_genres_win_alphabetically(processor):
+async def test_votes_decide_between_equally_specific_genres(processor):
     client = FakeMusicBrainz(
         artist_community_tags=[
             {"name": "hard rock", "count": "50"},
@@ -93,36 +95,62 @@ async def test_known_defect_equally_specific_genres_win_alphabetically(processor
 
     result = await processor._fetch_genre_from_musicbrainz("AC/DC", "Song", client)
 
-    assert result.primary == "Blues Rock"
+    assert (result.primary, result.secondary) == ("Hard Rock", ["Blues Rock"])
 
 
-def test_known_defect_client_library_drops_the_curated_genre_list():
-    response = mbxml.parse_message(
-        b'<metadata xmlns="http://musicbrainz.org/ns/mmd-2.0#"><artist id="1">'
-        b'<tag-list><tag count="9"><name>pop rock</name></tag></tag-list>'
-        b'<genre-list><genre count="9" id="g"><name>pop rock</name></genre>'
-        b"</genre-list></artist></metadata>"
+@pytest.mark.parametrize(
+    "votes, expected",
+    [
+        ({"rock": 2, "hard rock": 2}, ("Hard Rock", [])),
+        ({"rock": 5, "hard rock": 2}, ("Rock", ["Hard Rock"])),
+        ({"hard rock": 5, "rock": 4}, ("Hard Rock", [])),
+        ({"hard rock": 0, "pop": 1}, ("Pop", [])),
+        ({"pop rock": -1}, ("Unknown", [])),
+        ({"toto": 9, "american": 3}, ("Unknown", [])),
+        ({}, ("Unknown", [])),
+    ],
+)
+def test_genre_votes(processor, votes, expected):
+    assert processor.prioritize_by_votes(votes, artist_name="Toto") == expected
+
+
+@pytest.mark.parametrize("entity", ["artist", "release-group"])
+def test_curated_genres_survive_parsing(entity):
+    response = parse_with_genres(
+        f'<metadata xmlns="http://musicbrainz.org/ns/mmd-2.0#"><{entity} id="1">'
+        '<tag-list><tag count="2"><name>american</name></tag></tag-list>'
+        '<genre-list><genre count="9" id="g"><name>pop rock</name></genre>'
+        f"</genre-list></{entity}></metadata>".encode()
     )
 
-    assert response["artist"]["tag-list"] == [{"count": "9", "name": "pop rock"}]
-    assert "genre-list" not in response["artist"]
+    assert response[entity]["tag-list"] == [{"count": "2", "name": "american"}]
+    assert response[entity]["genre-list"] == [{"name": "pop rock", "count": "9"}]
 
 
-@pytest.mark.parametrize("name, genre", [("Juli", "Pop"), ("Ella", "Hip Hop")])
-def test_known_defect_short_name_takes_the_genre_of_a_longer_one(
-    processor, name, genre
-):
+def test_parser_with_genres_is_active_for_all_requests():
+    assert musicbrainz.parser_fun is parse_with_genres
+
+
+@pytest.mark.parametrize("name", ["Juli", "Ella", "Julia"])
+def test_similar_name_does_not_take_the_genre_of_another_artist(processor, name):
     result = processor.genre_mapper.determine_genre(raw_genre=None, artist_name=name)
 
-    assert (result.primary, result.source) == (genre, "artist_fuzzy")
+    assert result is None or result.source != "artist_fuzzy"
 
 
-def test_known_defect_genre_guessed_from_a_guest_may_be_learned(processor):
+def test_typo_in_a_long_name_still_finds_the_artist(processor):
+    result = processor.genre_mapper.determine_genre(
+        raw_genre=None, artist_name="Julia Engelman"
+    )
+
+    assert (result.primary, result.source) == ("Pop", "artist_fuzzy")
+
+
+def test_genre_guessed_from_a_guest_is_not_learned(processor):
     result = processor._infer_genre_from_feat_artists(["Guest"])
 
-    assert isinstance(result, GenreResult)
     assert result.source == "feature_inference"
-    assert result.auto_learn_disabled is False
+    assert result.auto_learn_disabled is True
 
 
 @pytest.mark.parametrize(
