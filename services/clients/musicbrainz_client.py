@@ -29,6 +29,7 @@ Siehe docs/archive/arch/MusicBot_ARCH-012_Genre_Logic_Characterization.md, Absch
 
 import asyncio
 import os
+import re
 import time
 import musicbrainzngs
 from musicbrainzngs import musicbrainz as _musicbrainz_api
@@ -53,6 +54,14 @@ def similarity(a: str, b: str) -> float:
     return SequenceMatcher(None, a.lower(), b.lower()).ratio()
 
 
+# Titel-Zusätze, die eine eigene Fassung bezeichnen (ein Remaster ist keine).
+_OTHER_VERSION = re.compile(
+    r"\b(?:remix|mix|live|acoustic|akustik|version|edit|sped up|slowed|"
+    r"cover|instrumental)\b",
+    re.IGNORECASE,
+)
+
+
 async def cached_musicbrainz_search(query: str, search_type: str) -> dict:
     """Sucht bei MusicBrainz; `{}` heißt fehlgeschlagen, nicht "kein Treffer"."""
     context_str = f"MusicBrainzCache:{search_type}"
@@ -64,6 +73,8 @@ async def cached_musicbrainz_search(query: str, search_type: str) -> dict:
         search = musicbrainzngs.search_recordings
     elif search_type == "release":
         search = musicbrainzngs.search_releases
+    elif search_type == "release-group":
+        search = musicbrainzngs.search_release_groups
     else:
         request_logger.error(f"[{context_str}] ❌ Ungültiger Suchtyp: {search_type}")
         return {}
@@ -310,6 +321,42 @@ class MusicBrainzClient:
         except (TypeError, ValueError):
             return None
 
+    async def fetch_original_year(self, title: str, artist: str) -> Optional[int]:
+        """
+        Jahr des ersten Erscheinens laut Release-Gruppe (Single, EP, Album).
+
+        Die Aufnahmen-Suche liefert bei Klassikern oft nur Sampler und
+        Live-Fassungen; Release-Gruppen führen das Datum der Erstausgabe.
+        Remixe und andere Fassungen bekommen kein Originaljahr.
+
+        @example await client.fetch_original_year("September", "Earth, Wind & Fire")
+        """
+        if not title or not artist or _OTHER_VERSION.search(title):
+            return None
+
+        def plain(text: str) -> str:
+            return "".join(c for c in str(text).casefold() if c.isalnum())
+
+        quoted_title, quoted_artist = (s.replace('"', " ") for s in (title, artist))
+        result = await cached_musicbrainz_search(
+            f'releasegroup:"{quoted_title}" AND artist:"{quoted_artist}"',
+            "release-group",
+        )
+
+        years = []
+        for group in result.get("release-group-list", []):
+            kind = str(group.get("primary-type") or group.get("type") or "").lower()
+            date = str(group.get("first-release-date") or "")
+            if (
+                kind in ("single", "ep", "album", "other")
+                and not group.get("secondary-type-list")
+                and plain(group.get("title")) == plain(title)
+                and plain(group.get("artist-credit-phrase")) == plain(artist)
+                and date[:4].isdigit()
+            ):
+                years.append(int(date[:4]))
+        return min(years, default=None)
+
     def parse_search_terms(self, title: str, artist: str) -> tuple[str, str]:
         """
         Optimiert Suchtitel und -artist für MusicBrainz.
@@ -490,12 +537,35 @@ class MusicBrainzClient:
         )
         return recordings
 
+    @staticmethod
+    def studio_first(recordings: list, title: str) -> list:
+        """
+        Stellt Aufnahmen ans Ende, die nur auf Live- oder Sende-Mitschnitten
+        erschienen sind. Bei gleicher Ähnlichkeit gewinnt der erste Kandidat.
+        Verlangt der Titel eine andere Fassung, bleibt die Reihenfolge.
+        """
+        if _OTHER_VERSION.search(title or ""):
+            return recordings
+
+        def live_only(recording: dict) -> bool:
+            releases = recording.get("release-list") or []
+
+            def is_live(release: dict) -> bool:
+                group = release.get("release-group") or {}
+                kinds = [group.get("type"), group.get("primary-type")]
+                kinds += group.get("secondary-type-list") or []
+                return bool({str(k).lower() for k in kinds} & {"live", "broadcast"})
+
+            return bool(releases) and all(is_live(r) for r in releases)
+
+        return sorted(recordings, key=live_only)
+
     def _get_best_match(self, recordings, clean_title: str, clean_artist: str):
         best_score = 0
         best_match = None
         min_score_threshold = Config.MUSICBRAINZ_MIN_SIMILARITY
         min_artist_similarity = Config.MUSICBRAINZ_MIN_ARTIST_SIMILARITY
-        for r in recordings:
+        for r in self.studio_first(recordings, clean_title):
             rec_title = r.get("title", "")
             rec_artist_phrase = r.get("artist-credit-phrase", "")
             title_sim = similarity(clean_title, rec_title)

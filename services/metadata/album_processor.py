@@ -126,6 +126,30 @@ class AlbumProcessor:
                 return year
         return None
 
+    async def resolve_single_year(
+        self, artist: str, title: str, youtube_year: Optional[int]
+    ) -> Optional[int]:
+        """
+        Jahr eines Einzel-Downloads: das Erscheinungsjahr laut MusicBrainz,
+        sonst das Jahr aus YouTube (Erscheinungs- bzw. Upload-Jahr).
+
+        Ist das YouTube-Jahr früher, gilt es: Ein Song kann nicht nach seinem
+        Upload erschienen sein.
+        """
+        try:
+            if self._mb_client is None:
+                from services.clients.musicbrainz_client import MusicBrainzClient
+
+                self._mb_client = MusicBrainzClient()
+            original = await self._mb_client.fetch_original_year(title, artist)
+        except Exception as e:
+            self.logger.debug(f"💿 Originaljahr nicht ermittelbar: {e}")
+            return youtube_year
+
+        if not original:
+            return youtube_year
+        return min(original, youtube_year) if youtube_year else original
+
     async def fetch_album_from_musicbrainz(
         self,
         artist: str,

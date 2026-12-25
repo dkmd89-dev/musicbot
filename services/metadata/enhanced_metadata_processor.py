@@ -1295,10 +1295,19 @@ class EnhancedMetadataProcessor(SingletonMixin):
                     )
                 if _mb_album and _mb_album.get("album"):
                     album_info["album"] = _mb_album["album"]
-                    album_info["year"] = _mb_album.get("year") or album_info.get("year")
-                    self.logger.info(
-                        f"💿 MusicBrainz Album: {_mb_album['album']!r} ({album_info['year']})"
+                    self.logger.info(f"💿 MusicBrainz Album: {_mb_album['album']!r}")
+
+                # Das Datum des Aufnahmen-Treffers kann von einer Live- oder
+                # Sampler-Fassung stammen und zählt deshalb nicht.
+                try:
+                    album_info["year"] = (
+                        await self.album_processor.resolve_single_year(
+                            final_artist, clean_title, album_info.get("year")
+                        )
                     )
+                except Exception as e:
+                    self.logger.debug(f"💿 Jahresermittlung fehlgeschlagen: {e}")
+                self.logger.info(f"📅 Erscheinungsjahr: {album_info.get('year')}")
 
                 single_album_template = getattr(
                     self.config, "SINGLE_ALBUM_TEMPLATE", "{title} - Single"

@@ -68,7 +68,7 @@ Ausführlicher, mit Datenfluss/Fehlerbehandlung pro Bereich: [`CLAUDE.md`](CLAUD
 | `utils/` | Wiederverwendbare Bausteine: `genre_map.py`, `artist_map.py`, `filenamefixer.py`, `helpers.py`, Caches (`lyrics_cache.py` u. a.), Singleton-Basisklasse, sowie lokale technische Runner ohne Telegram-/API-Kopplung (`navidrome_scan_trigger.py`, `audio_enhancer.py`) |
 | `mapping/` | YAML-/JSON-Dateien mit Fachlogik (Genre-/Artist-Regeln) — **keine belanglose Konfiguration**, siehe unten |
 | `scripts/` | Eigenständige Wartungs-Tools, die außerhalb des Bot-Laufzeitbetriebs auf isolierten Testdaten bzw. (mit expliziten Sicherheitsgates) gegen die Produktions-Library arbeiten, z. B. `library_health_check.py` (read-only Health-Report) und `library_repair.py` (Reparatur-Plan/-Ausführung aus dem Health-Report, Details: [`docs/library/LIBRARY_REPAIR.md`](docs/library/LIBRARY_REPAIR.md)) |
-| `tests/` | 9528 Tests (pytest), 0 bekannte Fehlschläge, 1 umgebungsbedingt übersprungen, 11 subtests passed (Stand 2026-12-25; letzte eingefrorene Baseline: [`docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md`](docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md)) — Characterization-Tests für die Produktionsklassen |
+| `tests/` | 9561 Tests (pytest), 0 bekannte Fehlschläge, 1 umgebungsbedingt übersprungen, 11 subtests passed (Stand 2026-12-25; letzte eingefrorene Baseline: [`docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md`](docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md)) — Characterization-Tests für die Produktionsklassen |
 | `docs/` | Technische Dokumentation; Einstieg: [`docs/INDEX.md`](docs/INDEX.md) |
 
 ## Setup

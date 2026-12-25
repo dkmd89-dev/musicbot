@@ -14,7 +14,7 @@
 |---|---|
 | Baseline | v16 (DRAFT, angelegt 2026-12-24, Stand 2026-12-25) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | 9528 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-25, Stand PR #484 samt angepasster Override-Whitelist, in drei Teilen nacheinander) |
+| Letzte Full-Suite-Zahl | 9561 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-25, Stand PR #487 samt Jahres-Fix, in drei Teilen nacheinander) |
 
 ---
 
@@ -42,7 +42,8 @@
 | Artist/Metadaten | PR #484, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | MusicBrainz-Suchtreffer werden nur verglichen, nicht mehr als Schreibweise gelernt |
 | Konfiguration | PR #483, [Konfiguration](../infrastructure/CONFIGURATION.md) | Neue Variable `MUSICBRAINZ_CONTACT` für die Kennung an MusicBrainz |
 | Download | PR #486, [Download](../music-pipeline/DOWNLOAD.md) | Dateien im Download-Ordner tragen die Video-ID; zwei gleichnamige Videos brechen parallel nicht mehr mit „Quelldatei nicht gefunden“ ab |
-| Artist/Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Artists mit Trennzeichen im Namen („Earth, Wind & Fire“, „AC/DC“) werden nicht mehr zerlegt |
+| Artist/Metadaten | PR #487, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Artists mit Trennzeichen im Namen („Earth, Wind & Fire“, „AC/DC“) werden nicht mehr zerlegt |
+| Metadaten | [Metadaten](../music-pipeline/METADATA.md) | Jahr eines Einzel-Downloads kommt aus der MusicBrainz-Release-Gruppe, sonst aus YouTube; Live-Mitschnitte verlieren bei gleicher Ähnlichkeit |
 
 ## Zugehörige Dokumentationen
 
