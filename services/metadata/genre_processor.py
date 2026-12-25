@@ -43,6 +43,10 @@ class GenreProcessor:
         Niemals GenreMapping. Niemals ein mutiertes Singleton-Objekt.
     """
 
+    # Anteil der Stimmen des Hauptgenres, ab dem ein Nebengenre zählt. Hält
+    # einzelne Fehlstimmen bei Artists mit vielen Stimmen fern.
+    MIN_SECONDARY_VOTE_SHARE = 0.2
+
     def __init__(self, config, genre_mapper: "GenreMapper", logger=None):
         self.config = config
         self.genre_mapper = genre_mapper
@@ -191,6 +195,8 @@ class GenreProcessor:
                         source="channel_exact",
                         confidence=1.0,
                         matched_key=effective_channel,
+                        # Aussage über den Kanal, nicht über den Artist.
+                        auto_learn_disabled=True,
                     )
                     if _mb_ids:
                         ch_result.mb_ids = _mb_ids
@@ -417,6 +423,66 @@ class GenreProcessor:
             f"🏷️ [PRIO] Ergebnis: primary={primary!r}, secondary={secondary!r}"
         )
         return primary, secondary
+
+    def prioritize_by_votes(
+        self, votes: Dict[str, int], artist_name: Optional[str] = None
+    ) -> Tuple[str, List[str]]:
+        """Bestimmt Haupt- und Nebengenres nach den Stimmen einer Quelle.
+
+        Hauptgenre ist das Genre mit den meisten Stimmen, bei Gleichstand das
+        spezifischere (tiefer in der Hierarchie), danach alphabetisch. Zeigen
+        mehrere Tags auf dasselbe Genre, zählt der stärkste: dieselben Nutzer
+        stimmen oft für alle Schreibweisen.
+
+        Nebengenres brauchen mindestens `MIN_SECONDARY_VOTE_SHARE` der Stimmen
+        des Hauptgenres. Allgemeine Genres aus IGNORE_SECONDARY können Haupt-,
+        aber nicht Nebengenre sein.
+
+        Example:
+            prioritize_by_votes({"pop rock": 9, "rock": 8, "black metal": 1})
+            → ("Pop Rock", [])
+        """
+        strongest: Dict[str, int] = {}
+        secondary_allowed: Set[str] = set()
+        artist_key = (artist_name or "").strip().lower()
+        for tag, count in votes.items():
+            tag_lower = tag.lower().strip()
+            genre = self.normalize_genre_name(tag_lower).lower()
+            if count <= 0 or tag_lower == artist_key or genre not in self.GENRE_PRIORITY:
+                continue
+            strongest[genre] = max(count, strongest.get(genre, 0))
+            if tag_lower not in self.IGNORE_SECONDARY:
+                secondary_allowed.add(genre)
+
+        if not strongest:
+            return "Unknown", []
+
+        ranked = sorted(
+            strongest, key=lambda g: (-strongest[g], -self.GENRE_PRIORITY[g], g)
+        )
+        primary = ranked[0]
+        required = strongest[primary] * self.MIN_SECONDARY_VOTE_SHARE
+        secondary = [
+            self._display_name(genre)
+            for genre in ranked[1:]
+            if genre in secondary_allowed and strongest[genre] >= required
+        ]
+        self.logger.debug(f"🏷️ [STIMMEN] {strongest} → {primary!r}, {secondary!r}")
+        return self._display_name(primary), secondary[:5]
+
+    @staticmethod
+    def _votes_from_entries(entries) -> Dict[str, int]:
+        """Stimmen je Tag; leer, wenn die Quelle keine Stimmen mitliefert."""
+        votes: Dict[str, int] = {}
+        for entry in entries:
+            if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
+                continue
+            try:
+                count = int(entry["count"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            votes[entry["name"].strip()] = count
+        return votes
 
     def _display_name(self, genre_lower: str) -> str:
         """Schreibweise der Hierarchie, sonst jedes Wort mit großem Anfangsbuchstaben."""
@@ -887,9 +953,16 @@ class GenreProcessor:
                     f"{len(tags)} Einträge: {tags[:5]}..."
                 )
 
-                primary_genre, secondary_genres = self.prioritize_genres(
-                    tags, artist_name=artist_name
-                )
+                votes = self._votes_from_entries(raw_entries)
+                if votes:
+                    primary_genre, secondary_genres = self.prioritize_by_votes(
+                        {tag: votes[tag] for tag in tags if tag in votes},
+                        artist_name=artist_name,
+                    )
+                else:
+                    primary_genre, secondary_genres = self.prioritize_genres(
+                        tags, artist_name=artist_name
+                    )
 
                 if primary_genre and primary_genre != "Unknown":
                     result = GenreResult(
@@ -1025,6 +1098,8 @@ class GenreProcessor:
             source="feature_inference",
             confidence=0.7,
             mb_ids=mb_ids,
+            # Genre des Gastes, nicht belegt für den Hauptartist.
+            auto_learn_disabled=True,
         )
 
     # ─────────────────────────────────────────────────────────────────────────

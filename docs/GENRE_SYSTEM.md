@@ -59,8 +59,19 @@ Quellen bleiben MusicBrainz, Discogs und die Mappings. Die öffentlichen Tag-Sei
 sind mit einer JavaScript-Bot-Prüfung („Client Challenge“) geschützt. Ein Browser-Scraping wurde
 bewusst nicht gebaut (Nutzungsbedingungen, Umgehung des Schutzes). Tests: `tests/test_lastfm_pro_block.py`.
 
-`prioritize_genres()` verarbeitet eine
-Tag-Liste (aus MusicBrainz oder Last.fm) zu `(primary, secondary[:5])`:
+**MusicBrainz-Genres nach Stimmen:** Abgefragt werden der Reihe nach kuratierte
+Artist-Genres, Artist-Tags, Release-Gruppen-Genres und Release-Gruppen-Tags; die erste
+verwertbare Quelle gewinnt. `prioritize_by_votes()` wählt daraus das Genre mit den meisten
+Stimmen, bei Gleichstand das tiefere in der Hierarchie. Nebengenres brauchen mindestens
+20 % der Stimmen des Hauptgenres. `musicbrainzngs` verwirft die kuratierten Genres; der
+eigene Parser `parse_with_genres()` im MusicBrainz-Client ergänzt sie.
+
+**Ähnliche Artist-Namen** (Schritt 7) übernehmen ein Genre nur bei Tippfehlern: ab
+6 Zeichen und 90 % Übereinstimmung des ganzen Namens. Aus Gast-Artists oder dem Kanal
+abgeleitete Genres stehen in der Datei, werden aber nicht für den Artist gelernt.
+
+`prioritize_genres()` gilt für Quellen ohne Stimmenzahl. Es verarbeitet eine
+Tag-Liste zu `(primary, secondary[:5])`:
 Tags werden normalisiert, gegen `GENRE_PRIORITY` (aus
 `genre_hierarchy.yaml` berechnet) gewichtet, und nur Tags mit einem
 tatsächlichen Treffer in der Hierarchie fließen ins Ergebnis ein — ein

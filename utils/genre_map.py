@@ -89,6 +89,10 @@ class GenreResult:
     auto_learn_disabled: bool = False
 
 
+# Kürzere Artist-Namen werden nur exakt verglichen.
+_MIN_FUZZY_ARTIST_LENGTH = 6
+
+
 # =============================================================================
 # HILFSFUNKTIONEN
 # =============================================================================
@@ -551,6 +555,7 @@ class GenreMapper(SingletonMixin):
         choices: Dict[str, GenreMapping],
         threshold: int = 80,
         context: str = "generic",
+        scorer=fuzz.WRatio,
     ) -> Optional[GenreMapping]:
         """
         Fuzzy-Matching mit rapidfuzz und Caching.
@@ -560,6 +565,7 @@ class GenreMapper(SingletonMixin):
             choices: Auswahl-Möglichkeiten
             threshold: Mindest-Score (0-100)
             context: Kontext für Logging ("artist", "channel")
+            scorer: Vergleichsfunktion. WRatio wertet auch Teiltreffer hoch.
 
         Returns:
             Bestes GenreMapping oder None
@@ -580,7 +586,7 @@ class GenreMapper(SingletonMixin):
         try:
             # Fuzzy-Matching durchführen
             results = process.extract(
-                query, choices.keys(), scorer=fuzz.WRatio, limit=3
+                query, choices.keys(), scorer=scorer, limit=3
             )
 
             if not results:
@@ -739,9 +745,13 @@ class GenreMapper(SingletonMixin):
                     matched_key=artist_name,
                 )
 
-            # Fuzzy-Match
-            if fuzzy_match := self._find_best_match(
-                artist_clean, self.artist_map, 85, "artist"
+            # Fuzzy-Match, nur für Tippfehler: verglichen wird der ganze Name.
+            # Teiltreffer ("Juli" in "Julia Engelmann") und kurze Namen, die ein
+            # Buchstabe trennt ("Lena"/"Lea"), sind verschiedene Artists.
+            if len(artist_clean) >= _MIN_FUZZY_ARTIST_LENGTH and (
+                fuzzy_match := self._find_best_match(
+                    artist_clean, self.artist_map, 90, "artist", scorer=fuzz.ratio
+                )
             ):
                 logger.info(
                     f"🎤 Artist-Match (fuzzy): {artist_name} → {fuzzy_match.primary}"
