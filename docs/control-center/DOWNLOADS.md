@@ -25,8 +25,9 @@ gemeinsamen Download-Verlauf sehen.
 ## Regeln
 - Nur YouTube-Domains.
 - Höchstens `MAX_CONCURRENT_DOWNLOADS` (3) gleichzeitig, **prozessübergreifend** mit
-  dem Bot (`services/downloader/download_concurrency.py`). Ein nach einem Absturz
-  verwaister Slot wird nicht automatisch freigegeben.
+  dem Bot (`services/downloader/download_concurrency.py`). Ein nach Absturz oder
+  Server-Neustart verwaister Slot wird beim nächsten Download automatisch
+  freigegeben; der Slot eines laufenden Prozesses nie.
 - Duplikat-Cache und Verlauf sind mit dem Bot geteilt; der „in Bearbeitung“-Schutz
   gilt nur innerhalb eines Prozesses ([Findings](../FINDINGS_INDEX.md)).
 - Der Job-Verlauf ist nach einem Neustart des Web-Dienstes leer, der

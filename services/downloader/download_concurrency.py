@@ -34,13 +34,13 @@ nach (Poll-Loop statt sofortigem Fehler), damit der Wechsel auf den
 Cross-Process-Mechanismus dieses Warteverhalten nicht stillschweigend
 in ein Fail-Fast-Verhalten ändert.
 
-Verwaiste Slots (Prozessabsturz, Nutzerentscheidung 2026-09-28): NUR
-Diagnose (PID+Timestamp im Slot-Inhalt, identisch zum bestehenden
-Repair-Lock-Format `"<pid>|<iso-timestamp>"`, siehe `read_slot_info()`).
-KEIN automatisches Freigeben — identisches Verhalten zum bestehenden
-Repair-Lock (kein Stale-Timeout, keine PID-Liveness-Prüfung), keine neue
-Fehlerklasse (PID-Wiederverwendung, falsches TTL-Timing) eingeführt.
-Aufräumen eines verwaisten Slots bleibt eine manuelle/Admin-Aufgabe.
+Verwaiste Slots (Prozessabsturz, Server-Neustart) werden beim Warten auf
+einen Platz freigegeben, sonst bleiben nach einem Neustart während
+laufender Downloads alle Plätze dauerhaft belegt und jeder weitere Download
+wartet ohne Meldung. Ein Slot gilt als verwaist, wenn er vor dem letzten
+Systemstart angelegt wurde (seine PID kann inzwischen neu vergeben sein)
+oder sein Prozess nicht mehr läuft. Ein Slot eines lebenden Prozesses wird
+nie freigegeben, auch nicht nach langer Laufzeit (kein Timeout).
 """
 
 from __future__ import annotations
@@ -55,6 +55,7 @@ from typing import AsyncIterator, Optional
 
 from config import Config
 from logger import get_module_logger
+from utils.file_lock import cross_process_lock
 
 logger = get_module_logger("DownloadConcurrency")
 
@@ -117,6 +118,54 @@ def read_slot_info(index: int) -> Optional[SlotInfo]:
     return SlotInfo(index=index, pid=int(pid_part), since=since_part)
 
 
+def _boot_time() -> Optional[float]:
+    """Zeitpunkt des letzten Systemstarts (Unix-Zeit), None falls unbekannt."""
+    try:
+        with open("/proc/stat", encoding="ascii") as f:
+            for line in f:
+                if line.startswith("btime "):
+                    return float(line.split()[1])
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def _process_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except (PermissionError, OverflowError):
+        return True
+    return True
+
+
+def _is_orphaned(index: int) -> bool:
+    try:
+        created = slot_path(index).stat().st_mtime
+    except FileNotFoundError:
+        return False
+    booted = _boot_time()
+    if booted is not None and created < booted:
+        return True
+    info = read_slot_info(index)
+    # Ohne lesbaren Inhalt wird die Datei gerade erst geschrieben.
+    return info is not None and not _process_alive(info.pid)
+
+
+def _release_if_orphaned(index: int) -> None:
+    # Prüfen und Löschen gemeinsam sperren: Sonst könnte ein zweiter Prozess
+    # den Slot löschen, den der erste soeben neu belegt hat.
+    with cross_process_lock(slots_dir() / "reclaim"):
+        if _is_orphaned(index):
+            info = read_slot_info(index)
+            logger.warning(
+                f"🧹 [DL-SLOT] Verwaisten Slot freigegeben: slot={index} "
+                f"pid={info.pid if info else '?'} seit={info.since if info else '?'}"
+            )
+            slot_path(index).unlink(missing_ok=True)
+
+
 async def acquire_download_slot(
     max_concurrent: int, *, poll_interval: float = DEFAULT_POLL_INTERVAL_SECONDS
 ) -> int:
@@ -127,9 +176,12 @@ async def acquire_download_slot(
     slots_dir().mkdir(parents=True, exist_ok=True)
     while True:
         for index in range(max_concurrent):
-            if _try_acquire_slot(index):
-                logger.info(f"📥 [DL-SLOT] Belegt: slot={index}/{max_concurrent}")
-                return index
+            if not _try_acquire_slot(index):
+                _release_if_orphaned(index)
+                if not _try_acquire_slot(index):
+                    continue
+            logger.info(f"📥 [DL-SLOT] Belegt: slot={index}/{max_concurrent}")
+            return index
         await asyncio.sleep(poll_interval)
 
 
