@@ -39,6 +39,20 @@ verglichen und kann er auch ein Songtitel sein, ist `learn=False` zu übergeben
 „Titel - Artist“-Angaben, im Duplikat-Check und beim Vergleich der
 MusicBrainz-Suchtreffer.
 
+## Namen mit Trennzeichen
+`utils/protected_artist_names.py` verhindert, dass ein einzelner Artist an `,`,
+`&`, `/`, `+` oder `and` zerlegt wird. Alle Trennstellen nutzen
+`split_protected()`.
+
+| Quelle | Regel |
+|---|---|
+| `artist_overrides.json` | Zielwerte mit Trennzeichen; Schlüssel nur, wenn sie sich bloß durch Kommas unterscheiden |
+| Kanalname | gleicht (ohne Satzzeichen) dem Artist-Teil des Titels |
+| „- Topic“-Kanal | trägt den Namen und nennt höchstens einen Artist |
+
+Neue Namen trägst du im Control Center unter Artist-Identität ein: Schlüssel ist
+der Name kleingeschrieben, Wert die gewünschte Schreibweise.
+
 ## Tests
 `tests/test_artist_*.py`, `tests/test_youtube_parser*.py`
 

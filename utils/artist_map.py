@@ -30,6 +30,7 @@ from threading import Lock
 from utils.singleton import SingletonMixin
 from utils.atomic_file import atomic_write_text
 from utils.file_lock import cross_process_lock
+from utils.protected_artist_names import canonical, split_protected
 
 from logger import get_module_logger
 
@@ -565,6 +566,11 @@ class ArtistNormalizer(SingletonMixin):
         if not raw_name or not isinstance(raw_name, str):
             return "Unknown"
 
+        # Vor Cache und Mustern: Die Muster würden "&" oder "/" im Namen umschreiben.
+        protected = canonical(raw_name)
+        if protected:
+            return protected
+
         # Cache-Check
         cache_key = self._normalize_key(raw_name)
         cached = self._normalize_cache.get(cache_key)
@@ -643,15 +649,16 @@ class ArtistNormalizer(SingletonMixin):
         # selbst mit demselben String).
         # \bx\b statt x: verhindert, dass "Alex" zu "Ale" zersägt wird,
         # wenn ein anderer Separator (z.B. " & ") vorhanden ist.
-        unified = re.sub(
-            r"\s*(?:\bwith\b|\bfeat\b\.?|\bft\b\.?|\bx\b|&|vs\.?|/|;)\s*",
-            ",",
-            artist_string,
-            flags=re.IGNORECASE,
-        )
+        def split(text: str) -> List[str]:
+            unified = re.sub(
+                r"\s*(?:\bwith\b|\bfeat\b\.?|\bft\b\.?|\bx\b|&|vs\.?|/|;)\s*",
+                ",",
+                text,
+                flags=re.IGNORECASE,
+            )
+            return [p.strip() for p in unified.split(",") if p.strip()]
 
-        # Splitten und normalisieren
-        parts = [p.strip() for p in unified.split(",") if p.strip()]
+        parts = split_protected(artist_string, split)
 
         # Fix 2026-12: Guard gegen Endlosrekursion. Wenn der Split nichts
         # reduziert hat (künftiger Separator in collab_separators, der hier

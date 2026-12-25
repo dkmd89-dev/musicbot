@@ -7,6 +7,7 @@ from collections import Counter
 # NEU: Erweiterte Imports für Normalisierung und Parsing
 from utils.artist_map import ArtistNormalizer, ArtistConfig
 from utils.youtube_parser import parse_youtube_title
+from utils.protected_artist_names import split_protected
 
 
 class PlaylistProcessor:
@@ -242,12 +243,17 @@ class PlaylistProcessor:
         separators = [",", " x ", " X ", " & ", " and ", " feat. ", " ft. ", " with "]
 
         # Normalisiere alle Trennzeichen zu Kommas
-        normalized = artist_string
-        for sep in separators:
-            normalized = normalized.replace(sep, ",")
+        def split(text: str) -> List[str]:
+            for sep in separators:
+                text = text.replace(sep, ",")
+            return text.split(",")
 
         # Splitte und bereinige
-        artists = [artist.strip() for artist in normalized.split(",") if artist.strip()]
+        artists = [
+            artist.strip()
+            for artist in split_protected(artist_string, split)
+            if artist.strip()
+        ]
 
         return artists
 

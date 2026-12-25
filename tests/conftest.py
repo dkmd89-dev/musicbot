@@ -224,3 +224,13 @@ def sample_track_metadata():
         "webpage_url": "https://www.youtube.com/watch?v=TEST12345",
         "id": "TEST12345",
     }
+
+
+@pytest.fixture(autouse=True)
+def _no_live_protected_names(tmp_path):
+    """Die Trennstellen sollen in Tests nicht von der echten Override-Datei abhaengen."""
+    from utils import protected_artist_names
+
+    protected_artist_names.set_override_file(tmp_path / "keine_overrides.json")
+    yield
+    protected_artist_names.set_override_file(None)

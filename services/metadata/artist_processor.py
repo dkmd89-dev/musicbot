@@ -5,6 +5,7 @@ import re
 from typing import List, Optional, Tuple
 
 from logger import get_module_logger
+from utils.protected_artist_names import split_protected
 from .models import split_main_and_featuring
 
 
@@ -221,7 +222,7 @@ class ArtistProcessor:
         cleaned = _channel_primary_part(artist)
 
         if ", " in cleaned:
-            main_artist = cleaned.split(", ")[0].strip()
+            main_artist = split_protected(cleaned, lambda s: s.split(", "))[0].strip()
             if len(main_artist) > 2:
                 cleaned = main_artist
                 self.logger.debug(

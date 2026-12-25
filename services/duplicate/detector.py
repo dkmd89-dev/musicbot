@@ -41,6 +41,11 @@ from config import Config
 from logger import get_module_logger
 
 from utils.artist_map import ArtistConfig, ArtistNormalizer
+from utils.protected_artist_names import (
+    names_from_track,
+    protecting,
+    split_protected,
+)
 from utils.youtube_parser import parse_youtube_title
 from services.downloader.models import DuplicateEntry
 from services.duplicate.cache import DuplicateCache
@@ -229,6 +234,23 @@ class DuplicateDetector:
         raw_title: str = None,
         track_metadata: Dict = None,
         include_album_files: bool = False,
+    ) -> Tuple[bool, Optional[DuplicateEntry], str]:
+        data = track_metadata or {}
+        names = names_from_track(
+            raw_artist or data.get("artist"), raw_title or data.get("title")
+        )
+        with protecting(names):
+            return self._check_for_duplicates(
+                url, raw_artist, raw_title, track_metadata, include_album_files
+            )
+
+    def _check_for_duplicates(
+        self,
+        url: str,
+        raw_artist: str,
+        raw_title: str,
+        track_metadata: Optional[Dict],
+        include_album_files: bool,
     ) -> Tuple[bool, Optional[DuplicateEntry], str]:
         self.stats["total_checks"] += 1
         self.logger.debug(f"🔍 Prüfe Duplikate für: {url}")
@@ -599,7 +621,7 @@ class DuplicateDetector:
         # Notfall-Pfad nicht hinter den P0-E-Stand zurueckfaellt.
         cleaned = artist.strip()
         if ", " in cleaned:
-            main_artist = cleaned.split(", ")[0].strip()
+            main_artist = split_protected(cleaned, lambda s: s.split(", "))[0].strip()
             if len(main_artist) > 2:
                 cleaned = main_artist
         for suffix in [" - Topic", " VEVO", " Official", " Music", " Records"]:

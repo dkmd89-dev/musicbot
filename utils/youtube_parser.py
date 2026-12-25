@@ -25,6 +25,7 @@ import unicodedata
 from typing import Dict, List, Optional, Callable, Tuple, Any
 from dataclasses import dataclass, field
 
+from utils.protected_artist_names import split_protected
 from utils.title_cleanup import strip_musikvideo_marker
 
 
@@ -259,6 +260,10 @@ def _split_multi_artists(artist_string: str) -> List[str]:
     if not artist_string:
         return []
 
+    return split_protected(artist_string, _split_at_separators)
+
+
+def _split_at_separators(artist_string: str) -> List[str]:
     # Normalisiere alle Trennzeichen zu Komma
     normalized = artist_string
     separators = [

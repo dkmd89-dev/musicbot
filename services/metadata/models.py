@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Dict, List, Any, Optional, Tuple
 from dataclasses import dataclass, field
 
+from utils.protected_artist_names import split_protected
+
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Feature-Artist-Split Hilfsfunktion (Modul-Ebene)
@@ -46,13 +48,16 @@ def split_main_and_featuring(artist_string: str) -> Tuple[str, List[str]]:
         feat_raw = m.group(1).strip()
         feat_artists = [
             a.strip()
-            for a in re.split(r"\s*[,&]\s*|\s+(?:und|and)\s+", feat_raw)
+            for a in split_protected(
+                feat_raw,
+                lambda s: re.split(r"\s*[,&]\s*|\s+(?:und|and)\s+", s),
+            )
             if a.strip()
         ]
         return main, feat_artists
 
     # Schritt 2: Kein feat-Keyword → Komma oder & als Trennzeichen
-    parts = re.split(r"\s*[,&]\s*", artist_string)
+    parts = split_protected(artist_string, lambda s: re.split(r"\s*[,&]\s*", s))
     if len(parts) > 1:
         main = parts[0].strip()
         feat_artists = [p.strip() for p in parts[1:] if p.strip()]

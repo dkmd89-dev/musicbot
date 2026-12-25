@@ -1125,6 +1125,7 @@ async def _process_track_metadata(
         "filepath": downloaded_file,
         "title": original_title,
         "artist": track_info.get("uploader") or track_info.get("artist"),
+        "artists": track_info.get("artists"),
         "album": album_name,
         "album_artist": dominant_artist
         or track_info.get("uploader")
@@ -1332,6 +1333,7 @@ async def _process_single_download(
             "filepath": downloaded_file,
             "title": video_info.get("title"),
             "artist": video_info.get("artist") or video_info.get("uploader"),
+            "artists": video_info.get("artists"),
             "id": video_info.get("id"),
             "uploader": video_info.get("uploader"),
             "channel": video_info.get("channel") or video_info.get("uploader"),
