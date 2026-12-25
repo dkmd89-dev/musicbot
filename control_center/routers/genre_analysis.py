@@ -62,12 +62,7 @@ _ALIASES = "/mappings/genre-aliases"
 
 
 def _paths() -> dict:
-    data_dir = Path(Config.DATA_DIR)
-    return {
-        "whitelist_path": data_dir / "consistency_whitelist.json",
-        # Ausnahmen des Kommandozeilen-Checks, hier nur gelesen.
-        "cli_whitelist_path": data_dir / "genre_consistency_whitelist.json",
-    }
+    return {"whitelist_path": Path(Config.DATA_DIR) / "consistency_whitelist.json"}
 
 
 def _mapping_dir() -> Path:

@@ -30,16 +30,19 @@ Aktionen:
 CLI:
   --explain NAME           Aufloesungskette fuer Genre zeigen
   --whitelist              Whitelist anzeigen
-  --whitelist-clear        Whitelist loeschen
+  --whitelist-clear        Bestaetigungen der Genre-Checks loeschen
+
+Die Whitelist (data/consistency_whitelist.json) gilt gemeinsam mit dem Control
+Center: Was dort bestaetigt ist, ist es auch hier, und umgekehrt.
   --log-tail               letzte Log-Zeilen
   --no-interactive         CI-Modus
   --debug                  DEBUG auch auf stderr
 """
 
-import json
 import logging
 import os
 import re
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -49,9 +52,19 @@ from typing import Callable, Optional
 
 import yaml
 
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from services.mapping_check_actions import (  # noqa: E402
+    add_known_confirmations,
+    clear_confirmations,
+    read_confirmations,
+)
+from services.mapping_check_genres import GENRE_CHECKS  # noqa: E402
+
 # ─── Paths ───────────────────────────────────────────────────────────
 
-BASE_DIR = Path("/mnt/128ssd/musicbot")
 MAPPING_DIR = BASE_DIR / "mapping"
 DATA_DIR = BASE_DIR / "data"
 LOGS_DIR = BASE_DIR / "logs"
@@ -59,7 +72,9 @@ LOGS_DIR = BASE_DIR / "logs"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 
-WHITELIST_PATH = DATA_DIR / "genre_consistency_whitelist.json"
+WHITELIST_PATH = DATA_DIR / "consistency_whitelist.json"
+# Fruehere eigene Whitelist dieses Skripts, wird einmalig uebernommen.
+OLD_WHITELIST_PATH = DATA_DIR / "genre_consistency_whitelist.json"
 LOG_FILE = LOGS_DIR / "genre_consistency.log"
 
 HIERARCHY_PATH = MAPPING_DIR / "genre_hierarchy.yaml"
@@ -94,34 +109,52 @@ class Finding:
     file: Optional[Path] = None
     line: Optional[int] = None
     delete_fn: Optional[Callable[[], tuple]] = None
+    # Namen desselben Befunds in der Pruefung des Control Centers als (check, key).
+    # Leer, wenn es dort keine entsprechende Regel gibt.
+    shared: tuple = ()
+
+    @property
+    def identities(self):
+        return self.shared or ((self.check, self.key),)
 
 # ─── Whitelist ───────────────────────────────────────────────────────
 
+def migrate_old_whitelist():
+    """Uebernimmt die fruehere eigene Whitelist und legt sie danach unter data/backups ab.
+
+    `override:`-Eintraege entfallen: Die Genre-Overrides gibt es nicht mehr.
+    """
+    if not OLD_WHITELIST_PATH.exists():
+        return
+    entries = []
+    for entry in read_confirmations(OLD_WHITELIST_PATH):
+        check, key = str(entry.get("check")), str(entry.get("key"))
+        if check == "routing_hierarchy_conflict":
+            source, _, alias = key.partition(":")
+            if source != "alias":
+                continue
+            check, key = "genre_alias_shadows_genre", alias
+        entries.append({**entry, "check": check, "key": key})
+    added = add_known_confirmations(WHITELIST_PATH, entries)
+    backup_dir = OLD_WHITELIST_PATH.parent / "backups"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    target = backup_dir / f"{OLD_WHITELIST_PATH.stem}-{datetime.now():%Y%m%d-%H%M%S-%f}.json"
+    shutil.move(OLD_WHITELIST_PATH, target)
+    logger.info(f"Whitelist zusammengefuehrt: {added} Eintraege uebernommen, alte Datei: {target}")
+    print(f"Whitelist zusammengefuehrt: {added} uebernommen, alte Datei: {target}", flush=True)
+
 def load_wl():
-    if WHITELIST_PATH.exists():
-        try:
-            return json.loads(WHITELIST_PATH.read_text(encoding="utf-8"))
-        except Exception:
-            pass
-    return {"confirmed": []}
+    return {"confirmed": read_confirmations(WHITELIST_PATH)}
 
-def save_wl(wl):
-    WHITELIST_PATH.write_text(
-        json.dumps(wl, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
+def is_confirmed(wl, finding):
+    known = {(e.get("check"), e.get("key")) for e in wl["confirmed"]}
+    return all(identity in known for identity in finding.identities)
 
-def is_confirmed(wl, check, key):
-    return any(
-        e.get("check") == check and e.get("key") == key
-        for e in wl.get("confirmed", [])
-    )
-
-def confirm(wl, check, key):
-    wl.setdefault("confirmed", []).append({
-        "check": check, "key": key,
-        "at": datetime.now().isoformat(timespec="seconds"),
-    })
-    save_wl(wl)
+def confirm(findings):
+    add_known_confirmations(WHITELIST_PATH, [
+        {"check": check, "key": key}
+        for finding in findings for check, key in finding.identities
+    ])
 
 # ─── Loader ──────────────────────────────────────────────────────────
 
@@ -197,6 +230,7 @@ def check_hierarchy_parents(hierarchy):
                 key=f"{genre}->{parent}",
                 message=f"'{genre}' hat Parent '{parent}' — existiert nicht in Hierarchy",
                 file=HIERARCHY_PATH,
+                shared=(("genre_hierarchy_structure", str(genre)),),
             ))
     return out
 
@@ -214,6 +248,7 @@ def check_hierarchy_cycles(hierarchy):
                     key=genre,
                     message=f"Zyklus: {' -> '.join(chain)}",
                     file=HIERARCHY_PATH,
+                    shared=(("genre_hierarchy_structure", str(genre)),),
                 ))
                 break
             visited.add(cur)
@@ -234,6 +269,7 @@ def check_orphan_targets(aliases, resolve):
                 key=str(name),
                 message=f"Alias '{name}' -> '{target}' loest nicht auf: {' | '.join(path)}",
                 file=ALIASES_PATH,
+                shared=(("genre_alias_target", str(name)),),
             ))
     return out
 def check_routing_conflicts(aliases, hierarchy):
@@ -262,6 +298,7 @@ def check_routing_conflicts(aliases, hierarchy):
                     f"'{h_key}' -> {h_parent!r}. Anderer Zweig."
                 ),
                 file=ALIASES_PATH,
+                shared=(("genre_alias_shadows_genre", orig),),
             ))
     return out
 
@@ -315,6 +352,7 @@ def check_yaml_duplicates():
                 message=f"{path.name}: '{key}' doppelt (Z.{first_line} und Z.{dup_line})",
                 file=path,
                 line=dup_line,
+                shared=(("mapping_duplicate_keys", f"{path.name}:{key}"),),
                 delete_fn=lambda p=path, k=key, l=dup_line: _delete_yaml_line(p, k, l),
             ))
     return out
@@ -337,6 +375,8 @@ def check_case_variants(aliases):
                     key=f"{fname}:{kl}",
                     message=f"[{fname}] Case-Varianten, versch. Targets: {entries}",
                     file=fpath,
+                    # Das Control Center meldet jede vom ersten Eintrag abweichende Variante einzeln.
+                    shared=tuple(("genre_alias_target", str(k)) for k, v in entries[1:] if v != entries[0][1]),
                 ))
     return out
 
@@ -355,6 +395,7 @@ def check_channel_genres(channels, resolve):
                     key=f"{name}.primary",
                     message=f"Channel '{name}' primary '{primary}': {' | '.join(path)}",
                     file=CHANNELS_PATH,
+                    shared=(("channel_genre_unknown", f"{name}:{primary}"),),
                 ))
         for sec in secondary:
             resolved, _, path = resolve(sec)
@@ -364,6 +405,7 @@ def check_channel_genres(channels, resolve):
                     key=f"{name}.secondary.{sec}",
                     message=f"Channel '{name}' secondary '{sec}': {' | '.join(path)}",
                     file=CHANNELS_PATH,
+                    shared=(("channel_genre_unknown", f"{name}:{sec}"),),
                 ))
     return out
 
@@ -428,8 +470,8 @@ def report(findings, wl):
         if not items:
             print(f"✅ {label}", flush=True)
             continue
-        open_items = [f for f in items if not is_confirmed(wl, f.check, f.key)]
-        wl_items = [f for f in items if is_confirmed(wl, f.check, f.key)]
+        open_items = [f for f in items if not is_confirmed(wl, f)]
+        wl_items = [f for f in items if is_confirmed(wl, f)]
         total_open += len(open_items)
         total_wl += len(wl_items)
         if not open_items:
@@ -452,7 +494,7 @@ def _prompt(text):
         return None
 
 def run_interactive(findings, wl):
-    open_findings = [f for f in findings if not is_confirmed(wl, f.check, f.key)]
+    open_findings = [f for f in findings if not is_confirmed(wl, f)]
     if not open_findings:
         print("Alle Befunde bereits bestaetigt.", flush=True)
         return
@@ -468,7 +510,7 @@ def run_interactive(findings, wl):
                 return
             act = raw.strip().lower()
             if act == "k":
-                confirm(wl, f.check, f.key)
+                confirm([f])
                 print("    ✅ in Whitelist", flush=True)
                 break
             elif act == "d":
@@ -490,8 +532,7 @@ def run_interactive(findings, wl):
                 print("    ⏭  skip", flush=True)
                 break
             elif act == "a":
-                for r in open_findings[i-1:]:
-                    confirm(wl, r.check, r.key)
+                confirm(open_findings[i-1:])
                 print(f"    ✅ {len(open_findings)-i+1} verbleibende bestaetigt", flush=True)
                 return
             elif act == "q":
@@ -531,6 +572,8 @@ def cmd_explain(name, resolve, hierarchy):
 def main():
     args = set(sys.argv[1:])
 
+    migrate_old_whitelist()
+
     if "--whitelist" in args:
         wl = load_wl()
         entries = wl.get("confirmed", [])
@@ -543,9 +586,8 @@ def main():
         return 0
 
     if "--whitelist-clear" in args:
-        if WHITELIST_PATH.exists():
-            WHITELIST_PATH.unlink()
-            print(f"Whitelist geloescht: {WHITELIST_PATH}")
+        removed = clear_confirmations(WHITELIST_PATH, {*GENRE_CHECKS, *CHECK_LABELS})
+        print(f"{removed} Bestaetigung(en) der Genre-Checks geloescht: {WHITELIST_PATH}")
         return 0
 
     if "--log-tail" in args:

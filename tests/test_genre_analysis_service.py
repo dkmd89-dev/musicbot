@@ -120,11 +120,9 @@ def test_manual_and_learned_references_stay_separate(tmp_path):
 def test_confirmed_exceptions_are_not_reported_again(tmp_path, paths):
     consistency = tmp_path / "consistency_whitelist.json"
     consistency.write_text(json.dumps({"confirmed": [
-        {"check": "genre_analysis_unmapped", "key": "alternative", "reason": "ignored"}]}), encoding="utf-8")
-    cli = tmp_path / "cli.json"
-    cli.write_text(json.dumps({"confirmed": [
-        {"check": "routing_hierarchy_conflict", "key": "alias:indie pop"}]}), encoding="utf-8")
-    rows = _rows(*paths, whitelist_path=consistency, cli_whitelist_path=cli)
+        {"check": "genre_analysis_unmapped", "key": "alternative", "reason": "ignored"},
+        {"check": "genre_alias_shadows_genre", "key": "indie pop"}]}), encoding="utf-8")
+    rows = _rows(*paths, whitelist_path=consistency)
     assert rows["Alternative"].decision == "ignored" and not rows["Alternative"].open
     assert rows["Indie Pop"].decision == "confirmed" and not rows["Indie Pop"].open
     assert rows["Melodic Techno"].open

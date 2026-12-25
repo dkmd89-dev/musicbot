@@ -20,7 +20,8 @@ CLI-Modi:
   --list-observed              alle OBSERVED-Eintraege zeigen
   --set-genre NAME PRIMARY [--secondary "A,B"] [--confidence LEARNED]
   --whitelist                  Whitelist anzeigen
-  --whitelist-clear            Whitelist loeschen
+  --whitelist-clear            Bestaetigungen dieser Checks loeschen (die Datei
+                               gehoert auch Genre-Check und Control Center)
   --log-tail                   letzte 30 Log-Zeilen zeigen
   --reset-log                  Log-Datei leeren
   --no-interactive             CI-Modus (nur Report)
@@ -40,9 +41,18 @@ from typing import Callable, Optional
 
 import yaml
 
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from services.mapping_check_actions import (  # noqa: E402
+    add_known_confirmations,
+    clear_confirmations,
+    read_confirmations,
+)
+
 # ─── Paths ────────────────────────────────────────────────────────────
 
-BASE_DIR = Path("/mnt/128ssd/musicbot")
 MAPPING_DIR = BASE_DIR / "mapping"
 DATA_DIR = BASE_DIR / "data"
 LOGS_DIR = BASE_DIR / "logs"
@@ -98,31 +108,11 @@ class Finding:
 
 
 def load_whitelist() -> dict:
-    if WHITELIST_PATH.exists():
-        try:
-            data = json.loads(WHITELIST_PATH.read_text(encoding="utf-8"))
-            logger.debug(
-                f"Whitelist geladen: {len(data.get('confirmed', []))} Eintraege"
-            )
-            return data
-        except Exception as e:
-            logger.warning(f"Whitelist unlesbar ({WHITELIST_PATH}): {e}")
-    if OLD_WHITELIST_PATH.exists():
-        try:
-            data = json.loads(OLD_WHITELIST_PATH.read_text(encoding="utf-8"))
-            logger.info(f"Whitelist migriert: {OLD_WHITELIST_PATH} → {WHITELIST_PATH}")
-            save_whitelist(data)
-            return data
-        except Exception as e:
-            logger.warning(f"Alte Whitelist unlesbar: {e}")
-    return {"confirmed": []}
-
-
-def save_whitelist(wl: dict) -> None:
-    WHITELIST_PATH.write_text(
-        json.dumps(wl, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
+    """Bestaetigungen; eine beschaedigte Datei bricht ab, statt spaeter ueberschrieben zu werden."""
+    if not WHITELIST_PATH.exists() and OLD_WHITELIST_PATH.exists():
+        add_known_confirmations(WHITELIST_PATH, read_confirmations(OLD_WHITELIST_PATH))
+        logger.info(f"Whitelist migriert: {OLD_WHITELIST_PATH} → {WHITELIST_PATH}")
+    return {"confirmed": read_confirmations(WHITELIST_PATH)}
 
 
 def is_confirmed(wl: dict, check: str, key: str) -> bool:
@@ -131,15 +121,10 @@ def is_confirmed(wl: dict, check: str, key: str) -> bool:
     )
 
 
-def confirm(wl: dict, check: str, key: str) -> None:
-    wl.setdefault("confirmed", []).append(
-        {
-            "check": check,
-            "key": key,
-            "at": datetime.now().isoformat(timespec="seconds"),
-        }
+def confirm(findings: list[Finding]) -> None:
+    add_known_confirmations(
+        WHITELIST_PATH, [{"check": f.check, "key": f.key} for f in findings]
     )
-    save_whitelist(wl)
 
 
 # ─── Loader ───────────────────────────────────────────────────────────
@@ -645,7 +630,7 @@ def run_interactive(findings: list[Finding], wl: dict) -> None:
 
             if action == "k":
                 try:
-                    confirm(wl, f.check, f.key)
+                    confirm([f])
                     print("    ✅ in Whitelist", flush=True)
                     logger.info(f"Whitelisted: {f.check}:{f.key}")
                 except Exception as e:
@@ -739,8 +724,7 @@ def run_interactive(findings: list[Finding], wl: dict) -> None:
 
             elif action == "a":
                 try:
-                    for r in open_findings[i - 1 :]:
-                        confirm(wl, r.check, r.key)
+                    confirm(open_findings[i - 1 :])
                     print(
                         f"    ✅ {len(open_findings) - i + 1} verbleibende als korrekt markiert",
                         flush=True,
@@ -844,11 +828,8 @@ def show_whitelist() -> None:
 
 
 def clear_whitelist() -> None:
-    if WHITELIST_PATH.exists():
-        WHITELIST_PATH.unlink()
-        print(f"Whitelist geloescht: {WHITELIST_PATH}")
-    else:
-        print("Whitelist existiert nicht.")
+    removed = clear_confirmations(WHITELIST_PATH, CHECK_LABELS)
+    print(f"{removed} Bestaetigung(en) dieser Checks geloescht: {WHITELIST_PATH}")
 
 
 def show_log_tail() -> int:

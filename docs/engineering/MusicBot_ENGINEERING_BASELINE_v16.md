@@ -33,6 +33,7 @@
 | Genre/Metadaten | PR #475, [Genre-System](../GENRE_SYSTEM.md) §2 | Genres aus externen Tags behalten die Schreibweise der Hierarchie (6 Abkürzungen, u. a. NDW, EDM, UK Drill) |
 | Genre/Control Center | PR #476, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse mit Anleitung, Schritt 1 (Backend): Feld `guidance` mit Ursache und Lösungen, Zusammenführen eines Genres mit seinem Alias-Ziel samt Rücknahme; Oberfläche folgt |
 | Control Center | PR #477, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse mit Anleitung, Schritt 2 und 3 (Oberfläche): nächster Schritt, Aufgabe je Befund, Lösungskarten im Seitenpanel, Vorschau vorher/nachher und „Rückgängig“; Dialoge und Seitenpanel geben den Tastaturfokus zurück |
+| Genre/Mapping | PR #478, [Mappings](../control-center/MAPPINGS.md) 2.4 | Eine gemeinsame Whitelist für Control Center und Kommandozeilen-Prüfungen, Schreiben mit Sperre und Sicherung; HIER-1 abgeschlossen (`Afro-Hip` bleibt). Thematische Tests, keine neue Vollsuite |
 
 ## Zugehörige Dokumentationen
 

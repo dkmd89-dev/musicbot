@@ -282,22 +282,21 @@ def _confirmed_entries(path: Optional[Path]) -> List[dict]:
         return []
 
 
-def _decision(row: GenreRow, own: List[dict], cli: List[dict]) -> Optional[str]:
-    """Eigene Entscheidung, sonst eine anderswo bereits bestaetigte Ausnahme."""
-    for entry in own:
+def _decision(row: GenreRow, confirmed: List[dict]) -> Optional[str]:
+    """Entscheidung zum Befund, bei Konflikten auch die Bestaetigung aus der Konsistenzpruefung."""
+    for entry in confirmed:
         if entry.get("check") == row.check and str(entry.get("key", "")).lower() == row.key:
             return entry.get("reason") or "confirmed"
     if row.status != "CONFLICT":
         return None
-    elsewhere: Set[Tuple[Any, str]] = {(e.get("check"), str(e.get("key", "")).lower()) for e in [*own, *cli]}
-    known = {("genre_alias_shadows_genre", row.key), ("genre_filter_child_genre", row.key),
-             ("routing_hierarchy_conflict", f"alias:{row.key}")}
+    elsewhere: Set[Tuple[Any, str]] = {(e.get("check"), str(e.get("key", "")).lower()) for e in confirmed}
+    known = {("genre_alias_shadows_genre", row.key), ("genre_filter_child_genre", row.key)}
     return "confirmed" if elsewhere & known else None
 
 
 def analyze_genres(
     mapping_dir: Path, usage: Iterable[GenreUsage], *,
-    whitelist_path: Optional[Path] = None, cli_whitelist_path: Optional[Path] = None,
+    whitelist_path: Optional[Path] = None,
 ) -> List[GenreRow]:
     """Bewertet alle verwendeten Tags und alle ungenutzten Hierarchie-Genres.
 
@@ -327,8 +326,8 @@ def analyze_genres(
         status, recommendation = _classify_unused(resolver, genre, refs)
         rows.append(_row(resolver, genre, status, [], recommendation, refs, None))
 
-    own, cli = _confirmed_entries(whitelist_path), _confirmed_entries(cli_whitelist_path)
-    rows = [replace(row, decision=_decision(row, own, cli)) if row.check else row for row in rows]
+    confirmed = _confirmed_entries(whitelist_path)
+    rows = [replace(row, decision=_decision(row, confirmed)) if row.check else row for row in rows]
     # Schreibweisen desselben Genres zählen für die Empfehlung zusammen.
     tracks: Counter = Counter()
     for row in rows:
@@ -337,20 +336,21 @@ def analyze_genres(
 
 
 # Zuletzt berechneter Stand. Der Schluessel enthaelt alle Quelldateien, sodass jede
-# Aenderung an Datenbank, Mappings oder Whitelists neu gerechnet wird.
+# Aenderung an Datenbank, Mappings oder Whitelist neu gerechnet wird.
 _cache_lock = threading.Lock()
 _cached: Optional[Tuple[Any, GenreReport]] = None
 
 
 def get_report(
     mapping_dir: Path, db_path: str, *,
-    whitelist_path: Optional[Path] = None, cli_whitelist_path: Optional[Path] = None,
+    whitelist_path: Optional[Path] = None,
 ) -> GenreReport:
     """Gecachte Analyse; ohne lesbare Datenbank oder Mappings `available=False` statt Fehler."""
     global _cached
     mapping_dir = Path(mapping_dir)
     paths = [mapping_dir / name for name in SOURCE_FILES]
-    paths += [Path(p) for p in (whitelist_path, cli_whitelist_path) if p]
+    if whitelist_path:
+        paths.append(Path(whitelist_path))
     if db_path:
         paths += [Path(db_path), Path(f"{db_path}-wal")]
     with _cache_lock:
@@ -359,7 +359,7 @@ def get_report(
             return _cached[1]
         try:
             rows = analyze_genres(mapping_dir, read_genre_usage(db_path),
-                                  whitelist_path=whitelist_path, cli_whitelist_path=cli_whitelist_path)
+                                  whitelist_path=whitelist_path)
         except (NavidromeDbUnavailable, GenreSourceError) as exc:
             return GenreReport(False, str(exc))  # nicht cachen: kann sich ohne Dateiaenderung erholen
         report = GenreReport(True, "", tuple(rows))
@@ -368,11 +368,11 @@ def get_report(
 
 
 def record_decision(
-    mapping_dir: Path, db_path: str, *, whitelist_path: Path, cli_whitelist_path: Optional[Path] = None,
+    mapping_dir: Path, db_path: str, *, whitelist_path: Path,
     check: str, key: str, reason: str,
 ) -> dict:
     """Vermerkt Ablehnen/Ignorieren/Zurueckstellen, aber nur fuer einen aktuell bestehenden Befund."""
-    report = get_report(mapping_dir, db_path, whitelist_path=whitelist_path, cli_whitelist_path=cli_whitelist_path)
+    report = get_report(mapping_dir, db_path, whitelist_path=whitelist_path)
     if not report.available:
         raise actions.WhitelistActionError(report.message)
     if not any(row.check == check and row.key == key for row in report.rows):
