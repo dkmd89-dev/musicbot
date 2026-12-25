@@ -33,7 +33,12 @@ Stufe mit Treffer gewinnt:
 
 ## Lernen von Schreibweisen
 `ArtistNormalizer.normalize()` speichert neue Schreibweisen (Akronyme, Präfixe
-wie `DJ`) in `mapping/case_preserve.yaml`. Wird ein Name nur nachgeschlagen oder
+wie `DJ`) in `mapping/case_preserve.yaml`, sobald zwei verschiedene Songs sie
+belegen. Dieselbe Regel gilt für gelernte Aliase und bekannte Artists. Bis dahin
+steht die Angabe ohne Wirkung in `mapping/learning_candidates.json`
+(`utils/learning_candidates.py`). Zusätze in Klammern machen keinen neuen Song
+aus; ein abweichender Wert beginnt die Zählung neu. Außerhalb der
+Track-Verarbeitung (`observing()`) wird nichts gelernt. Wird ein Name nur nachgeschlagen oder
 verglichen und kann er auch ein Songtitel sein, ist `learn=False` zu übergeben
 (`normalize()` und `resolve()`): So bei der Erkennung vertauschter
 „Titel - Artist“-Angaben, im Duplikat-Check und beim Vergleich der

@@ -43,6 +43,7 @@ import pytest
 import yaml
 
 from services.metadata.enhanced_metadata_processor import EnhancedMetadataProcessor
+from utils.learning_candidates import observing
 
 
 class _MinimalConfig:
@@ -103,7 +104,9 @@ class TestArtistConfigMappingDirWiring:
             k.lower() for k in yaml.safe_load(case_file.read_text())["case_preserve"]
         }, "Testvoraussetzung: 'sqp' darf in der kopierten mapping/ noch nicht vorkommen"
 
-        result = processor.artist_normalizer.normalize("SQP")
+        for song in ("Song A", "Song B"):
+            with observing(song):
+                result = processor.artist_normalizer.normalize("SQP")
 
         assert result == "SQP"
         with open(case_file, "r", encoding="utf-8") as f:

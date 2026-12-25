@@ -14,6 +14,7 @@ from services.logger_admin import read_logger_config
 from utils.artist_map import ArtistNormalizer, ArtistConfig
 from utils.genre_map import GenreMapper
 from utils.youtube_parser import parse_youtube_title
+from utils.learning_candidates import observing
 from utils.protected_artist_names import names_from_track, protecting
 from utils.filenamefixer import (
     FilenameFixerTool,
@@ -431,7 +432,7 @@ class EnhancedMetadataProcessor(SingletonMixin):
             data.get("title"),
             data.get("artists"),
         )
-        with protecting(names):
+        with protecting(names), observing(data.get("title") or ""):
             return await self._process_single_track(
                 track_metadata, filename_fixer, playlist_metadata, dominant_artist
             )
@@ -1661,8 +1662,12 @@ class EnhancedMetadataProcessor(SingletonMixin):
             # Filter (nur titel-/rohmetadaten-basierte Kandidaten, nie
             # channel_fallback) und wird an learn_artist() als source
             # durchgereicht (ALLOWED_ARTIST_SOURCES).
+            _awaits_confirmation = (
+                artist_source == "library_identity"
+                and self.auto_learn_manager.has_candidate(artist_for_metadata)
+            )
             if (
-                not artist_known
+                (not artist_known or _awaits_confirmation)
                 and _candidate_source in _learn_sources
                 and not _is_special_channel_for_learning
             ):

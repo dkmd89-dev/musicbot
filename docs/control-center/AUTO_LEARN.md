@@ -73,6 +73,9 @@ Anlegen, Ziel ändern, Löschen. Das Backend lehnt ab:
 
 Bestehende Auffälligkeiten werden als Warnung angezeigt. Die manuellen Dateien werden nur gelesen.
 
+Der Bot trägt einen Alias erst ein, wenn zwei verschiedene Songs ihn belegen. Bis dahin steht er in
+`mapping/learning_candidates.json`; diese Kandidaten zeigt die Oberfläche nicht an.
+
 **Wichtig:** Aliase wirken zur Laufzeit auf die Artist-Erkennung (Resolver, Tier 3). Sie werden beim
 Bot-Start geladen, Änderungen gelten also erst **nach einem Bot-Neustart**. Die Oberfläche weist darauf hin.
 

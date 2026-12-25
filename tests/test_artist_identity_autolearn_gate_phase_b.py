@@ -24,6 +24,7 @@ import pytest
 from services.metadata.enhanced_metadata_processor import EnhancedMetadataProcessor
 from utils.audio_enhancer import AudioEnhancer
 from utils.filenamefixer import FilenameFixerTool
+from utils.learning_candidates import confirm, observing
 
 
 def _cfg(tmp_path, mapping_dir):
@@ -173,3 +174,30 @@ def test_unknown_identity_repost_channel_does_not_learn_or_self_register(
     after = known.read_text(encoding="utf-8") if known.exists() else ""
     assert "Irgendein Act" not in after
     assert after == before
+
+
+def test_library_artist_with_waiting_candidate_still_reaches_autolearn(
+    processor, filename_fixer, tmp_path
+):
+    """Der Ordner des ersten Songs darf die Bestätigung durch den zweiten nicht sperren."""
+    with observing("Wartekuenstler - Erster Song"):
+        confirm(
+            processor.auto_learn_manager._mapping_dir(),
+            "known_artist",
+            "Wartekuenstler",
+            "Wartekuenstler",
+        )
+    processor.artist_identity_resolver._library_norm["wartekuenstler"] = "Wartekuenstler"
+
+    result = _run(
+        processor,
+        filename_fixer,
+        tmp_path,
+        title="Wartekuenstler - Zweiter Song",
+        artist="Wartekuenstler",
+        uploader="Wartekuenstler",
+        vid="WAIT0002",
+    )
+
+    assert result.artist_source == "library_identity"
+    assert len(processor._learn_artist_calls) == 1

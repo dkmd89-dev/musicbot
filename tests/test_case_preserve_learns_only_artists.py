@@ -15,6 +15,7 @@ from services.duplicate.detector import DuplicateDetector
 from services.metadata.artist_identity_resolver import ArtistIdentityResolver
 from tests.test_artist_title_swap_known_artist import _build_processor, cfg  # noqa: F401
 from utils.artist_map import ArtistConfig, ArtistNormalizer
+from utils.learning_candidates import observing
 
 
 def _learned(mapping_dir):
@@ -60,8 +61,10 @@ def test_duplicate_check_compares_without_learning(cfg):  # noqa: F811
 
 
 def test_real_artists_are_still_learned(normalizer, tmp_path):
-    assert normalizer.normalize("DJ stylewarz") == "DJ Stylewarz"
-    assert normalizer.normalize("SQP") == "SQP"
+    for song in ("Song A", "Song B"):
+        with observing(song):
+            assert normalizer.normalize("DJ stylewarz") == "DJ Stylewarz"
+            assert normalizer.normalize("SQP") == "SQP"
     assert _learned(tmp_path / "mapping") == {"dj stylewarz": "DJ Stylewarz", "sqp": "SQP"}
 
 
@@ -69,7 +72,9 @@ def test_lookup_first_does_not_block_learning_the_artist_later(normalizer, tmp_p
     resolver = ArtistIdentityResolver(normalizer, tmp_path / "mapping")
     assert resolver.resolve("DJ stylewarz", learn=False).canonical == "DJ Stylewarz"
     assert _learned(tmp_path / "mapping") == {}
-    assert resolver.resolve("DJ stylewarz").canonical == "DJ Stylewarz"
+    for song in ("Song A", "Song B"):
+        with observing(song):
+            assert resolver.resolve("DJ stylewarz").canonical == "DJ Stylewarz"
     assert _learned(tmp_path / "mapping") == {"dj stylewarz": "DJ Stylewarz"}
 
 

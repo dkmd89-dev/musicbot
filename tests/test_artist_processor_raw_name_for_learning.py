@@ -195,6 +195,7 @@ import pytest
 from services.metadata.auto_learn import AutoLearnManager
 from utils.artist_map import ArtistNormalizer, ArtistConfig
 from utils.genre_map import GenreMapper
+from utils.learning_candidates import observing
 
 
 class _Config:
@@ -253,11 +254,13 @@ class TestEndToEndPersistencePathChannelNameNeverPersisted:
         canonical = "Calvin Harris"
         raw_name = self._raw_name(track_metadata, canonical)
 
-        result = _run(
-            manager.learn_artist(
-                raw_name=raw_name, canonical_name=canonical, source="youtube_parsed"
-            )
-        )
+        for song in ("Song A", "Song B"):
+            with observing(song):
+                result = _run(
+                    manager.learn_artist(
+                        raw_name=raw_name, canonical_name=canonical, source="youtube_parsed"
+                    )
+                )
         assert result is False, "kein Alias haette geschrieben werden duerfen"
 
         aliases = _read_aliases(mapping_dir)
@@ -274,11 +277,13 @@ class TestEndToEndPersistencePathChannelNameNeverPersisted:
         canonical = "Peter Maffay"
         raw_name = self._raw_name(track_metadata, canonical)
 
-        _run(
-            manager.learn_artist(
-                raw_name=raw_name, canonical_name=canonical, source="youtube_parsed"
-            )
-        )
+        for song in ("Song A", "Song B"):
+            with observing(song):
+                _run(
+                    manager.learn_artist(
+                        raw_name=raw_name, canonical_name=canonical, source="youtube_parsed"
+                    )
+                )
         assert "GermanHype" not in _read_aliases(mapping_dir)
 
     @pytest.mark.parametrize(
@@ -301,11 +306,13 @@ class TestEndToEndPersistencePathChannelNameNeverPersisted:
         canonical = "Some Completely Different Artist"
         raw_name = self._raw_name(track_metadata, canonical)
 
-        _run(
-            manager.learn_artist(
-                raw_name=raw_name, canonical_name=canonical, source="youtube_parsed"
-            )
-        )
+        for song in ("Song A", "Song B"):
+            with observing(song):
+                _run(
+                    manager.learn_artist(
+                        raw_name=raw_name, canonical_name=canonical, source="youtube_parsed"
+                    )
+                )
         aliases = _read_aliases(mapping_dir)
         assert channel_name not in aliases
 
@@ -327,10 +334,12 @@ class TestEndToEndPersistencePathChannelNameNeverPersisted:
         canonical = "Miksu & Macloud"
         raw_name = self._raw_name(track_metadata, canonical)
 
-        result = _run(
-            manager.learn_artist(
-                raw_name=raw_name, canonical_name=canonical, source="youtube_parsed"
-            )
-        )
+        for song in ("Song A", "Song B"):
+            with observing(song):
+                result = _run(
+                    manager.learn_artist(
+                        raw_name=raw_name, canonical_name=canonical, source="youtube_parsed"
+                    )
+                )
         assert result is True, "ein echter Kuenstler-Kanal muss weiterhin lernen"
         assert _read_aliases(mapping_dir).get("Miksu") == "Miksu & Macloud"

@@ -27,6 +27,7 @@ import unicodedata
 import string
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
+from utils.learning_candidates import confirm
 from utils.singleton import SingletonMixin
 from utils.atomic_file import atomic_write_text
 from utils.file_lock import cross_process_lock
@@ -200,6 +201,8 @@ class ArtistNormalizer(SingletonMixin):
         )
 
         # 💾 Mehrstufiges Caching
+        # Kleingeschriebene Namen, deren Schreibweise noch nicht bestätigt ist.
+        self._unconfirmed_cases: Set[str] = set()
         self._normalize_cache = LRUCache(maxsize=config.cache_size, ttl=3600)
         self._parse_cache = LRUCache(maxsize=config.cache_size // 2, ttl=1800)
 
@@ -574,7 +577,7 @@ class ArtistNormalizer(SingletonMixin):
         # Cache-Check
         cache_key = self._normalize_key(raw_name)
         cached = self._normalize_cache.get(cache_key)
-        if cached:
+        if cached and not (learn and self._has_unconfirmed_case(cached)):
             return cached
 
         # Normalisierung durchführen
@@ -586,6 +589,29 @@ class ArtistNormalizer(SingletonMixin):
             self._normalize_cache.set(cache_key, result)
 
         return result
+
+    def _has_unconfirmed_case(self, normalized: str) -> bool:
+        """True, wenn eine Schreibweise im Ergebnis noch auf Bestätigung wartet.
+
+        Ein Cache-Treffer würde sonst den Beleg des nächsten Songs verschlucken.
+        """
+        return any(
+            part.lower() in self._unconfirmed_cases for part in normalized.split(", ")
+        )
+
+    def _learn_case(self, raw_name: str, preserved: str) -> None:
+        """Übernimmt eine Schreibweise, sobald mehrere Songs sie belegen."""
+        mapping_dir = self.config.mapping_dir or Path("mapping")
+        try:
+            confirmed = confirm(mapping_dir, "case_preserve", raw_name, preserved)
+        except OSError as e:
+            self.logger.warning(f"⚠️ Schreibweise nicht vorgemerkt: {e}")
+            return
+        if confirmed:
+            self._save_case_preserve_entry(raw_name, preserved)
+            self._unconfirmed_cases.discard(preserved.lower())
+        else:
+            self._unconfirmed_cases.add(preserved.lower())
 
     def _normalize_internal(self, name: str, learn: bool = True) -> str:
         """🔧 Interne Normalisierungslogik"""
@@ -715,9 +741,9 @@ class ArtistNormalizer(SingletonMixin):
             and " " not in original_name
         ):
             self.logger.debug(f"✨ Erhalte All-Caps Künstlernamen: '{original_name}'")
-            # Optional: Automatisch zu Case-Preserve hinzufügen für Zukunft
+            # Dauerhaft erst, wenn mehrere Songs die Schreibweise belegen.
             if learn and original_name.lower() not in self.case_preserve:
-                self._save_case_preserve_entry(original_name, original_name)
+                self._learn_case(original_name, original_name)
             return original_name
 
         # 🔥 RULE 3: Künstler mit ALL-CAPS Präfix (DJ Stylewarz → DJ Stylewarz)
@@ -733,7 +759,7 @@ class ArtistNormalizer(SingletonMixin):
             # Optional: Gesamten Namen zu Case-Preserve hinzufügen
             full_lower = original_name.lower()
             if learn and full_lower not in self.case_preserve:
-                self._save_case_preserve_entry(original_name, result)
+                self._learn_case(original_name, result)
 
             self.logger.debug(f"✨ Erhalte Präfix: '{original_name}' → '{result}'")
             return result

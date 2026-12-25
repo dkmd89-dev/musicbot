@@ -40,6 +40,7 @@ from services.metadata.auto_learn import (
 )
 from utils.artist_map import ArtistNormalizer, ArtistConfig
 from utils.genre_map import GenreMapper
+from utils.learning_candidates import observing
 
 
 def _genre_info(primary, secondary=None, source="lastfm"):
@@ -643,13 +644,15 @@ class TestAutoLearnedArtistsNamespaceSeparation:
         )
 
         # Aktion: nur die auto_learned_artist_aliases.json wird beschrieben.
-        result = _run(
-            manager.learn_artist(
-                raw_name="Some Channel Name",
-                canonical_name="Some Canonical Artist",
-                source="youtube_parsed",
-            )
-        )
+        for song in ("Song A", "Song B"):
+            with observing(song):
+                result = _run(
+                    manager.learn_artist(
+                        raw_name="Some Channel Name",
+                        canonical_name="Some Canonical Artist",
+                        source="youtube_parsed",
+                    )
+                )
         assert result is True
 
         aliases_file = mapping_dir / "auto_learned_artist_aliases.json"

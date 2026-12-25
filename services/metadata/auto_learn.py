@@ -10,6 +10,7 @@ from threading import Lock
 from types import SimpleNamespace
 from typing import Dict, List, Any, Optional, Set, Tuple, TYPE_CHECKING
 from logger import get_module_logger
+from utils.learning_candidates import confirm, is_pending
 from utils.file_lock import cross_process_lock
 from .discogs_genre_candidates import pick_new_secondary_genres
 
@@ -906,6 +907,9 @@ class AutoLearnManager:
         Schreibt NUR Aliase in auto_learned_artist_aliases.json (ARCH-022:
         vorher auto_learned_artists.yaml, dann auto_learned_artist_aliases.yaml).
         Identitäts-Mappings (raw == canonical) gehen nach known_artists.yaml.
+
+        Geschrieben wird erst, wenn mehrere verschiedene Songs dieselbe
+        Zuordnung belegen (utils/learning_candidates.py).
         """
         if source not in self.ALLOWED_ARTIST_SOURCES:
             self.logger.debug(f"🧠 [AUTO-LEARN] Überspringe Quelle '{source}'")
@@ -921,8 +925,11 @@ class AutoLearnManager:
         raw_key = raw_name.strip()
         canonical_value = canonical_name.strip()
 
-        # 1. Prüfe ob bereits bekannt
-        if self._is_artist_known(canonical_value):
+        # 1. Prüfe ob bereits bekannt. Der erste Song legt den Library-Ordner an;
+        #    ein wartender Kandidat darf deshalb trotzdem bestätigt werden.
+        if self._is_artist_known(canonical_value) and not self.has_candidate(
+            canonical_value
+        ):
             self.logger.debug(f"🧠 [AUTO-LEARN] '{canonical_value}' bereits bekannt")
             return False
 
@@ -933,6 +940,8 @@ class AutoLearnManager:
         # als 'Ghostemane' in known_artists.yaml und überschrieb damit
         # die tatsächliche Schreibweise dauerhaft (BLOK3/Ghostemane-Fall).
         if raw_key == canonical_value:
+            if not await self._confirm("known_artist", canonical_value, canonical_value):
+                return False
             return await self._save_known_artist(canonical_value)
 
         # 2b. Reines Casing (Fallback-Normalisierung) → NICHT persistieren.
@@ -948,7 +957,31 @@ class AutoLearnManager:
             return False
 
         # 3. Echter Alias → auto_learned_artist_aliases.json
+        if not await self._confirm("alias", raw_key, canonical_value):
+            return False
         return await self._save_alias(raw_key, canonical_value)
+
+    def _mapping_dir(self) -> Path:
+        return Path(getattr(self.config, "GENRE_MAPPING_DIR", "mapping"))
+
+    def has_candidate(self, canonical_name: str) -> bool:
+        """True, wenn für diesen Artist noch eine Bestätigung aussteht."""
+        return is_pending(self._mapping_dir(), canonical_name)
+
+    async def _confirm(self, kind: str, name: str, value: str) -> bool:
+        """Merkt den aktuellen Song als Beleg vor; True ab genügend Songs."""
+        try:
+            confirmed = await asyncio.to_thread(
+                confirm, self._mapping_dir(), kind, name, value
+            )
+        except OSError as e:
+            self.logger.warning(f"⚠️ [AUTO-LEARN] Vormerken fehlgeschlagen: {e}")
+            return False
+        if not confirmed:
+            self.logger.debug(
+                f"🧠 [AUTO-LEARN] '{name}' → '{value}' vorgemerkt, noch nicht aktiv"
+            )
+        return confirmed
 
     async def _save_known_artist(self, artist_name: str) -> bool:
         """Speichert einen bekannten Künstler in known_artists.yaml"""

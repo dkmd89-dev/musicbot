@@ -15,6 +15,7 @@ from services.clients.musicbrainz_client import parse_with_genres
 from services.metadata.genre_processor import GenreProcessor
 from utils.artist_map import ArtistConfig, ArtistNormalizer
 from utils.genre_map import GenreMapper
+from utils.learning_candidates import observing
 
 HIERARCHY = {
     "Rock": None,
@@ -179,10 +180,10 @@ def test_unlisted_name_keeps_its_official_spelling(normalizer, name):
     assert normalizer.normalize(name, learn=False) == name
 
 
-def test_known_defect_uppercase_channel_name_is_stored_on_first_sight(
+def test_uppercase_channel_name_is_not_stored_on_first_sight(
     normalizer, tmp_path
 ):
-    normalizer.normalize("TOTO")
+    with observing("Toto - Africa"):
+        normalizer.normalize("TOTO")
 
-    stored = yaml.safe_load((tmp_path / "case_preserve.yaml").read_text("utf-8"))
-    assert "TOTO" in str(stored)
+    assert not (tmp_path / "case_preserve.yaml").exists()
