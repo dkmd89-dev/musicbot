@@ -43,6 +43,7 @@ from logger import get_module_logger
 from utils.artist_map import ArtistConfig, ArtistNormalizer
 from utils.protected_artist_names import (
     names_from_track,
+    names_in_text,
     protecting,
     split_protected,
 )
@@ -238,6 +239,12 @@ class DuplicateDetector:
         data = track_metadata or {}
         names = names_from_track(
             raw_artist or data.get("artist"), raw_title or data.get("title")
+        )
+        names.update(
+            names_in_text(
+                raw_title or data.get("title"),
+                getattr(self.artist_normalizer, "library_artists", None),
+            )
         )
         with protecting(names):
             return self._check_for_duplicates(

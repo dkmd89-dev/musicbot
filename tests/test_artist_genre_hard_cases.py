@@ -1,7 +1,6 @@
 """Characterization: schwierige Artist-Namen und Genre-Stimmen im heutigen Stand.
 
-Die Tests halten auch Verhalten fest, das fachlich falsch ist. Diese Fälle
-heißen `test_known_defect_…`; ein Fix ändert dort bewusst die Erwartung.
+Offizielle Namen aus MusicBrainz prüft `test_artist_official_names.py`.
 """
 
 import json
@@ -155,26 +154,56 @@ def test_genre_guessed_from_a_guest_is_not_learned(processor):
 
 
 @pytest.mark.parametrize(
-    "name, current",
+    "name, offline",
     [
-        ("P!nk", "Pnk"),
-        ("Ke$ha", "Keha"),
-        ("A$AP Rocky", "AAP Rocky"),
-        ("Panic! At The Disco", "Panic At The Disco"),
         ("a-ha", "A-Ha"),
-        ("AnnenMayKantereit", "Annenmaykantereit"),
-        ("The Notorious B.I.G.", "The Notorious B.i.g."),
+        ("will.i.am", "Will.i.am"),
         ("Simon & Garfunkel", "Simon, Garfunkel"),
+        ("+44", "44"),
     ],
 )
-def test_known_defect_unlisted_name_loses_its_official_spelling(
-    normalizer, name, current
+def test_without_musicbrainz_some_names_keep_the_parser_spelling(
+    normalizer, name, offline
 ):
-    assert normalizer.normalize(name, learn=False) == current
+    assert normalizer.normalize(name, learn=False) == offline
 
 
 @pytest.mark.parametrize(
-    "name", ["MGMT", "JAY-Z", "K.I.Z", "Sigur Rós", "Die Ärzte", "Guns N' Roses"]
+    "raw, expected",
+    [
+        ("Sigala!!! ", "Sigala!!!"),
+        ("Sia ! $", "Sia"),
+        ("kraftklub", "Kraftklub"),
+        ("MARTERIA", "Marteria"),
+    ],
+)
+def test_loose_symbols_and_plain_casing_are_still_cleaned(normalizer, raw, expected):
+    assert normalizer.normalize(raw, learn=False) == expected
+
+
+def test_result_does_not_depend_on_an_earlier_spelling(normalizer):
+    assert normalizer.normalize("TOTO") == "TOTO"
+    assert normalizer.normalize("Toto") == "Toto"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "MGMT",
+        "JAY-Z",
+        "K.I.Z",
+        "Sigur Rós",
+        "Die Ärzte",
+        "Guns N' Roses",
+        "P!nk",
+        "Ke$ha",
+        "A$AP Rocky",
+        "Panic! At The Disco",
+        "$uicideboy$",
+        "AnnenMayKantereit",
+        "MoTrip",
+        "The Notorious B.I.G.",
+    ],
 )
 def test_unlisted_name_keeps_its_official_spelling(normalizer, name):
     assert normalizer.normalize(name, learn=False) == name

@@ -5,7 +5,7 @@ import re
 from typing import List, Optional, Tuple
 
 from logger import get_module_logger
-from utils.protected_artist_names import split_protected
+from utils.protected_artist_names import canonical, split_protected
 from .models import split_main_and_featuring
 
 
@@ -218,6 +218,11 @@ class ArtistProcessor:
                 if sep in name:
                     return name.split(sep)[0].strip()
             return name.strip()
+
+        # Geschützte Namen sind vollständig ("Roxy Music", "Earth, Wind & Fire").
+        whole_name = canonical(artist)
+        if whole_name:
+            return whole_name
 
         cleaned = _channel_primary_part(artist)
 

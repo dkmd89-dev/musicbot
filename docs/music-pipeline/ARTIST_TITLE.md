@@ -44,6 +44,22 @@ verglichen und kann er auch ein Songtitel sein, ist `learn=False` zu übergeben
 „Titel - Artist“-Angaben, im Duplikat-Check und beim Vergleich der
 MusicBrainz-Suchtreffer.
 
+## Offizielle Schreibweise aus MusicBrainz
+Vor dem Zerlegen des Titels sucht `_protect_official_names()` den Song bei
+MusicBrainz und übernimmt die Namen der beteiligten Artists („P!nk“, „a-ha“,
+„Simon & Garfunkel“ als ein Artist). Übernommen wird nur, was sich allein in
+Großschreibung, Akzenten oder Sonderzeichen vom Titel unterscheidet.
+
+| Rang | Quelle |
+|---|---|
+| 1 | eigene Einträge, `known_artists`, gelernte Aliase, vorhandener Library-Ordner (Tabelle oben) |
+| 2 | MusicBrainz |
+| 3 | Titel bzw. Kanalname mit den Regeln des `ArtistNormalizer` |
+
+Antwortet MusicBrainz nicht, gilt Rang 3; im Log steht dann „Schreibweise …
+nicht geprüft“. Ohne MusicBrainz erhält der Normalizer `!` und `$` an Wörtern,
+Großbuchstaben im Wort („MoTrip“) und Initialen („B.I.G.“).
+
 ## Namen mit Trennzeichen
 `utils/protected_artist_names.py` verhindert, dass ein einzelner Artist an `,`,
 `&`, `/`, `+` oder `and` zerlegt wird. Alle Trennstellen nutzen

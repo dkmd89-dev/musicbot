@@ -2,27 +2,36 @@
 Artist-Namen, die ein Trennzeichen enthalten und trotzdem EIN Artist sind
 ("Earth, Wind & Fire", "AC/DC", "Darryl & Don Ellis").
 
-Zwei Quellen:
+Drei Quellen:
 
 - ``artist_overrides.json``: Zielwerte mit Trennzeichen (Pflege im Control
   Center). Ein Schluessel zaehlt mit, wenn er sich nur durch Kommas vom Wert
   unterscheidet; andere Schreibweisen ("miksu/macloud") werden weiter getrennt.
 - der laufende Track (``protecting``): Kanalname und Titel nennen denselben
-  Namen, oder ein "- Topic"-Kanal traegt ihn.
+  Namen, oder ein "- Topic"-Kanal traegt ihn. Dazu kommen Artists, die schon
+  einen Library-Ordner haben.
+- MusicBrainz (``add_track_names``): offizielle Schreibweise der Artists, die am
+  Song beteiligt sind. Sie gilt auch fuer Namen ohne Trennzeichen ("P!nk").
 
 Alle Stellen, die Artist-Strings trennen, gehen ueber ``split_protected``.
 """
 
 import json
 import re
+import unicodedata
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Callable, Dict, Iterable, Iterator, List, Optional
+from typing import Callable, Dict, Iterable, Iterator, List, Optional, Tuple
 
 _SEPARATOR = re.compile(r"[,&/+;]|\s(?:x|and|und)\s", re.IGNORECASE)
 _CHANNEL_SUFFIX = re.compile(r"(?:\s+-\s+topic|\s*vevo|\s+official)$", re.IGNORECASE)
 _TITLE_DASH = re.compile(r"\s+[-–—]\s+")
+
+# MusicBrainz setzt typografische Zeichen, in Tags und Ordnern gilt die Tastaturform.
+_TYPOGRAPHY = str.maketrans(
+    {"\u2010": "-", "\u2011": "-", "\u2019": "'", "\u2018": "'", "\u00a0": " "}
+)
 
 _DEFAULT_OVERRIDE_FILE = (
     Path(__file__).resolve().parent.parent / "mapping" / "artist_overrides.json"
@@ -96,8 +105,63 @@ def split_protected(text: str, splitter: Callable[[str], List[str]]) -> List[str
     return [restore(part) for part in splitter(text)]
 
 
-def _plain(text: str) -> str:
-    return "".join(c for c in text.casefold() if c.isalnum())
+def comparable(name: Optional[str]) -> str:
+    """
+    Vergleichsform eines Namens: nur Buchstaben und Ziffern, ohne Akzente.
+
+    @example comparable("a‐ha") == comparable("A-Ha")
+    """
+    text = unicodedata.normalize("NFKD", str(name or "").casefold())
+    return "".join(c for c in text if c.isalnum())
+
+
+def names_in_text(text: Optional[str], known: Iterable[str]) -> Dict[str, str]:
+    """
+    Bekannte Artist-Namen mit Trennzeichen, die in ``text`` vorkommen.
+
+    @example names_in_text("Simon & Garfunkel - The Boxer", library_artists)
+    """
+    lowered = (text or "").lower()
+    return {
+        name.lower(): name
+        for name in map(str, known or [])
+        if _SEPARATOR.search(name) and name.lower() in lowered
+    }
+
+
+def names_from_credits(
+    written: Iterable[str], credits: Iterable[Tuple[str, str]]
+) -> Dict[str, str]:
+    """
+    Offizielle Schreibweise der Namen in ``written``.
+
+    ``credits`` sind Paare aus der Schreibweise am Song und dem Artist-Namen bei
+    MusicBrainz. Uebernommen wird nur, was sich allein in Gross-/Kleinschreibung,
+    Akzenten oder Sonderzeichen unterscheidet.
+
+    @example names_from_credits(["MOTRIP"], [("MoTrip", "MoTrip")])
+    """
+    spellings: Dict[str, str] = {}
+    for credited, official in credits:
+        for spelling in (official, credited):
+            spelling = str(spelling or "").translate(_TYPOGRAPHY).strip()
+            if comparable(spelling):
+                spellings.setdefault(comparable(spelling), spelling)
+
+    texts = [text.strip() for text in written if text and text.strip()]
+    found = {
+        text.lower(): spellings[comparable(text)]
+        for text in texts
+        if comparable(text) in spellings
+    }
+    for text in texts:
+        found.update(names_in_text(text, spellings.values()))
+    return found
+
+
+def add_track_names(names: Dict[str, str]) -> None:
+    """Ergaenzt Namen bis zum Ende des umgebenden ``protecting``-Blocks."""
+    _track_names.set({**_track_names.get(), **names})
 
 
 def names_from_track(
@@ -119,7 +183,7 @@ def names_from_track(
     head = _TITLE_DASH.split(title or "", maxsplit=1)
     if len(head) == 2 and _SEPARATOR.search(head[0]):
         name = head[0].strip()
-        if _plain(name) == _plain(base):
+        if comparable(name) == comparable(base):
             found[name.lower()] = name
             found[base.lower()] = name
 
