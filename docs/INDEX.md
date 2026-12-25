@@ -51,6 +51,7 @@ Audits dokumentieren den Zustand zu ihrem Erstellungszeitpunkt. Für den laufend
 
 ### Control Center
 - [audits/GENRE_ANALYSIS_2026-12-24.md](audits/GENRE_ANALYSIS_2026-12-24.md) — Genre-Verwaltung: Abhängigkeiten, read-only Analyse der Navidrome-Genres, Konzept für Empfehlungen und Alias-Löschen (Phase 0/1).
+- [audits/ARTIST_GENRE_WORKFLOW_ANALYSIS_2026-12-25.md](audits/ARTIST_GENRE_WORKFLOW_ANALYSIS_2026-12-25.md) — Artist- und Genre-Workflow: Ursachen falscher Genres und Namen, Datenbestand, Fix-Pakete
 - [audits/MAPPING_ADMIN_CHARACTERIZATION_AND_PROPOSAL_2026-09-29.md](audits/MAPPING_ADMIN_CHARACTERIZATION_AND_PROPOSAL_2026-09-29.md) — Mapping-Administration: Inventur, Persistenz-/Reload-Befund, Architekturvorschlag (M1).
 - [audits/MAPPING_COMPLETION_PLAN_2026-09-30.md](audits/MAPPING_COMPLETION_PLAN_2026-09-30.md) — Abschlussplan der Mapping-Administration (Schritte 5.0–5.4, B1–B4, Gates G1–G6, Abgleich mit UI-Standard).
 - [audits/CONTROL_CENTER_ARCHITECTURE_2026-09-15.md](audits/CONTROL_CENTER_ARCHITECTURE_2026-09-15.md) — Architekturvorschlag `control_center/` (FastAPI), API-Design, Auth-Flow, Deployment.
