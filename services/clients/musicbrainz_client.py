@@ -28,6 +28,7 @@ Siehe docs/archive/arch/MusicBot_ARCH-012_Genre_Logic_Characterization.md, Absch
 """
 
 import asyncio
+import time
 import musicbrainzngs
 from musicbrainzngs import musicbrainz as _musicbrainz_api
 from cachetools import TTLCache
@@ -39,7 +40,10 @@ from config import Config
 import async_timeout
 from logger import get_module_logger
 
-metadata_logger = get_module_logger("metadata")
+# Suchanfragen und Wiederholungen gehören in dieselbe Datei wie der Client
+# (logs/musicbrainzclient.log), sonst ist ein Ausfall nicht von "kein Treffer"
+# zu unterscheiden.
+request_logger = get_module_logger("MusicBrainzClient")
 
 _musicbrainz_result_cache = TTLCache(maxsize=200, ttl=3600)
 
@@ -49,41 +53,65 @@ def similarity(a: str, b: str) -> float:
 
 
 async def cached_musicbrainz_search(query: str, search_type: str) -> dict:
+    """Sucht bei MusicBrainz; `{}` heißt fehlgeschlagen, nicht "kein Treffer"."""
     context_str = f"MusicBrainzCache:{search_type}"
     if query in _musicbrainz_result_cache:
-        metadata_logger.debug(f"[{context_str}] 🎯 [Cache Hit] MusicBrainz: '{query}'")
+        request_logger.debug(f"[{context_str}] 🎯 Aus dem Cache: '{query}'")
         return _musicbrainz_result_cache[query]
 
-    try:
-        metadata_logger.debug(
-            f"[{context_str}] 🌐 [API Request] MusicBrainz: '{query}'"
-        )
-        if search_type == "recording":
-            result = await asyncio.to_thread(
-                musicbrainzngs.search_recordings, query=query, limit=10
-            )
-        elif search_type == "release":
-            result = await asyncio.to_thread(
-                musicbrainzngs.search_releases, query=query, limit=10
-            )
-        else:
-            metadata_logger.error(
-                f"[{context_str}] ❌ Ungültiger Suchtyp: {search_type}"
-            )
-            return {}
+    if search_type == "recording":
+        search = musicbrainzngs.search_recordings
+    elif search_type == "release":
+        search = musicbrainzngs.search_releases
+    else:
+        request_logger.error(f"[{context_str}] ❌ Ungültiger Suchtyp: {search_type}")
+        return {}
 
-        _musicbrainz_result_cache[query] = result
-        return result
+    request_logger.debug(f"[{context_str}] 🔎 Suche: '{query}'")
+    started = time.monotonic()
+    try:
+        result = await asyncio.to_thread(search, query=query, limit=10)
     except musicbrainzngs.NetworkError as e:
-        metadata_logger.error(
-            f"[{context_str}] 📡 MusicBrainz network error: {e}", exc_info=True
+        request_logger.error(
+            f"[{context_str}] 📡 Server nicht erreichbar nach "
+            f"{time.monotonic() - started:.1f}s: {e} – Suche '{query}'"
         )
         return {}
     except Exception as e:
-        metadata_logger.error(
-            f"[{context_str}] ❌ MusicBrainz cache/API error: {e}", exc_info=True
+        request_logger.error(
+            f"[{context_str}] ❌ Fehler nach {time.monotonic() - started:.1f}s: "
+            f"{e} – Suche '{query}'",
+            exc_info=True,
         )
         return {}
+
+    hits = len(result.get(f"{search_type}-list", []))
+    request_logger.debug(
+        f"[{context_str}] {'✅' if hits else '📭'} {hits} Treffer in "
+        f"{time.monotonic() - started:.1f}s: '{query}'"
+    )
+    _musicbrainz_result_cache[query] = result
+    return result
+
+
+class _LoggingOpener:
+    """Protokolliert jeden HTTP-Versuch, den musicbrainzngs intern wiederholt."""
+
+    def __init__(self, opener):
+        self._opener = opener
+        self.attempts = 0
+
+    def open(self, req, *args):
+        self.attempts += 1
+        started = time.monotonic()
+        try:
+            return self._opener.open(req, *args)
+        except Exception as e:
+            request_logger.warning(
+                f"⚠️ [MB-HTTP] Versuch {self.attempts} fehlgeschlagen nach "
+                f"{time.monotonic() - started:.1f}s: {e} – {req.get_full_url()}"
+            )
+            raise
 
 
 def configure_musicbrainz_retries() -> None:
@@ -99,13 +127,28 @@ def configure_musicbrainz_retries() -> None:
     original = getattr(reader, "_musicbot_original", reader)
 
     def limited(opener, req, body=None):
-        return original(
-            opener,
-            req,
-            body,
-            max_retries=Config.MUSICBRAINZ_MAX_RETRIES,
-            retry_delay_delta=Config.MUSICBRAINZ_RETRY_DELAY,
-        )
+        logged = _LoggingOpener(opener)
+        started = time.monotonic()
+        try:
+            response = original(
+                logged,
+                req,
+                body,
+                max_retries=Config.MUSICBRAINZ_MAX_RETRIES,
+                retry_delay_delta=Config.MUSICBRAINZ_RETRY_DELAY,
+            )
+        except Exception:
+            request_logger.warning(
+                f"❌ [MB-HTTP] Aufgegeben nach {logged.attempts} Versuch(en) und "
+                f"{time.monotonic() - started:.1f}s – {req.get_full_url()}"
+            )
+            raise
+        if logged.attempts > 1:
+            request_logger.info(
+                f"🔁 [MB-HTTP] Erfolg erst im Versuch {logged.attempts} nach "
+                f"{time.monotonic() - started:.1f}s – {req.get_full_url()}"
+            )
+        return response
 
     limited._musicbot_original = original
     musicbrainzngs.musicbrainz._safe_read = limited
@@ -315,6 +358,8 @@ class MusicBrainzClient:
                     query_combined, "recording"
                 )
                 recordings = result_combined.get("recording-list", [])
+                # Eine leere Antwort ({}) ist eine fehlgeschlagene Suche.
+                failed_searches = int(result_combined == {})
 
                 if not recordings:
                     self.logger.debug(
@@ -325,6 +370,7 @@ class MusicBrainzClient:
                         query_title, "recording"
                     )
                     recordings = result_title.get("recording-list", [])
+                    failed_searches += int(result_title == {})
 
                     if not recordings:
                         self.logger.debug(
@@ -338,6 +384,7 @@ class MusicBrainzClient:
                             query_release, "release"
                         )
                         releases = result_release.get("release-list", [])
+                        failed_searches += int(result_release == {})
                         if releases:
                             self.logger.debug(
                                 f"[{context_str}] 🔁 {len(releases)} Releases gefunden."
@@ -355,9 +402,17 @@ class MusicBrainzClient:
                         )
                         return await self._build_metadata(best, artist)
 
-                self.logger.warning(
-                    f"[{context_str}] ⚠️ Kein Ergebnis für '{clean_artist}' – '{clean_title}'"
-                )
+                if failed_searches:
+                    self.logger.warning(
+                        f"[{context_str}] 🚫 Keine Daten für '{clean_artist}' – "
+                        f"'{clean_title}': {failed_searches} Suche(n) fehlgeschlagen, "
+                        "Ergebnis unbekannt"
+                    )
+                else:
+                    self.logger.warning(
+                        f"[{context_str}] 📭 Kein Ergebnis für '{clean_artist}' – "
+                        f"'{clean_title}'"
+                    )
                 return {}
 
         except asyncio.TimeoutError:

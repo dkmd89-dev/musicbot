@@ -12,6 +12,11 @@
 | `services/metadata/title_cleaner.py`, `utils/title_cleanup.py` | Titel bereinigen |
 | `services/metadata/auto_learn.py` | unbekannte Beziehungen lernen |
 
+## Titel-Zusätze
+„(Musikvideo)“, „[Musik Video]“, „| Musikvideo“ und gleichbedeutende Formen werden
+entfernt (`utils/title_cleanup.py::strip_musikvideo_marker`). Ohne Klammer oder
+Trennzeichen bleibt das Wort Teil des Titels.
+
 ## Identitätsauflösung
 `ArtistIdentityResolver.resolve()` prüft Rohform und normalisierte Form. Die erste
 Stufe mit Treffer gewinnt:

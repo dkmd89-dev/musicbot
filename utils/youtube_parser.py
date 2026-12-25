@@ -25,6 +25,8 @@ import unicodedata
 from typing import Dict, List, Optional, Callable, Tuple, Any
 from dataclasses import dataclass, field
 
+from utils.title_cleanup import strip_musikvideo_marker
+
 
 @dataclass
 class ParsedTitle:
@@ -135,6 +137,8 @@ def _clean_title_suffixes(title: str) -> str:
     Wird NACH der Feature-Extraktion aufgerufen, um verbleibende
     (prod...), (feat...), (ft...) Reste zu bereinigen.
     """
+    title = strip_musikvideo_marker(title)
+
     if not title:
         return title
 
