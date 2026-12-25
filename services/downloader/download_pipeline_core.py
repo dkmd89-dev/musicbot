@@ -213,7 +213,11 @@ async def check_duplicates_before_download(
     )
 
     is_dup, entry, dup_type = duplicate_detector.check_for_duplicates(
-        url=url, raw_artist=raw_artist, raw_title=raw_title
+        url=url,
+        raw_artist=raw_artist,
+        raw_title=raw_title,
+        # Die Vorabfrage liefert nur für Einzel-Links Artist und Titel.
+        include_album_files=True,
     )
 
     if is_dup and entry:

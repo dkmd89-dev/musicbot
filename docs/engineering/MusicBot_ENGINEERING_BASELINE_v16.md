@@ -38,6 +38,7 @@
 | Artist/Metadaten | PR #480, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Songtitel werden nicht mehr als Artist-Schreibweise in `case_preserve.yaml` gelernt: Nachschlagen beim Titel-Tausch und im Duplikat-Check läuft mit `learn=False`; vorhandene Einträge bleiben unverändert |
 | Download | [Download](../music-pipeline/DOWNLOAD.md) | Verwaiste Download-Slots (Server-Neustart, Absturz) werden automatisch freigegeben; vorher wartete nach einem Neustart jeder Download endlos |
 | Download/Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | „(Musikvideo)“ wird aus Titeln entfernt; MusicBrainz-Suchen und jeder wiederholte HTTP-Versuch stehen in `logs/musicbrainzclient.log`, ein Ausfall ist von „kein Treffer“ unterscheidbar |
+| Duplikate | [Download](../music-pipeline/DOWNLOAD.md) | Einzel-Downloads erkennen denselben Titel auch als nummerierte Album-Datei und bei „Artist x Gast - Titel“ |
 
 ## Zugehörige Dokumentationen
 

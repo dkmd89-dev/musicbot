@@ -90,7 +90,7 @@ class _FakeDetector:
         self.registered = []
         self._dup = (False, None, "none")
 
-    def check_for_duplicates(self, *, url, raw_artist, raw_title):
+    def check_for_duplicates(self, *, url, raw_artist, raw_title, include_album_files=False):
         return self._dup
 
     def register_download(self, **kwargs):

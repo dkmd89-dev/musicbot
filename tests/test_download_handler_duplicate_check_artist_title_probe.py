@@ -131,6 +131,7 @@ class TestCheckDuplicatesBeforeDownloadPassesProbeResult:
             url="https://youtube.com/watch?v=x",
             raw_artist="Some Channel",
             raw_title="Song Title",
+            include_album_files=True,
         )
 
     def test_failed_probe_still_calls_check_for_duplicates_with_none_values(self):
@@ -144,4 +145,5 @@ class TestCheckDuplicatesBeforeDownloadPassesProbeResult:
             url="https://youtube.com/watch?v=x",
             raw_artist=None,
             raw_title=None,
+            include_album_files=True,
         )
