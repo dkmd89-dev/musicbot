@@ -93,6 +93,7 @@ Baseline-Tabellen sind eingefrorene Schnappschüsse (aktuell
 
 | ID | Status | Priorität | Bereich | Kurzbeschreibung | Quelle |
 |---|---|---|---|---|---|
+| — (MusicBrainz-Suchtreffer werden als Artist-Schreibweise gelernt) | CLOSED (2026-12-25) | war P2 | Genre/Mapping | Der Vergleich in `_get_best_match` normalisierte jeden Kandidaten mit Lernen; fremde Namen landeten in `case_preserve.yaml`. Vorhandene Einträge bleiben. | `tests/test_case_preserve_learns_only_artists.py` |
 | — (Einzel-Download erkennt denselben Titel im Album-Ordner nicht) | CLOSED (2026-12-25) | war P1 | Duplikate | Live: Der Library-Abgleich verglich den YouTube-Rohtitel und ließ die Tracknummer („06 - “) stehen. Bei Einzel-Links wird beides bereinigt; Playlists unverändert. | `tests/test_duplicate_detector_album_files.py` |
 | — („(Musikvideo)“ blieb in Titel, Album und Dateiname) | CLOSED (2026-12-25) | war P2 | Download | Nur „Offizielles … Video“ und das einzelne Wort „video“ wurden erkannt. | `tests/test_musikvideo_marker_and_mb_logging.py` |
 | — (Verwaiste Download-Slots blockieren nach Server-Neustart alle Downloads) | CLOSED (2026-12-25) | war P1 | Download | Live: Nach einem Neustart während drei laufender Downloads blieben alle Slot-Dateien liegen, jeder weitere Download wartete ohne Meldung. Slots toter Prozesse oder von vor dem Systemstart werden jetzt freigegeben (ersetzt die Entscheidung „nur manuell“). Der Repair-Lock bleibt unverändert manuell. | `tests/test_download_concurrency.py` |

@@ -39,6 +39,7 @@
 | Download | [Download](../music-pipeline/DOWNLOAD.md) | Verwaiste Download-Slots (Server-Neustart, Absturz) werden automatisch freigegeben; vorher wartete nach einem Neustart jeder Download endlos |
 | Download/Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | „(Musikvideo)“ wird aus Titeln entfernt; MusicBrainz-Suchen und jeder wiederholte HTTP-Versuch stehen in `logs/musicbrainzclient.log`, ein Ausfall ist von „kein Treffer“ unterscheidbar |
 | Duplikate | [Download](../music-pipeline/DOWNLOAD.md) | Einzel-Downloads erkennen denselben Titel auch als nummerierte Album-Datei und bei „Artist x Gast - Titel“ |
+| Artist/Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | MusicBrainz-Suchtreffer werden nur verglichen, nicht mehr als Schreibweise gelernt |
 
 ## Zugehörige Dokumentationen
 

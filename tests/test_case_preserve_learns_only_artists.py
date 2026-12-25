@@ -5,9 +5,12 @@ Live-Fund 2026-12-25: Beim Download von "t-low - RED WINE" entstand der Eintrag
 den Titel als möglichen Artist nach, und das Normalisieren speicherte ihn dabei.
 """
 
+from unittest.mock import MagicMock
+
 import pytest
 import yaml
 
+from services.clients.musicbrainz_client import MusicBrainzClient
 from services.duplicate.detector import DuplicateDetector
 from services.metadata.artist_identity_resolver import ArtistIdentityResolver
 from tests.test_artist_title_swap_known_artist import _build_processor, cfg  # noqa: F401
@@ -72,4 +75,13 @@ def test_lookup_first_does_not_block_learning_the_artist_later(normalizer, tmp_p
 
 def test_lookup_of_a_collaboration_learns_no_part(normalizer, tmp_path):
     assert normalizer.normalize("DJ stylewarz & SQP", learn=False) == "DJ Stylewarz, SQP"
+    assert _learned(tmp_path / "mapping") == {}
+
+
+def test_musicbrainz_candidates_are_not_learned(normalizer, tmp_path):
+    client = object.__new__(MusicBrainzClient)
+    client.artist_normalizer = normalizer
+    client.logger = MagicMock()
+    candidates = [{"title": "XQ Titel", "artist-credit-phrase": name} for name in ("XQZV", "DJ stylewarz")]
+    client._get_best_match(candidates, "XQ Titel", "XQ Gesucht")
     assert _learned(tmp_path / "mapping") == {}
