@@ -14,6 +14,7 @@ from services.logger_admin import read_logger_config
 from utils.artist_map import ArtistNormalizer, ArtistConfig
 from utils.genre_map import GenreMapper
 from utils.youtube_parser import parse_youtube_title
+from utils.protected_artist_names import names_from_track, protecting
 from utils.filenamefixer import (
     FilenameFixerTool,
     get_special_category,
@@ -424,6 +425,24 @@ class EnhancedMetadataProcessor(SingletonMixin):
         dominant_artist=None,
     ):
         """Hauptmethode für Track-Verarbeitung"""
+        data = track_metadata or {}
+        names = names_from_track(
+            data.get("channel") or data.get("uploader"),
+            data.get("title"),
+            data.get("artists"),
+        )
+        with protecting(names):
+            return await self._process_single_track(
+                track_metadata, filename_fixer, playlist_metadata, dominant_artist
+            )
+
+    async def _process_single_track(
+        self,
+        track_metadata,
+        filename_fixer,
+        playlist_metadata=None,
+        dominant_artist=None,
+    ):
         if track_metadata is None:
             self.logger.error("❌ track_metadata ist None!")
             return MetadataResult(

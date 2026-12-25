@@ -34,6 +34,7 @@ except ImportError:
 from config import Config
 from utils.helpers import verify_file, safe_rename, sanitize_filename
 from utils.singleton import SingletonMixin
+from utils.protected_artist_names import split_protected
 
 # ─────────────────────────────────────────────────────────────────────────────
 # SPECIAL CHANNEL YAML LOADER
@@ -526,8 +527,11 @@ class FilenameFixerTool(SingletonMixin):
             # load_known_group_names_from_overrides() fuer die Begruendung.
             if artist_str.strip().lower() in self._known_group_names:
                 return artist_str.strip()
-            parts = re.split(
-                r"\s*(?:,|&| feat\.?| ft\.?| x )\s*", artist_str, flags=re.IGNORECASE
+            parts = split_protected(
+                artist_str,
+                lambda s: re.split(
+                    r"\s*(?:,|&| feat\.?| ft\.?| x )\s*", s, flags=re.IGNORECASE
+                ),
             )
             return parts[0].strip() if parts else artist_str
 

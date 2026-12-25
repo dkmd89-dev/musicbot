@@ -116,6 +116,12 @@ WHITELIST_VALUES_LOWER = {
     "kayef",
     "repleka",
     "tooloudfortheroom",
+    # 2026-12-25: Namen mit Trennzeichen, die nicht getrennt werden sollen
+    "ac/dc",
+    "darryl & don ellis",
+    "earth, wind & fire",
+    "florence + the machine",
+    "tyler, the creator",
 }
 
 
@@ -127,7 +133,7 @@ class TestArtistOverridesFreeOfOrphans:
         assert not orphans, f"verwaiste Overrides gefunden: {orphans}"
 
     def test_expected_key_count_after_cleanup(self):
-        """Dokumentiert den bereinigten Stand (zuletzt 2026-12-25: 64 Keys, davor 2026-12-23: 60 Keys, davor 2026-12-19: 50 Keys,
+        """Dokumentiert den bereinigten Stand (zuletzt 2026-12-25: 70 Keys, davor 2026-12-25: 64 Keys, davor 2026-12-23: 60 Keys, davor 2026-12-19: 50 Keys,
         siehe Nachtrag an der Whitelist; zuvor 2026-09-12): 30 Keys
         - 21 wie beim 2026-09-07-Stand (12 Library-Artists, davon 'makko'
         als 1, + 6 Miksu & Macloud-Varianten + 't-low' + 'toobrokeforfiji'
@@ -140,7 +146,7 @@ class TestArtistOverridesFreeOfOrphans:
         angepasst, nicht blind hochgezaehlt."""
         with open("mapping/artist_overrides.json", encoding="utf-8") as f:
             data = json.load(f)
-        assert len(data) == 64
+        assert len(data) == 70
 
     def test_no_junk_entries_like_pycache(self):
         """Regressionsschutz: der vor der Bereinigung gefundene
