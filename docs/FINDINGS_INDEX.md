@@ -18,6 +18,8 @@ Baseline-Tabellen sind eingefrorene Schnappschüsse (aktuell
 
 | ID | Status | Priorität | Bereich | Kurzbeschreibung | Quelle |
 |---|---|---|---|---|---|
+| — (Jahr aus dem YouTube-Upload, wenn es keine passende Release-Gruppe gibt) | OPEN (2026-12-25) | P3 | Metadaten | Bewusster Rückfall: Album-Tracks ohne eigene Single, Remixe und andere Fassungen bekommen das Upload-Jahr; überlastetes MusicBrainz ebenso. Bereits geladene Dateien bleiben unverändert. | [Metadaten](music-pipeline/METADATA.md) |
+| — (MusicBrainz-IDs können von einer Live- oder Sampler-Fassung stammen) | OPEN (2026-12-25) | P3 | Metadaten | Liefert die Suche nur solche Fassungen, werden ihre IDs geschrieben (live: AC/DC „Thunderstruck“, Tyler „See You Again“). | — |
 | — (Großschreibung von Kanalnamen wird als Artist-Schreibweise gelernt) | OPEN (2026-12-25) | P3 | Genre/Mapping | Live: `REPLEKA` in `case_preserve.yaml`/`artist_overrides.json`, der Library-Ordner heißt `Repleka`. | — |
 | ARCH-031-Follow-up F2 (`tags_fingerprint()` rückwirkend für `apply_level1()`) | OPEN (DEFER, 2026-09-14) | P3 | Library | Bei ARCH-031 bewusst zurückgestellt, mit Library Genre Management v2 (2026-09-15) bewusst weiterhin NICHT angefasst (explizit außerhalb des Scopes dieser Phase, … | `docs/library/LIBRARY_REPAIR.md`, [Detail](audits/FINDINGS_DETAILS_2026-12-23.md#f-009) |
 | — (`utils/genre_map.py::GenreMapper.reload()`, ignoriert konfiguriertes `mapping_dir`) | OPEN (DEFER, 2026-09-15) | P3 | Genre/Mapping | Bei der Implementierung von Library Genre Management v2 entdeckt (nicht dadurch verursacht): `reload()` ruft intern `self._find_mapping_dir("mapping")` mit einem … | `docs/GENRE_SYSTEM.md`, [Detail](audits/FINDINGS_DETAILS_2026-12-23.md#f-012) |

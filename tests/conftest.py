@@ -234,3 +234,16 @@ def _no_live_protected_names(tmp_path):
     protected_artist_names.set_override_file(tmp_path / "keine_overrides.json")
     yield
     protected_artist_names.set_override_file(None)
+
+
+@pytest.fixture(autouse=True)
+def _no_musicbrainz_release_group_search(monkeypatch):
+    """Die Jahressuche darf in Tests nie das echte MusicBrainz ansprechen."""
+    import musicbrainzngs
+
+    monkeypatch.setattr(
+        musicbrainzngs,
+        "search_release_groups",
+        lambda *args, **kwargs: {"release-group-list": []},
+        raising=False,
+    )

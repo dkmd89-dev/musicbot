@@ -34,6 +34,17 @@ Die Nummern entsprechen den Logzeilen.
 
 Die Reihenfolge ist fachlich relevant und darf nicht ohne Tests geändert werden.
 
+## Jahr bei Einzel-Downloads
+| Reihenfolge | Quelle |
+|---|---|
+| 1 | MusicBrainz-Release-Gruppe (Single, EP, Album ohne Live, Sampler, Remix) mit gleichem Titel und Artist: frühestes Datum |
+| 2 | YouTube: Erscheinungsjahr, sonst Upload-Jahr |
+
+Ist das YouTube-Jahr früher als das von MusicBrainz, gilt es. Titel mit Zusätzen
+wie „Remix“, „Live“ oder „Version“ bekommen kein Originaljahr. Das Datum des
+Aufnahmen-Treffers zählt nicht, weil er eine Live- oder Sampler-Fassung sein kann.
+Alben und Playlists sind davon unberührt.
+
 ## Cache
 - Lookup über die **YouTube-Video-ID**, weil Artist und Titel erst später bereinigt
   werden. Ein Eintrag zählt nicht, wenn seine Library-Datei fehlt.
