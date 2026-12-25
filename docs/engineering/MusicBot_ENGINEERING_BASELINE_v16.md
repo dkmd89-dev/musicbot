@@ -41,6 +41,7 @@
 | Duplikate | PR #483, [Download](../music-pipeline/DOWNLOAD.md) | Einzel-Downloads erkennen denselben Titel auch als nummerierte Album-Datei und bei „Artist x Gast - Titel“ |
 | Artist/Metadaten | PR #484, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | MusicBrainz-Suchtreffer werden nur verglichen, nicht mehr als Schreibweise gelernt |
 | Konfiguration | PR #483, [Konfiguration](../infrastructure/CONFIGURATION.md) | Neue Variable `MUSICBRAINZ_CONTACT` für die Kennung an MusicBrainz |
+| Download | [Download](../music-pipeline/DOWNLOAD.md) | Dateien im Download-Ordner tragen die Video-ID; zwei gleichnamige Videos brechen parallel nicht mehr mit „Quelldatei nicht gefunden“ ab |
 
 ## Zugehörige Dokumentationen
 

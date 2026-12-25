@@ -89,7 +89,8 @@ class DownloadExecutor:
         opts = {
             "format": "bestaudio[ext=m4a]/bestaudio/best",
             "outtmpl": str(
-                getattr(config, "DOWNLOAD_DIR", Path("/tmp")) / "%(title)s.%(ext)s"
+                getattr(config, "DOWNLOAD_DIR", Path("/tmp"))
+                / "%(title)s [%(id)s].%(ext)s"
             ),
             "writeinfojson": True,
             "writethumbnail": False,
