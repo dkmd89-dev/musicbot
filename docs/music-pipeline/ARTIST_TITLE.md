@@ -56,6 +56,8 @@ Großschreibung, Akzenten oder Sonderzeichen vom Titel unterscheidet.
 | 2 | MusicBrainz |
 | 3 | Titel bzw. Kanalname mit den Regeln des `ArtistNormalizer` |
 
+Die Reihenfolge gilt für Tag, Feature-Artists und Zielordner gleichermaßen.
+
 Antwortet MusicBrainz nicht, gilt Rang 3; im Log steht dann „Schreibweise …
 nicht geprüft“. Ohne MusicBrainz erhält der Normalizer `!` und `$` an Wörtern,
 Großbuchstaben im Wort („MoTrip“) und Initialen („B.I.G.“).

@@ -17,6 +17,7 @@ from utils.youtube_parser import parse_youtube_title
 from utils.learning_candidates import observing
 from utils.protected_artist_names import (
     add_track_names,
+    comparable,
     names_from_credits,
     names_from_track,
     names_in_text,
@@ -444,6 +445,7 @@ class EnhancedMetadataProcessor(SingletonMixin):
                 getattr(self.artist_normalizer, "library_artists", None),
             )
         )
+        names = self._prefer_known_spelling(names)
         with protecting(names), observing(data.get("title") or ""):
             return await self._process_single_track(
                 track_metadata, filename_fixer, playlist_metadata, dominant_artist
@@ -1844,6 +1846,21 @@ class EnhancedMetadataProcessor(SingletonMixin):
             self._mb_client = MusicBrainzClient()
         return self._mb_client
 
+    def _prefer_known_spelling(self, names: Dict[str, str]) -> Dict[str, str]:
+        """
+        Ersetzt Schreibweisen durch die eigener Einträge und Library-Ordner.
+
+        Geschützte Namen gelten bis zum Zielordner. Ohne diesen Schritt trüge
+        der Ordner die MusicBrainz-Schreibweise, das Tag aber die eigene. Ein
+        Eintrag, der auf einen anderen Namen zeigt, ändert hier nichts.
+        """
+        preferred: Dict[str, str] = {}
+        for key, name in names.items():
+            identity = self.artist_identity_resolver.resolve(name, learn=False)
+            same_name = comparable(identity.canonical) == comparable(name)
+            preferred[key] = identity.canonical if identity.known and same_name else name
+        return preferred
+
     async def _protect_official_names(
         self, raw_title: str, raw_artist: Optional[str]
     ) -> None:
@@ -1851,9 +1868,8 @@ class EnhancedMetadataProcessor(SingletonMixin):
         Übernimmt die offizielle Schreibweise der Artists aus MusicBrainz.
 
         Läuft vor dem Zerlegen des Titels, damit "Simon & Garfunkel" ein Artist
-        bleibt. Manuelle Einträge und vorhandene Library-Ordner entscheidet
-        danach der ArtistIdentityResolver, sie haben Vorrang. Ohne Treffer
-        bleibt es bei den Regeln des Parsers.
+        bleibt. Eigene Einträge und vorhandene Library-Ordner haben Vorrang.
+        Ohne Treffer bleibt es bei den Regeln des Parsers.
         """
         try:
             parsed = parse_youtube_title(raw_title)
@@ -1874,6 +1890,7 @@ class EnhancedMetadataProcessor(SingletonMixin):
         except Exception as e:
             self.logger.debug(f"🎤 Offizielle Artist-Namen nicht verfügbar: {e}")
             return
+        names = self._prefer_known_spelling(names)
         if names:
             self.logger.info(f"🎤 Offizielle Artist-Namen: {sorted(set(names.values()))}")
             add_track_names(names)
