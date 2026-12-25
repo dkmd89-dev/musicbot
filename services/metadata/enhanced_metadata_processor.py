@@ -370,10 +370,11 @@ class EnhancedMetadataProcessor(SingletonMixin):
             if right_core.casefold() == left.casefold():
                 return False
 
-            right_ident = self.artist_identity_resolver.resolve(right_core)
+            # Eine der beiden Seiten ist ein Songtitel: nur nachschlagen, nichts lernen.
+            right_ident = self.artist_identity_resolver.resolve(right_core, learn=False)
             if right_ident.source not in ("artist_override", "known_artist"):
                 return False
-            left_ident = self.artist_identity_resolver.resolve(left)
+            left_ident = self.artist_identity_resolver.resolve(left, learn=False)
             if left_ident.source in (
                 "artist_override",
                 "known_artist",

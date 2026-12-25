@@ -555,8 +555,13 @@ class ArtistNormalizer(SingletonMixin):
         normalized = "".join(c for c in normalized if not unicodedata.combining(c))
         return normalized
 
-    def normalize(self, raw_name: str) -> str:
-        """🎵 Optimierte Normalisierung mit mehrstufigem Caching"""
+    def normalize(self, raw_name: str, learn: bool = True) -> str:
+        """🎵 Optimierte Normalisierung mit mehrstufigem Caching
+
+        `learn=False` liefert dasselbe Ergebnis, speichert aber keine neue
+        Schreibweise in case_preserve.yaml. Nötig überall, wo der Name nur
+        verglichen wird und auch ein Songtitel sein kann.
+        """
         if not raw_name or not isinstance(raw_name, str):
             return "Unknown"
 
@@ -567,14 +572,16 @@ class ArtistNormalizer(SingletonMixin):
             return cached
 
         # Normalisierung durchführen
-        result = self._normalize_internal(raw_name.strip())
+        result = self._normalize_internal(raw_name.strip(), learn)
 
-        # Cache setzen
-        self._normalize_cache.set(cache_key, result)
+        # Cache setzen. Nach einem reinen Nachschlagen nicht: Der Treffer
+        # würde sonst verhindern, dass derselbe Name später gelernt wird.
+        if learn:
+            self._normalize_cache.set(cache_key, result)
 
         return result
 
-    def _normalize_internal(self, name: str) -> str:
+    def _normalize_internal(self, name: str, learn: bool = True) -> str:
         """🔧 Interne Normalisierungslogik"""
         self.logger.debug(f"🔍 [DEBUG] Input: '{name}'")
 
@@ -598,12 +605,12 @@ class ArtistNormalizer(SingletonMixin):
         # 2. Kollaborations-Check
         if self._is_collaboration(current):
             self.logger.debug(f"🔍 [DEBUG] Kollaboration erkannt: '{current}'")
-            result = self._normalize_collaboration(current)
+            result = self._normalize_collaboration(current, learn)
             self.logger.debug(f"🔍 [DEBUG] Nach Kollab: '{result}'")
             return result
 
         # 3. Standard-Normalisierung
-        result = self._standard_normalization(current)
+        result = self._standard_normalization(current, learn)
         self.logger.debug(f"🔍 [DEBUG] Final: '{result}'")
         return result
 
@@ -624,7 +631,7 @@ class ArtistNormalizer(SingletonMixin):
 
         return False
 
-    def _normalize_collaboration(self, artist_string: str) -> str:
+    def _normalize_collaboration(self, artist_string: str, learn: bool = True) -> str:
         """🤝 Optimierte Kollaborations-Normalisierung"""
         # Einheits-Separator
         # ARTISTNORM-001: \b um feat/ft, gleicher Grund wie im Featuring-Pattern
@@ -651,12 +658,12 @@ class ArtistNormalizer(SingletonMixin):
         # noch nicht abgebildet ist), direkt Standard-Normalisierung statt
         # normalize() erneut auf denselben String.
         if len(parts) <= 1:
-            return self._standard_normalization(artist_string)
+            return self._standard_normalization(artist_string, learn)
 
         normalized = []
 
         for part in parts:
-            norm = self.normalize(part)
+            norm = self.normalize(part, learn)
             if norm and norm != "Unknown" and norm not in normalized:
                 normalized.append(norm)
 
@@ -665,7 +672,7 @@ class ArtistNormalizer(SingletonMixin):
 
         return ", ".join(normalized)
 
-    def _standard_normalization(self, name: str) -> str:
+    def _standard_normalization(self, name: str, learn: bool = True) -> str:
         """
         ✨ Optimierte Standard-Normalisierung mit Erhaltung von:
            - All-Caps Akronymen (SDP, RAF, SSIO, UFO361)
@@ -702,7 +709,7 @@ class ArtistNormalizer(SingletonMixin):
         ):
             self.logger.debug(f"✨ Erhalte All-Caps Künstlernamen: '{original_name}'")
             # Optional: Automatisch zu Case-Preserve hinzufügen für Zukunft
-            if original_name.lower() not in self.case_preserve:
+            if learn and original_name.lower() not in self.case_preserve:
                 self._save_case_preserve_entry(original_name, original_name)
             return original_name
 
@@ -718,7 +725,7 @@ class ArtistNormalizer(SingletonMixin):
 
             # Optional: Gesamten Namen zu Case-Preserve hinzufügen
             full_lower = original_name.lower()
-            if full_lower not in self.case_preserve:
+            if learn and full_lower not in self.case_preserve:
                 self._save_case_preserve_entry(original_name, result)
 
             self.logger.debug(f"✨ Erhalte Präfix: '{original_name}' → '{result}'")

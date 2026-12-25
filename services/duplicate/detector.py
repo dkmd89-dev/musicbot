@@ -524,6 +524,9 @@ class DuplicateDetector:
     def _normalize_artist_for_comparison(self, artist: str) -> str:
         if not artist:
             return "Unknown"
+        # Nur ein Vergleich: Aus "Titel - Artist" kommt hier auch ein Songtitel
+        # an, deshalb überall learn=False. Gelernt wird erst der endgültige
+        # Artist in der Metadaten-Pipeline.
         # P1 (docs/audits/P1_DUPLICATE_DETECTOR_ARTIST_NORMALIZER_WIRING_2026-09-02.md):
         # self.artist_processor ist seit dem P1-Fix immer gesetzt (kein
         # hasattr(config, "artist_config")-Gate mehr, siehe __init__).
@@ -541,7 +544,7 @@ class DuplicateDetector:
                 # Cleanup z.B. "Records", bevor Overrides und case_preserve
                 # den vollständigen Namen erkennen können.
                 if self.artist_identity_resolver:
-                    raw_identity = self.artist_identity_resolver.resolve(artist)
+                    raw_identity = self.artist_identity_resolver.resolve(artist, learn=False)
                     if (
                         raw_identity.canonical
                         and raw_identity.source in {
@@ -563,7 +566,7 @@ class DuplicateDetector:
                     # Phase D reine String-Normalisierung und würde z.B.
                     # "Miksu" nicht mehr zu "Miksu & Macloud" auflösen.
                     identity = self.artist_identity_resolver.resolve(
-                        cleaned_for_normalize
+                        cleaned_for_normalize, learn=False
                     )
                     normalized = identity.canonical
                     if normalized and normalized.lower() != "unknown":
