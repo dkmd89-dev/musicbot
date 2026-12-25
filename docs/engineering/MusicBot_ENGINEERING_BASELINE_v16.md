@@ -14,7 +14,7 @@
 |---|---|
 | Baseline | v16 (DRAFT, angelegt 2026-12-24, Stand 2026-12-25) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | 9528 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-25, Stand PR #484 samt angepasster Override-Whitelist, in drei Teilen nacheinander) |
+| Letzte Full-Suite-Zahl | 9561 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-25, Stand PR #487 samt Jahres-Fix, in drei Teilen nacheinander) |
 
 ---
 

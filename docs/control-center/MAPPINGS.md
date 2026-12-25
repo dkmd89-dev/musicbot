@@ -744,6 +744,7 @@ Je Unterseite: Übersicht aller Einträge ohne Blättern, Suche, Filterknöpfe, 
 - **Schreibweisen:** Namen und Zielwerte werden nur getrimmt, nie umgeschrieben. Ein `case_preserve`-Schlüssel mit Großbuchstaben wird mit Hinweis abgelehnt, nicht stillschweigend klein geschrieben (der Bot sucht per `name.lower()`).
 - **Warnungen (nicht blockierend):** `identity` (Ziel = Name bis auf Schreibweise; kein Hinweis in der Oberfläche, da meist gewollt), `case_preserve_differs` / `overrides_differs` (spiegeln den Konsistenzcheck `case_preserve_vs_overrides`), `solo_group` (spiegelt `case_preserve_solo_group_mapping`), `also_override_key` (known_artists-Name ist auch Override-Schlüssel).
 
+- **Namen mit Trennzeichen:** Ein Zielwert wie „Earth, Wind & Fire“ oder „AC/DC“ in `artist_overrides` wird beim Download nicht in mehrere Artists zerlegt ([Artist & Titel](../music-pipeline/ARTIST_TITLE.md)).
 - **Widerspruch direkt angleichen:** Steht derselbe Schlüssel mit anderem Wert in `artist_overrides.json` und `case_preserve.yaml`, bietet der Hinweis in beiden Reitern einen Knopf, der den Eintrag der jeweils anderen Datei im Seitenpanel bearbeitet. Geschrieben wird nur diese andere Datei, mit ihrem eigenen ETag. Den zugehörigen Schlüssel liefert die API je Eintrag im Feld `peer` (sonst `null`).
 
 ## 12.3 API
