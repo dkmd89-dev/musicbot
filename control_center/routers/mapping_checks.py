@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from config import Config
@@ -23,7 +23,11 @@ from services.mapping_check_actions import (
     add_confirmation,
     remove_confirmation,
 )
+from services.artist_mapping_profile import ArtistProfileError, build_artist_profile
+from services.mapping_check_consistency import analyze
+from services.mapping_check_guidance import MANUAL_PRIORITY_CHECKS, describe_finding
 from services.learn_genre_actions import (
+    delete_learned_genre,
     ArtistAlreadyExistsError,
     LearnGenreActionError,
     LearnGenreConflictError,
@@ -64,6 +68,11 @@ class LearnGenreUpdateBody(BaseModel):
 
 class LearnGenrePromoteBody(BaseModel):
     expected_etag: str = Field(min_length=64, max_length=64)
+
+
+class LearnGenreDeleteBody(BaseModel):
+    expected_etag: str = Field(min_length=64, max_length=64)
+    reason: str = Field(min_length=1, max_length=1000)
 
 
 def _mapping_dir() -> Path:
@@ -111,6 +120,7 @@ def _finding_link(finding: dict) -> str | None:
 def _with_links(consistency: dict) -> dict:
     for finding in consistency["findings"]:
         finding["link"] = _finding_link(finding)
+        finding.update(describe_finding(finding))
     return consistency
 
 
@@ -137,15 +147,45 @@ def get_all_mapping_checks():
 
 
 
+def _mark_conflicts(entries: list[dict], mapping_dir: Path) -> None:
+    """Ergänzt je gelerntem Eintrag den Widerspruch zum manuellen Mapping, sonst None."""
+    analysis = analyze(mapping_dir, _whitelist_path(), checks=MANUAL_PRIORITY_CHECKS)
+    found = {finding.key: finding.to_dict() for finding in analysis.findings}
+    for entry in entries:
+        finding = found.get(entry["artist"])
+        entry["conflict"] = finding and {
+            # OBSERVED wird nicht verwendet: eine Abweichung ohne Wirkung.
+            "effective": finding["check"] == "auto_learned_vs_manual",
+            "state": describe_finding(finding)["state"],
+        }
+
+
+@router.get("/artist-profile")
+def get_artist_mapping_profile(artist: str = Query(min_length=1, max_length=200)):
+    """Alles, was die Mapping-Dateien über einen Artist sagen (nur lesend)."""
+    try:
+        profile = build_artist_profile(artist, _mapping_dir(), _whitelist_path())
+    except ArtistProfileError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "ARTIST_PROFILE_UNAVAILABLE", "message": str(exc)},
+        ) from exc
+    for finding in profile["findings"]:
+        finding["link"] = _finding_link(finding)
+    return profile
+
+
 @router.get("/learn-genre")
-def get_learn_genre_entries():
+def get_learn_genre_entries(include_confirmed: bool = False):
     mapping_dir = _mapping_dir()
     source_path = mapping_dir / "auto_learned_genre.json"
 
     with cross_process_lock(source_path):
-        result = get_learn_genre(mapping_dir)
+        result = get_learn_genre(mapping_dir, include_confirmed=include_confirmed)
         if result.get("error"):
             return result
+        if include_confirmed:
+            _mark_conflicts(result["results"], mapping_dir)
 
         try:
             result["etag"] = get_learn_genre_etag(mapping_dir)
@@ -201,6 +241,47 @@ def put_learn_genre(
         "[control_center] Learn-Genre geändert: artist=%r user_id=%s",
         artist,
         user_id,
+    )
+    return result
+
+
+@router.delete(
+    "/learn-genre/{artist:path}",
+    dependencies=[Depends(verify_same_origin)],
+)
+def delete_learn_genre(
+    artist: str,
+    body: LearnGenreDeleteBody,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Löscht einen OBSERVED-/LEARNED-Eintrag samt Beobachtungen (mit Backup)."""
+    try:
+        result = delete_learned_genre(
+            _mapping_dir(), artist, body.expected_etag, body.reason,
+        )
+    except LearnGenreConflictError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "LEARN_GENRE_CONFLICT", "message": str(exc)},
+        ) from exc
+    except LearnGenreActionError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "LEARN_GENRE_DELETE_INVALID", "message": str(exc)},
+        ) from exc
+    except OSError as exc:
+        _logger.error("[control_center] Learn-Genre-Löschfehler: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "code": "LEARN_GENRE_WRITE_FAILED",
+                "message": "Löschen fehlgeschlagen; die Datei blieb unverändert.",
+            },
+        ) from exc
+
+    _logger.info(
+        "[control_center] Learn-Genre gelöscht: artist=%r user_id=%s reason=%r backup=%s",
+        result["artist"], user_id, result["reason"], result["backup"],
     )
     return result
 

@@ -22,6 +22,7 @@ from utils.file_lock import cross_process_lock
 
 _LOCK = threading.RLock()
 _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+MAX_REASON_LENGTH = 500
 
 
 class LearnGenreActionError(ValueError):
@@ -379,6 +380,55 @@ def promote_observed_to_learned(
             "etag": get_learn_genre_etag(mapping_dir),
         }
 
+
+
+def _validate_reason(value: object) -> str:
+    if not isinstance(value, str):
+        raise LearnGenreActionError("Begründung muss Text sein.")
+    # Zeilenumbrüche aus dem Eingabefeld sind erlaubt und werden zu Leerzeichen.
+    text = " ".join(value.split())
+    if not text or len(text) > MAX_REASON_LENGTH or _CONTROL_CHARS.search(text):
+        raise LearnGenreActionError(
+            f"Eine Begründung mit höchstens {MAX_REASON_LENGTH} Zeichen ist erforderlich."
+        )
+    return text
+
+
+def delete_learned_genre(
+    mapping_dir: Path,
+    artist: object,
+    expected_etag: object,
+    reason: object,
+) -> dict[str, Any]:
+    """Entfernt einen OBSERVED-/LEARNED-Eintrag samt Beobachtungen aus
+    auto_learned_genre.json.
+
+    Anders als eine Bestätigung in der Whitelist ist das eine echte Löschung.
+    artist_genre.yaml wird nicht berührt. Ohne manuelles Mapping beginnt die
+    Pipeline beim nächsten Download wieder bei OBSERVED.
+    """
+    reason_value = _validate_reason(reason)
+    path = Path(mapping_dir) / "auto_learned_genre.json"
+
+    with _LOCK, cross_process_lock(path):
+        path, payload, artist_map = _prepare_write(mapping_dir, expected_etag)
+
+        key = _find_artist_key(artist_map, artist)
+        _require_editable(artist_map[key])
+
+        del artist_map[key]
+
+        backup_name = _backup(path)
+        _atomic_write(path, payload)
+
+        return {
+            "changed": True,
+            "artist": key,
+            "reason": reason_value,
+            "message": "Auto-Learn-Eintrag gelöscht.",
+            "backup": backup_name,
+            "etag": get_learn_genre_etag(mapping_dir),
+        }
 
 
 class ArtistAlreadyExistsError(LearnGenreActionError):

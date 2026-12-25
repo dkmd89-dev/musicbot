@@ -99,9 +99,9 @@
         `<td class="cc-ag-secondary">${hasValue ? chipsHtml(group) : ""}${hintsHtml(group.members, true)}</td>`,
         `<td class="cc-ag-status">${status(group)}</td>`,
       ],
-      actions: () => [...(hasValue ? [{ id: "add", icon: "plus", label: "Schreibung ergänzen" }] : []), { id: "open", icon: "edit", label: "Bearbeiten" }],
+      actions: () => [...(hasValue ? [{ id: "add", icon: "plus", label: "Schreibung ergänzen" }] : []), { id: "artist", icon: "users", label: "Artist-Details" }, { id: "open", icon: "edit", label: "Bearbeiten" }],
       create: { label: "Neuer Eintrag", run: () => openEditor(null) },
-      onAction: (action, item) => ({ open: openGroup, edit: openEditor, add: addForm, peer: openPeer })[action](item),
+      onAction: (action, item) => ({ open: openGroup, edit: openEditor, add: addForm, peer: openPeer, artist: openArtist })[action](item),
       emptyText: "Die Datei enthält noch keine Einträge.",
       extra: renderCheckCard,
     });
@@ -111,6 +111,8 @@
     });
 
     const addForm = (item) => openEditor(null, "", item.value);
+    // Die Zeile bündelt alle Schreibungen eines Ziel-Artists.
+    const openArtist = (item) => window.ccArtistDetail?.open(hasValue ? item.value : item.name, { onChange: list.load });
 
     // Mehrere Schreibungen: erst auswählen. Gespeichert wird je Schreibung einzeln, wie im Backend.
     function openGroup(item) {

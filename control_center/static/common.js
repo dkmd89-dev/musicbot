@@ -385,6 +385,7 @@ const CC_STATUS_STYLE = {
   error:   { color: "red",       icon: "alert" },
   step:    { color: "purple",    icon: "tag" },
   neutral: { color: "secondary", icon: "info" },
+  override: { color: "blue",    icon: "lock" },
 };
 // Vorhandene Werte aus der API -> Status-Art (Standard Abschnitt 2, Tabelle
 // "Zuordnung vorhandener Werte"). Unbekannte Werte -> neutral.

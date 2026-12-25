@@ -74,6 +74,15 @@
     const SEVERITY = { error: ["error", "Fehler"], warning: ["warn", "Warnung"], info: ["neutral", "Hinweis"] };
     const RANK = { error: 0, warning: 1, info: 2 };
     const severity = (item) => (SEVERITY[item.severity] ? item.severity : "warning");
+    const STATE = {
+      open: ["warn", "Offen"],
+      manual_priority: ["override", "Durch manuelle Priorität übersteuert"],
+      confirmed: ["ok", "Bestätigt"],
+    };
+    const state = (item) => STATE[item.state] || STATE[item.whitelisted ? "confirmed" : "open"];
+    // Prüfbereiche, deren Betreff ein Artist ist (wie im Artist-Profil des Backends).
+    const ARTIST_CHECK = /^(auto_learned_|case_preserve_|featured_artists_)/;
+    const guidance = (item) => (item.guidance ? `<div class="px-2">${ccList.guidanceHtml(item)}</div>` : "");
     const position = (item) => `${item.filename || "–"}${item.line ? `, Zeile ${item.line}` : ""}`;
 
     const list = ccList.create({
@@ -102,11 +111,14 @@
       row: (item) => [
         `<td class="text-break">${ccStatusBadge(...SEVERITY[severity(item)])} <span class="text-secondary small">${esc(item.label)}</span>
           <div class="mt-1">${esc(item.message)}</div>
-          ${mobileLine(`${esc(position(item))} · ${item.whitelisted ? "Bestätigt" : "Offen"}`)}</td>`,
+          ${mobileLine(`${esc(position(item))} · ${state(item)[1]}`)}</td>`,
         wide(`<span class="text-secondary small">${esc(position(item))}</span>`, "text-nowrap"),
-        wide(ccStatusBadge(item.whitelisted ? "ok" : "warn", item.whitelisted ? "Bestätigt" : "Offen")),
+        wide(ccStatusBadge(...state(item))),
       ],
+      detail: guidance,
       actions: (item) => [
+        ...(item.guidance ? [{ id: "details", icon: "info", label: "Handlungsempfehlung" }] : []),
+        ...(ARTIST_CHECK.test(item.check) && item.subject ? [{ id: "artist", icon: "users", label: "Artist-Details" }] : []),
         ...(item.link ? [{ id: "open", icon: "arrow-right", label: "Eintrag öffnen", tone: "primary" }] : []),
         item.whitelisted
           ? { id: "unconfirm", icon: "x", label: "Bestätigung zurücknehmen" }
@@ -114,6 +126,7 @@
       ],
       onAction: (action, item) => {
         if (action === "open") window.location.href = apiUrl(item.link);
+        else if (action === "artist") window.ccArtistDetail?.open(item.subject, { onChange: list.load });
         else setConfirmed(item, action);
       },
       emptyTitle: "Keine Konsistenzbefunde", emptyText: "Die Prüfung hat keine Auffälligkeiten gefunden.",

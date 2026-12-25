@@ -50,6 +50,7 @@
 | Artist/Metadaten | PR #494, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Eigene Einträge und Library-Ordner bestimmen auch den Zielordner; ein Album landet nicht mehr in zwei Ordnern |
 | Artist/Metadaten | PR #496, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Gast-Artists kommen auch aus der Artist-Liste von YouTube Music, aus MusicBrainz und aus Titeln ohne Artist; „Stay With Me“ wird nicht mehr zu „Stay“ mit Gast „Me“ |
 | Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Hinweise auf die Tonqualität („BEST QUALITY“, „(HQ Audio)“) fallen aus Titel und MusicBrainz-Suche weg |
+| Mapping/Control Center | [Mappings](../control-center/MAPPINGS.md) 3.9/3.10 | Mapping Management 2.0, erster Teil: Auto-Learn-Einträge löschen (ETag, Sperre, Backup, Begründung), gemeinsame Artist-Details, Handlungsempfehlung je Konsistenzbefund, Auto-Learn-Übersicht |
 
 ## Zugehörige Dokumentationen
 
