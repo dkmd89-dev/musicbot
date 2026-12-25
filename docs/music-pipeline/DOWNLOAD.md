@@ -14,6 +14,8 @@ Links werden mit einer Meldung abgelehnt.
 
 ## Ablauf
 1. Download-Slot belegen (`download_concurrency.py`, `MAX_CONCURRENT_DOWNLOADS`).
+   Sind alle belegt, wird gewartet. Slots beendeter Prozesse oder von vor dem
+   letzten Systemstart werden dabei freigegeben.
 2. Aktiven Download registrieren (`active_downloads.py`; Grundlage für Abbrechen).
 3. Duplikat-Prüfung mit yt-dlp-Vorabfrage ([Details](DUPLICATE_DETECTION.md)).
 4. `download_utils.py::enhanced_download_with_retry`: yt-dlp-Optionen bauen, bis zu
