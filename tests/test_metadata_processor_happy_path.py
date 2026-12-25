@@ -29,6 +29,7 @@ import asyncio
 from pathlib import Path
 
 import pytest
+from mutagen.id3 import ID3
 
 from services.duplicate.detector import DuplicateDetector
 from services.metadata.enhanced_metadata_processor import (
@@ -225,6 +226,35 @@ def test_happy_path_artist_with_ft_substring_and_genuine_feat_is_not_mangled(
 
     assert result.success is True
     assert result.artist == "Kraftklub"
+
+
+def test_youtube_music_guests_end_up_in_the_file_tags(
+    processor, filename_fixer, tmp_path
+):
+    """YouTube Music nennt Gäste nur in der Artist-Liste, nicht im Titel."""
+    source = tmp_path / "guest.mp3"
+    source.write_bytes(b"fake-audio-bytes-not-real-mp3-data")
+
+    result = asyncio.run(
+        processor.process_single_track(
+            track_metadata={
+                "title": "Neon Call",
+                "artist": "Happy Artist, Guest Singer",
+                "artists": ["Happy Artist", "Guest Singer"],
+                "uploader": "Happy Artist",
+                "channel": "Happy Artist - Topic",
+                "id": "GUEST123",
+                "filepath": str(source),
+                "cover_art": b"fake-cover-bytes",
+                "genre": "Hip Hop",
+            },
+            filename_fixer=filename_fixer,
+        )
+    )
+
+    assert result.artist == "Happy Artist"
+    assert Path(result.library_path).parts[-3] == "Happy Artist"
+    assert ID3(result.library_path)["TPE1"].text == ["Happy Artist", "Guest Singer"]
 
 
 def test_second_call_with_same_video_id_is_a_cache_hit(

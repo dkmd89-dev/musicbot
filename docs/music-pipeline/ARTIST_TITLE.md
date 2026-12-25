@@ -62,6 +62,20 @@ Antwortet MusicBrainz nicht, gilt Rang 3; im Log steht dann „Schreibweise …
 nicht geprüft“. Ohne MusicBrainz erhält der Normalizer `!` und `$` an Wörtern,
 Großbuchstaben im Wort („MoTrip“) und Initialen („B.I.G.“).
 
+## Gast-Artists
+`_complete_feature_artists()` führt die Gäste aus drei Quellen zusammen
+(`utils/feature_artists.py`). Der Hauptartist ändert sich dadurch nie.
+
+| Quelle | Regel |
+|---|---|
+| Titel | „feat.“, „ft.“, „featuring“, in Klammern auch „with“; auch ohne „Artist - “ davor |
+| Artist-Liste von YouTube Music | nur, wenn der Hauptartist darin steht |
+| MusicBrainz | gleicher Titel und Hauptartist; bei mehreren Fassungen muss jede den Gast nennen |
+
+Gruppen („BHZ“) und Produzenten zählen, wenn die Quelle sie als Artist nennt.
+Bleibt schon die erste MusicBrainz-Suche leer, entfällt die Suche nach Gästen.
+Ergänzte Namen stehen im Log als „Gast-Artists ergänzt“.
+
 ## Namen mit Trennzeichen
 `utils/protected_artist_names.py` verhindert, dass ein einzelner Artist an `,`,
 `&`, `/`, `+` oder `and` zerlegt wird. Alle Trennstellen nutzen
@@ -77,7 +91,8 @@ Neue Namen trägst du im Control Center unter Artist-Identität ein: Schlüssel 
 der Name kleingeschrieben, Wert die gewünschte Schreibweise.
 
 ## Tests
-`tests/test_artist_*.py`, `tests/test_youtube_parser*.py`
+`tests/test_artist_*.py`, `tests/test_youtube_parser*.py`,
+`tests/test_feature_artists_from_sources.py`
 
 Historie: [Migration Artist-Identität](../audits/ARTIST_IDENTITY_RESOLUTION_MIGRATION_2026-09-08.md),
 [Architektur-Gate](../audits/ARTIST_RESOLUTION_ARCHITECTURE_GATE_2026-09-30.md).

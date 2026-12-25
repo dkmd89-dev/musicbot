@@ -300,6 +300,17 @@ def _split_at_separators(artist_string: str) -> List[str]:
     return unique_artists
 
 
+_GUEST_IN_TITLE = re.compile(
+    r"\s(?:feat|ft)(?:\.|\s)|\sfeaturing\s|[(\[]\s*(?:(?:feat|ft)(?:\.|\s)|featuring\s|with\s)",
+    re.IGNORECASE,
+)
+
+
+_GUEST_IN_SQUARE_BRACKETS = re.compile(
+    r"\[\s*((?:(?:feat|ft)(?:\.|\s)|featuring\s)[^\]]+)\]", re.IGNORECASE
+)
+
+
 def _extract_features(song_title: str, logger) -> Tuple[str, List[str]]:
     """
     Extrahiert Feature-Artists aus dem Song-Titel.
@@ -328,9 +339,10 @@ def _extract_features(song_title: str, logger) -> Tuple[str, List[str]]:
             r"\[\s*(?:feat(?:\.\s*|\s+)|ft(?:\.\s*|\s+)|featuring\s+)(.+?)\s*\]",
             "[]",
         ),
-        # Ohne Klammern (niedrigste Priorität) - NUR am Ende des Titels
+        # Ohne Klammern (niedrigste Priorität) - NUR am Ende des Titels.
+        # "with" zählt hier nicht: Es gehört meist zum Titel ("Stay With Me").
         (
-            r"\s+(?:feat(?:\.\s*|\s+)|ft(?:\.\s*|\s+)|featuring\s+|with\s+|pres(?:\.\s*|\s+))(.+?)$",
+            r"\s+(?:feat(?:\.\s*|\s+)|ft(?:\.\s*|\s+)|featuring\s+)(.+?)$",
             "plain",
         ),
     ]
@@ -576,6 +588,8 @@ def parse_youtube_title(
 
     logger.info(f"📺 Starte Parsing für Titel: '{title}'")
     _true_original_title = title
+    # Eckige Klammern entfernt die Bereinigung unten samt Gast, runde nicht.
+    title = _GUEST_IN_SQUARE_BRACKETS.sub(r"(\1)", title)
 
     # Live-Fund 2026-09-02 (Nutzer-Report, echter Testdownload): YouTube
     # trennt bei Feature-Collabs die komplette Artist-Liste ("Artist1,
@@ -628,12 +642,19 @@ def parse_youtube_title(
     if not artist:
         logger.warning(f"🔄 Fallback: Kein Artist gefunden.")
         final_song_title = _clean_bracket_content(title, preserve_remix=False)
+        # Auf YouTube Music steht nur der Songtitel, der Gast kann trotzdem darin
+        # stehen: "NAWW (feat. Uschi Brüning)".
+        featuring: List[str] = []
+        if _GUEST_IN_TITLE.search(final_song_title):
+            song_without_guest, guests = _extract_features(final_song_title, logger)
+            if song_without_guest and guests:
+                final_song_title, featuring = song_without_guest, guests
         return {
             "artist": None,
             "all_artists": [],
             "song_title": final_song_title,
             "original_title": _true_original_title,
-            "featuring": [],
+            "featuring": featuring,
             "confidence": 0.0,
             "raw_artist_string": None,
         }
