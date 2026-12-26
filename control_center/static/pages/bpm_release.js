@@ -16,6 +16,7 @@ function _brelPanel() {
 }
 function _brelName(row) { return `${row.artist || "–"} – ${row.title || "–"}`; }
 function _brelBefore(v) { return v == null ? "kein gültiger Wert" : `${v} BPM`; }
+function _brelAfter(v) { return v == null ? "ohne BPM-Tag" : `${v} BPM`; }
 
 // Ein Aufrufer, der selbst ein Panel war (Track-Details), kommt nach „Zurück“ wieder (reopen);
 // nach dem Absenden geht der Fokus an dessen Auslöser (back) oder, wenn gewünscht, weiter zum
@@ -30,6 +31,7 @@ function _brelReturnTo(reopen, back, next) { _brel.returnTo = reopen ? { reopen,
  * o.pick     true: einzelne Tracks lassen sich abwählen
  * o.check    Text eines Pflicht-Häkchens; ohne Angabe gibt es keines
  * o.confirmText  zusätzlicher Satz für Schritt 2
+ * o.wording(items)  optional { title, text, label } für Schritt 2, wenn kein neuer Wert entsteht
  * o.send(items)  sendet die bestätigten Tracks; Ergebnis false: nicht gestartet
  */
 function _brelOpen(o) {
@@ -43,7 +45,7 @@ function _brelOpen(o) {
         aria-label="${_escapeHtml(_brelName(row))} auswählen" checked></td>` : ""}
       <td><div>${_escapeHtml(_brelName(row))}</div><div class="text-secondary small text-break">${_escapeHtml(row.album || "–")} · ${_escapeHtml(row.rel)}</div></td>
       <td class="text-nowrap">${_escapeHtml(_brelBefore(before))}</td>
-      <td class="text-nowrap"><strong>${_escapeHtml(String(after))} BPM</strong></td>
+      <td class="text-nowrap"><strong>${_escapeHtml(_brelAfter(after))}</strong></td>
       <td class="d-none d-sm-table-cell text-secondary small">${_escapeHtml(info || "")}</td></tr>`).join("");
   _brelEl("bpm-apply-body").innerHTML = `<div class="subheader mb-2">Schritt 1 von 2 · Vorschau, noch nichts geschrieben</div>
     ${o.notice || ""}
@@ -86,14 +88,18 @@ async function _brelConfirm() {
   const [first] = items;
   const replaced = items.filter(({ before }) => before != null).length;
   const text = items.length === 1
-    ? `${_brelName(first.row)}: ${_brelBefore(first.before)} → ${first.after} BPM.`
+    ? `${_brelName(first.row)}: ${_brelBefore(first.before)} → ${_brelAfter(first.after)}.`
     : `${items.length} Musikdateien erhalten einen neuen BPM-Wert${replaced ? `, ${replaced} vorhandene Werte werden ersetzt` : ""}.`;
+  const words = c.wording ? c.wording(items) : {
+    title: items.length === 1 ? `${first.after} BPM in die Musikdatei schreiben?` : `${items.length} BPM-Werte in die Musikdateien schreiben?`,
+    text, label: items.length === 1 ? `${first.after} BPM schreiben` : `${items.length} Werte schreiben`,
+  };
   _brel.asking = true;
   await _brelPause(c);
   const sure = await ccConfirm({
-    title: items.length === 1 ? `${first.after} BPM in die Musikdatei schreiben?` : `${items.length} BPM-Werte in die Musikdateien schreiben?`,
-    text: `${text}${c.confirmText ? ` ${c.confirmText}` : ""} Backup und Journal werden angelegt.`,
-    confirmLabel: items.length === 1 ? `${first.after} BPM schreiben` : `${items.length} Werte schreiben`, danger: true,
+    title: words.title,
+    text: `${words.text}${c.confirmText ? ` ${c.confirmText}` : ""} Backup und Journal werden angelegt.`,
+    confirmLabel: words.label, danger: true,
   });
   _brel.asking = false;
   // Während der Frage kann ein anderer Job gestartet worden sein.

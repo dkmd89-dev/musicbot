@@ -239,6 +239,67 @@ def _refresh_cache_after_write(cache: dict, root: Path, changed: list, accepted:
             pass
 
 
+async def _write_accepted(
+    accepted: list, rejected: list, *, requested: int, scan: dict, root: Path, cache: dict,
+    repair_id: str, started_at: str, triggered_by: str, timeout: Optional[float], dry_run: bool,
+    runner: Callable[..., Awaitable], extra_record: Optional[dict] = None,
+) -> BpmApplyResult:
+    """Fuehrt bereits validierte Auftraege aus: Snapshot, Subprozess, Journal-Fenster, Scan- und
+    Cache-Nachfuehrung, Run-Record. Der Aufrufer haelt den Repair-Lock."""
+    snapshot_path: Optional[Path] = None
+    try:
+        entries: list = []
+        repair_result = doctor_runner.DoctorRepairResult(exit_code=0)
+        if accepted:
+            fd, name = tempfile.mkstemp(prefix="bpm_apply_snapshot_", suffix=".json", dir=str(data_dir()))
+            snapshot_path = Path(name)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump({"items": accepted}, f, ensure_ascii=False)
+            jpath = journal_path()
+            before = jpath.stat().st_size if jpath.exists() else 0
+            kw = {} if timeout is None else {"timeout": timeout}
+            repair_result = await runner(snapshot_path, library_root=root, dry_run=dry_run, **kw)
+            after = jpath.stat().st_size if jpath.exists() else before
+            entries = read_journal_window(before, after)
+
+        status_counts = dict(Counter(e.get("status") for e in entries))
+        changed = _changed_files(entries)
+        if changed and not dry_run:
+            scanner.save_scan(bsvc.scan_path(), scanner.refresh_tracks(scan, root, changed))
+            _refresh_cache_after_write(cache, root, changed, accepted)
+        error_message = _process_error_message(repair_result, entries)
+        overall = _overall_status(
+            status_counts, exit_code=repair_result.exit_code,
+            timed_out=repair_result.timed_out, error_message=error_message,
+        )
+        finished_at = now_iso()
+        affected = sorted({e.get("file") for e in entries if e.get("file")})
+        if accepted:
+            append_run_record({
+                "repair_id": repair_id, "started_at": started_at, "finished_at": finished_at,
+                "triggered_by": triggered_by, "level": LEVEL, "kind": KIND_REPAIR,
+                "exit_code": repair_result.exit_code, "status": overall,
+                "finding_ids": [], "resolved_finding_ids": [],
+                "issue_codes": sorted({a["issue_code"] for a in accepted}),
+                "status_counts": status_counts, "affected_files": affected,
+                "changed_files": changed, "dry_run": dry_run, "rejected": len(rejected),
+                **(extra_record or {}),
+            })
+        return BpmApplyResult(
+            repair_id=repair_id, status=overall, started_at=started_at, finished_at=finished_at,
+            scan_id=scan["scan_id"], dry_run=dry_run, requested=requested, rejected=rejected,
+            success=status_counts.get(STATUS_SUCCESS, 0), failed=status_counts.get(STATUS_FAILED, 0),
+            skipped=status_counts.get(STATUS_SKIPPED, 0) + len(rejected),
+            unresolved=status_counts.get(STATUS_UNRESOLVED, 0), entries=entries,
+            affected_files=affected, changed_files=changed, exit_code=repair_result.exit_code,
+            error_message=error_message, stdout_tail=repair_result.stdout_tail,
+            stderr_tail=repair_result.stderr_tail,
+        )
+    finally:
+        if snapshot_path is not None:
+            snapshot_path.unlink(missing_ok=True)
+
+
 async def execute_bpm_apply(
     *,
     scan_id: str,
@@ -252,7 +313,6 @@ async def execute_bpm_apply(
     validate_request(items)
     runner = runner or doctor_runner.run_bpm_repair
     acquire_repair_lock()
-    snapshot_path: Optional[Path] = None
     try:
         started_at, repair_id = now_iso(), str(uuid.uuid4())
         scan = scanner.load_scan(bsvc.scan_path())
@@ -304,53 +364,10 @@ async def execute_bpm_apply(
                 "decision": _decision(triggered_by, scan_id, item, track, row),
             })
 
-        entries: list = []
-        repair_result = doctor_runner.DoctorRepairResult(exit_code=0)
-        if accepted:
-            fd, name = tempfile.mkstemp(prefix="bpm_apply_snapshot_", suffix=".json", dir=str(data_dir()))
-            snapshot_path = Path(name)
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump({"items": accepted}, f, ensure_ascii=False)
-            jpath = journal_path()
-            before = jpath.stat().st_size if jpath.exists() else 0
-            kw = {} if timeout is None else {"timeout": timeout}
-            repair_result = await runner(snapshot_path, library_root=root, dry_run=dry_run, **kw)
-            after = jpath.stat().st_size if jpath.exists() else before
-            entries = read_journal_window(before, after)
-
-        status_counts = dict(Counter(e.get("status") for e in entries))
-        changed = _changed_files(entries)
-        if changed and not dry_run:
-            scanner.save_scan(bsvc.scan_path(), scanner.refresh_tracks(scan, root, changed))
-            _refresh_cache_after_write(cache, root, changed, accepted)
-        error_message = _process_error_message(repair_result, entries)
-        overall = _overall_status(
-            status_counts, exit_code=repair_result.exit_code,
-            timed_out=repair_result.timed_out, error_message=error_message,
-        )
-        finished_at = now_iso()
-        affected = sorted({e.get("file") for e in entries if e.get("file")})
-        if accepted:
-            append_run_record({
-                "repair_id": repair_id, "started_at": started_at, "finished_at": finished_at,
-                "triggered_by": triggered_by, "level": LEVEL, "kind": KIND_REPAIR,
-                "exit_code": repair_result.exit_code, "status": overall,
-                "finding_ids": [], "resolved_finding_ids": [],
-                "issue_codes": sorted({a["issue_code"] for a in accepted}),
-                "status_counts": status_counts, "affected_files": affected,
-                "changed_files": changed, "dry_run": dry_run, "rejected": len(rejected),
-            })
-        return BpmApplyResult(
-            repair_id=repair_id, status=overall, started_at=started_at, finished_at=finished_at,
-            scan_id=scan_id, dry_run=dry_run, requested=len(items), rejected=rejected,
-            success=status_counts.get(STATUS_SUCCESS, 0), failed=status_counts.get(STATUS_FAILED, 0),
-            skipped=status_counts.get(STATUS_SKIPPED, 0) + len(rejected),
-            unresolved=status_counts.get(STATUS_UNRESOLVED, 0), entries=entries,
-            affected_files=affected, changed_files=changed, exit_code=repair_result.exit_code,
-            error_message=error_message, stdout_tail=repair_result.stdout_tail,
-            stderr_tail=repair_result.stderr_tail,
+        return await _write_accepted(
+            accepted, rejected, requested=len(items), scan=scan, root=root, cache=cache,
+            repair_id=repair_id, started_at=started_at, triggered_by=triggered_by,
+            timeout=timeout, dry_run=dry_run, runner=runner,
         )
     finally:
-        if snapshot_path is not None:
-            snapshot_path.unlink(missing_ok=True)
         release_repair_lock()

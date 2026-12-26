@@ -537,24 +537,6 @@ async function _bpmStart(path, body, label) {
   }
 }
 
-// ── Verlauf ──────────────────────────────────────────────────────────
-
-async function _bpmLoadHistory() {
-  const el = _bpmEl("bpm-history-content");
-  try {
-    const data = await ccApi("GET", `${_BPM_API}/history`);
-    if (!data.runs.length) { ccState.empty(el, "Noch keine Schreibläufe", "Hier erscheinen alle BPM-Schreibläufe."); return; }
-    const rows = data.runs.map((r) => `<tr><td>${_escapeHtml(_bpmTime(r.started_at))}</td>
-      <td>${ccStatusBadge(ccStatusKind(r.status), r.status)}</td>
-      <td>${_escapeHtml(r.triggered_by || "–")}</td>
-      <td>${_escapeHtml(String((r.status_counts || {}).SUCCESS || 0))} geschrieben · ${_escapeHtml(String((r.status_counts || {}).FAILED || 0))} fehlgeschlagen · ${_escapeHtml(String(r.rejected || 0))} abgelehnt</td>
-      <td class="text-secondary small text-truncate">${_escapeHtml((r.issue_codes || []).join(", "))}</td></tr>`).join("");
-    el.innerHTML = _bpmTable("<th>Zeit</th><th>Ergebnis</th><th>Benutzer</th><th>Zähler</th><th>Befunde</th>", rows);
-  } catch (e) {
-    ccState.error(el, e.message, _bpmLoadHistory);
-  }
-}
-
 // ── Ereignisse ───────────────────────────────────────────────────────
 
 function _bpmShowTab(id) {

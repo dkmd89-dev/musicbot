@@ -227,6 +227,20 @@
   </div>
 </div>
 
+<!-- Schreiblauf: Vorher/Nachher je Track -->
+<div class="offcanvas offcanvas-end cc-bpm-offcanvas" tabindex="-1" id="bpm-run-panel"
+     role="dialog" aria-modal="true" aria-labelledby="bpm-run-title">
+  <div class="offcanvas-header">
+    <h2 class="offcanvas-title" id="bpm-run-title">Schreiblauf</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Schließen"></button>
+  </div>
+  <div class="offcanvas-body" id="bpm-run-body"></div>
+  <div class="d-flex gap-2 border-top p-3">
+    <button type="button" class="btn w-100" data-bs-dismiss="offcanvas">Schließen</button>
+    <button type="button" id="bpm-run-undo" class="btn btn-outline-danger w-100 text-wrap" disabled>Nichts rückgängig zu machen</button>
+  </div>
+</div>
+
 <!-- Freigabe prüfen: vollständige Vorschau vor jedem Schreiben -->
 <div class="offcanvas offcanvas-end cc-bpm-offcanvas" tabindex="-1" id="bpm-apply-panel"
      role="dialog" aria-modal="true" aria-labelledby="bpm-apply-title">
@@ -273,6 +287,7 @@
 <script src="{{ base_path }}/static/pages/bpm_release.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_preview_filters.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_analyzer.js"></script>
+<script src="{{ base_path }}/static/pages/bpm_history.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_reference.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_tag_audit.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_segment_start.js"></script>

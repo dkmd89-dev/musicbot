@@ -131,8 +131,10 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `BpmAgreementSchema` | `state: str`, `ratio: float`?, `difference_bpm: float`?, `difference_pct: float`?, `tolerance_pct: float`? |
 | `BpmAnalysisSchema` | `status: str`, `failed: bool`, `bpm: int`?, `raw_bpm: float`?, `secondary_bpm: float`?, `confidence: float`?, `beat_cv: float`?, `candidates: list[int]`, `reason: str`, `error: str`?, `analysed_at: str`?, `reasons: list[BpmReasonSchema]`, `agreement: BpmAgreementSchema`?, `quality: BpmQualitySchema`?, `levels: BpmLevelsSchema`?, `segment_quality: dict`? |
 | `BpmGroupsSchema` | `ready: int`, `review: int`, `disagreement: int`, `failed: int` |
-| `BpmHistoryEntry` | `repair_id: str`, `started_at: str`?, `finished_at: str`?, `triggered_by: str`?, `status: str`, `status_counts: dict`, `issue_codes: list[str]`, `changed_files: list[str]`, `rejected: int`, `dry_run: bool` |
+| `BpmHistoryEntry` | `repair_id: str`, `started_at: str`?, `finished_at: str`?, `triggered_by: str`?, `status: str`, `status_counts: dict`, `issue_codes: list[str]`, `changed_files: list[str]`, `rejected: int`, `dry_run: bool`, `undo_of: str`? |
 | `BpmHistoryResponse` | `runs: list[BpmHistoryEntry]` |
+| `BpmRunDetailResponse` | `run: BpmHistoryEntry`, `scan_id: str`?, `tracks: list[BpmRunTrackSchema]` |
+| `BpmRunTrackSchema` | `track_id: str`, `rel: str`, `artist: str`?, `title: str`?, `album: str`?, `status: str`, `error: str`?, `before_bpm: int`?, `before_state: str`?, `after_bpm: int`?, `source: str`?, `undoable: bool`, `undo_blocker: str`? |
 | `BpmLevelSchema` | `bpm: int`, `raw: float`, `source: str` |
 | `BpmLevelsSchema` | `high: BpmLevelSchema`, `low: BpmLevelSchema` |
 | `BpmOverviewResponse` | `scanned: bool`, `scan_id: str`?, `scanned_at: str`?, `tracks_total: int`, `with_bpm: int`, `missing: int`, `invalid: int`, `unreadable: int`, `analysed: int`, `analysis_ok: int`, `uncertain: int`, `failed: int`, `stale: int`, `disagreements: int`, `pending: int`, `engine_available: bool`, `engine: str`, `analysis_running: bool`, `repair_running: bool`, `progress: dict`? |
