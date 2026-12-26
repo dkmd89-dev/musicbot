@@ -184,6 +184,19 @@ nichts selbst und bietet dieselben Aktionen unter denselben Bedingungen wie die 
 da: Die Tempo-Stabilität (13.2) gibt es nur für gültige Tags mit unsicherer Analyse, einen Referenz-Abgleich nur für offene
 Tracks und für die Tag-Prüfung. Die Confidence ist eine Zahl auf der Essentia-Skala 0 bis 5,3, keine Prozentangabe.
 
+„Voriger“ und „Nächster“ blättern durch die Liste, aus der das Panel geöffnet wurde, in deren Filter und Reihenfolge und
+über alle Seiten. Beginnt eine Freigabe in den Track-Details, bietet die Vorschau „Danach den nächsten Track öffnen“ an; die
+Wahl gilt bis zum Neuladen der Seite. Der nächste Track öffnet sich erst, wenn der Schreibauftrag angenommen ist. Bis dieser
+fertig ist, bleiben die Werte gesperrt; nicht geschriebene Tracks nennt eine Warnung.
+
+| Taste | Wirkung |
+|---|---|
+| `/` | Suche des offenen Reiters |
+| `N` / `V` | nächster / voriger Track (nur in den Track-Details) |
+| `1`–`9` | Vorschau für den ersten bis neunten angebotenen Wert (nur in den Track-Details) |
+
+In Eingabefeldern, im Freigabe-Panel und im Bestätigungsdialog wirken die Kürzel nicht. Geschrieben wird nie per Kürzel.
+
 **Freigabe** (`bpm_release.js`), gleich für Sammelfreigabe, unsichere Werte, Überschreiben, Referenzwerte (12.8) und
 Tag-Prüfung (13.3):
 
@@ -193,6 +206,20 @@ Tag-Prüfung (13.3):
 | 2. Bestätigung | eigener Dialog unmittelbar vor dem Absenden; „Zurück“ führt wieder zur Vorschau |
 
 Vor Schritt 2 wird nichts gesendet. „Zurück“ in der Vorschau führt zu den Track-Details, wenn die Freigabe dort begann.
+
+### 7.2 Filter und Sortierung der Vorschau
+
+`bpm_preview_filters.js` grenzt nur die Anzeige ein; Status, Kandidaten und Freigaberegeln kommen unverändert vom Server.
+
+| Steuerung | Verhalten |
+|---|---|
+| Suche | Künstler, Titel, Album, Pfad |
+| Abschnitt (Knöpfe mit Anzahl) | Bereit, Unsicher, Abweichung, Fehlgeschlagen, Nicht analysiert |
+| Grund | Codes aus `analysis.reasons` (6.1) und „Segmente nicht stabil“; zeigt nur vorkommende Gründe |
+| Sortierung | Reihenfolge des Servers, Künstler, Confidence, BPM von Schätzer A; fehlende Werte stehen immer am Ende |
+
+Die Sammelfreigabe umfasst nur Tracks, die Suche und Filter gerade zeigen. Ausgewählte, aber ausgeblendete Tracks nennt die Karte.
+Die Confidence steht als Zahl mit Balken (Skala 0 bis 5,3, Strich = Schwelle).
 
 CLI (intern vom Control Center genutzt): `scripts/library_repair.py --bpm-only --bpm-snapshot <datei> --library <wurzel> --apply|--dry-run`.
 
@@ -223,7 +250,7 @@ automatisiert getestet und wird nicht behauptet. Manuell:
 ## 11. Tests
 
 `tests/test_bpm_repairs.py`, `test_bpm_executor.py` (echte M4A), `test_bpm_analysis.py`, `test_bpm_runner.py`
-(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_track_details.py` (Track-Details, Freigabe in zwei Schritten), `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
+(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_track_details.py` (Track-Details, Blättern, Tastenkürzel, Filter, Freigabe in zwei Schritten), `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
 `test_bpm_consistency_check.py` (zweites Verfahren, siehe `BPM_CONSISTENCY_CHECK.md`). Referenz-Abgleich:
 `test_bpm_reference_text_csv.py`, `test_bpm_reference_matching.py`, `test_bpm_reference_service.py`,
 `test_control_center_bpm_reference_api.py`, `test_control_center_bpm_reference_page.py`.

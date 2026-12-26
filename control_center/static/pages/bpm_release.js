@@ -6,7 +6,8 @@
 // Diese Datei sendet selbst nichts. Welche Tracks und Werte gezeigt werden und welcher
 // Endpunkt sie erhält, legt der Aufrufer fest; geprüft wird jeder Auftrag auf dem Server.
 
-const _brel = { current: null, returnTo: null, asking: false };
+// goOn: „Danach den nächsten Track öffnen“, gemerkt bis zum Neuladen der Seite.
+const _brel = { current: null, returnTo: null, asking: false, goOn: false };
 
 function _brelEl(id) { return document.getElementById(id); }
 function _brelPanel() {
@@ -17,8 +18,9 @@ function _brelName(row) { return `${row.artist || "–"} – ${row.title || "–
 function _brelBefore(v) { return v == null ? "kein gültiger Wert" : `${v} BPM`; }
 
 // Ein Aufrufer, der selbst ein Panel war (Track-Details), kommt nach „Zurück“ wieder (reopen);
-// nach dem Absenden geht der Fokus an dessen Auslöser (back). Gilt nur für die nächste Freigabe.
-function _brelReturnTo(reopen, back) { _brel.returnTo = reopen ? { reopen, back } : null; }
+// nach dem Absenden geht der Fokus an dessen Auslöser (back) oder, wenn gewünscht, weiter zum
+// nächsten Track (next). Gilt nur für die nächste Freigabe.
+function _brelReturnTo(reopen, back, next) { _brel.returnTo = reopen ? { reopen, back, next } : null; }
 
 /**
  * Öffnet Schritt 1.
@@ -28,13 +30,13 @@ function _brelReturnTo(reopen, back) { _brel.returnTo = reopen ? { reopen, back 
  * o.pick     true: einzelne Tracks lassen sich abwählen
  * o.check    Text eines Pflicht-Häkchens; ohne Angabe gibt es keines
  * o.confirmText  zusätzlicher Satz für Schritt 2
- * o.send(items)  sendet die bestätigten Tracks
+ * o.send(items)  sendet die bestätigten Tracks; Ergebnis false: nicht gestartet
  */
 function _brelOpen(o) {
   const returnTo = _brel.returnTo;
   _brel.returnTo = null;
   if (!o.items.length) return;
-  _brel.current = { ...o, skip: new Set(), reopen: returnTo?.reopen, back: returnTo?.back || ccRememberFocus() };
+  _brel.current = { ...o, skip: new Set(), reopen: returnTo?.reopen, next: returnTo?.next, back: returnTo?.back || ccRememberFocus() };
   _brelEl("bpm-apply-title").textContent = o.title;
   const rows = o.items.map(({ row, before, after, info }) => `<tr>
       ${o.pick ? `<td><input type="checkbox" class="form-check-input brel-pick" data-id="${_escapeHtml(row.track_id)}"
@@ -48,6 +50,7 @@ function _brelOpen(o) {
     <div class="table-responsive"><table class="table table-vcenter"><thead><tr>${o.pick ? "<th></th>" : ""}<th>Track</th><th>Bisher</th><th>Neu</th>
       <th class="d-none d-sm-table-cell">Grundlage</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${o.check ? `<label class="form-check mt-3"><input type="checkbox" id="bpm-apply-check" class="form-check-input"><span class="form-check-label">${_escapeHtml(o.check)}</span></label>` : ""}
+    ${returnTo?.next ? `<label class="form-check mt-3"><input type="checkbox" id="bpm-apply-next" class="form-check-input"${_brel.goOn ? " checked" : ""}><span class="form-check-label">Danach den nächsten Track öffnen</span></label>` : ""}
     <p class="text-secondary small mt-3 mb-0">Vor jeder Änderung wird ein Backup außerhalb der Bibliothek angelegt. Es wird nur das Tempo-Atom geschrieben, das Audio bleibt unverändert.</p>`;
   _brelSync();
   _brelPanel()?.show();
@@ -97,7 +100,8 @@ async function _brelConfirm() {
   if (!sure || _bpm.busy) { _brelPanel()?.show(); return; }
   _brel.current = null;
   c.back();
-  await c.send(items);
+  const started = await c.send(items);
+  if (started && c.next && _brel.goOn) { c.next(); return; }
   // Lädt send() die Liste neu, ist der Auslöser neu gezeichnet und der Fokus sonst verloren.
   if (document.activeElement === document.body) c.back();
 }
@@ -107,6 +111,7 @@ function _brelBind() {
   _brelEl("bpm-apply-body").addEventListener("change", (ev) => {
     const c = _brel.current;
     if (!c) return;
+    if (ev.target.id === "bpm-apply-next") _brel.goOn = ev.target.checked;
     if (ev.target.classList.contains("brel-pick")) {
       ev.target.checked ? c.skip.delete(ev.target.dataset.id) : c.skip.add(ev.target.dataset.id);
     }

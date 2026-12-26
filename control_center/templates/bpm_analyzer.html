@@ -100,12 +100,23 @@
       </div>
 
       <div class="tab-pane" id="bpm-tab-preview" role="tabpanel">
-        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
           <div class="input-icon flex-grow-1">
             <span class="input-icon-addon"><svg class="icon"><use href="#i-search"/></svg></span>
-            <input id="bpm-search" type="search" class="form-control" placeholder="Künstler, Titel oder Album suchen" aria-label="Suche in der Vorschau">
+            <input id="bpm-search" type="search" class="form-control" placeholder="Künstler, Titel oder Album suchen" aria-label="Suche in der Vorschau" aria-keyshortcuts="/">
           </div>
+          <select id="bpm-preview-reason" class="form-select w-auto mw-100" aria-label="Filter nach Grund">
+            <option value="">Alle Gründe</option>
+          </select>
+          <select id="bpm-preview-sort" class="form-select w-auto mw-100" aria-label="Sortierung">
+            <option value="">Standard-Reihenfolge</option>
+            <option value="artist">Künstler A–Z</option>
+            <option value="confidence-desc">Confidence: höchste zuerst</option>
+            <option value="confidence-asc">Confidence: niedrigste zuerst</option>
+            <option value="bpm-asc">BPM (Schätzer A) aufsteigend</option>
+          </select>
         </div>
+        <div id="bpm-preview-pills" class="cc-list-pills mb-3" role="group" aria-label="Filter nach Abschnitt"></div>
         <div id="bpm-preview-content"></div>
       </div>
 
@@ -206,6 +217,14 @@
     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Schließen"></button>
   </div>
   <div class="offcanvas-body" id="bpm-details-body"></div>
+  <div class="d-flex align-items-center gap-2 border-top p-3">
+    <button type="button" class="btn" id="bpm-details-prev" aria-keyshortcuts="v">Voriger</button>
+    <div class="flex-fill text-center small text-secondary">
+      <span id="bpm-details-position" aria-live="polite"></span>
+      <div class="d-none d-md-block">Tasten: <kbd>V</kbd> voriger, <kbd>N</kbd> nächster, <kbd>1</kbd>–<kbd>9</kbd> Wert prüfen</div>
+    </div>
+    <button type="button" class="btn" id="bpm-details-next" aria-keyshortcuts="n">Nächster</button>
+  </div>
 </div>
 
 <!-- Freigabe prüfen: vollständige Vorschau vor jedem Schreiben -->
@@ -252,6 +271,7 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/bpm_release.js"></script>
+<script src="{{ base_path }}/static/pages/bpm_preview_filters.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_analyzer.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_reference.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_tag_audit.js"></script>

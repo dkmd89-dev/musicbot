@@ -1146,6 +1146,8 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 /* Confidence-Skala: Die Schwelle ist der rechte Rand eines darübergelegten Balkens;
    Tabler kennt keine Markierung im Fortschrittsbalken. */
 .cc-bpm-scale { position: relative; }
+/* relative hält den Screenreader-Text in der scrollbaren Tabelle, sonst verbreitert er die Seite. */
+.cc-bpm-confidence { position: relative; min-width: 6rem; }
 .cc-bpm-scale-limit { position: absolute; top: 0; bottom: 0; left: 0; border-right: 2px solid var(--tblr-body-color); }
 
 /* Track-Tabelle: kompakte Zeilen */

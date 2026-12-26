@@ -45,8 +45,10 @@ async function _bcorSend(items, source) {
         individually_confirmed: source === "tag_audit", overwrite_confirmed: true, source })),
     });
     _bpmTrackJob(job.job_id);
+    return true;
   } catch (e) {
     ccToast("error", "Schreiben nicht gestartet", e.message);
+    return false;
   } finally {
     _bcor.busy = false;
   }

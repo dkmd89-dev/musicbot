@@ -17,6 +17,9 @@ const _bpm = {
   overview: null,
   preview: null,
   query: "",
+  group: "",
+  reason: "",
+  sort: "",
   pages: { ready: 0, review: 0, disagreement: 0, failed: 0, pending: 0 },
   selReady: new Set(),
   selPending: new Set(),
@@ -38,6 +41,8 @@ const _BPM_ISSUE = {
   BPM_ANALYSIS_FAILED: "Analyse fehlgeschlagen",
   BPM_DISAGREEMENT: "Abweichung",
 };
+// Obergrenze der Confidence-Skala von Essentia (RhythmExtractor2013). Keine Prozentangabe.
+const _BPM_CONFIDENCE_MAX = 5.3;
 const _BPM_JOB_LABEL = { bpm_scan: "Scan", bpm_analyze: "Analyse", bpm_apply: "Schreiben" };
 
 function _bpmEl(id) { return document.getElementById(id); }
@@ -77,6 +82,22 @@ function _bpmQualityBadge(label, q) {
   const kind = q.ok === true ? "ok" : q.ok === false ? "warn" : "neutral";
   const verdict = q.ok === true ? "ok" : q.ok === false ? "unzureichend" : "nicht gemessen";
   return `<span class="me-2">${_escapeHtml(label)} ${_escapeHtml(_bpmNum(q.value, label === "Beat-CV" ? 3 : 2))} ${ccStatusBadge(kind, verdict)}</span>`;
+}
+
+// Skala 0 bis 5,3 mit Schwelle. Die Schwelle ist der rechte Rand eines darübergelegten Balkens,
+// darum genügt eine dynamische Breite.
+function _bpmConfidencePct(v) { return Math.max(0, Math.min(100, (v / _BPM_CONFIDENCE_MAX) * 100)).toFixed(1); }
+function _bpmConfidenceBar(q) {
+  return `<div class="progress progress-sm cc-bpm-scale"><div class="progress-bar ${q.ok ? "bg-teal" : "bg-yellow"}" style="width: ${_bpmConfidencePct(q.value)}%"></div>
+        <span class="cc-bpm-scale-limit" style="width: ${_bpmConfidencePct(q.limit)}%"></span></div>`;
+}
+function _bpmConfidenceCell(a) {
+  const q = a && a.quality && a.quality.confidence;
+  const number = _escapeHtml(_bpmNum(a && a.confidence, 2));
+  if (!q || q.value == null || q.limit == null) return number;
+  const hint = `Schwelle ${_bpmNum(q.limit, 1)}, Skala 0 bis ${_BPM_CONFIDENCE_MAX}`;
+  return `<div class="cc-bpm-confidence" title="${_escapeHtml(hint)}">${number}<span class="visually-hidden">, ${q.ok ? "Schwelle erreicht" : "unter der Schwelle"}</span>
+    <div aria-hidden="true">${_bpmConfidenceBar(q)}</div></div>`;
 }
 
 function _bpmDetails(a) {
@@ -211,10 +232,11 @@ function _bpmRenderScanInfo() {
 
 // ── Vorschau & Freigabe ──────────────────────────────────────────────
 
-function _bpmSections() {
+function _bpmSections(anyReason) {
   const q = _bpm.query.trim().toLowerCase();
-  const rows = _bpm.preview.rows.filter((r) => !q
-    || `${r.artist || ""} ${r.title || ""} ${r.album || ""} ${r.rel}`.toLowerCase().includes(q));
+  const rows = _bpmSorted(_bpm.preview.rows.filter((r) => (!q
+    || `${r.artist || ""} ${r.title || ""} ${r.album || ""} ${r.rel}`.toLowerCase().includes(q))
+    && (anyReason || !_bpm.reason || _bpmReasonCodes(r).includes(_bpm.reason))));
   return {
     ready: rows.filter((r) => r.bulk_eligible),
     review: rows.filter((r) => r.action === "REVIEW_REQUIRED"),
@@ -254,6 +276,9 @@ function _bpmTable(head, bodyRows) {
 }
 
 function _bpmReadySection(rows) {
+  // Freigegeben wird nur, was die Filter zeigen; der Knopf nennt genau diese Anzahl.
+  const chosen = rows.filter((r) => _bpm.selReady.has(r.track_id)).length;
+  const hidden = _bpm.selReady.size - chosen;
   const slice = _bpmSlice("ready", rows);
   const body = slice.map((r) => `<tr>
       <td><input type="checkbox" class="form-check-input bpm-sel-ready" data-id="${_escapeHtml(r.track_id)}"
@@ -262,14 +287,15 @@ function _bpmReadySection(rows) {
       <td class="d-none d-md-table-cell">${_escapeHtml(_BPM_ISSUE[r.issue_code] || "")}</td>
       <td>${r.existing_bpm == null ? "–" : _escapeHtml(String(r.existing_bpm))}</td>
       <td><strong>${_escapeHtml(String(r.proposed_bpm))}</strong></td>
-      <td class="d-none d-md-table-cell">${_escapeHtml(_bpmNum(r.analysis && r.analysis.confidence, 2))}</td>
+      <td class="d-none d-md-table-cell">${_bpmConfidenceCell(r.analysis)}</td>
       <td>${_bpmStatusBadge(r.analysis)}</td></tr>`).join("");
   const head = '<th></th><th>Track</th><th class="d-none d-md-table-cell">Befund</th><th>Bisher</th><th>Neu</th><th class="d-none d-md-table-cell">Confidence</th><th>Status</th>';
   const actions = `<button type="button" class="btn btn-sm bpm-act" id="bpm-ready-all">Alle ${rows.length} auswählen</button>
     <button type="button" class="btn btn-sm bpm-act" id="bpm-ready-none">Keine</button>
-    <button type="button" class="btn btn-primary btn-sm bpm-act" id="bpm-ready-apply" ${_bpm.selReady.size ? "" : "disabled"}>${ccIcon("check", "me-1")}Auswahl freigeben (${_bpm.selReady.size})</button>`;
+    <button type="button" class="btn btn-primary btn-sm bpm-act" id="bpm-ready-apply" ${chosen ? "" : "disabled"}>${ccIcon("check", "me-1")}Auswahl freigeben (${chosen})</button>`;
   return _bpmCard("Bereit zur Freigabe",
-    "Eindeutige Ergebnisse für Tracks ohne gültigen BPM-Wert. Nichts ist vorausgewählt.",
+    "Eindeutige Ergebnisse für Tracks ohne gültigen BPM-Wert. Nichts ist vorausgewählt."
+      + (hidden ? ` ${hidden} ausgewählte Tracks sind durch die Filter ausgeblendet und werden nicht freigegeben.` : ""),
     actions, _bpmTable(head, body) + _bpmPager("ready", rows.length));
 }
 
@@ -282,7 +308,7 @@ function _bpmReviewSection(rows) {
     return `<tr><td>${_bpmTrackCell(r)}</td>
       <td>${_bpmStatusBadge(r.analysis)}</td>
       <td class="d-none d-md-table-cell">${_escapeHtml(_bpmNum(a.raw_bpm, 1))} / ${_escapeHtml(_bpmNum(a.secondary_bpm, 1))}</td>
-      <td class="d-none d-md-table-cell">${_escapeHtml(_bpmNum(a.confidence, 2))}</td>
+      <td class="d-none d-md-table-cell">${_bpmConfidenceCell(a)}</td>
       <td class="text-secondary small">${_escapeHtml(r.reason || "")}</td>
       <td class="text-nowrap"><div class="btn-list">${buttons}</div></td></tr>`;
   }).join("");
@@ -296,7 +322,7 @@ function _bpmDisagreementSection(rows) {
   const slice = _bpmSlice("disagreement", rows);
   const body = slice.map((r) => `<tr><td>${_bpmTrackCell(r)}</td>
       <td>${_escapeHtml(String(r.existing_bpm))}</td><td><strong>${_escapeHtml(String(r.proposed_bpm))}</strong></td>
-      <td class="d-none d-md-table-cell">${_escapeHtml(_bpmNum(r.analysis && r.analysis.confidence, 2))}</td>
+      <td class="d-none d-md-table-cell">${_bpmConfidenceCell(r.analysis)}</td>
       <td class="text-secondary small">${_escapeHtml(r.reason || "")}</td>
       <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger bpm-act bpm-overwrite"
           data-id="${_escapeHtml(r.track_id)}">Überschreiben …</button></td></tr>`).join("");
@@ -341,14 +367,15 @@ function _bpmRenderPreview() {
     return;
   }
   const s = _bpmSections();
-  const parts = [];
-  if (s.ready.length) parts.push(_bpmReadySection(s.ready));
-  if (s.review.length) parts.push(_bpmReviewSection(s.review));
-  if (s.disagreement.length) parts.push(_bpmDisagreementSection(s.disagreement));
-  if (s.failed.length) parts.push(_bpmFailedSection(s.failed));
-  if (s.pending.length) parts.push(_bpmPendingSection(s.pending));
+  _bpmRenderFilters(s);
+  const render = { ready: _bpmReadySection, review: _bpmReviewSection, disagreement: _bpmDisagreementSection,
+    failed: _bpmFailedSection, pending: _bpmPendingSection };
+  const parts = _BPM_GROUPS.filter(([key]) => (!_bpm.group || key === _bpm.group) && s[key].length).map(([key]) => render[key](s[key]));
   if (!parts.length) {
-    ccState.empty(el, "Nichts zu tun", _bpm.query ? "Keine Treffer für die Suche." : "Es gibt keine Tracks mit Handlungsbedarf.");
+    if (_bpm.query || _bpm.group || _bpm.reason) {
+      ccState.empty(el, "Keine Treffer", "Kein Track passt zu Suche und Filter.",
+        '<button type="button" class="btn" id="bpm-filter-reset">Filter zurücksetzen</button>');
+    } else ccState.empty(el, "Nichts zu tun", "Es gibt keine Tracks mit Handlungsbedarf.");
     return;
   }
   el.innerHTML = parts.join("");
@@ -394,9 +421,11 @@ async function _bpmSendApply(p) {
   try {
     const job = await ccApi("POST", `${_BPM_API}/apply`, { scan_id: p.scanId, confirmed: true, items });
     _bpmTrackJob(job.job_id);
+    return true;
   } catch (e) {
     ccToast("error", "Schreiben nicht gestartet", e.message);
     if (e.status === 409) await _bpmLoadAll();
+    return false;
   }
 }
 
@@ -435,6 +464,16 @@ function _bpmAnnounce(name) {
   if (typeof document.dispatchEvent === "function") document.dispatchEvent(new CustomEvent(name));
 }
 
+// Ein beendeter Schreibjob kann Tracks abgelehnt haben. Ein offenes Seitenpanel verdeckt den
+// Job-Bereich, deshalb nennt schon die Meldung, was nicht geschrieben wurde.
+function _bpmJobDone(job) {
+  const label = _BPM_JOB_LABEL[job.kind] || "Job";
+  const r = job.kind === "bpm_apply" ? job.result : null;
+  const missing = r ? (r.failed || 0) + (r.skipped || 0) + (r.rejected || []).length : 0;
+  if (missing) ccToast("warning", `${missing} Track${missing === 1 ? "" : "s"} nicht geschrieben`, "Die Gründe stehen oben auf der Seite.");
+  else ccToast("ok", `${label} abgeschlossen`);
+}
+
 function _bpmTrackJob(jobId) {
   _bpm.jobId = jobId;
   _bpm.busy = true;
@@ -450,7 +489,7 @@ function _bpmTrackJob(jobId) {
         clearInterval(_bpm.jobTimer);
         _bpm.jobTimer = null;
         _bpm.busy = false;
-        if (job.status === "SUCCEEDED") ccToast("ok", `${_BPM_JOB_LABEL[job.kind] || "Job"} abgeschlossen`);
+        if (job.status === "SUCCEEDED") _bpmJobDone(job);
         else if (job.status === "FAILED") ccToast("error", `${_BPM_JOB_LABEL[job.kind] || "Job"} fehlgeschlagen`, job.error || "");
         await _bpmLoadAll();
         _bpmLoadHistory();
@@ -529,17 +568,13 @@ function _bpmRowById(id) {
 }
 
 function _bpmBind() {
+  _bpmBindFilters();
   _bpmEl("bpm-reload-btn").addEventListener("click", () => { _bpmLoadAll(); _bpmLoadHistory(); });
   _bpmEl("bpm-scan-btn").addEventListener("click", () => _bpmStart("/scan", undefined, "Scan"));
   _bpmEl("bpm-analyze-all-btn").addEventListener("click", () => _bpmStart("/analyze",
     { scope: "eligible", include_valid: _bpmEl("bpm-include-valid").checked }, "Analyse"));
   _bpmEl("bpm-analyze-selected-btn").addEventListener("click", () => _bpmStart("/analyze",
     { scope: "selected", track_ids: [..._bpm.selPending] }, "Analyse"));
-  _bpmEl("bpm-search").addEventListener("input", (ev) => {
-    _bpm.query = ev.target.value;
-    Object.keys(_bpm.pages).forEach((k) => { _bpm.pages[k] = 0; });
-    if (_bpm.preview) _bpmRenderPreview();
-  });
 
   const host = _bpmEl("bpm-preview-content");
   host.addEventListener("change", (ev) => {
@@ -556,7 +591,9 @@ function _bpmBind() {
     const b = ev.target.closest("button");
     if (!b || b.disabled) return;
     const s = _bpmSections();
-    if (b.classList.contains("bpm-page")) {
+    if (b.id === "bpm-filter-reset") {
+      _bpmResetFilters(); _bpmEl("bpm-search").focus();
+    } else if (b.classList.contains("bpm-page")) {
       _bpm.pages[b.dataset.key] += Number(b.dataset.dir);
       _bpmRenderPreview();
     } else if (b.id === "bpm-ready-all") {

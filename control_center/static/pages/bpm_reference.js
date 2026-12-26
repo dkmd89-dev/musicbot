@@ -128,9 +128,11 @@ async function _brefSend(rows) {
     const extra = res.remaining ? ` ${res.remaining} weitere folgen im nächsten Durchgang.` : "";
     ccToast("ok", `Schreiben von ${res.planned} Werten gestartet`, extra.trim());
     if (typeof _bpmTrackJob === "function") _bpmTrackJob(res.job.job_id);
+    return true;
   } catch (e) {
     ccToast("error", "Schreiben nicht gestartet", e.message);
     if (e.status === 409) await _brefLoad();
+    return false;
   } finally {
     _bref.busy = false;
     if (_bref.loaded) _brefSyncBulkButton();
