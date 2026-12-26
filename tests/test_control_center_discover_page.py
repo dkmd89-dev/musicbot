@@ -163,6 +163,11 @@ def _entry(name, **extra):
             "plays": 7, "genres": ["Rap", "Pop"], "genre_source": "mapping", "bpm": 120, "sample_tracks": [], **extra}
 
 
+def _track(track_id, **extra):
+    return {"id": track_id, "title": "<b>T</b>", "artist": "A & B", "year": 2020, "bpm": 120, "genres": ["Rap"], "plays": 0,
+            "reasons": ["A & B: 42 Plays in den letzten 30 Tagen", "Noch nie abgespielt"], **extra}
+
+
 def _responses(**override):
     profile = {"name": "A", "description": "Text", "genres": ["Rap"], "genre_source": "mapping", "own_tracks": 4,
                "genre_distribution": [{"name": "Rap", "count": 4}, {"name": "Pop", "count": 1}], "appearances": 5,
@@ -172,7 +177,9 @@ def _responses(**override):
                "discogs": {"genres": [{"name": "Rock", "count": 3}], "styles": [], "release_count": 4}}
     data = {
         f"{_API}/discovery": {
-            "history_available": True, "favorites": [_entry("A")], "artists": ["A", "B"],
+            "history_available": True, "period": {"days": 30, "start": "2026-11-26", "end": "2026-12-26", "plays": 1234},
+            "for_you": [_track("f0", plays=3, reasons=["A: 42 Plays in den letzten 30 Tagen", "3-mal gehört, zuletzt am 1.2.2026"])],
+            "unheard": [_track(f"u{i}") for i in range(8)], "unheard_total": 477, "favorites": [_entry("A")], "artists": ["A", "B"],
             "new_artists": [_entry("<b>Gast</b>", own_tracks=0), *[_entry(f"N{i}") for i in range(4)]],
             "rediscover": [_entry("Nah", reasons=["Passt zu A", "3 von 4 Tracks noch nicht gehört"])],
             "long_unplayed": [
@@ -228,6 +235,63 @@ def test_recommendations_show_evidence_but_no_invented_match_value():
     assert "tab=artist-intelligence&amp;artist=B" in html["dc-similar"]
     for key in ("dc-new", "dc-rediscover", "dc-long", "dc-similar"):
         assert "Match" not in html[key] and "95" not in html[key] and "0.951" not in html[key]
+
+
+@needs_node
+def test_track_suggestions_show_cover_artist_and_reasons():
+    html = _run()["html"]
+    assert 'data-st-cover="f0"' in html["dc-for-you"] and "Warum? (2)" in html["dc-for-you"]
+    assert "3-mal gehört, zuletzt am 1.2.2026" in html["dc-for-you"]
+    assert ">3-mal gehört<" in html["dc-for-you"] and "Noch nie gehört" not in html["dc-unheard"]
+    assert "42 Plays in den letzten 30 Tagen" in html["dc-unheard"] and "Alle 8 anzeigen" in html["dc-unheard"]
+    assert "&lt;b&gt;T&lt;/b&gt;" in html["dc-unheard"] and "<b>T" not in html["dc-unheard"]
+    assert "tab=artist-intelligence&amp;artist=A+%26+B" in html["dc-unheard"]
+    assert html["dc-unheard-sub"] == "Passend ausgewählt aus 477 nie abgespielten Titeln"
+    assert html["dc-period-note"] == "Grundlage: 1.234 Plays vom 26.11.2026 bis 26.12.2026"
+
+
+@needs_node
+@pytest.mark.parametrize("search, days", [("", 30), ("?tab=recommendations&days=7", 7), ("?tab=recommendations&days=90", 90),
+                                          ("?tab=recommendations&days=12", 30), ("?tab=recommendations&days=x", 30)])
+def test_period_comes_from_the_address(search, days):
+    out = _run(search)
+    requests = [url for _, url, _ in out["calls"] if "/discovery" in url]
+    assert requests == [f"/cc{_API}/discovery?days={days}"]
+    assert out["html"]["dc-long-sub"] == f"Früher oft gehört, seit {days} Tagen nicht"
+
+
+@needs_node
+def test_changing_the_period_reloads_data_but_keeps_the_chosen_artist():
+    flow = """_dsGo("/cc/discover?tab=recommendations&days=7"); await tick(); _dsGo("/cc/discover?tab=recommendations&days=7"); await tick();
+      _dsGo("/cc/discover?tab=artist-intelligence"); await tick();"""
+    calls = [url for _, url, _ in _run(then=flow)["calls"]]
+    assert [u for u in calls if "/discovery" in u] == [f"/cc{_API}/discovery?days={d}" for d in (30, 7)]
+    assert len([u for u in calls if "/similar-artists" in u]) == 1
+
+
+@needs_node
+def test_late_answer_of_another_period_is_dropped():
+    flow = """const slow = _dsDiscovery(90); _dsDiscoveryRequests[90] = new Promise((r) => setTimeout(async () => {
+        const d = await slow; r({ ...d, unheard_total: 90 }); }, 30));
+      _dsGo("/cc/discover?tab=recommendations&days=90"); _dsGo("/cc/discover?tab=recommendations&days=7");
+      await new Promise((r) => setTimeout(r, 80)); return document.getElementById("dc-unheard-sub").textContent;"""
+    assert "477" in _run(then=flow)["probe"]
+
+
+@needs_node
+def test_without_history_the_track_areas_explain_what_is_missing():
+    empty = {"history_available": False, "period": {"days": 30, "start": None, "end": None, "plays": 0}, "for_you": [], "unheard": [],
+             "unheard_total": 5, "favorites": [], "new_artists": [], "rediscover": [], "long_unplayed": [], "artists": []}
+    flow = """const seen = {}; ccState.empty = (el, title, text) => { seen[el.id] = text; };
+      _dsGo("/cc/discover?tab=recommendations&days=7"); await tick(); return [seen, document.getElementById("dc-period-note").textContent];"""
+    seen, note = _run(then=flow, **{f"{_API}/discovery": {"body": empty}})["probe"]
+    assert seen["dc-for-you"] == seen["dc-unheard"] == "Dafür braucht es deinen Hörverlauf." and note == ""
+
+
+def test_mobile_menu_scrolls_instead_of_wrapping():
+    css = (CC_DIR / "static" / "common.css").read_text(encoding="utf-8")
+    mobile = css[css.index("@media (max-width: 767.98px) {\n  #sidebar {"):css.index("#sidebar-toggle {\n    display: inline-flex")]
+    assert "flex-wrap: nowrap" in mobile and "overflow-y: auto" in mobile and "visibility: hidden" in mobile
 
 
 @needs_node

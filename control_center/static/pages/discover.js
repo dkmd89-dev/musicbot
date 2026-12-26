@@ -5,7 +5,7 @@
 // kopierte Links funktionieren. Wird zuletzt geladen.
 
 const _DS_TABS = {
-  "recommendations": () => showRecommendations(),
+  "recommendations": (params) => showRecommendations(params),
   "smart-playlists": (params) => showSmartPlaylists(params),
   "artist-intelligence": (params) => showArtistIntelligence(params),
 };
@@ -52,14 +52,18 @@ function _dsOnClick(event) {
 
 // --- gemeinsame Bausteine -------------------------------------------------------
 
-// Empfehlungen und Artist Intelligence brauchen dieselbe Antwort: ein Abruf.
-let _dsDiscoveryRequest = null;
-function _dsDiscovery() {
-  if (!_dsDiscoveryRequest) {
-    _dsDiscoveryRequest = ccApi("GET", "/api/v1/music-intelligence/discovery");
-    _dsDiscoveryRequest.catch(() => { _dsDiscoveryRequest = null; });
+// Empfehlungen und Artist Intelligence brauchen dieselbe Antwort: ein Abruf je
+// Zeitraum. Ohne `days` genügt die zuletzt geladene, die Künstler sind gleich.
+const _dsDiscoveryRequests = {};
+let _dsDiscoveryDays = 30;
+function _dsDiscovery(days) {
+  const key = days || _dsDiscoveryDays;
+  _dsDiscoveryDays = key;
+  if (!_dsDiscoveryRequests[key]) {
+    _dsDiscoveryRequests[key] = ccApi("GET", `/api/v1/music-intelligence/discovery?days=${key}`);
+    _dsDiscoveryRequests[key].catch(() => { delete _dsDiscoveryRequests[key]; });
   }
-  return _dsDiscoveryRequest;
+  return _dsDiscoveryRequests[key];
 }
 
 function _dsError(el, err, retryFn) {

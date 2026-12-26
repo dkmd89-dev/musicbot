@@ -95,7 +95,7 @@ class ArtistSuggestion(BaseModel):
 
 
 class LongUnplayed(BaseModel):
-    """Früher oft gehört, seit mindestens 30 Tagen nicht mehr."""
+    """Früher oft gehört, im gewählten Zeitraum nicht mehr."""
 
     kind: Literal["artist", "track"]
     name: str
@@ -106,8 +106,34 @@ class LongUnplayed(BaseModel):
     last_played: str
 
 
+class TrackSuggestion(BaseModel):
+    """Vorschlag aus der Library; `id` ist zugleich die Cover-ID."""
+
+    id: str
+    title: str
+    artist: str
+    year: Optional[int] = None
+    bpm: Optional[int] = None
+    genres: list[str]
+    plays: int
+    reasons: list[str]
+
+
+class DiscoveryPeriod(BaseModel):
+    """Ausgewerteter Zeitraum bis zum letzten aufgezeichneten Play."""
+
+    days: int
+    start: Optional[str] = None
+    end: Optional[str] = None
+    plays: int = 0
+
+
 class DiscoveryResponse(BaseModel):
     history_available: bool
+    period: DiscoveryPeriod
+    for_you: list[TrackSuggestion] = Field(default_factory=list)
+    unheard: list[TrackSuggestion] = Field(default_factory=list)
+    unheard_total: int = 0
     favorites: list[ArtistSuggestion]
     new_artists: list[ArtistSuggestion]
     rediscover: list[ArtistSuggestion]

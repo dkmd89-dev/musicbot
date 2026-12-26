@@ -20,13 +20,16 @@ from datetime import datetime, timedelta
 from statistics import median
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from services.music_intelligence.catalog import Catalog, Track, track_key
+from services.music_intelligence.catalog import Catalog, Track, link_history
+from services.music_intelligence.play_matching import LinkedHistory
 
 # Ab so vielen eigenen Tracks gilt ein Artist als "schon in der Library".
 ESTABLISHED_TRACKS = 3
 FAVORITE_COUNT = 10
 # "Früher oft gehört, lange nicht mehr": Mindest-Plays und Abstand in Tagen.
 LONG_UNPLAYED_DAYS = 30
+# Wählbare Zeiträume in Tagen.
+PERIODS = (7, 30, 90)
 LONG_UNPLAYED_TRACK_PLAYS = 5
 LONG_UNPLAYED_ARTIST_PLAYS = 10
 
@@ -213,18 +216,33 @@ def rediscover_artists(
     return result[:limit]
 
 
+def period(history: Sequence[Tuple[datetime, dict]], days: int) -> Tuple[Optional[datetime], Optional[datetime]]:
+    """(Beginn, Ende) der letzten `days` Tage bis zum letzten aufgezeichneten Play.
+
+    Nicht bis heute: Fällt die Aufzeichnung aus, wären sonst alle Zeiträume leer
+    und alles gälte als vergessen."""
+    if not history:
+        return None, None
+    end = max(when for when, _ in history)
+    return end - timedelta(days=days), end
+
+
 def long_unplayed(
-    catalog: Catalog, history: Sequence[Tuple[datetime, dict]], limit: int = 20,
+    catalog: Catalog,
+    history: Sequence[Tuple[datetime, dict]],
+    limit: int = 20,
+    *,
+    days: int = LONG_UNPLAYED_DAYS,
+    linked: Optional[LinkedHistory] = None,
 ) -> List[dict]:
     """Artists und Tracks der Library, die früher oft liefen und seither nicht mehr.
 
     Zählt nur datierte Plays aus dem Verlauf; Navidromes Zähler kennt kein
-    Datum je Play. Gemessen wird ab dem letzten aufgezeichneten Play: Fällt die
-    Aufzeichnung aus, gilt nicht plötzlich alles als vergessen.
+    Datum je Play. `days` ist der Abstand zum letzten aufgezeichneten Play.
     """
-    if not history:
+    limit_date, _ = period(history, days)
+    if limit_date is None:
         return []
-    limit_date = max(when for when, _ in history) - timedelta(days=LONG_UNPLAYED_DAYS)
     in_library = {}
     for track in catalog.tracks:
         in_library.setdefault(track.key, track)
@@ -232,10 +250,7 @@ def long_unplayed(
     counts: Counter = Counter()
     last: Dict[tuple, datetime] = {}
     names: Dict[str, str] = {}
-    for when, entry in history:
-        track = in_library.get(track_key(entry.get("artist"), entry.get("title")))
-        if track is None:
-            continue
+    for when, track in (linked or link_history(catalog, history)).plays:
         artist = track.primary_artist.casefold()
         names.setdefault(artist, track.primary_artist)
         for key in (("artist", artist), ("track", track.key)):
@@ -269,13 +284,18 @@ def long_unplayed(
 
 
 def discover(
-    catalog: Catalog, plays: Counter, history: Sequence[Tuple[datetime, dict]] = (),
+    catalog: Catalog,
+    plays: Counter,
+    history: Sequence[Tuple[datetime, dict]] = (),
+    *,
+    days: int = LONG_UNPLAYED_DAYS,
+    linked: Optional[LinkedHistory] = None,
 ) -> dict:
     profiles = build_profiles(catalog, plays)
     return {
         "favorites": [_artist_entry(p, 0.0, []) for p in favorite_artists(profiles)],
         "new_artists": recommend_new_artists(profiles, plays),
         "rediscover": rediscover_artists(profiles, plays),
-        "long_unplayed": long_unplayed(catalog, history),
+        "long_unplayed": long_unplayed(catalog, history, days=days, linked=linked),
         "artists": sorted((p.name for p in profiles.values() if p.own_tracks), key=str.casefold),
     }

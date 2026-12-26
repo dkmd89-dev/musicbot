@@ -1,0 +1,204 @@
+# services/music_intelligence/track_picks.py
+# -*- coding: utf-8 -*-
+"""
+Track-Empfehlungen aus der eigenen Library: "Für dich" und "Noch nicht gehört".
+
+Baut auf den Künstlerprofilen und der Ähnlichkeit aus discovery.py auf. Der
+Geschmack kommt aus den Plays eines Zeitraums, dazu Herzen und Bewertungen.
+Jeder Grund nennt ein Signal, das in die Reihenfolge eingeht, mit der Zahl aus
+den Daten.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import datetime
+from statistics import median
+from typing import Dict, List, Optional, Sequence, Tuple
+
+from services.music_intelligence.catalog import Catalog, Track
+from services.music_intelligence.discovery import (
+    ArtistProfile, build_profiles, favorite_artists, genre_weights, similarity,
+)
+from services.music_intelligence.play_matching import HeardSongs, LinkedHistory, song_name
+
+FOR_YOU_LIMIT, FOR_YOU_PER_ARTIST = 18, 2
+UNHEARD_LIMIT, UNHEARD_PER_ARTIST = 18, 2
+
+_ARTIST_WEIGHT, _GENRE_WEIGHT, _LIKED_WEIGHT, _BPM_WEIGHT = 0.45, 0.25, 0.2, 0.1
+# Ähnlich zu einem gern gehörten Artist zählt weniger als der Artist selbst.
+_SIMILAR_FACTOR = 0.7
+_LIKED_FULL = 5          # ab so vielen Herzen/guten Bewertungen zählt der Artist voll
+_GOOD_RATING, _BAD_RATING = 4, 2
+_BPM_SPREAD, _BPM_CLOSE = 40.0, 5
+# Genres, die mehr als jeder dritte Artist hat ("Hip Hop"), unterscheiden nichts.
+_BROAD_GENRE_WEIGHT = math.log(3)
+# Anteil an den Plays des Zeitraums, ab dem ein Genre zum Geschmack zählt.
+_MIN_GENRE_SHARE = 0.1
+
+
+def is_liked(track: Track) -> bool:
+    return track.starred or track.rating >= _GOOD_RATING
+
+
+@dataclass
+class _ArtistSignal:
+    score: float = 0.0
+    reasons: List[str] = field(default_factory=list)
+
+
+class Taste:
+    """Was im Zeitraum lief, als Vergleichsgrundlage für einzelne Tracks."""
+
+    def __init__(self, catalog: Catalog, recent: Counter, days: int, *, use_likes: bool):
+        self._days = days
+        self._use_likes = use_likes
+        self._profiles = build_profiles(catalog, recent)
+        self._weights = genre_weights(self._profiles)
+        self._favorites = favorite_artists(self._profiles)
+        self._most_plays = max((p.plays for p in self._favorites), default=0)
+        self._liked = Counter(t.primary_artist.casefold() for t in catalog.tracks if use_likes and is_liked(t))
+        self._signals: Dict[str, _ArtistSignal] = {}
+
+        total = sum(recent[t.key] for t in catalog.tracks) or 1
+        genres: Counter = Counter()
+        tempos: List[int] = []
+        for track in catalog.tracks:
+            for genre in set(track.genres):
+                genres[genre] += recent[track.key]
+            if track.bpm:
+                tempos.extend([track.bpm] * recent[track.key])
+        self._genre_share = {
+            g: n / total for g, n in genres.items()
+            if n / total >= _MIN_GENRE_SHARE and self._weights.get(g, 0.0) >= _BROAD_GENRE_WEIGHT
+        }
+        self._bpm: Optional[int] = round(median(tempos)) if tempos else None
+
+    def _artist(self, name: str) -> _ArtistSignal:
+        if name not in self._signals:
+            self._signals[name] = self._rate_artist(name, self._profiles[name.casefold()])
+        return self._signals[name]
+
+    def _rate_artist(self, name: str, profile: ArtistProfile) -> _ArtistSignal:
+        own = math.log1p(profile.plays) / math.log1p(self._most_plays) if self._most_plays else 0.0
+        near, closest = 0.0, None
+        for favorite in self._favorites:
+            if favorite is not profile:
+                value = similarity(favorite, profile, self._weights)[0] * _SIMILAR_FACTOR
+                if value > near:
+                    near, closest = value, favorite
+        if own >= near:
+            if not own:
+                return _ArtistSignal()
+            plays = "1 Play" if profile.plays == 1 else f"{profile.plays} Plays"
+            return _ArtistSignal(own, [f"{name}: {plays} in den letzten {self._days} Tagen"])
+        shared = sorted(set(closest.genres) & set(profile.genres), key=lambda g: (-self._weights.get(g, 0.0), g))
+        detail = f" ({', '.join(shared[:3])})" if shared else ""
+        return _ArtistSignal(near, [f"{name} ist ähnlich wie {closest.name}{detail}"])
+
+    def rate(self, track: Track) -> Tuple[float, List[str]]:
+        """(Wert, Gründe); 0 ohne Bezug zum Artist und ohne Herz oder Bewertung."""
+        artist = self._artist(track.primary_artist)
+        liked = self._liked[track.primary_artist.casefold()]
+        if not artist.score and not liked:
+            return 0.0, []
+        score, reasons = _ARTIST_WEIGHT * artist.score, list(artist.reasons)
+
+        if self._use_likes and is_liked(track):
+            score += _LIKED_WEIGHT
+            reasons.append("Von dir mit Herz markiert" if track.starred else f"Von dir mit {track.rating} Sternen bewertet")
+        elif liked:
+            score += _LIKED_WEIGHT * min(1.0, liked / _LIKED_FULL)
+            label = "Track" if liked == 1 else "Tracks"
+            reasons.append(f"{liked} {label} von {track.primary_artist} mit Herz oder guter Bewertung")
+
+        shared = sorted((g for g in set(track.genres) if g in self._genre_share),
+                        key=lambda g: (-self._genre_share[g] * self._weights[g], g))
+        if shared:
+            score += _GENRE_WEIGHT * sum(self._genre_share[g] for g in shared) / len(shared)
+            label = "Genre, das" if len(shared) == 1 else "Genres, die"
+            reasons.append(f"{len(shared)} {label} du gerade hörst: {', '.join(shared[:3])}")
+
+        if track.bpm and self._bpm:
+            distance = abs(track.bpm - self._bpm)
+            score += _BPM_WEIGHT * max(0.0, 1 - distance / _BPM_SPREAD)
+            if distance <= _BPM_CLOSE:
+                reasons.append(f"Ähnliches Tempo wie zuletzt gehört ({track.bpm} zu {self._bpm} BPM im Mittel)")
+        return score, reasons
+
+
+def _entry(track: Track, plays: int, last: Optional[datetime], reasons: List[str]) -> dict:
+    if not plays:
+        state = "Noch nie abgespielt"
+    elif last:
+        state = f"{plays}-mal gehört, zuletzt am {last.day}.{last.month}.{last.year}"
+    else:
+        state = f"{plays}-mal gehört"
+    return {
+        "id": track.id, "title": track.title, "artist": track.primary_artist, "year": track.year,
+        "bpm": track.bpm, "genres": list(track.genres), "plays": plays, "reasons": [*reasons, state],
+    }
+
+
+def _pick(ranked: Sequence[tuple], limit: int, per_artist: int, taken: set) -> List[tuple]:
+    """Beste Treffer; jedes Stück höchstens einmal, je Artist begrenzt."""
+    chosen: List[tuple] = []
+    artists: Counter = Counter()
+    for item in ranked:
+        track = item[1]
+        name = song_name(track.primary_artist, track.title)
+        song = name.song if name else track.key
+        artist = track.primary_artist.casefold()
+        if song in taken or artists[artist] >= per_artist:
+            continue
+        taken.add(song)
+        artists[artist] += 1
+        chosen.append(item)
+        if len(chosen) == limit:
+            break
+    return chosen
+
+
+def recommend_tracks(
+    catalog: Catalog,
+    plays: Counter,
+    linked: LinkedHistory,
+    since: Optional[datetime],
+    days: int,
+    *,
+    use_likes: bool = False,
+    exclude: frozenset = frozenset(),
+) -> dict:
+    """`since`: Beginn des Zeitraums, None ohne datierte Plays (dann keine
+    Vorschläge). `exclude`: Track-IDs, die nicht in "Für dich" stehen sollen."""
+    recent = Counter(t.key for when, t in linked.plays if since and when >= since)
+    unique: Dict[tuple, Track] = {}
+    for track in catalog.tracks:
+        unique.setdefault(track.key, track)
+    heard = HeardSongs([t for t in unique.values() if plays[t.key]], linked.missing)
+    unheard = {key for key, t in unique.items() if not plays[key] and not heard.includes(t)}
+    result = {"for_you": [], "unheard": [], "unheard_total": len(unheard)}
+    if not recent:
+        return result
+
+    taste = Taste(catalog, recent, days, use_likes=use_likes)
+    last: Dict[tuple, datetime] = {t.key: when for when, t in linked.plays}
+    rated = []
+    for key, track in unique.items():
+        if recent[key] or (not plays[key] and key not in unheard):
+            continue
+        if use_likes and 0 < track.rating <= _BAD_RATING:
+            continue
+        score, reasons = taste.rate(track)
+        if score > 0:
+            rated.append((score, track, reasons))
+    rated.sort(key=lambda r: (-r[0], r[1].key))
+
+    taken: set = set()
+    for_you = _pick([r for r in rated if r[1].id not in exclude], FOR_YOU_LIMIT, FOR_YOU_PER_ARTIST, taken)
+    more = _pick([r for r in rated if r[1].key in unheard], UNHEARD_LIMIT, UNHEARD_PER_ARTIST, taken)
+    for name, chosen in (("for_you", for_you), ("unheard", more)):
+        result[name] = [_entry(t, plays[t.key], last.get(t.key), reasons) for _, t, reasons in chosen]
+    return result

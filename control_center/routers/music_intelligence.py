@@ -29,6 +29,7 @@ from services.music_intelligence import catalog as catalog_service
 from services.music_intelligence import discovery as discovery_service
 from services.music_intelligence import playlists as playlist_service
 from services.music_intelligence import profile as profile_service
+from services.music_intelligence import track_picks
 from services.music_intelligence.covers import CoverIndex
 from services.user_data import get_navidrome_user, load_user_data
 
@@ -38,6 +39,7 @@ from ..schemas.music_intelligence import (
     ArtistCoversResponse,
     ArtistProfileResponse,
     CountedName,
+    DiscoveryPeriod,
     DiscoveryResponse,
     LibrarySummaryResponse,
     PlaylistOptionsResponse,
@@ -74,16 +76,10 @@ def _own_username(user_id: int) -> Optional[str]:
     return get_navidrome_user(user_data, user_id)
 
 
-def _history_and_plays(catalog, user_id: int):
-    """(Verlauf, Plays je Track) des angemeldeten Nutzers."""
-    username = _own_username(user_id)
-    history = catalog_service.load_user_history(username)
-    return history, catalog_service.play_counts(catalog, history, username)
-
-
 def _taste(catalog, user_id: int):
     """(Plays je Track, Verlauf vorhanden?) des angemeldeten Nutzers."""
-    _, plays = _history_and_plays(catalog, user_id)
+    username = _own_username(user_id)
+    plays = catalog_service.play_counts(catalog, catalog_service.load_user_history(username), username)
     return plays, bool(plays)
 
 
@@ -161,11 +157,36 @@ def playlist_save(
 
 
 @router.get("/discovery", response_model=DiscoveryResponse)
-def discovery(user_id: int = Depends(get_current_user_id)) -> DiscoveryResponse:
+def discovery(
+    days: int = Query(default=discovery_service.LONG_UNPLAYED_DAYS),
+    user_id: int = Depends(get_current_user_id),
+) -> DiscoveryResponse:
+    """`days` (7, 30, 90): Zeitraum für den Geschmack hinter `for_you` und
+    `unheard` und Mindestabstand für `long_unplayed`."""
+    if days not in discovery_service.PERIODS:
+        raise _error(422, "INVALID_PERIOD", "Zeitraum muss 7, 30 oder 90 Tage sein")
     catalog = _catalog()
-    history, plays = _history_and_plays(catalog, user_id)
+    username = _own_username(user_id)
+    history = catalog_service.load_user_history(username)
+    linked = catalog_service.link_history(catalog, history)
+    plays = catalog_service.play_counts(catalog, history, username, linked=linked)
+    start, end = discovery_service.period(history, days)
+    found = discovery_service.discover(catalog, plays, history, days=days, linked=linked)
+    tracks = track_picks.recommend_tracks(
+        catalog, plays, linked, start, days,
+        use_likes=catalog_service.is_configured_account(username),
+        # Steht schon unter "Wiederentdecken".
+        exclude=frozenset(e["cover_id"] for e in found["long_unplayed"] if e["cover_id"]),
+    )
     return DiscoveryResponse(
-        history_available=bool(plays), **discovery_service.discover(catalog, plays, history),
+        history_available=bool(plays),
+        period=DiscoveryPeriod(
+            days=days,
+            start=start.date().isoformat() if start else None,
+            end=end.date().isoformat() if end else None,
+            plays=sum(1 for when, _ in history if start and when >= start),
+        ),
+        **found, **tracks,
     )
 
 

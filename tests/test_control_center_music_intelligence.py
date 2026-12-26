@@ -132,6 +132,38 @@ async def test_new_fields_are_additive(client, monkeypatch, tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_period_changes_the_data_and_is_validated(client, monkeypatch):
+    songs = [{"id": f"{a}{i}", "title": f"{a}{i}", "artist": a, "genres": [{"name": g}]}
+             for a, g in (("A", "Rap"), ("B", "Pop")) for i in range(2)]
+    monkeypatch.setattr(cat, "fetch_tracks", lambda api: [cat._to_track(s) for s in songs])
+    history = [(datetime(2026, 5, 10), {"artist": "B", "title": "B0"})] * 3 + [(datetime(2026, 6, 1), {"artist": "A", "title": "A0"})]
+    monkeypatch.setattr(cat, "load_user_history", lambda username: history)
+    cat.clear_cache()
+    week, month = [(await client.get(f"{_BASE}/discovery?days={d}")).json() for d in (7, 30)]
+    assert week["period"] == {"days": 7, "start": "2026-05-25", "end": "2026-06-01", "plays": 1}
+    assert month["period"]["plays"] == 4
+    assert [t["title"] for t in week["for_you"]] == ["A1"]
+    assert {t["title"] for t in month["for_you"]} == {"A1", "B1"}
+    assert week["for_you"][0]["reasons"] == ["A: 1 Play in den letzten 7 Tagen", "1 Genre, das du gerade hörst: Rap",
+                                             "Noch nie abgespielt"]
+    assert week["unheard_total"] == 2
+    for bad in ("12", "0", "-7", "x"):
+        assert (await client.get(f"{_BASE}/discovery?days={bad}")).status_code == 422, bad
+
+
+@pytest.mark.asyncio
+async def test_hearts_count_only_for_the_configured_account(client, monkeypatch):
+    songs = [{"id": "1", "title": "Eins", "artist": "A"}, {"id": "2", "title": "Zwei", "artist": "A", "starred": "2026-01-01T00:00:00Z"}]
+    monkeypatch.setattr(cat, "fetch_tracks", lambda api: [cat._to_track(s) for s in songs])
+    monkeypatch.setattr(cat, "load_user_history", lambda username: [(datetime(2026, 6, 1), {"artist": "A", "title": "Eins"})])
+    for own in (True, False):
+        cat.clear_cache()
+        monkeypatch.setattr(cat, "is_configured_account", lambda username: own)
+        reasons = (await client.get(f"{_BASE}/discovery")).json()["for_you"][0]["reasons"]
+        assert ("Von dir mit Herz markiert" in reasons) is own
+
+
+@pytest.mark.asyncio
 async def test_artist_covers_maps_names_to_ids(client, monkeypatch):
     songs = [{"id": "1", "title": "T", "artist": "Aa", "artists": [{"id": "ar1", "name": "Aa"}, {"name": "Ohne"}]}]
     monkeypatch.setattr(cat, "fetch_tracks", lambda api: [cat._to_track(s) for s in songs])

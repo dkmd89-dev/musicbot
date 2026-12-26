@@ -23,13 +23,14 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import yaml
 
 from config import Config
 from logger import get_module_logger
 from services.clients.navidrome_api import NavidromeAPI
+from services.music_intelligence.play_matching import LinkedHistory, PlayMatcher, track_key
 from services.statistik.play_history_repository import PlayHistoryRepository
 
 _PAGE_SIZE = 500
@@ -88,12 +89,6 @@ class ArtistGenres:
 class Catalog:
     tracks: Tuple[Track, ...]
     artist_genres: Dict[str, ArtistGenres]
-
-
-def track_key(artist: str, title: str) -> Tuple[str, str]:
-    """Verknüpfung zwischen Verlauf und Katalog. Bewusst über Artist/Titel:
-    Navidrome-IDs ändern sich bei Verschieben/Neu-Taggen."""
-    return (str(artist or "").strip().casefold(), str(title or "").strip().casefold())
 
 
 def _parse_datetime(value: object) -> Optional[datetime]:
@@ -209,19 +204,35 @@ def load_user_history(navidrome_username: Optional[str]) -> List[Tuple[datetime,
     return plays
 
 
+def is_configured_account(navidrome_username: Optional[str]) -> bool:
+    """Navidromes `playCount`, Herzen und Bewertungen im Katalog gehören dem
+    konfigurierten Konto. Für andere Nutzer sagen sie nichts aus."""
+    return bool(navidrome_username) and navidrome_username == Config().NAVIDROME_USER
+
+
+def link_history(catalog: Catalog, history: Sequence[Tuple[datetime, dict]]) -> LinkedHistory:
+    return PlayMatcher(catalog).link(history)
+
+
 def play_counts(
     catalog: Catalog,
-    history: List[Tuple[datetime, dict]],
+    history: Sequence[Tuple[datetime, dict]],
     navidrome_username: Optional[str],
+    *,
+    linked: Optional[LinkedHistory] = None,
 ) -> Counter:
     """Plays je Track-Schlüssel für GENAU diesen Nutzer.
 
-    Navidromes `playCount` gehört dem konfigurierten Konto und zählt länger
-    zurück als der Verlauf - er wird nur diesem Konto angerechnet."""
-    counts: Counter = Counter(
-        track_key(t.get("artist"), t.get("title")) for _, t in history
+    Nicht zuordenbare Plays bleiben unter ihrem eigenen Artist und Titel stehen.
+    `playCount` zählt länger zurück als der Verlauf und wird nur dem
+    konfigurierten Konto angerechnet. `linked` erspart eine zweite Zuordnung."""
+    linked = linked or link_history(catalog, history)
+    counts: Counter = Counter(track.key for _, track in linked.plays)
+    counts.update(
+        track_key(entry.get("artist"), entry.get("title"))
+        for _, entry in (*linked.missing, *linked.ambiguous)
     )
-    if navidrome_username and navidrome_username == Config().NAVIDROME_USER:
+    if is_configured_account(navidrome_username):
         for track in catalog.tracks:
             if track.play_count > counts[track.key]:
                 counts[track.key] = track.play_count

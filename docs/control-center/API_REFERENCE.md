@@ -357,7 +357,7 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `GET /api/v1/music-intelligence/playlists/options` | `playlist_options()` | USER | — | — | `PlaylistOptionsResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
 | `POST /api/v1/music-intelligence/playlists/preview` | `playlist_preview()` | USER | ja | body `body: PlaylistRulesRequest` | `PlaylistPreviewResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
 | `POST /api/v1/music-intelligence/playlists/save` | `playlist_save()` | USER | ja | body `body: PlaylistSaveRequest` | `PlaylistSaveResponse` | dynamisch<br>422 INVALID_PLAYLIST<br>502 NAVIDROME_REQUEST_FAILED |
-| `GET /api/v1/music-intelligence/discovery` | `discovery()` | USER | — | — | `DiscoveryResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
+| `GET /api/v1/music-intelligence/discovery` | `discovery()` | USER | — | — | `DiscoveryResponse`; `days` = 7, 30 (Vorgabe) oder 90 | dynamisch<br>422 INVALID_PERIOD<br>502 NAVIDROME_REQUEST_FAILED |
 | `GET /api/v1/music-intelligence/similar-artists` | `similar_artists()` | USER | — | query `artist: str`<br>query `limit: int` | `SimilarArtistsResponse` | dynamisch<br>404 ARTIST_NOT_FOUND<br>502 NAVIDROME_REQUEST_FAILED |
 | `GET /api/v1/music-intelligence/artist-profile` | `artist_profile()` | USER | — | query `artist: str` | `ArtistProfileResponse` | dynamisch<br>404 ARTIST_NOT_FOUND<br>502 NAVIDROME_REQUEST_FAILED |
 | `GET /api/v1/music-intelligence/library-summary` | `library_summary()` | USER | — | — | `LibrarySummaryResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
