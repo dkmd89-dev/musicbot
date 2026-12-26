@@ -27,13 +27,14 @@ from pydantic import Field, ValidationError
 from config import Config
 from logger import get_module_logger
 from services.access_control import AccessLevel
+from services.clients.musicbrainz_client import MusicBrainzUnavailable, search_new_release_groups
 from services.clients.navidrome_api import NavidromeAPI
 from services.music_intelligence import catalog as catalog_service
 from services.music_intelligence import discovery as discovery_service
 from services.music_intelligence import discovery_state
 from services.music_intelligence import playlists as playlist_service
 from services.music_intelligence import profile as profile_service
-from services.music_intelligence import track_picks
+from services.music_intelligence import releases, track_picks
 from services.music_intelligence.covers import CoverIndex
 from services.user_data import get_navidrome_user, load_user_data
 
@@ -51,6 +52,7 @@ from ..schemas.music_intelligence import (
     DiscoveryStateResponse,
     LibrarySummaryResponse,
     MarkedItem,
+    NewReleasesResponse,
     PlaylistOptionsResponse,
     PlaylistPlanRequest,
     PlaylistPlanResponse,
@@ -104,9 +106,19 @@ def _state_store(user_id: int) -> discovery_state.DiscoveryStateStore:
     return discovery_state.DiscoveryStateStore(Path(Config().DATA_DIR) / "discovery_state", user_id)
 
 
+def _release_store() -> releases.ReleaseStore:
+    return releases.ReleaseStore(Path(Config().DATA_DIR) / "new_releases.json")
+
+
+def _content_index(state: dict) -> discovery_state.ContentIndex:
+    """Library, aktuelle und gemerkte Veröffentlichungen."""
+    current = [discovery_state.release_content(r.id, r.title, r.credit) for r in _release_store().read().releases]
+    return discovery_state.ContentIndex(_catalog(), [*discovery_state.marked_releases(state), *current])
+
+
 def _state_keys(index: discovery_state.ContentIndex, content_type: str, recommendation_id: str) -> list[str]:
     """Schlüssel, unter denen der Browser den Inhalt kennt; leer ohne Track in der Library."""
-    if content_type == "artist":
+    if content_type != "track":
         return [recommendation_id]
     return [f"track:{track_id}" for track_id in index.track_ids.get(recommendation_id, ())]
 
@@ -286,8 +298,8 @@ def discovery(
 @router.get("/discovery/state", response_model=DiscoveryStateResponse)
 def discovery_marks(user_id: int = Depends(get_current_user_id)) -> DiscoveryStateResponse:
     """Merkliste und Verlauf des angemeldeten Nutzers, neueste zuerst."""
-    index = discovery_state.ContentIndex(_catalog())
     state, complete = _state_store(user_id).read()
+    index = _content_index(state)
     items = []
     for key, item in state["recommendations"].items():
         content = index.by_key(key)
@@ -300,6 +312,8 @@ def discovery_marks(user_id: int = Depends(get_current_user_id)) -> DiscoverySta
 
     def name(key: str) -> str:
         content = index.by_key(key)
+        if content is None and key.startswith("release:") and key not in state["recommendations"]:
+            return "Veröffentlichung"  # die MusicBrainz-ID sagt niemandem etwas
         item = state["recommendations"].get(key)
         return content.name if content else item["name"] if item else key.partition(":")[2].split("\t")[-1]
 
@@ -324,7 +338,8 @@ def discovery_marks(user_id: int = Depends(get_current_user_id)) -> DiscoverySta
 def discovery_mark(
     body: RecommendationStateRequest, user_id: int = Depends(get_current_user_id),
 ) -> RecommendationStateResponse:
-    index = discovery_state.ContentIndex(_catalog())
+    store = _state_store(user_id)
+    index = _content_index(store.read()[0])
     content = index.resolve(body.content_type, body.content_id)
     if content is None:
         raise _error(404, "CONTENT_NOT_FOUND", "Nicht mehr in der Library")
@@ -334,7 +349,7 @@ def discovery_mark(
         return state["recommendations"].get(content.recommendation_id)
 
     try:
-        item = _state_store(user_id).update(change)
+        item = store.update(change)
     except discovery_state.DiscoveryStateError as err:
         raise _error(500, "DISCOVERY_STATE_FAILED", str(err)) from err
     return RecommendationStateResponse(
@@ -353,14 +368,66 @@ def discovery_events(
     body: DiscoveryEventsRequest, user_id: int = Depends(get_current_user_id),
 ) -> DiscoveryEventsResponse:
     """Angezeigte und angesehene Empfehlungen, je Inhalt höchstens einmal am Tag."""
-    index = discovery_state.ContentIndex(_catalog())
+    store = _state_store(user_id)
+    index = _content_index(store.read()[0])
     contents = [c for c in (index.resolve(i.content_type, i.content_id) for i in body.items) if c]
     try:
-        recorded = _state_store(user_id).update(
+        recorded = store.update(
             lambda s: discovery_state.record_events(s, contents, body.event_type, datetime.now()))
     except discovery_state.DiscoveryStateError as err:
         raise _error(500, "DISCOVERY_STATE_FAILED", str(err)) from err
     return DiscoveryEventsResponse(recorded=recorded)
+
+
+def _releases_response(snapshot: releases.Snapshot, user_id: int) -> NewReleasesResponse:
+    catalog = _catalog()
+    username = _own_username(user_id)
+    plays = catalog_service.play_counts(catalog, catalog_service.load_user_history(username), username)
+    state, _ = _state_store(user_id).read()
+    marks = state["recommendations"]
+    found = releases.new_releases(
+        snapshot, catalog, plays,
+        use_likes=catalog_service.is_configured_account(username),
+        discovered={key.partition(":")[2] for key, item in marks.items()
+                    if item["content_type"] == "artist" and item["status"] in ("later", "discovered")},
+        dismissed=discovery_state.dismissed(state),
+        refused={key.partition(":")[2] for key, item in marks.items()
+                 if item["content_type"] == "release" and item["status"] == "not_interested"},
+    )
+    return NewReleasesResponse(
+        **found,
+        checked_at=snapshot.checked_at.isoformat(timespec="seconds") if snapshot.checked_at else None,
+        stale=snapshot.stale(datetime.now()), complete=snapshot.complete,
+        artists_total=snapshot.artists_total, artists_known=snapshot.artists_known,
+    )
+
+
+def _search_releases(artist_ids, since, until) -> list:
+    try:
+        return search_new_release_groups(artist_ids, since, until)
+    except MusicBrainzUnavailable as err:
+        raise releases.ReleasesError(str(err)) from err
+
+
+@router.get("/new-releases", response_model=NewReleasesResponse)
+def new_releases(user_id: int = Depends(get_current_user_id)) -> NewReleasesResponse:
+    """Abgelegter Stand, ohne Anfrage nach außen."""
+    return _releases_response(_release_store().read(), user_id)
+
+
+@router.post(
+    "/new-releases/refresh",
+    response_model=NewReleasesResponse,
+    dependencies=[Depends(verify_same_origin)],
+)
+def refresh_new_releases(user_id: int = Depends(get_current_user_id)) -> NewReleasesResponse:
+    """Fragt MusicBrainz, höchstens alle zehn Minuten. Lädt keine Musik."""
+    try:
+        snapshot = releases.refresh(
+            _release_store(), lambda: releases.fetch_artist_ids(NavidromeAPI()), _search_releases, datetime.now())
+    except releases.ReleasesError as err:
+        raise _error(502, "RELEASES_FAILED", str(err)) from err
+    return _releases_response(snapshot, user_id)
 
 
 @router.get("/similar-artists", response_model=SimilarArtistsResponse)

@@ -27,7 +27,7 @@ let _dxPanelRef = "";
 
 function _dxEl(id) { return document.getElementById(id); }
 
-function _dxContentKey(type, id) { return type === "artist" ? `artist:${_stArtistKey(String(id).trim())}` : `track:${id}`; }
+function _dxContentKey(type, id) { return type === "artist" ? `artist:${_stArtistKey(String(id).trim())}` : `${type}:${id}`; }
 
 function _dxPrimary(type, id) {
   return type === "artist"
@@ -71,6 +71,11 @@ function _dxPrimaryLink(ref, cls) {
   if (item.type === "track") {
     return _dpButton(ref, `btn btn-sm flex-shrink-0 ${cls || ""}`, `${_dpIcon()}<span class="cc-dx-label ms-1" data-dp-label>Abspielen</span>`);
   }
+  if (item.type === "release") {
+    return `<a class="btn btn-sm flex-shrink-0 ${cls || ""}" href="${_escapeHtml(_drSearchUrl(item))}" target="_blank" rel="noopener noreferrer"`
+      + ` title="Auf YouTube Music suchen" aria-label="Auf YouTube Music suchen: ${_escapeHtml(item.name)}">`
+      + `${ccIcon("search", "m-0")}<span class="cc-dx-label ms-1">Suchen</span></a>`;
+  }
   return `<a class="btn btn-sm flex-shrink-0 ${cls || ""}" href="${_escapeHtml(primary.href)}"`
     + ` title="${primary.label}" aria-label="${primary.label}: ${_escapeHtml(item.name)}">`
     + `${ccIcon(primary.icon, "m-0")}<span class="cc-dx-label ms-1">${primary.label}</span></a>`;
@@ -103,6 +108,9 @@ function _dxMenuItems(ref) {
       + `<button type="button" class="dropdown-item" data-dl-toggle="${_escapeHtml(ref)}">${ccIcon("playlist", "me-2")}`
       + `${_dlHas(item.id) ? "Aus Playlist-Auswahl entfernen" : "Für Playlist auswählen"}</button>` + '<div class="dropdown-divider"></div>' : "";
   const page = _dxPrimary(item.type, item.id);
+  if (item.type === "release") {
+    return `${choices.join("")}<div class="dropdown-divider"></div>${button("data-dx-open", "info-circle", "Weitere Informationen")}`;
+  }
   return play + choices.join("") + '<div class="dropdown-divider"></div>'
     + button("data-dx-open", "info-circle", item.type === "track" ? "Details und ähnliche Titel" : "Weitere Informationen")
     + (item.type === "track" ? link(page.href, page.icon, page.label)
@@ -120,6 +128,8 @@ function _dxPanelHtml(ref) {
     item.bpm ? fact("BPM", _escapeHtml(String(item.bpm))) : "",
     typeof item.plays === "number" ? fact(item.type === "artist" && item.appearances > item.ownTracks ? "Plays, auch als Gast" : "Plays", _stNum(item.plays)) : "",
     item.lastPlayed ? fact("Zuletzt gehört", _dxAgo(item.lastPlayed)) : "",
+    item.kind ? fact("Art", _escapeHtml(item.kind)) : "",
+    item.date ? fact(item.date > _drToday() ? "Erscheint am" : "Erschienen am", _dcDate(item.date)) : "",
     item.year ? fact("Jahr", _escapeHtml(String(item.year))) : "",
     typeof item.ownTracks === "number" ? fact("Eigene Tracks", _stNum(item.ownTracks)) : "",
     item.appearances ? fact("Auftritte in der Library", _stNum(item.appearances)) : "",
@@ -128,7 +138,7 @@ function _dxPanelHtml(ref) {
   const list = (title, values) => (values.length ? `<h3 class="subheader mt-4 mb-2">${title}</h3>`
     + `<ul class="ps-3 mb-0">${values.map((v) => `<li class="mb-1">${_escapeHtml(v)}</li>`).join("")}</ul>` : "");
   return '<div class="d-flex align-items-center gap-3">'
-    + (item.type === "artist" ? _dsArtistTile(item.name, "avatar-xl") : _stCoverImg(item.id, "music", "avatar-xl"))
+    + (item.type === "artist" ? _dsArtistTile(item.name, "avatar-xl") : item.type === "release" ? "" : _stCoverImg(item.id, "music", "avatar-xl"))
     + `<div class="min-w-0"><div class="h3 mb-0 text-break">${_escapeHtml(item.name)}</div>`
     + (item.type === "artist" ? "" : `<div class="text-secondary">${_escapeHtml(item.artist)}</div>`)
     + (state ? `<div class="mt-1" data-dx-status>${_dxBadgeHtml(ref, true)} <span class="text-secondary small">${_dxAgo(state.updated_at)}</span></div>` : "")
@@ -137,9 +147,17 @@ function _dxPanelHtml(ref) {
     + (facts ? `<h3 class="subheader mt-4 mb-2">Angaben</h3><div class="datagrid">${facts}</div>` : "")
     + (item.genreSource ? `<div class="text-secondary small mt-2">${item.genreSource}</div>` : "")
     + list("Zum Reinhören", samples)
+    + (item.type === "release" ? _dxReleaseHelp(item) : "")
     + (item.type === "track" ? '<div class="d-flex align-items-center mt-4 mb-2"><h3 class="subheader m-0">Ähnliche Titel</h3>'
       + `<button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" data-dl-row="dp-similar" data-dl-name="${_escapeHtml(`Ähnlich wie ${item.name}`)}">`
       + `${ccIcon("playlist", "me-1")}Als Playlist</button></div><div id="dp-similar" data-dp-queue></div>` : "");
+}
+
+// Der Weg in die Library bleibt eine bewusste Entscheidung, geladen wird hier nichts.
+function _dxReleaseHelp(item) {
+  return '<h3 class="subheader mt-4 mb-2">In die Library holen</h3>'
+    + `<p class="mb-2">„Suchen“ öffnet YouTube Music in einem neuen Tab. Den Link von dort fügst du unter <a href="${apiUrl("/downloads")}">Downloads</a> ein.</p>`
+    + `<a href="https://musicbrainz.org/release-group/${encodeURIComponent(item.id)}" target="_blank" rel="noopener noreferrer">${ccIcon("link", "icon-sm me-1")}Eintrag bei MusicBrainz</a>`;
 }
 
 function _dxPanelActions(ref) {
@@ -195,7 +213,8 @@ function _dxPanelOpen() { return ["dx-panel", "dx-marks"].some((id) => _dxEl(id)
 function _dxToast(ref, status, before) {
   const item = _dxItems.get(ref);
   const text = !status ? "Status zurückgesetzt." : status === "not_interested"
-    ? (item.type === "artist" ? "Der Künstler und seine Titel werden nicht mehr vorgeschlagen." : "Der Titel wird nicht mehr vorgeschlagen.")
+    ? { artist: "Der Künstler und seine Titel werden nicht mehr vorgeschlagen.", track: "Der Titel wird nicht mehr vorgeschlagen.",
+      release: "Die Veröffentlichung wird nicht mehr angezeigt." }[item.type]
     : status === "later" ? "Du findest es in der Merkliste." : "Der Status ist gespeichert.";
   // "In Playlist" vergibt nur der Server, dorthin gibt es kein Zurück.
   const undo = before === "in_playlist" ? null : { label: "Rückgängig", run: () => { _dxSet(ref, before, true); } };
@@ -243,7 +262,8 @@ function _dxMarkRow(item) {
     return `<div class="d-flex align-items-center gap-2 cc-dc-row">${text(_escapeHtml(item.name), `${item.content_type === "artist" ? "Künstler · " : ""}${sub} · nicht mehr in der Library`)}</div>`;
   }
   const ref = _dxRegister("marks", { type: item.content_type, id: item.content_id, name: item.name, artist: item.artist });
-  const image = item.content_type === "artist" ? _dsArtistImg(item.name) : _stCoverImg(item.content_id, "music");
+  const image = item.content_type === "artist" ? _dsArtistImg(item.name)
+    : item.content_type === "release" ? _dsArtistImg(item.artist, "avatar-sm", "rounded") : _stCoverImg(item.content_id, "music");
   return `<div class="d-flex align-items-center gap-2 cc-dc-row">${image}${text(_escapeHtml(item.name), sub)}`
     + `${_dxPrimaryLink(ref)}<button type="button" class="btn btn-sm btn-icon btn-ghost-secondary" data-dx-ref="${_escapeHtml(ref)}" data-dx-set=""`
     + ` title="Zurücksetzen" aria-label="Zurücksetzen: ${_escapeHtml(item.name)}">${ccIcon("x")}</button></div>`;

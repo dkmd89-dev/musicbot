@@ -29,7 +29,7 @@ Die Antwortfelder stehen in [API-Antworten](API_RESPONSES.md). Erfolgsstatus ist
 Die HTML-Seiten-Routen (`routers/ui.py`) sind unter
 [Control Center](../CONTROL_CENTER.md#seiten) beschrieben.
 
-Stand: 196 API-Endpunkte, davon 97 schreibend.
+Stand: 198 API-Endpunkte, davon 98 schreibend.
 
 ## `control_center/routers/admin.py`
 
@@ -362,6 +362,8 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `GET /api/v1/music-intelligence/discovery/state` | Merkliste und Verlauf des angemeldeten Nutzers — `discovery_marks()` | USER | — | — | `DiscoveryStateResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
 | `PUT /api/v1/music-intelligence/discovery/state` | Status setzen oder mit `null` zurücksetzen — `discovery_mark()` | USER | ja | body `body: RecommendationStateRequest` | `RecommendationStateResponse` | dynamisch<br>404 CONTENT_NOT_FOUND<br>500 DISCOVERY_STATE_FAILED<br>502 NAVIDROME_REQUEST_FAILED |
 | `POST /api/v1/music-intelligence/discovery/events` | Anzeigen und Ansehen festhalten, je Inhalt und Tag einmal — `discovery_events()` | USER | ja | body `body: DiscoveryEventsRequest` | `DiscoveryEventsResponse` | dynamisch<br>500 DISCOVERY_STATE_FAILED<br>502 NAVIDROME_REQUEST_FAILED |
+| `GET /api/v1/music-intelligence/new-releases` | Abgelegte Veröffentlichungen, ohne Anfrage nach außen — `new_releases()` | USER | — | — | `NewReleasesResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
+| `POST /api/v1/music-intelligence/new-releases/refresh` | Fragt MusicBrainz, höchstens alle zehn Minuten — `refresh_new_releases()` | USER | ja | — | `NewReleasesResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED<br>502 RELEASES_FAILED |
 | `GET /api/v1/music-intelligence/similar-tracks` | Titel mit gemeinsamen Genres und ähnlichem Tempo — `similar_tracks()` | USER | — | query `track: str`<br>query `limit: int` = 12, höchstens 30 | `SimilarTracksResponse` | dynamisch<br>404 TRACK_NOT_FOUND<br>502 NAVIDROME_REQUEST_FAILED |
 | `GET /api/v1/music-intelligence/similar-artists` | `similar_artists()` | USER | — | query `artist: str`, ein- bis fünfmal<br>query `limit: int` | `SimilarArtistsResponse` | dynamisch<br>404 ARTIST_NOT_FOUND<br>502 NAVIDROME_REQUEST_FAILED |
 | `GET /api/v1/music-intelligence/artist-profile` | `artist_profile()` | USER | — | query `artist: str` | `ArtistProfileResponse` | dynamisch<br>404 ARTIST_NOT_FOUND<br>502 NAVIDROME_REQUEST_FAILED |

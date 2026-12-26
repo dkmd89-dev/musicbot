@@ -1,6 +1,6 @@
 // control_center/static/pages/discover.js
 // Rahmen von /discover: Reiter, Adresse und gemeinsame Bausteine der drei
-// Bereiche (discovery.js mit discovery_state.js , discover_player.js und discover_selection.js, smart_playlists.js, artist_intelligence.js). Reiter
+// Bereiche (discovery.js mit discovery_state.js , discover_player.js, discover_selection.js und discover_releases.js, smart_playlists.js, artist_intelligence.js). Reiter
 // und Künstler stehen in der Adresse, damit Zurück, Vorwärts, Neu laden und
 // kopierte Links funktionieren. Wird zuletzt geladen.
 

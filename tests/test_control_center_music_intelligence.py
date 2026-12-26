@@ -453,3 +453,81 @@ async def test_generated_playlist_cannot_be_changed(client, playlist, _setup):
     body = {"track_ids": ["2"], "playlist_id": "p1", "mode": "replace"}
     res = await client.post(f"{_BASE}/playlists/save", json=body, headers=_SAME_ORIGIN)
     assert res.status_code == 422 and "Navidrome selbst" in res.json()["error"]["message"] and _writes(_setup) == []
+
+
+# --- Neue Veröffentlichungen ----------------------------------------------------------
+
+@pytest.fixture
+def musicbrainz(monkeypatch, taste, _setup):
+    """Artist A hat eine Kennung; `answer` ist das, was MusicBrainz liefert."""
+    from control_center.routers import music_intelligence as router
+
+    before = NavidromeAPI.make_request
+    today = datetime.now().date().isoformat()
+    answer = {"asked": 0, "groups": [
+        {"id": f"g{i}", "title": title, "primary-type": "Single", "first-release-date": today, "artist-credit-phrase": "A",
+         "artist-credit": [{"artist": {"id": "mb-a", "name": "A"}}]} for i, title in enumerate(["Neu", "Auch neu", "A1"])]}
+
+    def _fake(self, endpoint, params=None):
+        if endpoint == "getArtists":
+            index = [{"artist": [{"name": "A", "musicBrainzId": "mb-a"}, {"name": "B"}]}]
+            return {"subsonic-response": {"status": "ok", "artists": {"index": index}}}
+        return before(self, endpoint, params)
+
+    def _search(ids, since, until):
+        answer["asked"] += 1
+        if answer["groups"] is None:
+            raise router.MusicBrainzUnavailable("MusicBrainz antwortet gerade nicht")
+        return answer["groups"]
+
+    monkeypatch.setattr(NavidromeAPI, "make_request", _fake)
+    monkeypatch.setattr(router, "search_new_release_groups", _search)
+    return answer
+
+
+@pytest.mark.asyncio
+async def test_releases_are_only_fetched_on_request(client, musicbrainz, _setup):
+    url = f"{_BASE}/new-releases"
+    first = (await client.get(url)).json()
+    assert first["releases"] == [] and first["stale"] and first["checked_at"] is None and musicbrainz["asked"] == 0
+    assert (await client.post(f"{url}/refresh")).status_code == 403
+    data = (await client.post(f"{url}/refresh", headers=_SAME_ORIGIN)).json()
+    # "A1" liegt schon in der Library.
+    assert {r["title"] for r in data["releases"]} == {"Neu", "Auch neu"} and data["in_library"] == 1
+    assert (data["artists_total"], data["artists_known"], data["stale"], data["complete"]) == (2, 1, False, True)
+    again = (await client.post(f"{url}/refresh", headers=_SAME_ORIGIN)).json()
+    assert again == data == (await client.get(url)).json() and musicbrainz["asked"] == 1
+    assert _writes(_setup) == []
+
+
+@pytest.mark.asyncio
+async def test_silent_musicbrainz_is_no_server_error(client, musicbrainz):
+    musicbrainz["groups"] = None
+    res = await client.post(f"{_BASE}/new-releases/refresh", headers=_SAME_ORIGIN)
+    assert res.status_code == 200 and res.json()["complete"] is False and res.json()["checked_at"] is None
+
+
+@pytest.mark.asyncio
+async def test_release_can_be_remembered_and_refused(client, musicbrainz):
+    await client.post(f"{_BASE}/new-releases/refresh", headers=_SAME_ORIGIN)
+    assert (await _put(client, "release", "g0", "later")).json()["keys"] == ["release:g0"]
+    await _put(client, "release", "g1", "not_interested")
+    assert [r["id"] for r in (await client.get(f"{_BASE}/new-releases")).json()["releases"]] == ["g0"]
+    marks = (await client.get(f"{_BASE}/discovery/state")).json()
+    assert {(i["content_type"], i["content_id"], i["name"], i["artist"]) for i in marks["items"]} == {
+        ("release", "g0", "Neu", "A"), ("release", "g1", "Auch neu", "A")}
+    found = (await client.get(f"{_BASE}/discovery")).json()
+    assert found["states"]["release:g0"]["status"] == "later" and found["state_available"]
+    assert (await _put(client, "release", "g1", None)).json()["state"] is None
+    assert (await _put(client, "release", "fremd", "later")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_remembered_release_can_be_reset_after_it_left_the_list(client, musicbrainz, tmp_path):
+    await client.post(f"{_BASE}/new-releases/refresh", headers=_SAME_ORIGIN)
+    await _put(client, "release", "g0", "later")
+    (tmp_path / "data" / "new_releases.json").unlink()
+    assert (await client.get(f"{_BASE}/discovery/state")).json()["items"][0]["content_id"] == "g0"
+    assert (await _put(client, "release", "g0", None)).status_code == 200
+    events = (await client.get(f"{_BASE}/discovery/state")).json()["events"]
+    assert {e["name"] for e in events} == {"Veröffentlichung"}

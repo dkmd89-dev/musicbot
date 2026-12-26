@@ -173,7 +173,7 @@ class DiscoveryResponse(BaseModel):
     history_available: bool
     period: DiscoveryPeriod
     daily: Optional[TrackSuggestion] = None
-    # Schlüssel: "track:<Navidrome-ID>" oder "artist:<Name in Kleinschreibung>".
+    # Schlüssel: "track:<Navidrome-ID>", "artist:<Name in Kleinschreibung>" oder "release:<MusicBrainz-ID>".
     states: dict[str, RecommendationState] = Field(default_factory=dict)
     state_available: bool = True
     for_you: list[TrackSuggestion] = Field(default_factory=list)
@@ -188,12 +188,40 @@ class DiscoveryResponse(BaseModel):
     artists: list[str]
 
 
+class NewRelease(BaseModel):
+    """Veröffentlichung, die in der Library fehlt. `artist`: so heißt der
+    meistgehörte beteiligte Künstler dort, `credit`: Angabe von MusicBrainz."""
+
+    id: str
+    title: str
+    kind: Literal["album", "ep", "single"]
+    note: str = ""
+    date: str
+    credit: str
+    artist: str
+    plays: int = 0
+    groups: list[Literal["favorite", "often", "discovered"]] = Field(default_factory=list)
+    reasons: list[str] = Field(default_factory=list)
+
+
+class NewReleasesResponse(BaseModel):
+    releases: list[NewRelease] = Field(default_factory=list)
+    in_library: int = 0
+    checked_at: Optional[str] = None
+    # True: Der Browser soll eine Prüfung anstoßen.
+    stale: bool = False
+    # False: Die letzte Prüfung erreichte nicht alle Künstler.
+    complete: bool = True
+    artists_total: int = 0
+    artists_known: int = 0
+
+
 class RecommendationRef(BaseModel):
-    """`content_id`: Navidrome-ID des Tracks oder Name des Artists."""
+    """`content_id`: Navidrome-ID des Tracks, Name des Artists oder MusicBrainz-ID."""
 
     model_config = ConfigDict(extra="forbid")
 
-    content_type: Literal["track", "artist"]
+    content_type: Literal["track", "artist", "release"]
     content_id: str = Field(min_length=1, max_length=300)
 
 
@@ -224,7 +252,7 @@ class MarkedItem(RecommendationState):
     """`content_id` ist None, wenn der Inhalt nicht mehr in der Library liegt."""
 
     recommendation_id: str
-    content_type: Literal["track", "artist"]
+    content_type: Literal["track", "artist", "release"]
     content_id: Optional[str] = None
     name: str
     artist: str

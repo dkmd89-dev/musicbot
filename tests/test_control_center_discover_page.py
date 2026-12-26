@@ -24,7 +24,7 @@ CC_DIR = Path(__file__).resolve().parent.parent / "control_center"
 PAGES = CC_DIR / "static" / "pages"
 SCRIPTS = [CC_DIR / "static" / "common.js"] + [
     PAGES / f"{name}.js"
-    for name in ("statistics_widgets", "navidrome_player", "discover_player", "discover_selection", "discovery_state", "discovery", "smart_playlists", "artist_intelligence", "discover")
+    for name in ("statistics_widgets", "navidrome_player", "discover_player", "discover_selection", "discover_releases", "discovery_state", "discovery", "smart_playlists", "artist_intelligence", "discover")
 ]
 _API = "/api/v1/music-intelligence"
 _PREFIX = {"X-Forwarded-Prefix": "/controlcenter"}
@@ -131,7 +131,7 @@ const mkEl = (id) => {
     id, hidden: false, disabled: false, checked: false, textContent: "", innerHTML: "", dataset: {},
     className: "", style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     setAttribute() {}, removeAttribute() {}, querySelector: () => mkEl("inner"), querySelectorAll: () => [],
-    addEventListener: (t, f) => { (listeners[t] = listeners[t] || []).push(f); }, reset() {}, appendChild() {}, remove() {}, focus() {}, scrollIntoView() {} };
+    addEventListener: (t, f) => { (listeners[t] = listeners[t] || []).push(f); }, reset() {}, appendChild() {}, remove() {}, focus() {}, click() {}, scrollIntoView() {} };
 };
 const windowEvents = {};
 global.window = { location: { pathname: "/cc/discover", search: scenario.search || "", origin: "http://x" },
@@ -448,11 +448,11 @@ def test_without_history_the_track_areas_explain_what_is_missing():
 async def test_sections_have_no_card_frames_and_explanations_are_buttons(client):
     html = (await client.get("/discover")).text
     part = html[html.index('id="discover-recommendations"'):html.index('id="dx-panel"')]
-    assert not re.search(r'class="card\b', part) and part.count('class="cc-dc-section') == 6
+    assert not re.search(r'class="card\b', part) and part.count('class="cc-dc-section') == 7
     # Sprungmarken und Zeitraum sind getrennte Bedienelemente.
     chips = part[part.index('id="dc-chips"'):part.index("</nav>")]
-    assert chips.count("btn-pill") == 5 and "days=" not in chips
-    assert part.count("data-dc-info") == part.count('class="visually-hidden" id="dc-') == 8
+    assert chips.count("btn-pill") == 6 and "days=" not in chips
+    assert part.count("data-dc-info") == part.count('class="visually-hidden" id="dc-') == 9
     for target in re.findall(r'href="#([^"]+)"', chips):
         assert f'id="{target}"' in part
 
@@ -787,3 +787,79 @@ def test_genre_tiles_lead_to_unheard_titles_or_disappear():
     assert "genre=R%26B+%3Ci%3E&amp;max_plays=0" in html and "<i>" not in html
     assert "1 ungehörter Titel<" in html and "12 ungehörte Titel<" in html and out["hidden"]["dc-card-genres"] is False
     assert _run()["hidden"]["dc-card-genres"] is True
+
+
+# --- Neue Musik ------------------------------------------------------------------------
+
+_NEW = f"{_API}/new-releases"
+
+
+def _release(release_id="r1", **extra):
+    return {"id": release_id, "title": "<b>Neu</b>", "kind": "single", "note": "", "date": "2026-01-05", "credit": "A & B",
+            "artist": "A", "plays": 3, "groups": [], "reasons": ["A: 3 Plays"], **extra}
+
+
+def _releases(*items, **extra):
+    data = {"releases": list(items), "in_library": 2, "checked_at": "2026-12-27T10:00:00", "stale": False, "complete": True,
+            "artists_total": 139, "artists_known": 93, **extra}
+    return {_NEW: {"body": data}, f"{_NEW}/refresh": {"body": data}}
+
+
+def _checks(out):
+    return [c for c in out["calls"] if c[1].endswith("/new-releases/refresh")]
+
+
+@needs_node
+def test_releases_show_origin_and_only_lead_to_a_search():
+    out = _run(**_releases(_release(), _release("r2", title="Bald", kind="album", note="Live", date="2999-01-05")))
+    html = out["html"]["dc-releases"]
+    assert "<b>Neu" not in html and "A &amp; B" in html and "· Single ·" in html and "ab 5.1.2999" in html
+    assert 'href="https://music.youtube.com/search?q=A%20%26%20B%20%3Cb%3ENeu%3C%2Fb%3E" target="_blank" rel="noopener noreferrer"' in html
+    assert out["html"]["dr-note"].endswith("93 von 139 Künstlern haben eine MusicBrainz-Kennung · 2 schon in deiner Library")
+    # Aktueller Stand: keine Anfrage nach außen, und nirgends ein Download.
+    assert not _checks(out) and not [c for c in out["calls"] if "download" in c[1]]
+
+
+@needs_node
+def test_old_data_is_checked_once_and_a_silent_server_is_named():
+    out = _run(**_releases(_release(), stale=True, complete=False))
+    assert len(_checks(out)) == 1 and out["html"]["dr-note"].startswith("MusicBrainz antwortet gerade nicht · Stand ")
+    assert "data-dx-item" in out["html"]["dc-releases"] and out["html"]["dr-refresh-label"] == "Jetzt prüfen"
+
+
+@needs_node
+def test_filters_apply_to_kind_and_artists():
+    items = [_release("s", groups=["often"]), _release("e", kind="ep"), _release("a", kind="album", groups=["often", "favorite"])]
+    flow = """const seen = [], pick = (kind, group) => { _drEl("dr-kind").value = kind; _drEl("dr-group").value = group;
+        seen.push(_drFiltered().map((r) => r.id).join("")); };
+      pick("", ""); pick("long", ""); pick("single", ""); pick("long", "often"); pick("single", "favorite"); _drRender();
+      return seen;"""
+    out = _run(then=flow, **_releases(*items))
+    assert out["probe"] == ["sea", "ea", "s", "a", ""] and "Nichts für diese Auswahl" in out["html"]["dc-releases"]
+
+
+@needs_node
+def test_empty_states_say_why():
+    assert "Noch nicht geprüft" in _run(**_releases(checked_at=None))["html"]["dc-releases"]
+    assert "Nichts Neues" in _run(**_releases())["html"]["dc-releases"]
+
+
+@needs_node
+def test_release_menu_and_panel_have_no_track_actions():
+    flow = 'return [_dxMenuItems("releases|release:r1"), _dxPanelHtml("releases|release:r1"), _dxPanelActions("releases|release:r1")];'
+    menu, panel, actions = _run(then=flow, **_releases(_release()))["probe"]
+    assert 'data-dx-set="later"' in menu and "Warteschlange" not in menu and "Navidrome" not in menu and "<b>Neu" not in menu + panel
+    assert "Erschienen am" in panel and "5.1.2026" in panel and 'href="/cc/downloads"' in panel and "release-group/r1" in panel
+    assert "music.youtube.com" in actions and 'data-dx-set="not_interested"' in actions
+
+
+@needs_node
+def test_status_reaches_releases_that_were_shown_first():
+    data = _responses()[f"{_API}/discovery"]["body"]
+    states = {"release:r1": {"status": "later", "updated_at": "2026-12-26T10:00:00"}}
+    flow = """const badge = { dataset: { dxBadge: "releases|release:r1" }, innerHTML: "alt" };
+      const all = document.querySelectorAll;
+      document.querySelectorAll = (q) => (q === "[data-dx-badge]" ? [badge] : all(q));
+      _dxStates = {}; delete _dsDiscoveryRequests[_dcDays]; await _dcLoad(true); return badge.innerHTML;"""
+    out = _run(then=flow, **{**_releases(_release()), f"{_API}/discovery": {"body": {**data, "states": states}}})
+    assert "Vorgemerkt" in out["probe"]

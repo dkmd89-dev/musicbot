@@ -12,6 +12,7 @@
       <a class="btn btn-pill" href="#dc-card-for-you">Für dich</a>
       <a class="btn btn-pill" href="#dc-card-unheard">Ungehört</a>
       <a class="btn btn-pill" href="#dc-card-artists">Künstler</a>
+      <a class="btn btn-pill" href="#dc-card-releases">Neue Musik</a>
       <a class="btn btn-pill" href="#dc-card-long">Wiederentdecken</a>
       <a class="btn btn-pill" href="#dc-card-similar">Ähnliche</a>
     </nav>
@@ -52,6 +53,31 @@
           <div class="cc-dc-head"><h4>Neue Künstler für dich</h4>{{ info("dc-new-sub", "Bisher vor allem Gast auf deinen Tracks") }}</div>
           <div id="dc-new"></div>
         </div>
+      </div>
+    </section>
+  </div>
+  <div class="col-12">
+    <section class="cc-dc-section" id="dc-card-releases" aria-labelledby="dc-title-releases">
+      <div class="cc-dc-head">
+        <h3 id="dc-title-releases">Neue Musik</h3>{{ info("dc-releases-sub", "Veröffentlichungen deiner Künstler aus den letzten sechs Monaten und Angekündigtes, das in deiner Library fehlt. Quelle: MusicBrainz") }}
+        <div class="cc-dr-filter ms-auto">
+          <select class="form-select" id="dr-group" aria-label="Künstler filtern">
+            <option value="">Alle Künstler</option>
+            <option value="often">Oft gehört</option>
+            <option value="favorite">Mit Herz</option>
+            <option value="discovered">Vorgemerkt</option>
+          </select>
+          <select class="form-select" id="dr-kind" aria-label="Art der Veröffentlichung filtern">
+            <option value="">Alle Arten</option>
+            <option value="long">Alben und EPs</option>
+            <option value="single">Singles</option>
+          </select>
+        </div>
+      </div>
+      <div id="dc-releases"></div>
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+        <button type="button" class="btn btn-sm btn-ghost-secondary" id="dr-refresh"><svg class="icon me-1"><use href="#i-refresh"/></svg><span id="dr-refresh-label">Jetzt prüfen</span></button>
+        <span class="text-secondary small" id="dr-note" aria-live="polite"></span>
       </div>
     </section>
   </div>
