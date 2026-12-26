@@ -225,7 +225,7 @@ In „Genre-Aliase“ hat jede Zeile eine Entfernen-Aktion. Vorher zeigt der Bes
 
 ## 2.7 Suche über alle Mapping-Typen (`/mappings`)
 
-Das Feld „In allen Mappings suchen“ (Taste „/“) findet ab zwei Zeichen Genre- und Kanalnamen und zeigt je Name, wo er **verwendet** wird:
+Das Feld „In allen Mappings suchen“ im Seitenkopf (Taste „/“) findet ab zwei Zeichen Genre- und Kanalnamen und zeigt je Name, wo er **verwendet** wird:
 
 | Quelle | Fundstellen |
 |---|---|
@@ -237,6 +237,19 @@ Das Feld „In allen Mappings suchen“ (Taste „/“) findet ab zwei Zeichen G
 | Genre-Analyse | Anzahl Tracks in Navidrome |
 
 „Öffnen“ führt zum Eintrag. Die Suche liest nur (`mappings_search.js`, vorhandene `GET`-Endpunkte) und vergleicht Namen ausschließlich ohne Groß-/Kleinschreibung; was ein Tag zur Laufzeit wird, bestimmt das Backend. Ist eine Quelle nicht lesbar, nennt ein Hinweis sie und kennzeichnet die Liste als unvollständig. Angezeigt werden höchstens 50 Namen.
+
+**„Verwendung“** zeigt dieselben Fundstellen dort, wo geändert wird: im Bearbeiten-Panel eines vorhandenen Alias- oder Channel-Eintrags (nur lesend, ohne Sprungziele, zum gespeicherten Stand) und im Genre-Baum als Knopf je Genre, der die Suche mit diesem Namen öffnet.
+
+**Sortierung** je Typ, nur die Anzeige (die Datei bleibt unverändert, auch beim Speichern):
+
+| Typ | Voreingestellt | Außerdem |
+|---|---|---|
+| Channel-Genre | Kanal | Primärgenre |
+| Genre-Aliase | Alias | Zielgenre |
+| Genre-Filter | Dateireihenfolge | Name |
+| Genre-Hierarchie | Name | Unterelemente (je Ebene) |
+
+Spezialkanäle haben keine Sortierung: Die Reihenfolge der Kategorien ist ihre Priorität.
 
 ## 2.8 Änderungsprotokoll und Begründungen
 

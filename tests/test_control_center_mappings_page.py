@@ -725,3 +725,63 @@ def test_applied_runtime_state_is_only_announced_not_shown(tmp_path):
     tiles = _el(_run(tmp_path), "mappings-tiles")
 
     assert tiles.count("cc-mapping-runtime visually-hidden") == 5
+
+
+# ── Sortierung und Verwendung ──────────────────────────────────────────
+
+
+def _sort(value):
+    return {"op": "event", "type": "change", "dataset": {"field": "sort"}, "value": value}
+
+
+def _order(html, *names):
+    positions = [html.index(name) for name in names]
+    assert positions == sorted(positions), names
+
+
+def test_alias_table_sorts_by_target_then_alias(tmp_path):
+    entries = [{"key": "a pop", "canonical": "Acoustic Pop"}, {"key": "b", "canonical": "Acoustic"},
+               {"key": "c", "canonical": "Acoustic"}]
+    responses = {"GET /api/v1/admin/mappings/genre-aliases": {"status": 200, "body": {"entries": entries}}}
+
+    out = _run(tmp_path, responses=responses, ops=[_tab("genre-aliases"), _sort("canonical")])
+
+    _order(_el(out, "mappings-pane-body"), 'data-key="b"', 'data-key="c"', 'data-key="a pop"')
+
+
+def test_sort_choice_is_kept_per_type_and_writes_nothing(tmp_path):
+    out = _run(tmp_path, ops=[_tab("channel-genre"), _sort("primary"), _tab("genre-aliases"), _tab("channel-genre")])
+
+    assert '<option value="primary" selected>' in _el(out, "mappings-pane-head")
+    _order(_el(out, "mappings-pane-body"), "cercle", "16bars", "trap nation")
+    assert all(call.startswith("GET ") for call in _calls(out))
+
+
+def test_hierarchy_can_sort_by_number_of_children(tmp_path):
+    tree = [{"genre": "Alpha", "parent": None, "depth": 0}, {"genre": "Zulu", "parent": None, "depth": 0},
+            {"genre": "Kind", "parent": "Zulu", "depth": 1}]
+    responses = {"GET /api/v1/admin/mappings/genre-hierarchy": {"status": 200, "body": {"entries": tree}}}
+
+    by_name = _run(tmp_path, responses=responses, ops=[_tab("genre-hierarchy")])
+    by_children = _run(tmp_path, responses=responses, ops=[_tab("genre-hierarchy"), _sort("children")])
+
+    _order(_el(by_name, "mappings-pane-body"), 'data-genre="Alpha"', 'data-genre="Zulu"')
+    _order(_el(by_children, "mappings-pane-body"), 'data-genre="Zulu"', 'data-genre="Alpha"')
+    assert 'aria-label="Verwendung von Alpha"' in _el(by_name, "mappings-pane-body")
+
+
+def test_filter_names_sort_only_on_screen(tmp_path):
+    responses = {"GET /api/v1/admin/mappings/genre-filters": {"status": 200, "body": {
+        "values": ["zeta", "alpha"], "etag": "e"}}}
+
+    in_file_order = _run(tmp_path, responses=responses, ops=[_tab("genre-filters")])
+    by_name = _run(tmp_path, responses=responses, ops=[_tab("genre-filters"), _sort("name")])
+
+    _order(_el(in_file_order, "mappings-pane-body"), 'data-value="zeta"', 'data-value="alpha"')
+    _order(_el(by_name, "mappings-pane-body"), 'data-value="alpha"', 'data-value="zeta"')
+
+
+def test_special_channels_offer_no_sorting_because_order_is_priority(tmp_path):
+    out = _run(tmp_path, ops=[_tab("special-channels")])
+
+    assert 'data-field="sort"' not in _el(out, "mappings-pane-head")

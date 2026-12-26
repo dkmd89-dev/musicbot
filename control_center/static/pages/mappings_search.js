@@ -26,6 +26,8 @@
   const extra = {};
   const toggled = new Map();
   let query = "";
+  // Ziel und Namen der „Verwendung“ im Bearbeiten-Panel.
+  let usagePanel = null;
 
   function loadExtra(force) {
     Object.entries(EXTRA).forEach(([id, source]) => {
@@ -108,12 +110,35 @@
     return `<li class="d-flex align-items-center gap-2 py-1"><span class="me-auto text-break">${esc(place.text)}${spelled}</span>${open}</li>`;
   }
 
-  function nameHtml(entry, open) {
+  // Fundstellen eines Namens nach Quelle samt Kurzfassung („Genre-Aliase 2 · 5 Tracks“).
+  function summarize(entry) {
     const groups = new Map();
     entry.places.forEach((p) => groups.set(p.group, [...(groups.get(p.group) || []), p]));
     const usage = (extra.usage?.body?.rows || []).find((r) => r.genre.toLowerCase() === entry.key);
     const tracks = usage && usage.tracks ? ` · ${fmt(usage.tracks)} ${usage.tracks === 1 ? "Track" : "Tracks"}` : "";
     const summary = [...groups].map(([group, places]) => `${group} ${fmt(places.length)}`).join(" · ");
+    return { groups, summary, tracks };
+  }
+
+  // Im Panel nur lesend, ohne Sprungziele: ein Wechsel würde den Entwurf verlassen.
+  function renderUsage() {
+    if (!usagePanel || usagePanel.el.isConnected === false) return;
+    const all = collect();
+    const { waiting, failed } = sourceState();
+    const rows = usagePanel.names.map((name) => {
+      const entry = all.get(name.toLowerCase());
+      if (!entry) return `<div class="small text-break mb-1"><strong>${esc(name)}</strong> <span class="text-secondary">· keine Fundstelle</span></div>`;
+      const { groups, summary, tracks } = summarize(entry);
+      return `<details class="small mb-1"><summary class="text-break"><strong>${esc(name)}</strong> <span class="text-secondary">· ${esc(summary)}${tracks}</span></summary>
+        <ul class="mb-1">${[...groups].map(([group, places]) => places.map((p) => `<li class="text-break">${esc(group)}: ${esc(p.text)}</li>`).join("")).join("")}</ul></details>`;
+    });
+    usagePanel.el.innerHTML = `<h4 class="text-uppercase text-secondary fs-5 mb-2">Verwendung</h4>${rows.join("")}`
+      + (waiting ? '<div class="text-secondary small" role="status">Weitere Quellen werden geladen …</div>' : "")
+      + (failed.length ? `<div class="text-warning small">${ccIcon("alert", "icon-sm me-1")}Nicht durchsucht: ${esc(failed.join(", "))}</div>` : "");
+  }
+
+  function nameHtml(entry, open) {
+    const { groups, summary, tracks } = summarize(entry);
     const detail = open ? `<div class="mt-2">${[...groups].map(([group, places]) =>
       `<div class="subheader mt-2">${esc(group)}</div><ul class="list-unstyled mb-0">${places.map((p) => placeHtml(p, entry.name)).join("")}</ul>`).join("")}</div>` : "";
     return `<div class="list-group-item">
@@ -123,6 +148,7 @@
   }
 
   function render() {
+    renderUsage();
     const active = query.length >= MIN_LENGTH;
     result.hidden = !active;
     ["mappings-tiles", "mappings-pane"].forEach((id) => { const el = document.getElementById(id); if (el) el.hidden = active; });
@@ -183,5 +209,20 @@
     else Object.keys(extra).forEach((id) => delete extra[id]);
   });
 
-  window.ccMappingsSearch = { refresh() { if (query.length >= MIN_LENGTH) render(); } };
+  window.ccMappingsSearch = {
+    refresh() { if (query.length >= MIN_LENGTH) render(); else renderUsage(); },
+    // Aus dem Genre-Baum: die Suche mit diesem Namen öffnen.
+    show(name) {
+      input.value = name;
+      setQuery(name);
+      input.focus();
+    },
+    // Aus dem Bearbeiten-Panel: wo die genannten Namen vorkommen.
+    usage(el, names) {
+      usagePanel = el ? { el, names: [...new Set(names.filter(Boolean))] } : null;
+      if (!usagePanel) return;
+      loadExtra(false);
+      renderUsage();
+    },
+  };
 })();
