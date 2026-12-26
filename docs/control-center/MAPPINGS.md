@@ -223,6 +223,21 @@ In „Genre-Aliase“ hat jede Zeile eine Entfernen-Aktion. Vorher zeigt der Bes
 
 ---
 
+## 2.7 Suche über alle Mapping-Typen (`/mappings`)
+
+Das Feld „In allen Mappings suchen“ (Taste „/“) findet ab zwei Zeichen Genre- und Kanalnamen und zeigt je Name, wo er **verwendet** wird:
+
+| Quelle | Fundstellen |
+|---|---|
+| Genre-Hierarchie | Elternteil, Unterelemente |
+| Genre-Aliase | Alias, Zielgenre |
+| Genre-Filter, Spezialkanäle | Eintrag bzw. Kategorie |
+| Channel-Genre | Kanal, Primär- und Sekundärgenre |
+| Artist-Genres, Auto Learn | Primär- und Sekundärgenre je Artist |
+| Genre-Analyse | Anzahl Tracks in Navidrome |
+
+„Öffnen“ führt zum Eintrag. Die Suche liest nur (`mappings_search.js`, vorhandene `GET`-Endpunkte) und vergleicht Namen ausschließlich ohne Groß-/Kleinschreibung; was ein Tag zur Laufzeit wird, bestimmt das Backend. Ist eine Quelle nicht lesbar, nennt ein Hinweis sie und kennzeichnet die Liste als unvollständig. Angezeigt werden höchstens 50 Namen.
+
 # 3. Learn Genre – automatische Genre-Zuordnungen
 
 ## 3.1 Datenquelle und Abgrenzung

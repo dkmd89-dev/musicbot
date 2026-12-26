@@ -19,6 +19,12 @@
 {# Element-IDs sind Vertrag mit static/pages/mappings.js. Typ-Auswahl als Tab-Leiste, darunter
    die Karte des gewählten Mapping-Typs (Mockup: docs/designs/control-center-ui/mappings-editor.html). #}
 <div id="mappings-root" class="cc-stats">
+  <div class="input-icon mb-3">
+    <span class="input-icon-addon"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></span>
+    <input type="search" class="form-control" id="mappings-search-all" placeholder="In allen Mappings suchen (/)"
+           aria-label="In allen Mappings suchen" autocomplete="off">
+  </div>
+  <div id="mappings-search-result" aria-live="polite" hidden></div>
   <div id="mappings-tiles" class="cc-mapping-tabs mb-3" role="tablist" aria-label="Mapping-Typen"></div>
   <div class="card" id="mappings-pane" role="tabpanel">
     <div id="mappings-pane-head" class="card-header flex-wrap gap-2"></div>
@@ -54,6 +60,7 @@
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/mappings.js"></script>
 <script src="{{ base_path }}/static/pages/mappings_filters.js"></script>
+<script src="{{ base_path }}/static/pages/mappings_search.js"></script>
 <script src="{{ base_path }}/static/pages/mappings_editor.js"></script>
 <script src="{{ base_path }}/static/pages/mappings_editor_lists.js"></script>
 <script src="{{ base_path }}/static/pages/mappings_editor_tree.js"></script>
