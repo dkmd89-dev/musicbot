@@ -30,7 +30,7 @@
       ok: (group) => !group.members.some((item) => known(item).length),
     };
 
-    // Je Ziel-Artist eine Zeile mit allen Schreibungen: zu klärende zuerst, sonst alphabetisch.
+    // Je Ziel-Artist eine Zeile mit allen Schreibungen.
     function groups(data) {
       if (!data.groups) {
         const byArtist = new Map();
@@ -38,11 +38,17 @@
           const artist = hasValue ? item.value : item.name;
           byArtist.set(artist, [...(byArtist.get(artist) || []), item]);
         });
-        data.groups = [...byArtist].map(([artist, members]) => ({ artist, members, same: members.every((item) => item.same_name) }))
-          .sort((a, b) => row.warning(b) - row.warning(a) || a.artist.localeCompare(b.artist, "de"));
+        data.groups = [...byArtist].map(([artist, members]) => ({ artist, members, same: members.every((item) => item.same_name) }));
       }
       return data.groups;
     }
+
+    // Sortierungen: Nach Artist stehen zu klärende vor A–Z, Konflikte zuerst.
+    const byName = (a, b) => a.artist.localeCompare(b.artist, "de");
+    const byArtist = (a, b) => row.warning(b) - row.warning(a) || row.conflict(b) - row.conflict(a) || byName(a, b);
+    const rank = (group) => (row.conflict(group) ? 0 : row.warning(group) ? 1 : row.ok(group) ? 3 : 2);
+    const byStatus = (a, b) => rank(a) - rank(b) || byName(a, b);
+    const bySpellings = (a, b) => b.members.length - a.members.length || byName(a, b);
 
     const status = (group) => (row.conflict(group) ? ccStatusBadge("warn", "Konflikt")
       : row.warning(group) ? ccStatusBadge("warn", "Warnung")
@@ -76,6 +82,9 @@
       search: (group) => [group.artist, ...group.members.map((item) => item.name)].join(" "),
       letter: (group) => group.artist,
       pinned: row.warning,
+      sorts: [["artist", "Artist", byArtist], ["status", "Status", byStatus],
+        ...(hasValue ? [["spellings", "Anzahl Schreibungen", bySpellings]] : [])],
+      slashSearch: true,
       searchHint: hasValue ? "Artist oder Schreibung …" : "Artist suchen …",
       // Nur Filter, die in dieser Datei vorkommen können; ohne `peer` gibt es keinen Konflikt.
       pills: {
@@ -124,8 +133,9 @@
           <h4>${fmt(group.members.length)} Schreibungen</h4><div class="text-secondary small">Zum Bearbeiten oder Löschen eine Schreibung wählen.</div>
           <div class="list-group list-group-flush mb-3">${group.members.map((member) => `<button type="button" class="list-group-item list-group-item-action d-flex align-items-center px-0 py-2"
             data-list-action="edit" data-key="${esc(member.name)}" aria-label="${esc(member.name)} bearbeiten"><span class="text-break">${esc(member.name)}</span>${ccIcon("edit", "icon-sm ms-auto")}</button>`).join("")}</div>
-          <button type="button" class="btn" data-list-action="add" data-key="${esc(item.name)}">${ccIcon("plus", "me-1")}Schreibung ergänzen</button>`,
+          <button type="button" class="btn" data-list-action="add" data-key="${esc(item.name)}">${ccIcon("plus", "me-1")}Schreibung ergänzen</button><div data-usage></div>`,
       });
+      window.ccArtistDetail?.showUsage(group.artist);
     }
 
     function openEditor(item, notice, presetValue) {
@@ -133,10 +143,12 @@
         sub: cfg.title, title: item ? item.name : "Neuer Eintrag", notice,
         html: (item ? `<div class="mb-3">${status({ members: [item] })}${hintsHtml([item])}</div>` : "")
           + field({ id: "am-name", label: cfg.nameLabel, value: item?.name, hint: cfg.nameHint })
-          + (hasValue ? field({ id: "am-value", label: cfg.valueLabel, value: item ? item.value : presetValue }) : ""),
+          + (hasValue ? field({ id: "am-value", label: cfg.valueLabel, value: item ? item.value : presetValue }) : "")
+          + (item ? "<div data-usage></div>" : ""),
         save: () => save(item),
         remove: item && { label: "Löschen", run: () => removeEntry(item) },
       });
+      if (item) window.ccArtistDetail?.showUsage(hasValue ? item.value : item.name);
     }
 
     async function save(item) {

@@ -202,7 +202,8 @@
   //        create: { label, run }, onAction(id, item, button), emptyText, notice(data), extra(data),
   //        empty(data, eingegrenzt) → [title, text, html]  eigene leere Liste, sonst gilt die allgemeine,
   //        chips: { options(data), test(item, value) }  zweite Filterebene, zählt innerhalb der Auswahl von `pills`,
-  //        sorts: [[value, label, compare]]  Auswahl der Sortierung, die erste ist voreingestellt,
+  //        sorts: [[value, label, compare]]  Auswahl der Sortierung, die erste ist voreingestellt;
+  //                die Sprungleiste A–Z gilt nur für diese erste,
   //        groups: { options: [[id, label, tone, collapsed]], of(item) }  Abschnitte in dieser Reihenfolge; `collapsed`
   //                startet eingeklappt, solange nichts eingegrenzt ist,
   //        pageSizes: [25, 50, …]  wählbare Seitengröße, slashSearch: „/“ springt in die Suche,
@@ -237,6 +238,8 @@
     // Vorbelegte Auswahl, z. B. aus einem Direktlink.
     (cfg.filters || []).forEach((f) => { if (f.initial) list.filter[f.id] = f.initial; });
     const part = (name) => content.querySelector(`[data-part="${name}"]`);
+    // Buchstabenmarken setzen eine alphabetische Reihenfolge voraus.
+    const lettered = () => !!cfg.letter && (!cfg.sorts || list.sort === cfg.sorts[0][0]);
 
     function find(key) {
       if (list.data && cfg.find) return cfg.find(list.data, key);
@@ -331,7 +334,7 @@
       return /[A-Z]/.test(first) ? first : "#";
     };
 
-    const groupRow = (group) => `<tr class="cc-list-group"><td colspan="${cfg.head.length + (cfg.letter ? 2 : 1)}">
+    const groupRow = (group) => `<tr class="cc-list-group"><td colspan="${cfg.head.length + (lettered() ? 2 : 1)}">
       <button type="button" data-list-group="${esc(group.id)}" aria-expanded="${group.open}">${ccIcon("chevron-right", "icon-sm")}
         <span class="status-dot bg-${group.tone}"></span>${esc(group.label)} <span class="text-secondary fw-normal">${fmt(group.items.length)}</span></button></td></tr>`;
 
@@ -351,21 +354,21 @@
     function itemRows(items) {
       let last = "";
       return items.map((item) => {
-        const letter = cfg.letter ? letterOf(item) : "";
+        const letter = lettered() ? letterOf(item) : "";
         const mark = letter !== last ? letter : "";
         last = letter;
         const key = cfg.key(item);
         const cls = [cfg.rowClass ? cfg.rowClass(item) : "", expanded.has(key) ? "cc-ag-open" : ""].filter(Boolean).join(" ");
-        const columns = cfg.head.length + (cfg.letter ? 2 : 1);
+        const columns = cfg.head.length + (lettered() ? 2 : 1);
         const detail = cfg.detail && details.has(key) ? `<tr class="cc-list-detail"><td colspan="${columns}">${cfg.detail(item)}</td></tr>` : "";
-        return `<tr${cls ? ` class="${cls}"` : ""}${mark ? ` data-letter="${mark}"` : ""}>${cfg.letter ? `<td class="cc-list-letter">${mark === PINNED ? '<span class="text-warning"><span class="d-none d-lg-inline">!</span><span class="d-lg-none">Zu klären</span></span>' : mark}</td>` : ""}${cfg.row(item).join("")}
+        return `<tr${cls ? ` class="${cls}"` : ""}${mark ? ` data-letter="${mark}"` : ""}>${lettered() ? `<td class="cc-list-letter">${mark === PINNED ? '<span class="text-warning"><span class="d-none d-lg-inline">!</span><span class="d-lg-none">Zu klären</span></span>' : mark}</td>` : ""}${cfg.row(item).join("")}
           <td class="text-nowrap text-end">${actionButtons(item)}</td></tr>${detail}`;
       }).join("");
     }
 
     function tableHtml(rows) {
       return `<div class="table-responsive"><table class="table table-vcenter card-table cc-list-table${cfg.tableClass ? ` ${cfg.tableClass}` : ""}">
-        <thead><tr>${cfg.letter ? '<th class="cc-list-letter"><span class="visually-hidden">Buchstabe</span></th>' : ""}${cfg.head.join("")}<th class="w-1 text-end" aria-label="Aktionen"><span class="d-none d-lg-inline">Aktionen</span></th></tr></thead>
+        <thead><tr>${lettered() ? '<th class="cc-list-letter"><span class="visually-hidden">Buchstabe</span></th>' : ""}${cfg.head.join("")}<th class="w-1 text-end" aria-label="Aktionen"><span class="d-none d-lg-inline">Aktionen</span></th></tr></thead>
         <tbody>${rows}</tbody></table></div>`;
     }
 
@@ -383,7 +386,7 @@
       const foot = part("foot");
       foot.hidden = !found.length;
       if (cfg.letter) {
-        part("letters").innerHTML = [...new Set(found.map(letterOf))].map((letter) =>
+        part("letters").innerHTML = [...new Set(lettered() ? sections(found).flatMap((group) => group.items).map(letterOf) : [])].map((letter) =>
           `<button type="button" data-list-letter="${letter}"${letter === PINNED ? ' class="text-warning" title="Zu klären" aria-label="Zu klären"' : ""}>${letter}</button>`).join("");
       }
       if (!found.length) {
@@ -574,7 +577,7 @@
     }
 
     function jumpTo(letter) {
-      const page = Math.floor(visible().findIndex((item) => letterOf(item) === letter) / pageSize()) + 1;
+      const page = Math.floor(sections(visible()).flatMap((group) => group.items).findIndex((item) => letterOf(item) === letter) / pageSize()) + 1;
       if (page > 0 && page !== list.page) { list.page = page; renderBody(); }
       const row = content.querySelector(`[data-letter="${letter}"]`);
       if (!row) return;

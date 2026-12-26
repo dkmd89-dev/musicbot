@@ -355,6 +355,51 @@ def test_artist_genres_offer_letters_and_a_genre_select():
     assert "äpfel" in out["body"] and "bela" not in out["body"]
 
 
+# ── Artist-Listen als Verwaltungsliste ───────────────────────────────────
+
+
+def _sort(value):
+    return f'await content.fire("change", {{ dataset: {{ listSort: "" }}, value: "{value}" }});'
+
+
+def _names_in_order(body):
+    return re.findall(r'class="cc-ag-open-button"[^>]*>([^<]+)</button>', body)
+
+
+def test_artist_genre_conflicts_stand_before_the_alphabet():
+    entries = [_artist("anna"), _artist("zora", status="warning", issues=[_issue("x", conflict=True)])]
+    body = _genres(entries=entries)["body"]
+    assert _names_in_order(body) == ["zora", "anna"] and re.findall(r'data-letter="(.)"', body) == ["!", "A"]
+
+
+@pytest.mark.parametrize("sort,names", [("primary", ["bela", "102", "anna", "äpfel"]), ("status", ["äpfel", "bela", "102", "anna"])])
+def test_artist_genre_other_sort_orders_drop_the_letter_bar(sort, names):
+    entries = [_artist("anna", "Rock"), _artist("äpfel", "Soul", status="error"), _artist("bela", "Jazz", status="warning"),
+               _artist("102", "Pop")]
+    body = _genres(_sort(sort), entries=entries)["body"]
+    assert _names_in_order(body) == names and "data-letter" not in body and "cc-list-letter" not in body
+
+
+def test_overrides_can_be_sorted_by_number_of_spellings():
+    body = _overrides(_GROUPED, _sort("spellings"))["body"]
+    assert _names_in_order(body) == ["Fritz", "Juju", "Solo", "Toobroke"] and "data-letter" not in body
+
+
+@pytest.mark.parametrize("key,artist", [("juju", "Juju"), ("fritz a", "Fritz")])
+def test_identity_panels_show_where_the_artist_is_used(key, artist):
+    profile = ok({"source_errors": [], "sources": [_LEARNED_SOURCE], "effective": {"source": "none", "primary": "", "secondary": []}})
+    out = _run(["artist_detail.js", "artist_mapping_common.js", "artist_overrides.js"], "artist-mapping-content",
+               {f"GET {_AM}": ok({"total": 5, "filename": "x", "etag": "e", "results": _GROUPED}), f"GET {_PROFILE}": profile},
+               f'await act("open", "{key}"); toasts.push(els["list-panel-body"].querySelector("[data-usage]").innerHTML);')
+    assert "Verwendung" in out["toasts"][-1] and any(c["call"] == f"GET {_PROFILE}?artist={artist}" for c in out["calls"])
+    assert not _writes(out)
+
+
+def test_artist_genre_editor_opens_without_a_stray_warning():
+    panel = _genres('await act("edit", "anna");')["panel"]
+    assert 'id="ag-primary"' in panel and "alert-warning" not in panel
+
+
 def test_description_and_genres_are_visible_in_the_overview():
     long_text = "Größe & „Übermut“ <b>" + " mit vielen Worten" * 20
     out = _genres(entries=[_artist("lang", "Rock", ["A", "B", "A", "Rock", "C"], long_text), _artist("kurz", description="Kurz.")])
