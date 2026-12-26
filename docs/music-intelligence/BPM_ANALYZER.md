@@ -326,6 +326,12 @@ Zahl (±0,06), beide Trackhälften gleich, beide Schätzer gleich (bis auf Halb/
 - Blindtest gegen 388 Referenzen (2026-12-26, höchstens 2 BPM Abstand): sichere Empfehlungen 190 statt 52, davon 172 richtig
   (91 %), auf die ganze Zahl genau 146 (77 %, vorher 62 %). Deshalb wird weiterhin nichts ohne Bestätigung geschrieben.
 
+**Weite Suche:** Führt die Feinmessung bei einem offenen Track zu keinem genauen Wert, meist weil sich die Schätzer widersprechen,
+sucht `measure_wide` ohne Schätzwert von 60 bis 180 BPM (Cache: `fine.wide`). `wide_bpm` gilt nur bei deutlicher Spitze, 1,5-fachem
+Vorsprung vor jedem anderen Puls und gleichen Trackhälften. Geprüft an 388 Referenzen: gleiches Ergebnis in allen 311 Fällen mit
+genauem Wert, bei den übrigen 77 Tracks 44 zusätzliche Werte, davon 42 richtig. Der Wert ergänzt die Auswahl; die Schätzwerte
+bleiben wählbar. Gültige Tags (13.4) und sichere Vorschläge ändert die weite Suche nie.
+
 **Automatisch vorbereiten** (Übersicht, `bpm_autopilot.js`) führt Scan, Analyse und Segmentprüfung nacheinander aus, merkt alle
 sicheren Werte vor (7.5) und öffnet das Freigabe-Panel. Eigene Vormerkungen bleiben. Scheitert ein Schritt oder wird die Seite
 geschlossen, endet der Ablauf ohne Schreiben. In der Vorschau merken zwei Knöpfe nur die sicheren oder alle Empfehlungen vor.

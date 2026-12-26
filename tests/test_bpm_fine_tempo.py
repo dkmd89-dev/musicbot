@@ -6,7 +6,7 @@ import json
 import numpy as np
 import pytest
 
-from services.bpm import fine_tempo, recommendation
+from services.bpm import fine_tempo, recommendation, tag_precision
 from services.bpm import service as bsvc
 from services.library_repair import bpm_repairs as b
 from tests.test_bpm_segment_start import make_entry, make_track
@@ -97,12 +97,64 @@ class TestRows:
         assert built(HD, None)["candidates"] == [85, 170]
 
 
+def wide(bpm=160.0, sharp=20.0, lead=3.0, halves=None, revision=fine_tempo.WIDE_REVISION):
+    """Feinmessung ohne genauen Wert (unscharf), dazu ein Ergebnis der weiten Suche."""
+    return {**fine(sharp=2.0), "wide": {"revision": revision, "bpm": bpm, "sharpness": sharp, "lead": lead, "halves": halves or [bpm, bpm]}}
+
+
+class TestWide:
+    @pytest.mark.parametrize("true", [80, 97, 126.4, 143])
+    def test_finds_the_tempo_without_any_estimate(self, true):
+        out = fine_tempo.measure_wide(clicks(true), SR)
+        assert abs(out["bpm"] - fine_tempo.unambiguous(true)) <= 0.06
+
+    def test_clear_result_is_accepted(self):
+        out = fine_tempo.measure_wide(clicks(143), SR)
+        assert fine_tempo.wide_bpm({"wide": out}) == out["bpm"]
+
+    def test_weak_lead_is_not_trusted_even_if_the_value_is_right(self):
+        # Gleich laute Klicks ohne Betonung: richtiges Tempo, aber ein fast gleich starker zweiter Puls.
+        out = fine_tempo.measure_wide(clicks(97), SR)
+        assert out["lead"] < fine_tempo.MIN_LEAD and fine_tempo.wide_bpm({"wide": out}) is None
+
+    def test_silence_gives_no_value(self):
+        assert fine_tempo.wide_bpm({"wide": fine_tempo.measure_wide(np.zeros(SR * 60, "f4"), SR)}) is None
+
+    def test_needs_a_clear_result(self):
+        assert fine_tempo.wide_bpm(wide()) == 160
+        for bad in (wide(sharp=7.9), wide(lead=1.4), wide(halves=[160.0, 160.4]), wide(revision=0), fine(), None):
+            assert fine_tempo.wide_bpm(bad) is None
+
+    def test_adds_the_value_and_keeps_the_estimates(self):
+        r = built(LOW, wide(160.0), raw={"primary": 106.7, "secondary": 80.1})
+        assert r["candidates"] == [80, 107, 160] and r["action"] == b.ACTION_REVIEW and not r["bulk_eligible"]
+        assert recommendation.recommend(r)["bpm"] == 160
+
+    def test_fractional_tempo_is_rounded(self):
+        r = built(LOW, wide(156.5), raw={"primary": 104.3, "secondary": 78.3})
+        assert r["candidates"] == [78, 104, 157]
+
+    def test_never_changes_safe_proposals_or_valid_tags(self):
+        quality = {"revision": 1, "status": "STABLE", "segments": []}
+        r = built(b.STATUS_OK, wide(160.0), quality=quality)
+        assert (r["action"], r["proposed_bpm"], r["candidates"]) == (b.ACTION_SET, 120, [120])
+        t = {**make_track(1, "A/1.m4a"), "existing_bpm": 162}
+        assert tag_precision.precise_value(t, make_entry(t, LOW, fine=wide(160.0)), None) is None
+
+    def test_worker_repeats_only_open_tracks_without_exact_value(self):
+        is_open, valid = {"existing_state": b.EXISTING_MISSING}, {"existing_state": b.EXISTING_VALID, "fine_check": True}
+        unclear = fine(sharp=2.0)
+        assert script._needs_fine_tempo({"fine": unclear}, is_open) and not script._needs_fine_tempo({"fine": unclear}, valid)
+        assert not script._needs_fine_tempo({"fine": wide()}, is_open) and not script._needs_fine_tempo({"fine": fine()}, is_open)
+        assert not script._needs_fine_tempo({"fine": {"revision": 1, "bpm": None, "error": "x"}}, is_open)
+
+
 class TestWorker:
     def test_only_open_tracks_are_measured_and_only_once(self):
         entry = {"fine": None}
         assert script._needs_fine_tempo(entry, {"existing_state": b.EXISTING_MISSING})
         assert not script._needs_fine_tempo(entry, {"existing_state": b.EXISTING_VALID})
-        assert not script._needs_fine_tempo({"fine": {"revision": 1, "bpm": None}}, {"existing_state": b.EXISTING_MISSING})
+        assert not script._needs_fine_tempo({"fine": fine()}, {"existing_state": b.EXISTING_MISSING})
 
     def test_failure_keeps_the_analysis(self, tmp_path):
         out = script._fine_tempo(tmp_path / "fehlt.m4a", script.engine.RawAnalysis(120.0, 1.0, 120.0, 0.1, 60.0))

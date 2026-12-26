@@ -134,8 +134,9 @@ def analyze_file(path: Path) -> RawAnalysis:
     )
 
 
-def measure_fine_tempo(path: Path, primary: float, secondary: Optional[float]) -> dict:
-    """Rohwerte der Feinmessung (services/bpm/fine_tempo.py) fuer EINE Datei, rein lesend."""
+def measure_fine_tempo(path: Path, primary: float, secondary: Optional[float], wide: bool = False) -> dict:
+    """Rohwerte der Feinmessung (services/bpm/fine_tempo.py) fuer EINE Datei, rein lesend.
+    Mit `wide` folgt die Suche im ganzen Bereich, wenn die Schaetzer zu keinem genauen Wert fuehren."""
     from services.bpm import fine_tempo
 
     try:
@@ -148,7 +149,11 @@ def measure_fine_tempo(path: Path, primary: float, secondary: Optional[float]) -
         audio = es.MonoLoader(filename=str(path), sampleRate=SAMPLE_RATE)()
     except Exception as e:  # noqa: BLE001
         raise AnalysisError(f"{Path(path).name}: nicht dekodierbar ({str(e)[:120]})") from e
-    return fine_tempo.measure(audio[: SAMPLE_RATE * MAX_ANALYSIS_SECONDS], SAMPLE_RATE, primary, secondary)
+    audio = audio[: SAMPLE_RATE * MAX_ANALYSIS_SECONDS]
+    fine = fine_tempo.measure(audio, SAMPLE_RATE, primary, secondary)
+    if wide and fine_tempo.exact_bpm(fine) is None:
+        fine["wide"] = fine_tempo.measure_wide(audio, SAMPLE_RATE)
+    return fine
 
 
 # Separate Segmentrevision: Full-Track-Analyse-Revision bleibt unveraendert.

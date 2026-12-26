@@ -44,7 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from services.bpm import cache as bcache  # noqa: E402
 from services.bpm import engine  # noqa: E402
-from services.bpm.fine_tempo import FINE_REVISION  # noqa: E402
+from services.bpm.fine_tempo import FINE_REVISION, WIDE_REVISION, exact_bpm  # noqa: E402
 from services.library_repair import bpm_repairs as bpm  # noqa: E402
 from services.library_repair.executor import safety_check  # noqa: E402
 from services.library_repair.run_tracking import write_json_atomic  # noqa: E402
@@ -104,14 +104,27 @@ def _wants_segment_quality(existing_state, verdict_status: str, requested: bool 
 
 def _wants_fine_tempo(track: dict) -> bool:
     """Offene Tracks immer, gueltige Tags nur im ausdruecklich gestarteten Lauf (`fine_check`)."""
-    return (track.get("existing_state") in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID)
-            or bool(track.get("fine_check")))
+    return _is_open(track) or bool(track.get("fine_check"))
 
 
-def _fine_tempo(path: Path, raw: engine.RawAnalysis) -> dict:
+def _is_open(track: dict) -> bool:
+    return track.get("existing_state") in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID)
+
+
+def _fine_is_complete(fine, track: dict) -> bool:
+    """Offene Tracks ohne genauen Wert brauchen zusaetzlich die Suche im ganzen Bereich."""
+    fine = fine or {}
+    if fine.get("revision") != FINE_REVISION:
+        return False
+    if not _is_open(track) or fine.get("error") or exact_bpm(fine) is not None:
+        return True
+    return (fine.get("wide") or {}).get("revision") == WIDE_REVISION
+
+
+def _fine_tempo(path: Path, raw: engine.RawAnalysis, wide: bool = False) -> dict:
     """Ein Fehler hier verwirft die Analyse nicht; ohne Feinwert gilt der gerundete Schaetzwert."""
     try:
-        return engine.measure_fine_tempo(path, raw.primary, raw.secondary)
+        return engine.measure_fine_tempo(path, raw.primary, raw.secondary, wide)
     except Exception as e:  # noqa: BLE001
         return {"revision": FINE_REVISION, "bpm": None, "error": f"Feinmessung fehlgeschlagen: {str(e)[:160]}"}
 
@@ -137,8 +150,8 @@ def _analyze_task(root: str, track: dict) -> dict:
             raw = engine.analyze_file(path)
 
         fine = (cached or {}).get("fine") if reused else None
-        if _wants_fine_tempo(track) and (fine or {}).get("revision") != FINE_REVISION:
-            fine = _fine_tempo(path, raw)
+        if _wants_fine_tempo(track) and not _fine_is_complete(fine, track):
+            fine = _fine_tempo(path, raw, wide=_is_open(track))
 
         segment_quality = _kept_segment_quality(cached) if reused else None
         verdict = bpm.classify_analysis(raw.primary, raw.confidence, raw.secondary, raw.beat_cv)
@@ -177,7 +190,7 @@ def _kept_segment_quality(cached: dict):
 
 
 def _needs_fine_tempo(entry: dict, track: dict) -> bool:
-    return _wants_fine_tempo(track) and (entry.get("fine") or {}).get("revision") != FINE_REVISION
+    return _wants_fine_tempo(track) and not _fine_is_complete(entry.get("fine"), track)
 
 
 def _needs_segment_quality(entry: dict, track: dict) -> bool:
