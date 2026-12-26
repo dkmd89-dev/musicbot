@@ -5,6 +5,7 @@
 
 const _DC_ROWS_VISIBLE = 4;
 const _DC_TRACKS_VISIBLE = 5;
+const _DC_ARTISTS_VISIBLE = 6;
 const _DC_PERIODS = [7, 30, 90];
 const _DC_GENRE_SOURCES = {
   mapping: "Genres laut Artist-Mapping",
@@ -22,14 +23,11 @@ function _dcArtistLink(name, cls) {
   return `<a class="text-reset ${cls || ""}" href="${_escapeHtml(_dsUrl("artist-intelligence", { artist: name }))}">${_escapeHtml(name)}</a>`;
 }
 
-// "3 Genres · 126 BPM · 40 Plays": nur Werte, die es gibt.
+function _dcCount(n, one, many) { return `${_stNum(n)} ${n === 1 ? one : many}`; }
+
+// "126 BPM · 40 Plays": nur Werte, die es gibt.
 function _dcFacts(entry) {
-  const genres = (entry.genres || []).length;
-  return [
-    genres ? `${genres} ${genres === 1 ? "Genre" : "Genres"}` : "",
-    entry.bpm ? `${entry.bpm} BPM` : "",
-    entry.plays ? `${_stNum(entry.plays)} ${entry.plays === 1 ? "Play" : "Plays"}` : "",
-  ].filter(Boolean).join(" · ");
+  return [entry.bpm ? `${entry.bpm} BPM` : "", entry.plays ? _dcCount(entry.plays, "Play", "Plays") : ""].filter(Boolean).join(" · ");
 }
 
 function _dcRegisterArtist(area, entry) {
@@ -51,25 +49,40 @@ function _dcRegisterTrack(area, track) {
   });
 }
 
-// Eine Empfehlung als Zeile: Bild, Name, höchstens zwei Zeilen Text, Angaben,
-// eine Hauptaktion und das Menü. Alles Weitere steht im Detailpanel.
-function _dcRow(ref, image, title, text, facts) {
-  return `<div class="d-flex align-items-center gap-2 cc-dc-row" data-dx-item="${_escapeHtml(ref)}">${image}<div class="flex-fill min-w-0">`
-    + `<div class="d-flex align-items-center gap-2"><span class="fw-semibold text-truncate">${title}</span>${_dxBadge(ref)}</div>`
-    + `<div class="text-secondary small cc-dc-clamp">${text}</div>`
-    + (facts ? `<div class="text-secondary small text-truncate">${facts}</div>` : "")
-    + `</div>${_dxPrimaryLink(ref)}${_dxMenu(ref)}</div>`;
+// Bild mit Link und Status. Der Status liegt auf dem Bild, damit er keine Textzeile kostet.
+function _dcMedia(ref, image, cls) {
+  const item = _dxItems.get(ref), primary = _dxPrimary(item.type, item.id);
+  return `<div class="cc-dc-media ${cls || ""}"><a class="cc-dc-cover" href="${_escapeHtml(primary.href)}" title="${primary.label}"`
+    + ` aria-label="${primary.label}: ${_escapeHtml(item.name)}">${image}<span class="cc-dc-play">${ccIcon(primary.icon)}</span></a>${_dxBadge(ref)}</div>`;
 }
 
-function _dcArtistRow(area, entry, reasons) {
-  return _dcRow(_dcRegisterArtist(area, entry), _stArtistImg(entry.name, "avatar-md"), _dcArtistLink(entry.name),
-    _escapeHtml(reasons.join(" · ")), _dcFacts(entry));
+// Künstler: rundes Bild, Name und eine Angabe. Gründe, Genres und Titel stehen im Detailpanel.
+function _dcArtistCard(area, entry, text, title) {
+  const ref = _dcRegisterArtist(area, entry);
+  return `<div class="cc-dc-artist" data-dx-item="${_escapeHtml(ref)}">${_dcMedia(ref, _dsArtistImg(entry.name, "avatar-2xl"), "cc-dc-round")}`
+    + `<div class="fw-semibold text-truncate" title="${_escapeHtml(entry.name)}">${_dcArtistLink(entry.name)}</div>`
+    + `<div class="text-secondary small"${title ? ` title="${title}"` : ""}>${text}</div>${_dxMenu(ref)}</div>`;
 }
 
-function _dcNewRow(entry) { return _dcArtistRow("new", entry, entry.reasons.slice(0, 1)); }
-function _dcSimilarRow(entry) { return _dcArtistRow("similar", entry, entry.reasons); }
-// Letzter Grund: wie viel noch ungehört ist, erster: zu wem es passt.
-function _dcTasteRow(entry) { return _dcArtistRow("taste", entry, [...new Set([entry.reasons.at(-1), entry.reasons[0]])]); }
+function _dcNewCard(entry) {
+  return _dcArtistCard("new", entry, [_dcCount(entry.appearances, "Track", "Tracks"),
+    entry.plays ? _dcCount(entry.plays, "Play", "Plays") : ""].filter(Boolean).join(" · "));
+}
+
+function _dcSimilarCard(entry) {
+  return _dcArtistCard("similar", entry, entry.shared_genres
+    ? _dcCount(entry.shared_genres, "gemeinsames Genre", "gemeinsame Genres") : _dcFacts(entry));
+}
+
+// "Ungehört" = eigener Titel in der Library ohne einen einzigen Play, unabhängig
+// vom gewählten Zeitraum. Mehr ungehörte als vorhandene Titel kann es nicht
+// geben; eine solche Angabe wäre falsch und wird nicht gezeigt.
+function _dcTasteCard(entry) {
+  const unheard = entry.unheard_tracks, valid = Number.isInteger(unheard) && unheard > 0 && unheard <= entry.own_tracks;
+  if (!valid) return _dcArtistCard("taste", entry, _dcFacts(entry));
+  return _dcArtistCard("taste", entry, _dcCount(unheard, "ungehörter Track", "ungehörte Tracks"),
+    `${unheard} von ${entry.own_tracks} Tracks noch nicht gehört`);
+}
 
 function _dcDate(iso) {
   const [y, m, d] = String(iso).split("-");
@@ -77,39 +90,50 @@ function _dcDate(iso) {
 }
 
 function _dcLongRow(entry) {
-  const track = entry.kind === "track", id = track ? entry.cover_id : entry.name;
   const ref = _dxRegister("long", {
-    type: entry.kind, id, name: entry.name, artist: entry.artist, bpm: entry.bpm, plays: entry.plays, lastPlayed: entry.last_played,
+    type: "artist", id: entry.name, name: entry.name, artist: entry.artist, plays: entry.plays, lastPlayed: entry.last_played,
     reasons: [`${_stNum(entry.plays)}-mal gehört, zuletzt am ${_dcDate(entry.last_played)}`],
     playlist: { params: { artist: entry.artist }, label: "Playlist mit diesem Künstler" },
   });
-  return _dcRow(ref, track ? _stCoverImg(entry.cover_id, "music", "avatar-md") : _stArtistImg(entry.name, "avatar-md"),
-    track ? _escapeHtml(entry.name) : _dcArtistLink(entry.name), track ? _dcArtistLink(entry.artist) : "Künstler",
-    `${entry.bpm ? `${entry.bpm} BPM · ` : ""}${_stNum(entry.plays)} Plays · zuletzt ${_dxAgo(entry.last_played)}`);
+  return `<div class="d-flex align-items-center gap-2 cc-dc-row" data-dx-item="${_escapeHtml(ref)}">${_dsArtistImg(entry.name, "avatar-md")}`
+    + `<div class="flex-fill min-w-0"><div class="d-flex align-items-center gap-2"><span class="fw-semibold text-truncate">`
+    + `${_dcArtistLink(entry.name)}</span>${_dxBadge(ref)}</div>`
+    + `<div class="text-secondary small text-truncate">${_dcCount(entry.plays, "Play", "Plays")} · zuletzt ${_dxAgo(entry.last_played)}</div></div>`
+    + `${_dxPrimaryLink(ref)}${_dxMenu(ref)}</div>`;
 }
 
-// Track mit Cover, die Gründe stehen zum Aufklappen darunter.
-function _dcTrack(track, showPlays) {
+// Der kurze Grund im Banner. Auf den Karten stünde er in jeder Kachel; dort
+// führt das Menü zu allen Gründen. Ohne Zahl vom Server steht hier nichts.
+function _dcReason(track) {
+  return track.matching_genres
+    ? `<span class="text-secondary" title="Gemeinsam mit dem, was du gerade hörst">· ${_dcCount(track.matching_genres, "gemeinsames Genre", "gemeinsame Genres")}</span>` : "";
+}
+
+// Track: Cover mit Play und Menü, Titel, Künstler. Alle Gründe stehen im Detailpanel.
+function _dcTrack(track) {
   const ref = _dcRegisterTrack("tracks", track), title = _escapeHtml(track.title);
-  const plays = track.plays ? `${_stNum(track.plays)}-mal gehört` : "Noch nie gehört";
-  return `<div class="cc-dc-track" data-dx-item="${_escapeHtml(ref)}">`
-    + `<a class="cc-dc-cover" href="${_escapeHtml(_dxPrimary("track", track.id).href)}" title="Anhören" aria-label="Anhören: ${title}">`
-    + `${_stCoverImg(track.id, "music", "avatar-2xl")}<span class="cc-dc-play">${ccIcon("player-play")}</span></a>`
-    + '<div class="d-flex align-items-start mt-2"><div class="flex-fill min-w-0">'
-    + `<div class="fw-semibold text-truncate" title="${title}">${title}</div>`
-    + `<div class="text-secondary small text-truncate">${_dcArtistLink(track.artist)}</div></div>${_dxMenu(ref)}</div>`
-    + (showPlays ? `<div class="text-secondary small">${plays}</div>` : "") + _dxBadge(ref)
-    + `<details class="small"><summary>Warum? (${track.reasons.length})</summary><ul class="list-unstyled text-secondary mb-0">`
-    + `${track.reasons.map((r) => `<li class="mb-1">${_escapeHtml(r)}</li>`).join("")}</ul></details></div>`;
+  return `<div class="cc-dc-track" data-dx-item="${_escapeHtml(ref)}">${_dcMedia(ref, _stCoverImg(track.id, "music", "avatar-2xl"))}`
+    + `<div class="fw-semibold text-truncate mt-2" title="${title}">${title}</div>`
+    + `<div class="text-secondary small text-truncate">${_dcArtistLink(track.artist)}</div>${_dxMenu(ref)}</div>`;
 }
 
-function _dcTracks(tracks, showPlays) {
-  const row = (list) => `<div class="cc-dc-gallery cc-dc-tracks">${list.map((t) => _dcTrack(t, showPlays)).join("")}</div>`;
-  const rest = tracks.slice(_DC_TRACKS_VISIBLE);
-  if (!rest.length) return row(tracks);
-  const label = `Alle ${tracks.length} anzeigen`;
-  return row(tracks.slice(0, _DC_TRACKS_VISIBLE)) + `<div><div class="mt-3" hidden>${row(rest)}</div>`
+// Eine Reihe Karten, der Rest hinter "Alle … anzeigen".
+function _dcShelf(cards, visible, cls) {
+  const row = (list) => `<div class="cc-dc-gallery ${cls}">${list.join("")}</div>`;
+  if (cards.length <= visible) return row(cards);
+  const label = `Alle ${cards.length} anzeigen`;
+  return row(cards.slice(0, visible)) + `<div><div class="mt-3" hidden>${row(cards.slice(visible))}</div>`
     + `<button type="button" class="btn btn-sm btn-ghost-secondary mt-2" data-st-more="${label}" aria-expanded="false">${label}</button></div>`;
+}
+
+function _dcTracks(tracks) { return _dcShelf(tracks.map(_dcTrack), _DC_TRACKS_VISIBLE, "cc-dc-tracks"); }
+function _dcArtists(entries, cardFn) { return _dcShelf(entries.map(cardFn), _DC_ARTISTS_VISIBLE, "cc-dc-people"); }
+
+// Platzhalter in Bannergröße, damit die Seite beim Laden nicht springt.
+function _dcHeroLoading() {
+  _dcEl("dc-hero").hidden = false;
+  _dcEl("dc-hero").innerHTML = '<div class="cc-dc-hero placeholder-glow" aria-hidden="true"><div class="cc-dc-hero-text">'
+    + '<div class="placeholder col-4 mb-3"></div><div class="placeholder placeholder-lg col-9 mb-2"></div><div class="placeholder col-5"></div></div></div>';
 }
 
 // Banner: der Tagesvorschlag aus "Für dich". Ohne Vorschlag kein Banner.
@@ -121,13 +145,13 @@ function _dcHero(track) {
     return;
   }
   const ref = _dcRegisterTrack("hero", track);
-  el.innerHTML = `<div class="card cc-dc-hero" data-dx-item="${_escapeHtml(ref)}">${_stCoverImg(track.id, "music", "avatar-2xl")}`
-    + '<div class="cc-dc-hero-text"><div class="subheader text-teal">Dein Vorschlag für heute</div>'
-    + `<h3 class="h1 mb-1 cc-dc-clamp">${_escapeHtml(track.title)}</h3><div class="mb-2">${_dcArtistLink(track.artist)} ${_dxBadge(ref)}</div>`
-    + `<p class="text-secondary cc-dc-clamp mb-3">${_escapeHtml(track.reasons[0] || "")}</p>`
-    + `<div class="d-flex align-items-center gap-2"><a class="btn btn-primary" href="${_escapeHtml(_dxPrimary("track", track.id).href)}">`
+  el.innerHTML = `<div class="cc-dc-hero" data-dx-item="${_escapeHtml(ref)}">${_stCoverImg(track.id, "music", "avatar-2xl")}`
+    + '<div class="cc-dc-hero-text"><div class="subheader">Dein Vorschlag für heute</div>'
+    + `<h3 class="h1 mb-1 cc-dc-clamp">${_escapeHtml(track.title)}</h3>`
+    + `<div class="d-flex flex-wrap align-items-center gap-2 mb-3">${_dcArtistLink(track.artist)}${_dcReason(track)}${_dxBadge(ref)}</div>`
+    + `<div class="d-flex align-items-center gap-2"><a class="btn btn-primary btn-pill" href="${_escapeHtml(_dxPrimary("track", track.id).href)}">`
     + `${ccIcon("player-play", "me-1")}Jetzt entdecken</a>`
-    + `<button type="button" class="btn" data-dx-open data-dx-ref="${_escapeHtml(ref)}">Warum?</button>${_dxMenu(ref)}</div></div></div>`;
+    + `<button type="button" class="btn btn-ghost-secondary btn-pill" data-dx-open data-dx-ref="${_escapeHtml(ref)}">Warum?</button>${_dxMenu(ref)}</div></div></div>`;
 }
 
 function _dcRender(id, entries, renderFn, emptyText) {
@@ -137,17 +161,16 @@ function _dcRender(id, entries, renderFn, emptyText) {
 
 async function _dcLoadSimilar(artist) {
   const el = _dcEl("dc-similar"), actions = _dcEl("dc-similar-actions"), request = ++_dcRequest;
-  _dcEl("dc-similar-sub").textContent = artist ? `zu ${artist}` : "";
   actions.hidden = true;
   if (!artist) {
-    ccState.empty(el, "Kein Künstler gewählt", "Oben rechts einen Künstler auswählen.");
+    ccState.empty(el, "Kein Künstler gewählt", "Oben einen Künstler auswählen.");
     return;
   }
   ccState.loading(el);
   try {
     const data = await ccApi("GET", `/api/v1/music-intelligence/similar-artists?artist=${encodeURIComponent(artist)}`);
     if (request !== _dcRequest) return;
-    _dcRender("dc-similar", data.similar, (list) => _stMore(list.map(_dcSimilarRow), _DC_ROWS_VISIBLE),
+    _dcRender("dc-similar", data.similar, (list) => _dcArtists(list, _dcSimilarCard),
       "Kein Künstler teilt genug Genres oder Tracks.");
     actions.innerHTML = `<div class="btn-list">${_dsPlaylistLink(artist, 1)}`
       + `<a class="btn btn-sm" href="${_escapeHtml(_dsUrl("artist-intelligence", { artist }))}">${ccIcon("trending-up", "me-1")}Artist Intelligence</a></div>`;
@@ -173,7 +196,7 @@ async function _dcLoad(quiet) {
     status.innerHTML = "";
     _dcEl("dc-period-note").textContent = "";
     _dcEl("dc-unheard-sub").textContent = "";
-    _dcEl("dc-hero").hidden = true;
+    _dcHeroLoading();
     areas.forEach((id) => ccState.loading(_dcEl(id)));
   }
   _dcEl("dc-long-sub").textContent = `Früher oft gehört, seit ${days} Tagen nicht`;
@@ -186,9 +209,9 @@ async function _dcLoad(quiet) {
     _dcHero(data.daily);
     const needsHistory = data.period.start ? "" : "Dafür braucht es deinen Hörverlauf.";
     // Der Titel aus dem Banner steht nicht gleich darunter noch einmal.
-    _dcRender("dc-for-you", data.for_you.filter((t) => !data.daily || t.id !== data.daily.id), (list) => _dcTracks(list, true),
+    _dcRender("dc-for-you", data.for_you.filter((t) => !data.daily || t.id !== data.daily.id), _dcTracks,
       needsHistory || `Zu deinen Plays der letzten ${days} Tage passt kein weiterer Titel.`);
-    _dcRender("dc-unheard", data.unheard, (list) => _dcTracks(list, false),
+    _dcRender("dc-unheard", data.unheard, _dcTracks,
       needsHistory || "Zu deinem Geschmack passt kein weiterer ungehörter Titel.");
     if (data.unheard.length) {
       _dcEl("dc-unheard-sub").textContent = `Passend ausgewählt aus ${_stNum(data.unheard_total)} nie abgespielten Titeln`;
@@ -198,11 +221,12 @@ async function _dcLoad(quiet) {
       status.innerHTML += `<div class="alert alert-info mb-3">${ccIcon("info", "me-2")}`
         + "Für deinen Account liegt kein Hörverlauf vor – geschmacksbasierte Empfehlungen fehlen.</div>";
     }
-    _dcRender("dc-new", data.new_artists, (list) => _stMore(list.map(_dcNewRow), _DC_ROWS_VISIBLE), "Keine Gast-Künstler mit ausreichend Belegen.");
-    _dcRender("dc-rediscover", data.rediscover, (list) => _stMore(list.map(_dcTasteRow), _DC_ROWS_VISIBLE),
+    _dcRender("dc-new", data.new_artists, (list) => _dcArtists(list, _dcNewCard), "Keine Gast-Künstler mit ausreichend Belegen.");
+    _dcRender("dc-rediscover", data.rediscover, (list) => _dcArtists(list, _dcTasteCard),
       "Dafür braucht es Hörverlauf und passende, wenig gehörte Künstler.");
-    _dcRender("dc-long", data.long_unplayed, (list) => _stMore(list.map(_dcLongRow), _DC_ROWS_VISIBLE),
-      `Alles, was du oft gehört hast, lief in den letzten ${days} Tagen.`);
+    // Hier geht es um Künstler; vergessene Einzeltitel liefert der Server mit, sie bleiben außen vor.
+    _dcRender("dc-long", data.long_unplayed.filter((e) => e.kind === "artist"), (list) => _stMore(list.map(_dcLongRow), _DC_ROWS_VISIBLE),
+      `Jeder Künstler, den du oft gehört hast, lief in den letzten ${days} Tagen.`);
     opened.forEach((id) => { const more = _dcEl(id).querySelector("[data-st-more]"); if (more) more.click(); });
     _dxLogShown();
     if (_dcArtistsReady) {
@@ -220,7 +244,10 @@ async function _dcLoad(quiet) {
     if (days !== _dcDays) return;
     // Beim stillen Nachladen bleibt stehen, was schon da ist.
     if (quiet) ccToast("error", "Nicht aktualisiert", err.message);
-    else areas.forEach((id) => _dsError(_dcEl(id), err, () => _dcLoad()));
+    else {
+      _dcHero(null);
+      areas.forEach((id) => _dsError(_dcEl(id), err, () => _dcLoad()));
+    }
   }
 }
 
@@ -230,6 +257,56 @@ function _dcStateChanged(reload) {
   Object.keys(_dsDiscoveryRequests).forEach((days) => { delete _dsDiscoveryRequests[days]; });
   if (!reload || !_dcDays) return null;
   return Promise.all([_dcLoad(true), _dcLoadSimilar(_dcEl("dc-artist").value)]);
+}
+
+// --- Sprungmarken und Erklärungen ---------------------------------------------------
+
+// Hervorgehoben ist der Abschnitt, der oben im Bild steht. Nebeneinander stehende
+// Abschnitte sind gleichzeitig sichtbar, dann bleibt die bisherige Markierung.
+function _dcInitChips() {
+  const chips = _dcEl("dc-chips"), links = [...chips.querySelectorAll("a")], visible = new Set();
+  if (!links.length) return;
+  let hold = 0; // nach einem Klick zählt der gewählte Abschnitt, nicht der Sprung dorthin
+  const mark = (id) => links.forEach((link) => {
+    const active = link.hash === `#${id}`;
+    link.classList.toggle("active", active);
+    if (!active) link.removeAttribute("aria-current");
+    else {
+      link.setAttribute("aria-current", "true");
+      chips.scrollTo({ left: link.offsetLeft - (chips.clientWidth - link.offsetWidth) / 2 });
+    }
+  });
+  const fade = () => chips.classList.toggle("cc-dc-more", chips.scrollLeft + chips.clientWidth < chips.scrollWidth - 1);
+  const ids = links.map((link) => link.hash.slice(1));
+  // Der Banner zeigt einen Vorschlag aus dem ersten Abschnitt und zählt zu ihm.
+  const seen = (id) => visible.has(id) || (id === ids[0] && visible.has("dc-hero"));
+  const spy = new IntersectionObserver((entries) => {
+    entries.forEach((e) => { if (e.isIntersecting) visible.add(e.target.id); else visible.delete(e.target.id); });
+    const active = links.find((link) => link.classList.contains("active"));
+    if (Date.now() < hold || (active && seen(active.hash.slice(1)))) return;
+    const next = ids.find(seen);
+    if (next) mark(next);
+  }, { rootMargin: "-15% 0px -55% 0px" });
+  ["dc-hero", ...ids].forEach((id) => spy.observe(_dcEl(id)));
+  chips.addEventListener("click", (event) => {
+    const link = event.target.closest("a");
+    if (!link) return;
+    hold = Date.now() + 500;
+    mark(link.hash.slice(1));
+  });
+  chips.addEventListener("scroll", fade, { passive: true });
+  new ResizeObserver(fade).observe(chips);
+  mark(ids[0]);
+}
+
+// Text aus dem Knopf selbst: Vorlesegeräte lesen ihn immer, alle anderen beim
+// Überfahren, Antippen oder Ansteuern mit der Tastatur.
+function _dcInitInfo() {
+  if (!window.tabler) return;
+  document.querySelectorAll("[data-dc-info]").forEach((btn) => {
+    const text = btn.querySelector(".visually-hidden");
+    new window.tabler.Tooltip(btn, { title: () => text.textContent, trigger: "hover focus" });
+  });
 }
 
 // Der Zeitraum steht als &days= in der Adresse, die Schalter sind Links.
@@ -248,6 +325,8 @@ function showRecommendations(params) {
   if (first) {
     _dcEl("dc-artist").addEventListener("change", (e) => _dcLoadSimilar(e.target.value));
     _dcLoadSimilar("");
+    _dcInitChips();
+    _dcInitInfo();
   }
   _dcLoad();
 }

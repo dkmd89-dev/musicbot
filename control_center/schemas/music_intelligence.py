@@ -92,6 +92,9 @@ class ArtistSuggestion(BaseModel):
     genre_source: Literal["mapping", "tracks", "shared_tracks"]
     bpm: Optional[int] = None
     sample_tracks: list[str] = Field(default_factory=list)
+    # Nur, wo die Zahl ermittelt wird; None heißt "nicht bekannt", nicht 0.
+    shared_genres: Optional[int] = None
+    unheard_tracks: Optional[int] = None
 
 
 class LongUnplayed(BaseModel):
@@ -117,6 +120,8 @@ class TrackSuggestion(BaseModel):
     genres: list[str]
     plays: int
     reasons: list[str]
+    # Genres des Tracks, die im Zeitraum oft liefen.
+    matching_genres: int = 0
 
 
 class DiscoveryPeriod(BaseModel):

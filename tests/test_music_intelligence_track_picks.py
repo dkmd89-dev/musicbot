@@ -59,6 +59,7 @@ def test_heard_artist_and_similar_artist_are_suggested_with_true_numbers():
     assert found["b0"]["reasons"][0] == "Beta ist ähnlich wie Alpha (Cloud Rap, Hip Hop)"
     assert not any("Tempo" in r for r in found["b0"]["reasons"])
     assert found["a1"]["plays"] == 2 and found["a1"]["reasons"][-1] == "2-mal gehört, zuletzt am 14.11.2026"
+    assert found["a2"]["matching_genres"] == 1  # "Hip Hop" ist zu verbreitet und zählt nicht
     assert "a0" not in found and "g0" not in found  # lief im Zeitraum, kein Bezug
 
 

@@ -73,7 +73,8 @@ function _stHydrateImages() {
     img.alt = "";
     img.loading = "lazy";
     img.addEventListener("error", () => img.remove());
-    img.src = apiUrl(`/api/v1/navidrome/cover/${encodeURIComponent(id)}?size=${/avatar-2?xl/.test(box.className) ? 300 : 96}`);
+    img.src = apiUrl(`/api/v1/navidrome/cover/${encodeURIComponent(id)}?size=${/avatar-2?xl/.test(box.className) ? 300 : 96}`)
+      + (box.dataset.stReal ? "&placeholder=false" : "");
     box.appendChild(img);
   });
 }

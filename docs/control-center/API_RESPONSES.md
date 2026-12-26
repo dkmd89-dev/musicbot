@@ -55,7 +55,7 @@ statisch nicht erkennbar sind. Die Listen können unvollständig sein.
 | `POST /api/v1/admin/mapping-checks/decision` | `execute_decision()` | `changed`, `message`, `backup`, `restart_required` |
 | `POST /api/v1/admin/mapping-checks/consistency/confirm` | `add_confirmation()` | `changed`, `check`, `key`, `message`, `count`, `backup` |
 | `POST /api/v1/admin/mapping-checks/consistency/unconfirm` | `remove_confirmation()` | `changed`, `check`, `key`, `message`, `count`, `backup` |
-| `GET /api/v1/navidrome/cover/{cover_id}` | Binärdaten (Bild) | — |
+| `GET /api/v1/navidrome/cover/{cover_id}` | Binärdaten (Bild); 204 ohne Inhalt bei `placeholder=false` und Künstlern ohne Foto | — |
 | `GET /api/v1/navidrome/stream/{song_id}` | Audio-Stream (Range-fähig) | — |
 
 Sammelübernahme (`…/genre-mappings/alias-replacements[/preview]`): Body `items` mit `artist`,
@@ -318,11 +318,11 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 |---|---|
 | `ArtistCoversResponse` | `artists: dict[str, str]` (Name in Kleinschreibung → Cover-ID) |
 | `ArtistProfileResponse` | `name: str`, `description: str`, `genres: list[str]`, `genre_source: Literal['mapping', 'tracks']`, `genre_distribution: list[CountedName]`, `own_tracks: int`, `appearances: int`, `albums: int`, `plays: int`, `median_bpm: int`?, `bpm_distribution: list[CountedName]`, `years: list[CountedName]`, `collaborators: list[CountedName]`, `similar: list[ArtistSuggestion]`, `discogs: DiscogsEvidence`? |
-| `ArtistSuggestion` | `name: str`, `score: float`, `reasons: list[str]`, `own_tracks: int`, `appearances: int`, `plays: int`, `genres: list[str]`, `genre_source: Literal['mapping', 'tracks', 'shared_tracks']`, `bpm: int`?, `sample_tracks: list[str]` |
+| `ArtistSuggestion` | `name: str`, `score: float`, `reasons: list[str]`, `own_tracks: int`, `appearances: int`, `plays: int`, `genres: list[str]`, `genre_source: Literal['mapping', 'tracks', 'shared_tracks']`, `bpm: int`?, `sample_tracks: list[str]`, `shared_genres: int`? (nur `/similar-artists` und Artist-Profil), `unheard_tracks: int`? (nur `rediscover`) |
 | `CountedName` | `name: str`, `count: int` |
 | `DiscogsEvidence` | `genres: list[CountedName]`, `styles: list[CountedName]`, `release_count: int` |
 | `DiscoveryPeriod` | `days: int`, `start: Optional[str]`, `end: Optional[str]`, `plays: int` |
-| `TrackSuggestion` | `id: str`, `title: str`, `artist: str`, `year: Optional[int]`, `bpm: Optional[int]`, `genres: list[str]`, `plays: int`, `reasons: list[str]` |
+| `TrackSuggestion` | `id: str`, `title: str`, `artist: str`, `year: Optional[int]`, `bpm: Optional[int]`, `genres: list[str]`, `plays: int`, `reasons: list[str]`, `matching_genres: int` (Genres, die im Zeitraum oft liefen) |
 | `RecommendationState` | `status: Literal['later', 'not_interested', 'discovered', 'in_playlist']`, `updated_at: str` |
 | `RecommendationStateResponse` | `success: bool`, `keys: list[str]`, `state: RecommendationState`? |
 | `DiscoveryEventsResponse` | `recorded: int` |

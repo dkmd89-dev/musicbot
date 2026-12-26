@@ -6,11 +6,12 @@
 const _DX_API = "/api/v1/music-intelligence/discovery";
 const _DX_STATUS = {
   later: { label: "Vorgemerkt", action: "Für später", undo: "Vormerkung entfernen", icon: "clock", color: "teal" },
-  discovered: { label: "Entdeckt", action: "Bereits entdeckt", undo: "Nicht mehr als entdeckt führen", icon: "check", color: "green" },
+  discovered: { label: "Entdeckt", full: "Bereits entdeckt", action: "Bereits entdeckt", undo: "Nicht mehr als entdeckt führen", icon: "check", color: "green" },
   not_interested: { label: "Nicht interessiert", action: "Nicht interessiert", undo: "Wieder vorschlagen", icon: "x", color: "secondary" },
   in_playlist: { label: "In Playlist", icon: "playlist", color: "purple" },
 };
-const _DX_CHOICES = ["later", "discovered", "not_interested"];
+const _DX_CHOICES = ["later", "discovered", "not_interested"]; // im Menü
+const _DX_PANEL_ACTIONS = ["later", "not_interested"]; // "Bereits entdeckt" ist im Panel ein Status, keine Aktion
 const _DX_EVENTS = {
   viewed: "Angesehen", later: "Vorgemerkt", not_interested: "Nicht interessiert",
   discovered: "Als entdeckt markiert", in_playlist: "In Playlist übernommen", reopened: "Zurückgesetzt",
@@ -56,9 +57,9 @@ function _dxAgo(iso) {
 
 // --- Bausteine -------------------------------------------------------------------
 
-function _dxBadgeHtml(ref) {
+function _dxBadgeHtml(ref, full) {
   const status = _DX_STATUS[_dxStatusOf(ref)];
-  return status ? `<span class="badge bg-${status.color}-lt">${ccIcon(status.icon, "icon-sm me-1")}${status.label}</span>` : "";
+  return status ? `<span class="badge bg-${status.color}-lt">${ccIcon(status.icon, "icon-sm me-1")}${(full && status.full) || status.label}</span>` : "";
 }
 
 function _dxBadge(ref) {
@@ -105,12 +106,11 @@ function _dxPanelHtml(ref) {
   const facts = [
     item.genres && item.genres.length ? fact("Genres", ccTags(item.genres)) : "",
     item.bpm ? fact("BPM", _escapeHtml(String(item.bpm))) : "",
-    typeof item.plays === "number" ? fact("Plays", _stNum(item.plays)) : "",
+    typeof item.plays === "number" ? fact(item.type === "artist" && item.appearances > item.ownTracks ? "Plays, auch als Gast" : "Plays", _stNum(item.plays)) : "",
     item.lastPlayed ? fact("Zuletzt gehört", _dxAgo(item.lastPlayed)) : "",
     item.year ? fact("Jahr", _escapeHtml(String(item.year))) : "",
     typeof item.ownTracks === "number" ? fact("Eigene Tracks", _stNum(item.ownTracks)) : "",
     item.appearances ? fact("Auftritte in der Library", _stNum(item.appearances)) : "",
-    state ? fact("Status", `${_dxBadgeHtml(ref)} ${_dxAgo(state.updated_at)}`) : "",
   ].join("");
   const samples = item.samples || [];
   const list = (title, values) => (values.length ? `<h3 class="subheader mt-4 mb-2">${title}</h3>`
@@ -118,7 +118,9 @@ function _dxPanelHtml(ref) {
   return '<div class="d-flex align-items-center gap-3">'
     + (item.type === "artist" ? _dsArtistTile(item.name, "avatar-xl") : _stCoverImg(item.id, "music", "avatar-xl"))
     + `<div class="min-w-0"><div class="h3 mb-0 text-break">${_escapeHtml(item.name)}</div>`
-    + `<div class="text-secondary">${item.type === "artist" ? "Künstler" : _escapeHtml(item.artist)}</div></div></div>`
+    + (item.type === "artist" ? "" : `<div class="text-secondary">${_escapeHtml(item.artist)}</div>`)
+    + (state ? `<div class="mt-1" data-dx-status>${_dxBadgeHtml(ref, true)} <span class="text-secondary small">${_dxAgo(state.updated_at)}</span></div>` : "")
+    + "</div></div>"
     + list("Warum dieser Vorschlag?", item.reasons || [])
     + (facts ? `<h3 class="subheader mt-4 mb-2">Angaben</h3><div class="datagrid">${facts}</div>` : "")
     + (item.genreSource ? `<div class="text-secondary small mt-2">${item.genreSource}</div>` : "")
@@ -127,7 +129,7 @@ function _dxPanelHtml(ref) {
 
 function _dxPanelActions(ref) {
   const current = _dxStatusOf(ref);
-  return `<div class="btn-list">${_dxPrimaryLink(ref, "btn-primary")}${_DX_CHOICES.map((status) => {
+  return `<div class="cc-dx-actions">${_dxPrimaryLink(ref, "btn-primary")}${_DX_PANEL_ACTIONS.map((status) => {
     const s = _DX_STATUS[status], on = status === current;
     return `<button type="button" class="btn btn-sm${on ? " active" : ""}" aria-pressed="${on}" data-dx-ref="${_escapeHtml(ref)}"`
       + ` data-dx-set="${on ? "" : status}">${ccIcon(s.icon, "me-1")}${s.action}</button>`;
@@ -178,10 +180,16 @@ function _dxToast(ref, status, before) {
   ccToast("ok", status ? `${_DX_STATUS[status].label}: ${item.name}` : item.name, text, undo);
 }
 
+// Während des Speicherns sind die Aktionen im Panel sichtbar gesperrt.
+function _dxPanelLocked(locked) {
+  document.querySelectorAll("#dx-panel-actions button").forEach((btn) => { btn.disabled = locked; });
+}
+
 async function _dxSet(ref, status, isUndo) {
   const item = _dxItems.get(ref);
   if (!item || _dxBusy.has(item.key)) return;
   _dxBusy.add(item.key);
+  _dxPanelLocked(true);
   const before = _dxStatusOf(ref);
   try {
     const result = await ccApi("PUT", `${_DX_API}/state`, { content_type: item.type, content_id: item.id, status: status || null });
@@ -197,6 +205,7 @@ async function _dxSet(ref, status, isUndo) {
     if (err.status !== 401) ccToast("error", "Nicht gespeichert", err.message);
   } finally {
     _dxBusy.delete(item.key);
+    _dxPanelLocked(false);
   }
 }
 
@@ -206,13 +215,14 @@ function _dxMarkRow(item) {
   const ago = _dxAgo(item.updated_at);
   const text = (title, sub) => `<div class="flex-fill min-w-0"><div class="fw-semibold text-truncate">${title}</div>`
     + `<div class="text-secondary small">${sub}</div></div>`;
-  const kind = item.content_type === "artist" ? "Künstler" : _escapeHtml(item.artist);
+  // Künstler erkennt man am runden Bild; ohne Bild steht es dabei.
+  const sub = item.content_type === "artist" ? ago : `${_escapeHtml(item.artist)} · ${ago}`;
   if (item.content_id === null) {
-    return `<div class="d-flex align-items-center gap-2 cc-dc-row">${text(_escapeHtml(item.name), `${kind} · ${ago} · nicht mehr in der Library`)}</div>`;
+    return `<div class="d-flex align-items-center gap-2 cc-dc-row">${text(_escapeHtml(item.name), `${item.content_type === "artist" ? "Künstler · " : ""}${sub} · nicht mehr in der Library`)}</div>`;
   }
   const ref = _dxRegister("marks", { type: item.content_type, id: item.content_id, name: item.name, artist: item.artist });
-  const image = item.content_type === "artist" ? _stArtistImg(item.name) : _stCoverImg(item.content_id, "music");
-  return `<div class="d-flex align-items-center gap-2 cc-dc-row">${image}${text(_escapeHtml(item.name), `${kind} · ${ago}`)}`
+  const image = item.content_type === "artist" ? _dsArtistImg(item.name) : _stCoverImg(item.content_id, "music");
+  return `<div class="d-flex align-items-center gap-2 cc-dc-row">${image}${text(_escapeHtml(item.name), sub)}`
     + `${_dxPrimaryLink(ref)}<button type="button" class="btn btn-sm btn-icon btn-ghost-secondary" data-dx-ref="${_escapeHtml(ref)}" data-dx-set=""`
     + ` title="Zurücksetzen" aria-label="Zurücksetzen: ${_escapeHtml(item.name)}">${ccIcon("x")}</button></div>`;
 }

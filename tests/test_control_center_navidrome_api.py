@@ -179,3 +179,22 @@ async def test_scan_rejected_without_origin_header(client, monkeypatch):
 
     assert response.status_code == 403
     assert called is False
+
+
+# --- Cover: Navidromes Standardbild für Künstler ohne Foto -----------------------
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("query, is_default, status", [
+    ("", True, 200), ("?placeholder=true", True, 200), ("?placeholder=false", True, 204), ("?placeholder=false", False, 200),
+])
+async def test_cover_can_leave_out_the_default_artist_image(client, monkeypatch, query, is_default, status):
+    """Ohne den Schalter bleibt die Antwort für alle anderen Seiten unverändert."""
+    from services.clients import navidrome_api
+
+    default, photo = b"standardbild", b"foto"
+    monkeypatch.setattr(navidrome_api, "_ARTIST_PLACEHOLDER_SHA256", navidrome_api.hashlib.sha256(default).hexdigest())
+    monkeypatch.setattr(NavidromeAPI, "fetch_cover_art",
+                        lambda self, cover_id, size=300: (default if is_default else photo, "image/webp"))
+    response = await client.get(f"/api/v1/navidrome/cover/abc{query}")
+    assert response.status_code == status
+    assert response.content == (b"" if status == 204 else default if is_default else photo)

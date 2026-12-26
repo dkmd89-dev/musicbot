@@ -52,7 +52,7 @@ ausschließlich in Library und Maintenance gepflegt.
 
 ## Bedienwege
 
-- Empfehlungen → „Entdecken“ öffnet Artist Intelligence, „Anhören“ die Titelseite auf
+- Empfehlungen → ein Künstlerbild oder „Entdecken“ öffnet Artist Intelligence, ein Cover oder „Anhören“ die Titelseite auf
   `/navidrome`. Im Menü (⋮): „Für später“, „Bereits entdeckt“, „Nicht interessiert“,
   „Weitere Informationen“ (Panel mit allen Gründen) und die passende Playlist.
 - „Merkliste“ zeigt alles Markierte und den Verlauf; dort lässt sich jeder Status zurücksetzen.

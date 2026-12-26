@@ -37,7 +37,7 @@ function _aiRender(el, p) {
     ? "Quelle: artist_genre.yaml (kanonisch)" : "Quelle: Genre-Tags der Tracks";
   const genres = p.genre_distribution.map((g) => ({ label: g.name, count: g.count, share: _stShare(g.count, base) }));
   const partners = p.collaborators.map((c) => ({
-    label: c.name, count: c.count, image: _stArtistImg(c.name), href: _dsUrl("artist-intelligence", { artist: c.name }),
+    label: c.name, count: c.count, image: _dsArtistImg(c.name), href: _dsUrl("artist-intelligence", { artist: c.name }),
   }));
 
   const hero = `<div class="card card-sm cc-dna-hero"><div class="card-body"><div class="row g-3 align-items-center">`

@@ -1236,29 +1236,93 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   color: inherit; text-align: center; border-radius: 10px;
 }
 .cc-dc-person:hover, .cc-dc-person:focus-visible { background: rgba(12, 166, 120, 0.10); text-decoration: none; }
-.cc-dc-track { min-width: 0; }
+/* Discover → Empfehlungen: offene Abschnitte, Abstand statt Rahmen. */
+.cc-dc-section { margin-top: 2.5rem; }
+.cc-dc-page h3, .cc-dc-page h4 { margin: 0; }
+.cc-dc-page h3 { font-size: 1.25rem; }
+.cc-dc-page h4 { font-size: 0.95rem; }
+.cc-dc-head { display: flex; align-items: center; gap: 0.25rem; min-height: 2.25rem; margin-bottom: 0.5rem; }
+.cc-dc-head .form-select { width: auto; max-width: 50%; }
+.cc-dc-shelf-body { min-height: 13rem; }
+.cc-dc-track, .cc-dc-artist { position: relative; min-width: 0; }
+.cc-dc-media { position: relative; }
+.cc-dc-media .cc-dx-badge {
+  position: absolute; left: 0.4rem; top: 0.4rem; display: flex; pointer-events: none;
+  background: var(--tblr-bg-surface); border-radius: var(--tblr-border-radius);
+}
 .cc-dc-cover { position: relative; display: block; }
 .cc-dc-cover > .avatar { width: 100%; height: auto; aspect-ratio: 1; border-radius: 10px; }
+.cc-dc-cover:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; border-radius: 10px; }
+.cc-dc-round .cc-dc-cover:focus-visible { border-radius: 50%; }
 .cc-dc-play {
-  position: absolute; right: 0.5rem; bottom: 0.5rem; display: grid; place-items: center; width: 2.25rem; height: 2.25rem;
-  color: #fff; background: var(--tblr-primary); border-radius: 50%; opacity: 0; transition: opacity 0.15s;
+  position: absolute; right: 0.5rem; bottom: 0.5rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
+  color: var(--tblr-primary-fg); background: var(--tblr-primary); border-radius: 50%;
+  opacity: 0; transform: translateY(0.35rem); transition: opacity 0.15s, transform 0.15s;
 }
-.cc-dc-cover:hover .cc-dc-play, .cc-dc-cover:focus-visible .cc-dc-play { opacity: 1; }
-/* Beschreibungen enden nach zwei Zeilen, der volle Text steht im Detailpanel. */
+.cc-dc-cover:hover .cc-dc-play, .cc-dc-cover:focus-visible .cc-dc-play { opacity: 1; transform: none; }
+/* Ohne Maus gibt es kein Überfahren: Der Knopf auf dem Cover ist immer da. */
+@media (hover: none), (max-width: 991.98px) { .cc-dc-track .cc-dc-play { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cc-dc-play { transition: none; } }
+/* Künstler: rundes Bild, Menü in der freien Ecke daneben. */
+.cc-dc-artist { text-align: center; line-height: 1.4; }
+.cc-ds-initial { color: var(--tblr-primary); background: rgba(var(--tblr-primary-rgb), 0.15); font-weight: 600; }
+.cc-dc-cover > .cc-ds-initial { font-size: 2rem; }
+.cc-dc-round { width: 66%; max-width: 8rem; margin: 0 auto 0.5rem; }
+.cc-dc-round .cc-dc-cover > .avatar { border-radius: 50%; }
+.cc-dc-round .cc-dc-play { right: 0; bottom: 0; width: 2.25rem; height: 2.25rem; }
+.cc-dc-round .cc-dx-badge { left: 50%; top: auto; bottom: -0.25rem; transform: translateX(-50%); }
+.cc-dc-artist > .dropdown { position: absolute; top: 0; right: 0; }
+/* Menü auf dem Cover, gegenüber dem Status; der Grund macht es auf jedem Bild lesbar. */
+.cc-dc-track > .dropdown { position: absolute; top: 0.4rem; right: 0.4rem; }
+.cc-dc-track > .dropdown > .btn {
+  color: var(--tblr-body-color); background: color-mix(in srgb, var(--tblr-bg-surface) 80%, transparent); border-radius: 50%;
+}
+/* Mit Maus erscheint es beim Überfahren und bei Fokus, sonst ist es immer da. */
+@media (hover: hover) and (min-width: 992px) {
+  .cc-dc-track > .dropdown > .btn, .cc-dc-artist > .dropdown > .btn { opacity: 0; transition: opacity 0.15s; }
+  .cc-dc-track:hover > .dropdown > .btn, .cc-dc-artist:hover > .dropdown > .btn,
+  .cc-dc-track:focus-within > .dropdown > .btn, .cc-dc-artist:focus-within > .dropdown > .btn,
+  .cc-dc-gallery .dropdown > .btn.show { opacity: 1; }
+}
+/* Aktionen im Detailpanel: eine Zeile, schmal die Hauptaktion über den beiden anderen. */
+.cc-dx-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.cc-dx-actions > :first-child { grid-column: 1 / -1; }
+.cc-dx-actions > .btn { white-space: nowrap; }
+@media (min-width: 576px) {
+  .cc-dx-actions { grid-template-columns: repeat(3, auto); }
+  .cc-dx-actions > :first-child { grid-column: auto; }
+}
+/* Titel enden nach zwei Zeilen, der volle Text steht im Detailpanel. */
 .cc-dc-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.cc-dc-main { gap: var(--tblr-gutter-y, 1rem); }
 .cc-dx-badge:empty { display: none; }
+.cc-dc-media .cc-dx-badge:empty { display: none; }
+/* Sprungmarken und Zeitraum: zwei verschiedene Dinge, daher getrennte Bedienelemente. */
+.cc-dc-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.cc-dc-nav { min-width: 0; }
+.cc-dc-chips { position: relative; display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; padding: 0.25rem; }
+.cc-dc-chips .btn { flex-shrink: 0; }
+/* Heller Text auf vollem Türkis wäre zu kontrastarm: getönter Grund und kräftiger Rand. */
+.cc-dc-chips .btn.active { color: var(--tblr-body-color); background: rgba(var(--tblr-primary-rgb), 0.25); box-shadow: inset 0 0 0 2px var(--tblr-primary); }
+.cc-dc-chips.cc-dc-more {
+  -webkit-mask-image: linear-gradient(90deg, currentcolor calc(100% - 3rem), transparent);
+  mask-image: linear-gradient(90deg, currentcolor calc(100% - 3rem), transparent);
+}
+.cc-dc-tools { display: flex; align-items: center; gap: 0.5rem; }
+.cc-dc-days { flex-wrap: nowrap; }
+.cc-dc-days .nav-link.active { border-color: var(--tblr-primary); }
+.cc-dc-days .nav-link:focus-visible, .cc-dc-chips .btn:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 1px; }
 /* Banner: Cover rechts, zum Text hin ausgeblendet. */
-.cc-stats .card.cc-dc-hero {
-  position: relative; overflow: hidden; min-height: 15rem; justify-content: center;
-  background: linear-gradient(110deg, rgba(12, 166, 120, 0.28), rgba(12, 166, 120, 0.06) 70%), var(--tblr-bg-surface);
+.cc-dc-hero {
+  position: relative; display: flex; flex-direction: column; justify-content: center; overflow: hidden; min-height: 15rem; border-radius: 12px;
+  background: linear-gradient(110deg, rgba(var(--tblr-primary-rgb), 0.38), rgba(var(--tblr-primary-rgb), 0.08) 75%), var(--tblr-bg-surface);
 }
 .cc-dc-hero > .avatar {
   position: absolute; inset: 0 0 0 auto; width: auto; height: 100%; aspect-ratio: 1; border-radius: 0;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%);
+  -webkit-mask-image: linear-gradient(90deg, transparent, currentcolor 45%); mask-image: linear-gradient(90deg, transparent, currentcolor 45%);
 }
 .cc-dc-hero-text { position: relative; padding: 1.5rem; max-width: 62%; }
-.cc-dc-track summary { cursor: pointer; }
+.cc-dc-page .cc-dc-hero h3 { font-size: 1.75rem; line-height: 1.2; overflow-wrap: anywhere; }
+.cc-dc-hero .btn { flex-shrink: 0; }
 .cc-sp-presets { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.75rem; }
 .cc-sp-preset {
   display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem; text-align: left; line-height: 1.3;
@@ -1278,26 +1342,52 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 @media (min-width: 1200px) {
   .cc-dc-fives { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .cc-dc-tracks { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .cc-dc-people { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 0.25rem; }
 }
 @media (max-width: 1199.98px) {
   .cc-sp-presets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 /* Galerien und Vorlagen seitlich wischen statt lange Stapel zu bilden. */
 @media (max-width: 991.98px) {
-  .cc-dc-gallery { display: flex; gap: 0.5rem; overflow-x: auto; scroll-snap-type: x proximity; }
+  /* Platz unten, damit der Scrollbalken nicht auf der Textzeile liegt. */
+  .cc-dc-gallery { display: flex; gap: 0.5rem; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 0.5rem; }
   .cc-dc-person, .cc-dc-track { flex: 0 0 9.5rem; scroll-snap-align: start; }
-  .cc-dc-track summary { min-height: 44px; line-height: 44px; }
-  .cc-dc-days .btn, #dx-marks-open, .cc-dc-row .btn, .cc-dc-track .btn, #dx-panel-actions .btn { min-height: 44px; }
-  .cc-dc-row .btn, .cc-dc-track .btn { min-width: 44px; }
+  .cc-dc-artist { flex: 0 0 9.5rem; scroll-snap-align: start; }
+  .cc-dc-row .btn { min-width: 44px; min-height: 44px; }
+  /* Die Marken bleiben beim Scrollen stehen, der Zeitraum nicht. */
+  .cc-dc-bar { display: contents; }
+  .cc-dc-nav { position: sticky; top: 0; z-index: 10; margin-bottom: 0.5rem; background: var(--tblr-body-bg); }
+  .cc-dc-tools { margin-bottom: 1rem; }
+  /* Schmal: Cover als Hintergrund, darüber ein dunkler Verlauf von links. */
+  .cc-dc-hero > .avatar { width: 100%; aspect-ratio: auto; -webkit-mask-image: none; mask-image: none; }
+  .cc-dc-hero::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(110deg, rgba(var(--tblr-primary-rgb), 0.38), rgba(var(--tblr-primary-rgb), 0.08) 75%),
+      linear-gradient(90deg, var(--tblr-bg-surface) 35%, color-mix(in srgb, var(--tblr-bg-surface) 70%, transparent));
+  }
+  .cc-dc-hero-text { z-index: 1; max-width: none; }
   #sp-playlists .col-md-6 { width: 100%; }
 }
 @media (max-width: 575.98px) {
   .cc-dc-row .cc-dx-label { display: none; }
-  .cc-dc-hero > .avatar { opacity: 0.18; }
-  .cc-dc-hero-text { max-width: none; padding: 1.25rem; }
+  .cc-dc-hero-text { padding: 1.25rem; }
+  /* Zeitraum, Hinweis und Merkliste passen auch bei 340 px in eine Zeile. */
+  .cc-dc-tools { gap: 0.15rem; }
+  .cc-dc-days { --tblr-nav-link-padding-x: 0.5rem; --tblr-nav-gap: 0; }
+  #dx-marks-open { padding-inline: 0.6rem; }
+  .cc-dc-page .cc-dc-hero h3 { font-size: 1.4rem; }
 }
-/* In der schmalen Künstlerspalte bleibt der Platz für die Beschreibung. */
-@media (min-width: 1400px) { .cc-dc-aside .cc-dx-label { display: none; } }
+/* Künstlerspalte neben dem Banner: beginnt auf gleicher Höhe. */
+@media (min-width: 1400px) { .cc-dc-first { margin-top: 0; } }
+@media (min-width: 1200px) { .cc-dc-page { --tblr-gutter-x: 2rem; } }
+/* Große Tablets: schmale Spalten und zugleich große Menüknöpfe, daher kleinere Bilder. */
+@media (hover: none) and (min-width: 1200px) { .cc-dc-round { width: 52%; } }
+/* Fingerbreite Ziele auf schmalen Bildschirmen und auf jedem Gerät ohne Maus. */
+@media (max-width: 991.98px), (hover: none) {
+  .cc-dc-days { --tblr-nav-height: 3rem; }
+  .cc-dc-chips .btn, .cc-dc-hero .btn, .cc-dc-head .btn, .cc-dc-head .form-select, .cc-dc-tools .btn, .cc-dc-page .cc-dc-row .btn, .cc-dc-track .btn,
+  .cc-dc-artist .btn, .cc-dc-page [data-st-more], #dc-similar-actions .btn, #dx-panel-actions .btn, #dx-panel .btn-close, #dx-marks .btn-close { min-width: 44px; min-height: 44px; }
+}
 @media (max-width: 767.98px) {
   .cc-sp-presets { display: flex; gap: 0.5rem; overflow-x: auto; scroll-snap-type: x proximity; }
   .cc-sp-preset { flex: 0 0 9.5rem; scroll-snap-align: start; }

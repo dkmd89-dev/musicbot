@@ -191,11 +191,77 @@ den Tag über gleich, auch bei anderem Zeitraum. Nach „Nicht interessiert“ k
 - Eine Merkung ohne Track in der Library bleibt sichtbar, lässt sich aber nicht zurücksetzen.
 - Genre- und Tempofilter unter „Alle anzeigen“ sind nicht enthalten.
 
+### Phase 3a – UI-Feinschliff umgesetzt (2026-12-26)
+
+Nur Darstellung. Auswahl, Reihenfolge, Statusregeln und Speicherformat sind unverändert.
+
+| Bereich | Jetzt | Status |
+|---|---|---|
+| Abschnitte | offen, Abstand statt Rahmen; Erklärung hinter dem Info-Symbol (Maus, Antippen, Tastatur) | ERWEITERT |
+| Track-Karte | Cover mit Play und Menü, Titel, Künstler; alle Gründe im Detailpanel | ERWEITERT |
+| Künstler-Karte | rundes Bild, Name, eine Angabe („3 ungehörte Tracks“, „10 Tracks · 86 Plays“, „3 gemeinsame Genres“) | ERWEITERT |
+| Wiederentdecken | nur Künstler, Zeile mit „40 Plays · zuletzt vor 7 Wochen“ | ERWEITERT |
+| Play-Knopf | mit Maus beim Überfahren, ohne Maus immer sichtbar; öffnet die Titelseite in Navidrome | ERWEITERT |
+| Banner | Türkis-Verlauf ohne Rahmen, Cover zum Text hin ausgeblendet, „Warum?“ als leiser Knopf | ERWEITERT |
+| Navigation | Marken mit aktivem Abschnitt; Auslaufen am rechten Rand nur, wenn dort noch etwas kommt | ERWEITERT |
+| Zeitraum 7/30/90 | eigene Segmentleiste, getrennt von den Marken | ERWEITERT |
+| Laden | Platzhalter in Bannergröße, die Seite springt nicht | NEU IMPLEMENTIERT |
+| Direktes Abspielen auf Discover | — | NICHT FREIGEGEBEN (Phase 4) |
+
+**Neue Zahlen vom Server.** Die Oberfläche liest keine Zahl aus einem Begründungssatz.
+
+| Feld | Bedeutung |
+|---|---|
+| `shared_genres` | alle gemeinsamen Genres zweier Künstler; der Satz nennt höchstens vier |
+| `unheard_tracks` | nie abgespielte eigene Titel des Künstlers |
+| `matching_genres` | Genres des Titels, die im Zeitraum oft liefen, ohne sehr verbreitete wie „Hip Hop“ |
+
+Fehlt eine Zahl oder ist sie 0, zeigt die Karte BPM und Plays oder nichts. Der Tagesvorschlag wird mit
+seinen Angaben gespeichert; ein vor diesem Stand gespeicherter erscheint an seinem Tag ohne die Genre-Zahl.
+
+**Bekannt eingeschränkt:** Der Banner nutzt einen festen Verlauf, eine Farbe aus dem Cover wird nicht
+berechnet. Empfehlungen für Alben gibt es nicht, daher auch keine Album-Karten.
+
+### Phase 3a.1 – Datenkorrektheit und Bedeutung (2026-12-26)
+
+**Kennzahl „X/Y neu“.** Zähler waren die eigenen Titel eines Künstlers ohne einen einzigen Play, Nenner alle
+seine eigenen Titel in der Library. Beide zählen dieselben Titel, unabhängig vom gewählten Zeitraum; Gastauftritte
+zählen nicht mit. Der Zähler kann deshalb nicht größer sein als der Nenner. Nachgerechnet mit echten Daten
+für 7, 30 und 90 Tage: kein einziger Fall. Falsch war die Darstellung:
+
+| Problem | Jetzt |
+|---|---|
+| „neu“ klingt nach neu erschienen, gemeint war „noch nie gehört“ | „16 ungehörte Tracks“ |
+| Der Bruch ist auf kleinen Karten leicht falsch zu lesen | nur die Anzahl; „16 von 16 Tracks noch nicht gehört“ steht im Panel |
+| Panel nannte „Plays: 10“ neben „16 von 16 nicht gehört“, weil Plays auch Gastauftritte zählen | „Plays, auch als Gast“ |
+| Eine unmögliche oder fehlende Angabe | wird nicht gezeigt und nicht gekappt, die Karte zeigt BPM und Plays |
+
+**Bedeutung in der Oberfläche**
+
+| Bereich | Regel | Status |
+|---|---|---|
+| Genres | überall „gemeinsame Genres“: bei Künstlern mit dem Vergleichskünstler, im Banner mit dem, was du gerade hörst | ERWEITERT |
+| Künstler ohne Foto | Anfangsbuchstabe. Navidrome liefert für sie ein Standardbild (Stern) wie ein echtes aus; der Cover-Endpunkt lässt es mit `placeholder=false` weg | NEU IMPLEMENTIERT |
+| Karten | keine Hinweise und Symbole mehr je Kachel, der kurze Grund steht nur im Banner | ERWEITERT |
+| Menü (⋮) | auf dem Cover; mit Maus beim Überfahren und bei Fokus, sonst immer sichtbar | ERWEITERT |
+| Panel | Entdecken, Für später, Nicht interessiert in einer Zeile, schmal in zwei; beim Speichern gesperrt | ERWEITERT |
+| „Bereits entdeckt“ | im Panel ein Status neben dem Namen, keine Aktion; gesetzt und zurückgenommen wird er im Menü | ERWEITERT |
+| Wiederentdecken | nur Künstler | ERWEITERT |
+
+**Grenzen**
+
+- Das Standardbild wird an seinem Inhalt erkannt. Liefert eine neue Navidrome-Version ein anderes, erscheint es wieder,
+  bis `_ARTIST_PLACEHOLDER_SHA256` in `navidrome_api.py` angepasst ist. Seiten außerhalb von Discover zeigen es weiterhin.
+- Vergessene Einzeltitel stehen in keinem Bereich mehr: „Wiederentdecken“ zeigt sie nicht, und „Für dich“ lässt sie
+  weiterhin aus, weil die Empfehlungslogik unverändert ist (siehe Findings-Index).
+
 ## 6. Offene Entscheidungen
 
 | Punkt | Phase |
 |---|---|
 | Player auf allen Seiten oder nur zusätzlich auf Discover | 4 |
+| Direktes Abspielen; bis dahin öffnet der Play-Knopf die Titelseite in Navidrome | 4 |
+| Vergessene Einzeltitel wieder zeigen, zum Beispiel in „Für dich“ | 4 |
 | Quelle für neue Veröffentlichungen, Last.fm | 6 |
 
 ## Zugehörige Dokumentationen

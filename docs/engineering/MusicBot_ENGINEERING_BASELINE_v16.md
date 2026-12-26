@@ -14,7 +14,7 @@
 |---|---|
 | Baseline | v16 (DRAFT, angelegt 2026-12-24, Stand 2026-12-26) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | 10224 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-26, Stand Discovery 2.0 Phase 3, in drei gleichzeitigen Teilen) |
+| Letzte Full-Suite-Zahl | 10245 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-26, Stand Discovery 2.0 Phase 3a.1, in drei gleichzeitigen Teilen) |
 
 ---
 
@@ -50,6 +50,8 @@
 | Artist/Metadaten | PR #494, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Eigene Einträge und Library-Ordner bestimmen auch den Zielordner; ein Album landet nicht mehr in zwei Ordnern |
 | Artist/Metadaten | PR #496, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Gast-Artists kommen auch aus der Artist-Liste von YouTube Music, aus MusicBrainz und aus Titeln ohne Artist; „Stay With Me“ wird nicht mehr zu „Stay“ mit Gast „Me“ |
 | Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Hinweise auf die Tonqualität („BEST QUALITY“, „(HQ Audio)“) fallen aus Titel und MusicBrainz-Suche weg |
+| Music Intelligence | [Discovery 2.0](../music-intelligence/DISCOVERY_2_0.md) Phase 3a.1 | „X/Y neu“ heißt jetzt „ungehörte Tracks“, einheitlich „gemeinsame Genres“, Anfangsbuchstabe statt Navidromes Stern-Bild, „Bereits entdeckt“ als Status, „Wiederentdecken“ nur mit Künstlern |
+| Music Intelligence | [Discovery 2.0](../music-intelligence/DISCOVERY_2_0.md) Phase 3a, Feinschliff | Offene Abschnitte statt Karten, runde Künstlerbilder, höchstens zwei Textzeilen, Marken mit aktivem Abschnitt; gemeinsame und passende Genres als Zahlenfelder vom Server, Auswahl und Reihenfolge unverändert |
 | Music Intelligence | [Discovery 2.0](../music-intelligence/DISCOVERY_2_0.md) Phase 3 | Discover-Startseite mit Tagesvorschlag und Künstlerspalte; „Für später“, „Nicht interessiert“ und „Bereits entdeckt“ dauerhaft je Nutzer, mit Merkliste und Verlauf; kompakte Zeilen statt langer Texte |
 | Music Intelligence | [Discovery 2.0](../music-intelligence/DISCOVERY_2_0.md) Phase 1 und 2 | Plays über ID, Titel und Version zugeordnet; „Für dich“ und „Noch nicht gehört“ mit Gründen, Zeitraum 7/30/90 Tage; mobiles Menü bricht auf niedrigen Bildschirmen nicht mehr um (alle Seiten) |
 | Library | PR #516, [BPM Analyzer](../music-intelligence/BPM_ANALYZER.md) 7.7 | BPM: Suche im ganzen Tempobereich, wenn sich die Schätzer widersprechen; nur für Tracks ohne gültigen Tag |

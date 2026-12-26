@@ -158,7 +158,9 @@ def similar_artists(
             continue
         score, reasons = similarity(base, profile, weights)
         if score > 0:
-            scored.append(_artist_entry(profile, score, reasons))
+            entry = _artist_entry(profile, score, reasons)
+            entry["shared_genres"] = len(set(base.genres) & set(profile.genres))
+            scored.append(entry)
     scored.sort(key=lambda e: (-e["score"], e["name"].casefold()))
     return scored[:limit]
 
@@ -231,6 +233,7 @@ def rediscover_artists(
             *reasons,
             f"{len(unheard)} von {len(profile.own_tracks)} Tracks noch nicht gehört",
         ])
+        entry["unheard_tracks"] = len(unheard)
         entry["sample_tracks"] = [f"{profile.name} – {t.title}" for t in unheard[:3]]
         result.append(entry)
     result.sort(key=lambda e: (-e["score"], e["name"].casefold()))
