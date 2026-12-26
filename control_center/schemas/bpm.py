@@ -87,6 +87,16 @@ class BpmAnalysisSchema(BaseModel):
     quality: Optional[BpmQualitySchema] = None
     levels: Optional[BpmLevelsSchema] = None
     segment_quality: Optional[dict] = None
+    exact_bpm: Optional[float] = None  # Feinmessung, nur wenn alle Belege stimmen
+
+
+class BpmRecommendationSchema(BaseModel):
+    """Entscheidungshilfe, keine Freigabe. bpm None: bewusst keine Empfehlung."""
+    bpm: Optional[int] = None
+    certainty: Optional[Literal["HIGH", "MEDIUM"]] = None
+    basis: str
+    reference_bpm: Optional[float] = None
+    reference_step: Optional[Literal["CONFIRM", "WRITE"]] = None
 
 
 class BpmRowSchema(BaseModel):
@@ -106,6 +116,7 @@ class BpmRowSchema(BaseModel):
     bulk_eligible: bool
     requires_single_confirmation: bool
     reason: str = ""
+    recommendation: Optional[BpmRecommendationSchema] = None
 
 
 class BpmGroupsSchema(BaseModel):

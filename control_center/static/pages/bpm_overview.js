@@ -100,7 +100,7 @@ function _bpmRenderOverview() {
   const open = o.missing + o.invalid;
   const rest = [["ungültig", o.invalid], ["Analyse fehlgeschlagen", o.failed], ["Abweichungen", o.disagreements], ["nicht lesbar", o.unreadable]]
     .map(([label, n]) => `${label}: ${n}`).join(" · ");
-  el.innerHTML = progress + _bovStepsHtml() + '<div class="row row-cards">'
+  el.innerHTML = progress + _bautoHtml() + _bovStepsHtml() + '<div class="row row-cards">'
     + _bpmKpi("Mit BPM", `${o.with_bpm} / ${o.tracks_total}`, "check", "green", "gültiger Wert")
     + _bpmKpi("Ohne BPM", open, "alert", open ? "yellow" : "green", open ? "noch offen" : "nichts offen", "bpm-tab-preview")
     + _bpmKpi("Offene Tags", s ? s.open_reviews : "–", "tag", conflicts ? "red" : "teal", conflicts === 1 ? "1 Widerspruch" : `${conflicts} Widersprüche`, "bpm-tab-audit", "all")
@@ -108,6 +108,7 @@ function _bpmRenderOverview() {
     + "</div>"
     + `<div class="text-secondary small mt-3">Scan vom ${_escapeHtml(_bpmTime(o.scanned_at))} · analysiert: ${_escapeHtml(String(o.analysed))}, davon ${_escapeHtml(String(o.analysis_ok))} sicher ·
        ${_escapeHtml(rest)} · Engine: ${_escapeHtml(o.engine)}</div>`;
+  _bautoSync();
 }
 
 function _bovCount(id, n, label) {
@@ -150,6 +151,7 @@ function _bovBindTabs() {
 
 function _bovBind() {
   _bpmEl("bpm-overview-content").addEventListener("click", (ev) => {
+    if (ev.target.closest(".bauto-start")) { _bautoRun(); return; }
     if (ev.target.closest(".bov-retry")) { _bovLoadSteps(); return; }
     const b = ev.target.closest(".bov-go");
     if (b) _bovGo(b.dataset.tab, b.dataset.filter);

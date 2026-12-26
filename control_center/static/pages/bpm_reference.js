@@ -168,7 +168,7 @@ async function _brefBulkConfirm() {
     });
     const skipped = res.skipped.length;
     ccToast("ok", `${res.confirmed} Zuordnungen bestätigt`, skipped ? `${skipped} übersprungen (Stand hat sich geändert).` : "");
-    await _brefLoad();
+    await _brefChanged();
   } catch (e) {
     ccToast("error", "Sammelbestätigung nicht gespeichert", e.message);
   } finally {
@@ -300,13 +300,19 @@ function _brefRenderRows() {
 
 // ── Zuordnung ────────────────────────────────────────────────────────
 
+// Nach einer geänderten Zuordnung stimmen auch die Empfehlungen der Vorschau nicht mehr.
+async function _brefChanged() {
+  await _brefLoad();
+  if (typeof _brecRefresh === "function") await _brecRefresh();
+}
+
 async function _brefLink(trackId, action, refId) {
   if (_bref.busy) return;
   _bref.busy = true;
   try {
     await ccApi("POST", `${_BREF_API}/link`, { track_id: trackId, action, ref_id: refId || null });
     ccToast("ok", action === "confirm" ? "Zuordnung bestätigt" : action === "reject" ? "Treffer abgelehnt" : "Entscheidung zurückgenommen");
-    await _brefLoad();
+    await _brefChanged();
   } catch (e) {
     ccToast("error", "Zuordnung nicht gespeichert", e.message);
   } finally {
@@ -437,7 +443,7 @@ async function _brefCommitImport() {
     _bref.draft = null;
     const panel = _brefOffcanvas("bpm-ref-import-panel");
     if (panel) panel.hide();
-    await _brefLoad();
+    await _brefChanged();
   } catch (e) {
     ccToast("error", "Import fehlgeschlagen", e.message);
   } finally {

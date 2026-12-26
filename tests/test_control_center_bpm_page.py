@@ -21,6 +21,8 @@ FILTERS_JS = CC / "static" / "pages" / "bpm_preview_filters.js"
 HISTORY_JS = CC / "static" / "pages" / "bpm_history.js"
 OVERVIEW_JS = CC / "static" / "pages" / "bpm_overview.js"
 COLLECT_JS = CC / "static" / "pages" / "bpm_collect.js"
+RECOMMEND_JS = CC / "static" / "pages" / "bpm_recommend.js"
+AUTOPILOT_JS = CC / "static" / "pages" / "bpm_autopilot.js"
 TPL = CC / "templates" / "bpm_analyzer.html"
 
 
@@ -45,7 +47,7 @@ async def test_page_renders_with_all_areas(client):
     r = await client.get("/bpm-analyzer")
     assert r.status_code == 200
     html = r.text
-    for needle in ("BPM Analyzer", "bpm-tab-overview", "bpm-tab-scan", "bpm-analyze-all-btn", "bpm-stale-content", "bpm_overview.js", "bpm_collect.js", "bpm-collect-bar",
+    for needle in ("BPM Analyzer", "bpm-tab-overview", "bpm-tab-scan", "bpm-analyze-all-btn", "bpm-stale-content", "bpm_overview.js", "bpm_collect.js", "bpm_recommend.js", "bpm_autopilot.js", "bpm-pick-certain", "bpm-collect-bar",
                    "bpm-count-preview", "bpm-count-audit", "bpm-segment-open", "bpm-ref-guide", "bpm-audit-pills",
                    "bpm-tab-preview", "bpm-tab-history", "bpm-apply-panel", "bpm_analyzer.js",
                    "bpm-details-panel", "bpm_release.js", "bpm_track_details.js",
@@ -90,13 +92,15 @@ def test_template_follows_ui_standard():
     assert 'role="dialog"' in html and "offcanvas" in html
 
 
-@pytest.mark.parametrize("path", [JS, RELEASE_JS, DETAILS_JS, FILTERS_JS, HISTORY_JS, OVERVIEW_JS, COLLECT_JS], ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", [JS, RELEASE_JS, DETAILS_JS, FILTERS_JS, HISTORY_JS, OVERVIEW_JS, COLLECT_JS, RECOMMEND_JS, AUTOPILOT_JS], ids=lambda p: p.stem)
 def test_script_follows_ui_standard(path):
     js = path.read_text(encoding="utf-8")
     assert "confirm(" not in js.replace("ccConfirm(", "")
     assert "alert(" not in js.replace("ccAlert", "")
-    # bpm_collect.js liefert nur Knöpfe als Text; eingesetzt werden sie von den aufrufenden Skripten.
-    assert ("innerHTML" in js or path == COLLECT_JS) and "_escapeHtml" in js
+    # Diese Skripte liefern nur HTML-Bausteine als Text; eingesetzt werden sie von den aufrufenden Skripten.
+    assert ("innerHTML" in js or path in (COLLECT_JS, RECOMMEND_JS, AUTOPILOT_JS))
+    # bpm_autopilot.js setzt keine Daten in HTML ein, nur festen Text.
+    assert "_escapeHtml" in js or path == AUTOPILOT_JS
     # fetch laeuft ausschliesslich ueber ccApi (apiUrl, Subpath-Betrieb)
     assert "fetch(" not in js
     # Inline-style nur fuer die dynamische Breite der Fortschrittsbalken
@@ -124,7 +128,7 @@ def test_uncertain_and_overwrite_never_use_bulk_path():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node nicht installiert")
-@pytest.mark.parametrize("path", [JS, RELEASE_JS, DETAILS_JS, FILTERS_JS, HISTORY_JS, OVERVIEW_JS, COLLECT_JS], ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", [JS, RELEASE_JS, DETAILS_JS, FILTERS_JS, HISTORY_JS, OVERVIEW_JS, COLLECT_JS, RECOMMEND_JS, AUTOPILOT_JS], ids=lambda p: p.stem)
 def test_script_has_valid_syntax(path):
     r = subprocess.run(["node", "--check", str(path)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
