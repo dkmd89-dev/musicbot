@@ -30,7 +30,7 @@ from utils.atomic_file import atomic_write_text
 from utils.file_lock import cross_process_lock
 
 SCHEMA_VERSION = 1
-CONTENT_TYPES = ("track", "artist")
+CONTENT_TYPES = ("track", "artist", "release")
 # "in_playlist" setzt nur der Server nach dem Speichern einer Playlist.
 STATUSES = ("later", "not_interested", "discovered", "in_playlist")
 # Passive Ereignisse zählen je Empfehlung und Tag einmal.
@@ -51,10 +51,10 @@ class DiscoveryStateError(RuntimeError):
 
 @dataclass(frozen=True)
 class Content:
-    """Ein Track oder Artist der Library, auf den sich ein Status bezieht."""
+    """Ein Track oder Artist der Library oder eine Veröffentlichung, auf die sich ein Status bezieht."""
 
     content_type: str
-    content_id: str  # Navidrome-ID des Tracks oder Name des Artists
+    content_id: str  # Navidrome-ID des Tracks, Name des Artists oder MusicBrainz-ID
     name: str
     artist: str
     recommendation_id: str
@@ -68,12 +68,24 @@ def _artist_id(name: str) -> str:
     return "artist:" + name.strip().casefold()
 
 
-class ContentIndex:
-    """Findet Inhalte im Katalog, nach Angabe des Browsers oder nach Schlüssel."""
+def release_content(release_id: str, title: str, artist: str) -> Content:
+    return Content("release", release_id, title, artist, f"release:{release_id}")
 
-    def __init__(self, catalog: Catalog):
+
+def marked_releases(state: dict) -> List[Content]:
+    """Gemerkte Veröffentlichungen, auch wenn sie nicht mehr zu den neuen zählen."""
+    return [release_content(key.partition(":")[2], item["name"], item["artist"])
+            for key, item in state["recommendations"].items() if item["content_type"] == "release"]
+
+
+class ContentIndex:
+    """Findet Inhalte im Katalog, nach Angabe des Browsers oder nach Schlüssel.
+
+    `releases`: Veröffentlichungen, die der Katalog nicht kennen kann."""
+
+    def __init__(self, catalog: Catalog, releases: Iterable[Content] = ()):
         self._tracks: Dict[str, Track] = {t.id: t for t in catalog.tracks}
-        self._by_key: Dict[str, Content] = {}
+        self._by_key: Dict[str, Content] = {c.recommendation_id: c for c in releases}
         self.track_ids: Dict[str, List[str]] = {}
         for track in catalog.tracks:
             key = _track_id(track)
@@ -86,6 +98,8 @@ class ContentIndex:
     def resolve(self, content_type: str, content_id: str) -> Optional[Content]:
         if content_type == "artist":
             return self._by_key.get(_artist_id(content_id))
+        if content_type == "release":
+            return self._by_key.get(f"release:{content_id}")
         track = self._tracks.get(content_id)
         return self._by_key[_track_id(track)] if track else None
 
@@ -272,7 +286,7 @@ def dismissed(state: dict) -> Dismissed:
     """Was der Nutzer nicht mehr vorgeschlagen bekommen möchte."""
     artists, songs = set(), set()
     for key, item in state["recommendations"].items():
-        if item["status"] != "not_interested":
+        if item["status"] != "not_interested" or item["content_type"] == "release":
             continue
         value = key.partition(":")[2]
         if item["content_type"] == "artist":

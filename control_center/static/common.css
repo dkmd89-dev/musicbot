@@ -1264,6 +1264,9 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 /* Titel, der gerade im Player ist. */
 .cc-dc-cover.cc-dp-current > .avatar { box-shadow: 0 0 0 3px var(--tblr-primary); }
 .cc-dp-icon { display: inline-flex; }
+.cc-dr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); column-gap: 2rem; }
+.cc-dr-filter { display: flex; gap: 0.5rem; }
+.cc-dr-filter .form-select { max-width: none; }
 #dc-genres .cc-sp-preset { color: inherit; text-decoration: none; }
 .cc-dp-icon.cc-dc-play { display: grid; }
 /* Gewählte Künstler für die gemeinsame Suche. */
@@ -1394,6 +1397,8 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   /* Auswahlfeld unter der Überschrift, damit diese nicht umbricht. */
   .cc-dc-head:has(.form-select) { flex-wrap: wrap; }
   .cc-dc-head .form-select { max-width: none; flex: 1 1 100%; }
+  .cc-dr-filter { flex: 1 1 100%; min-width: 0; }
+  .cc-dr-filter .form-select { flex: 1 1 0; min-width: 0; }
 }
 @media (max-width: 359.98px) {
   .cc-dc-days { --tblr-nav-link-padding-x: 0.25rem; }
@@ -1409,7 +1414,7 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 @media (max-width: 991.98px), (hover: none) {
   .cc-dc-days { --tblr-nav-height: 3rem; }
   .cc-dc-chips .btn, .cc-dc-hero .btn, .cc-dc-head .btn, .cc-dc-head .form-select, .cc-dc-tools .btn, .cc-dc-page .cc-dc-row .btn, .cc-dc-track .btn,
-  .cc-dc-artist .btn, .cc-dc-page [data-st-more], .cc-dc-chosen .btn, #dx-panel .cc-dc-row .btn, .offcanvas [data-st-more], #sp-card-preview [data-st-more], #sp-save .btn, #sp-save .form-select, #sp-save .form-control, #dc-similar-actions .btn, #dx-panel-actions .btn, #dx-panel .btn-close, #dx-marks .btn-close { min-width: 44px; min-height: 44px; }
+  .cc-dc-artist .btn, .cc-dc-page [data-st-more], #dr-refresh, .cc-dc-chosen .btn, #dx-panel .cc-dc-row .btn, .offcanvas [data-st-more], #sp-card-preview [data-st-more], #sp-save .btn, #sp-save .form-select, #sp-save .form-control, #dc-similar-actions .btn, #dx-panel-actions .btn, #dx-panel .btn-close, #dx-marks .btn-close { min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 767.98px) {
   .cc-sp-presets { display: flex; gap: 0.5rem; overflow-x: auto; scroll-snap-type: x proximity; }

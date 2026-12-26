@@ -23,7 +23,7 @@ davon wird zusätzlich gespeichert; der Katalog liegt 120 s im Speicher.
 | Seite | API | Rechte |
 |---|---|---|
 | `/discover?tab=smart-playlists` | `GET /api/v1/music-intelligence/playlists/options`, `POST …/playlists/preview`, `POST …/playlists/plan`, `POST …/playlists/save` | ab USER |
-| `/discover?tab=recommendations` | `GET …/discovery?days=7\|30\|90`, `GET …/similar-artists?artist=` (bis zu fünfmal), `GET …/similar-tracks?track=`, `GET`/`PUT …/discovery/state`, `POST …/discovery/events` | ab USER, eigene Merkliste |
+| `/discover?tab=recommendations` | `GET …/discovery?days=7\|30\|90`, `GET …/similar-artists?artist=` (bis zu fünfmal), `GET …/similar-tracks?track=`, `GET`/`PUT …/discovery/state`, `POST …/discovery/events`, `GET …/new-releases`, `POST …/new-releases/refresh` | ab USER, eigene Merkliste |
 | `/discover?tab=artist-intelligence&artist=` | `GET …/artist-profile?artist=`, `GET …/discovery` (Auswahl) | ab USER |
 | `/` (Block „Bibliothek“) | `GET …/library-summary` | ab USER |
 | `/statistics` (Reiter „Rückblick“) | `GET /api/v1/statistics/me/recap?year=&month=` | ab USER, eigener Verlauf |
@@ -97,6 +97,9 @@ ausschließlich in Library und Maintenance gepflegt.
   [Discovery 2.0](music-intelligence/DISCOVERY_2_0.md) §6.
 - **Neue Artists:** weniger als 3 eigene Tracks, aber als Gast auf
   Library-Tracks (mindestens zwei Auftritte oder einmal gehört).
+- **Neue Musik** (`releases.py`): fehlende Veröffentlichungen der eigenen Künstler aus
+  MusicBrainz, höchstens einmal am Tag von selbst geprüft und ohne Download, siehe
+  [Discovery 2.0](music-intelligence/DISCOVERY_2_0.md) §8.
 - **Künstler nach deinem Geschmack** (API-Feld `rediscover`): mindestens 3 eigene Tracks,
   mindestens die Hälfte ungehört, ähnlich zu einem der 10 meistgehörten Artists.
 - **Wiederentdecken** (API-Feld `long_unplayed`): Artists ab 10 und Tracks ab 5

@@ -1,6 +1,6 @@
 # Discovery 2.0 — Zielarchitektur und Fahrplan
 
-**Status:** Phase 1 bis 5 umgesetzt (2026-12-27), Phase 6 geplant und **noch nicht freigegeben**.
+**Status:** Phase 1 bis 6 umgesetzt (2026-12-27).
 Das aktuelle Verhalten beschreibt [Music Intelligence](../MUSIC_INTELLIGENCE.md); dieses Dokument
 enthält Bestand, Zielbild und Reihenfolge.
 
@@ -16,7 +16,7 @@ enthält Bestand, Zielbild und Reihenfolge.
 | `/api/v1/navidrome/cover/{id}` | Cover | Cover-Reihen |
 | `/discover` | drei Reiter, Zustand in der Adresse | bleibt der Rahmen |
 | `discovery_state.py` | Merkliste und Verlauf je Nutzer | seit Phase 3 |
-| Quelle für neue Veröffentlichungen | fehlt | Phase 6, braucht Entscheidung |
+| `releases.py`, `/new-releases` | Neue Veröffentlichungen der Künstler aus der Library | seit Phase 6, Quelle MusicBrainz |
 
 ### Datenlage (nur lesend gemessen, 2026-12-26)
 
@@ -60,6 +60,7 @@ Wiedergaben bleibt allein der Hörverlauf.
 |---|---|---|
 | `GET …/discovery?days=7\|30\|90` | 2 | umgesetzt, Felder nur ergänzt |
 | `GET`/`PUT …/discovery/state`, `POST …/discovery/events` | 3 | umgesetzt |
+| `GET …/new-releases`, `POST …/new-releases/refresh` | 6 | umgesetzt |
 | `GET …/similar-tracks?track=`, `GET …/similar-artists?artist=A&artist=B` | 4 | umgesetzt |
 | `POST …/playlists/save` mit `mode=create\|append\|replace` | 5 | geplant |
 | `GET …/releases` | 6 | geplant, Quelle offen |
@@ -143,7 +144,7 @@ Herzen und Bewertungen). Die Zahl ordnet die Größe ein, sie ist kein Beleg fü
 | Merkliste und Verlauf | NEU IMPLEMENTIERT |
 | Player auf Discover, ähnliche Tracks, erweiterte Ähnlichkeit | seit Phase 4, siehe Abschnitt 6 |
 | Playlist-Workflows aus Discovery | seit Phase 5, siehe Abschnitt 7 |
-| Neue Veröffentlichungen, externe Dienste | NICHT FREIGEGEBEN (Phase 6) |
+| Neue Veröffentlichungen | seit Phase 6, siehe Abschnitt 8 |
 
 ### Statusmodell
 
@@ -338,13 +339,58 @@ Alle Wege führen in die Vorschau von „Smart Playlists“. Gespeichert wird nu
 - Zwischen der letzten Prüfung und dem Schreiben bleibt ein kurzer Moment; Navidrome bietet keine Sperre an.
 - Ersetzen lässt sich nicht rückgängig machen.
 - Playlists gehören dem eingerichteten Navidrome-Konto.
-- Neue Veröffentlichungen als Sammlung gehören zu Phase 6.
+- Neue Veröffentlichungen sammelt die Merkliste, siehe Abschnitt 8.
 
-## 8. Offene Entscheidungen
+## 8. Phase 6: Neue Musik (2026-12-27)
+
+Der Bereich „Neue Musik“ zeigt Alben, EPs und Singles der eigenen Künstler, die
+in der Library fehlen: erschienen in den letzten 180 Tagen oder angekündigt.
+
+### Entscheidungen
+
+| Frage | Entscheidung | Grund |
+|---|---|---|
+| Quelle | MusicBrainz | schon eingebunden, kein neuer Dienst und kein neuer Schlüssel |
+| Last.fm „ähnliche Künstler“ | nicht umgesetzt | der vorhandene Zugang antwortet mit Fehler 33 „Pro Required“ |
+| Veröffentlichungen fremder, ähnlicher Künstler | nicht umgesetzt | ohne externe Ähnlichkeit gäbe es dafür keine belegte Grundlage |
+| Filter | Künstler (oft gehört, mit Herz, vorgemerkt) und Art (Alben und EPs, Singles) | Genre und BPM stehen bei MusicBrainz nicht; für die Library filtern Smart Playlists danach |
+| Download | keiner | „Suchen“ öffnet YouTube Music, den Link fügt der Nutzer selbst unter Downloads ein |
+| Sammlung | Merkliste | „Für später“ gilt auch für Veröffentlichungen; eine Playlist kann nur vorhandene Titel enthalten |
+
+### Ablauf
+
+1. `GET /new-releases` liefert nur den abgelegten Stand aus `new_releases.json` im
+   Datenordner, ohne Anfrage nach außen.
+2. Ist er älter als 24 Stunden, stößt die Seite `POST /new-releases/refresh` an.
+   Die alte Liste bleibt dabei stehen. „Jetzt prüfen“ tut dasselbe.
+3. Die Künstler-Kennungen kommen aus den Tags über Navidrome (`getArtists`), je 25
+   gehen in eine Anfrage. An MusicBrainz gehen nur diese Kennungen und der Zeitraum.
+
+### Regeln
+
+- Höchstens eine Prüfung in zehn Minuten, auch nach einem Fehlschlag. Nach zwei
+  unbeantworteten Anfragen endet sie; für nicht beantwortete Künstler bleibt der alte
+  Stand, und die Seite sagt, dass nicht alle geprüft wurden. Die nächste Prüfung fragt
+  nur nach ihnen. MusicBrainz lehnt zeitweise viele Anfragen ab (503), dann füllt sich
+  die Liste über mehrere Prüfungen.
+- Eine Veröffentlichung zählt nur, wenn neben der Kennung auch der Name passt. In den
+  Tags stehen falsche Kennungen (etwa führt die von „01099“ zu „Paul“).
+- Künstler ohne Kennung fehlen; die Seite nennt ihre Zahl (93 von 139 haben eine).
+- Ohne vollständiges Datum, als Zusammenstellung, DJ-Mix, Demo oder Gesprochenes
+  erscheint nichts. Live und Remix werden im Panel benannt.
+- Je Anfrage kommen höchstens 100 Treffer; gemessen wurden bis zu 48.
+- „In der Library“: gleicher Künstler und Albumname, bei Singles auch gleicher Titel.
+  Andere Versionen gelten als andere Titel.
+- Eine abgelehnte Veröffentlichung sperrt weder den Künstler noch einen Titel der Library.
+- Herzen zählen nur beim eingerichteten Navidrome-Konto.
+- Eine ältere Fassung des Programms kennt gemerkte Veröffentlichungen nicht und hält
+  diese Einträge für beschädigt. Nach einem Rückschritt also nichts auf der Merkliste ändern.
+
+## 9. Offene Entscheidungen
 
 | Punkt | Phase |
 |---|---|
-| Quelle für neue Veröffentlichungen, Last.fm | 6 |
+| Last.fm „ähnliche Künstler“: nur mit kostenpflichtigem Zugang | offen |
 
 ## Zugehörige Dokumentationen
 

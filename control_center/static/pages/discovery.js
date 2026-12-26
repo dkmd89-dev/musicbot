@@ -265,6 +265,8 @@ async function _dcLoad(quiet) {
     const data = await _dsDiscovery(days);
     if (days !== _dcDays) return; // inzwischen ein anderer Zeitraum
     _dxStates = { ...(data.states || {}) };
+    // "Neue Musik" lädt unabhängig und kann schon ohne Status dastehen.
+    _dxRefresh(Object.keys(_dxStates).filter((key) => key.startsWith("release:")));
     _dcEl("dc-period-note").textContent = _dcPeriodNote(data.period);
     _dcHero(data.daily);
     const needsHistory = data.period.start ? "" : "Dafür braucht es deinen Hörverlauf.";
@@ -319,7 +321,7 @@ function _dcStateChanged(reload) {
   Object.keys(_dsDiscoveryRequests).forEach((days) => { delete _dsDiscoveryRequests[days]; });
   if (reload) _dpForget();
   if (!reload || !_dcDays) return null;
-  return Promise.all([_dcLoad(true), _dcLoadSimilar()]);
+  return Promise.all([_dcLoad(true), _dcLoadSimilar(), _drLoad(true)]);
 }
 
 // --- Sprungmarken und Erklärungen ---------------------------------------------------
@@ -391,6 +393,7 @@ function showRecommendations(params) {
     _dcLoadSimilar();
     _dcInitChips();
     _dcInitInfo();
+    _drInit();
   }
   _dcLoad();
 }

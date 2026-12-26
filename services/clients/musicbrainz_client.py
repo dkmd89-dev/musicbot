@@ -36,9 +36,10 @@ import musicbrainzngs
 from musicbrainzngs import musicbrainz as _musicbrainz_api
 from cachetools import TTLCache
 from collections import Counter
+from datetime import date
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Sequence
 
 from config import Config
 import async_timeout
@@ -200,6 +201,40 @@ def configure_musicbrainz_retries() -> None:
     musicbrainzngs.musicbrainz._safe_read = limited
 
 
+class MusicBrainzUnavailable(RuntimeError):
+    """MusicBrainz hat eine Anfrage auch nach Wiederholungen nicht beantwortet."""
+
+
+def identify_to_musicbrainz() -> None:
+    """Kennung und Wiederholungen einstellen; ohne Kennung lehnt musicbrainzngs Anfragen ab."""
+    # MusicBrainz verlangt einen erreichbaren Kontakt. Er steht in .env und
+    # nicht im Code, weil das Repository öffentlich ist.
+    musicbrainzngs.set_useragent(
+        "yt_music_bot",
+        "1.0",
+        os.getenv("MUSICBRAINZ_CONTACT") or "support@example.com",
+    )
+    configure_musicbrainz_retries()
+
+
+def search_new_release_groups(artist_ids: Sequence[str], since: date, until: date) -> list:
+    """Release-Gruppen mehrerer Künstler in einem Zeitraum, höchstens 100.
+
+    Eine Anfrage für viele Künstler, weil MusicBrainz nur etwa eine je Sekunde
+    erlaubt. Wirft `MusicBrainzUnavailable`, wenn keine Antwort kommt.
+    """
+    identify_to_musicbrainz()
+    query = (
+        f"arid:({' OR '.join(artist_ids)}) "
+        f"AND firstreleasedate:[{since.isoformat()} TO {until.isoformat()}]"
+    )
+    try:
+        result = musicbrainzngs.search_release_groups(query=query, limit=100)
+    except musicbrainzngs.MusicBrainzError as err:
+        raise MusicBrainzUnavailable("MusicBrainz antwortet gerade nicht") from err
+    return result.get("release-group-list", [])
+
+
 def _get_artist_normalizer():
     """
     Lazy-Getter für den ArtistNormalizer.
@@ -234,14 +269,7 @@ class MusicBrainzClient:
         """
         self.logger = logger or get_module_logger("MusicBrainzClient")
 
-        # MusicBrainz verlangt einen erreichbaren Kontakt. Er steht in .env und
-        # nicht im Code, weil das Repository öffentlich ist.
-        musicbrainzngs.set_useragent(
-            "yt_music_bot",
-            "1.0",
-            os.getenv("MUSICBRAINZ_CONTACT") or "support@example.com",
-        )
-        configure_musicbrainz_retries()
+        identify_to_musicbrainz()
 
         # Singleton-Referenz statt eigener Instanz
         self.artist_normalizer = _get_artist_normalizer()
