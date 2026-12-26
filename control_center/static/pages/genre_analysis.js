@@ -128,6 +128,11 @@
     actions: (item) => {
       const { solutions } = item.guidance;
       const direct = item.open && solutions.length === 1 && !solutions[0].blocked && DIRECT[solutions[0].id];
+      if (item.open && item.decision_dialog) {
+        // Der direkte Weg zum einzigen Vorschlag bleibt, hier ohne Beschriftung.
+        return [{ id: "decision", icon: "check", label: "Befund entscheiden", text: "Entscheiden", tone: "primary" },
+          ...(direct ? [{ ...direct, text: undefined }] : []), { id: "review", icon: "eye", label: "Details ansehen" }];
+      }
       if (direct) return [direct, { id: "review", icon: "eye", label: "Details ansehen" }];
       const text = item.status === "CONFLICT" ? "Lösen" : "Prüfen";
       return [item.open ? { id: "review", icon: "eye", label: text, text, tone: "primary" }
@@ -137,6 +142,7 @@
       if (id === "review") openDetail(item);
       else if (id.startsWith("solve:")) solve(item, id.slice("solve:".length));
       else if (id === "reopen") reopen(item);
+      else if (id === "decision") openDecision(item);
       else decide(item, id);
     },
     emptyTitle: "Keine Genres", emptyText: "Es gibt nichts zu bewerten.",
@@ -161,7 +167,7 @@
       <div class="flex-fill min-w-0"><h3 class="mb-1">${esc(lead)}</h3>
         <div class="text-break">${same.length > 1 ? "Beginne mit " : ""}<strong>${esc(first.genre)}</strong> (${first.tracks ? count(first.tracks, "Track", "Tracks") : "kein Track"}): ${esc(first.guidance.summary)}</div>
         ${rest ? `<div class="text-secondary small mt-1">Danach ${rest === 1 ? "bleibt 1 weiterer offener Befund" : `bleiben ${fmt(rest)} weitere offene Befunde`}.</div>` : ""}</div>
-      <button type="button" class="btn btn-primary" data-list-action="review" data-key="${esc(first.genre)}">${ccIcon("arrow-right", "me-1")}<span class="text-truncate">„${esc(first.genre)}“ ${conflicts.length ? "lösen" : "prüfen"}</span></button></div></div>`;
+      <button type="button" class="btn btn-primary" data-list-action="${first.decision_dialog ? "decision" : "review"}" data-key="${esc(first.genre)}">${ccIcon("arrow-right", "me-1")}<span class="text-truncate">„${esc(first.genre)}“ ${conflicts.length ? "lösen" : "prüfen"}</span></button></div></div>`;
   }
 
   function kpis(data) {
@@ -206,7 +212,8 @@
     if (!item.check || item.decision === "confirmed") return "";
     const button = (id, label, title) => `<button type="button" class="btn" data-list-action="${id}" data-key="${esc(item.genre)}"${title ? ` title="${esc(title)}"` : ""}>${label}</button>`;
     if (item.decision) return `<div class="mt-3">${group(button("reopen", "Wieder öffnen"))}</div>`;
-    return section("Nichts ändern", `<div class="text-secondary small mb-2">Der Befund zählt dann nicht mehr als offen. Die Regeln bleiben, wie sie sind.</div>${group(
+    return (item.decision_dialog ? section("Entscheiden", `<button type="button" class="btn btn-primary w-100" data-list-action="decision" data-key="${esc(item.genre)}">${ccIcon("check", "me-1")}Empfehlung und alle Optionen ansehen</button>`) : "")
+      + section("Nichts ändern", `<div class="text-secondary small mb-2">Der Befund zählt dann nicht mehr als offen. Die Regeln bleiben, wie sie sind.</div>${group(
       button("rejected", keepLabel(item), item.status === "CONFLICT" ? "Den Widerspruch bewusst so lassen" : "Empfehlung ablehnen – Genre bleibt eigenständig bestehen")
       + button("ignored", "Ignorieren") + button("deferred", "Zurückstellen"))}`);
   }
@@ -247,7 +254,21 @@
 
   // ── Aktionen ───────────────────────────────────────────────────────────
 
+  // Gemeinsamer Entscheidungsdialog. Regeländerungen laufen weiter über Vorschau und Rücknahme in `solve`.
+  function openDecision(item, select) {
+    window.ccDecisionDialog?.open({
+      finding: item, select,
+      reload: async () => { await list.load(); const row = list.find(item.genre); return row?.open ? row : undefined; },
+      done: list.load,
+      solve: (option, reason) => solve(item, option.run.solution, { option, reason }),
+      undo: () => reopen(item),
+    });
+  }
+
+  const OPTION_OF = { rejected: "keep", ignored: "ignore", deferred: "defer" };
+
   async function decide(item, reason) {
+    if (item.decision_dialog) { openDecision(item, OPTION_OF[reason]); return; }
     const title = { rejected: item.status === "CONFLICT" ? "Konflikt so lassen?" : "Genre eigenständig behalten?", ignored: "Befund ignorieren?", deferred: "Befund zurückstellen?" }[reason];
     if (!title) return;
     const note = await ccPrompt({
@@ -290,10 +311,20 @@
     }
   }
 
+  // Ein Genre-Kandidat des Dialogs, den die Analyse nicht als Lösung vorschlägt, in der Form einer Lösung.
+  function candidate(fresh, { id, label, effect }) {
+    const option = fresh.decision_dialog?.options.find((o) => o.id === id && !o.blocked);
+    return option && {
+      id: option.run.solution, target: option.run.target, title: label, steps: [`Alias „${fresh.genre}“ → „${option.run.target}“ anlegen`],
+      effect, notes: [], destructive: false, changes: [{ rule: "alias", ...option.diff }],
+    };
+  }
+
   // Aus der Zeile wie aus der Lösungskarte: Stand prüfen, Vorschau, Bestätigung, Schreiben.
   // Ein zweiter Klick während der Vorschau öffnet keinen zweiten Dialog.
   let solving = false;
-  async function solve(item, id) {
+  // `choice` kommt aus dem Entscheidungsdialog: { option, reason }.
+  async function solve(item, id, choice) {
     if (solving) return;
     solving = true;
     const back = ccRememberFocus();
@@ -302,7 +333,8 @@
       const ready = await prepare(async () => {
         // Nur übernehmen, was die Analyse jetzt noch vorschlägt.
         const fresh = (await ccApi("GET", API)).rows.find((r) => r.genre === item.genre);
-        const solution = fresh?.open && fresh.guidance.solutions.find((s) => s.id === id && !s.blocked && s.target === shown?.target);
+        const solution = fresh?.open && (choice && !shown ? candidate(fresh, choice.option)
+          : fresh.guidance.solutions.find((s) => s.id === id && !s.blocked && s.target === shown?.target));
         if (!solution) { await reportOutdated(); return null; }
         return { fresh, solution, prepared: await ccGenreSolutions.plan(fresh, solution) };
       });
@@ -311,7 +343,7 @@
       await confirmAndWrite(prepared, {
         title: `${ccGenreSolutions.labels[id]}: ${item.genre}`, confirmLabel: ccGenreSolutions.labels[id],
         html: ccGenreSolutions.previewHtml(fresh, solution, prepared), text: ccGenreSolutions.previewText(solution, prepared),
-        danger: solution.destructive, back, reopen: (notice) => {
+        danger: solution.destructive, value: choice?.reason, back, reopen: (notice) => {
           const row = list.find(item.genre);
           if (row) openDetail(row, notice); else panel.close();
         },
@@ -322,8 +354,8 @@
   }
 
   // Wer eine Regel entfernt, muss sagen warum.
-  async function confirmAndWrite(prepared, { title, confirmLabel, html, text, danger, back, reopen }) {
-    const reason = await ccPrompt({ title, label: "Begründung", required: danger, danger, html, text, confirmLabel });
+  async function confirmAndWrite(prepared, { title, confirmLabel, html, text, danger, value, back, reopen }) {
+    const reason = await ccPrompt({ title, label: "Begründung", required: danger, danger, html, text, confirmLabel, value });
     if (reason === null) { back(); return; }
     const saved = await list.mutate(() => prepared.write(reason), {
       ok: "Mapping gespeichert – Neustart erforderlich", fail: "Speichern fehlgeschlagen", reopen,

@@ -19,6 +19,7 @@ Bewusst kein Befund, weil so gewollt:
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any, Dict, List, NamedTuple, Optional
 
@@ -32,11 +33,18 @@ FILE_ALIASES = ma.MAPPING_FILENAME_GENRE_ALIASES
 FILE_CHANNELS = ma.MAPPING_FILENAME_CHANNEL_GENRE
 FILE_FILTERS = ma.MAPPING_FILENAME_GENRE_FILTERS
 FILE_SPECIAL = ma.MAPPING_FILENAME_SPECIAL_CHANNELS
+FILE_ARTISTS = "artist_genre.yaml"
+FILE_LEARNED = "auto_learned_genre.json"
+_LEARN_STATES = ("OBSERVED", "LEARNED", "CONFIRMED")
 
 # Dateien, in denen ein doppelter YAML-Schluessel Daten verschluckt.
 _KEYED_FILES = (
-    FILE_HIERARCHY, FILE_ALIASES, FILE_CHANNELS, FILE_SPECIAL, "artist_genre.yaml", "case_preserve.yaml",
+    FILE_HIERARCHY, FILE_ALIASES, FILE_CHANNELS, FILE_SPECIAL, FILE_ARTISTS, "case_preserve.yaml",
 )
+
+
+# Art des Problems im Schlüssel von `artist_genre_reference`: "<artist>:<art>:<genre>"
+UNKNOWN, DUPLICATE, MISSING = "unbekannt", "doppelt", "primary"
 
 
 class RawFinding(NamedTuple):
@@ -228,6 +236,89 @@ def check_special_channels(mapping_dir: Path) -> List[RawFinding]:
     return findings
 
 
+def _known_names(mapping_dir: Path) -> set:
+    """Namen, die auf ein Genre der Hierarchie auflösen: Genres selbst und Aliase mit gültigem Ziel."""
+    genres = _hierarchy(mapping_dir)
+    names = {genre.casefold() for genre in genres}
+    return names | {alias.casefold() for alias, target in _alias_lookup(_aliases(mapping_dir)).items() if target in genres}
+
+
+def _artist_entries(mapping_dir: Path) -> dict:
+    path = Path(mapping_dir) / FILE_ARTISTS
+    if not path.is_file():
+        return {}
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    entries = data.get("ARTIST_GENRE_MAP", data) if isinstance(data, dict) else {}
+    return entries if isinstance(entries, dict) else {}
+
+
+def check_artist_duplicates(mapping_dir: Path) -> List[RawFinding]:
+    """Artists, die in unterschiedlicher Schreibung mehrfach in artist_genre.yaml stehen."""
+    spellings: Dict[str, List[str]] = {}
+    for artist in map(str, _artist_entries(mapping_dir)):
+        spellings.setdefault(artist.casefold(), []).append(artist)
+    return [RawFinding(
+        folded, f"Mehrere Einträge für denselben Artist: {', '.join(repr(name) for name in names)}.", FILE_ARTISTS, names[0], "error")
+        for folded, names in spellings.items() if len(names) > 1]
+
+
+def check_artist_references(mapping_dir: Path) -> List[RawFinding]:
+    """Manuelle Zuordnungen ohne Primary, mit unbekannten oder doppelten Genres."""
+    entries = _artist_entries(mapping_dir)
+    known = _known_names(mapping_dir) if entries else set()
+    if not known:
+        return []
+    findings: List[RawFinding] = []
+    for artist, entry in entries.items():
+        artist = str(artist)
+        entry = entry if isinstance(entry, dict) else {"primary": entry}
+        primary, secondary = entry.get("primary"), entry.get("secondary")
+        if not primary:
+            findings.append(RawFinding(
+                f"{artist}:{MISSING}:", f"'{artist}': Das Primary-Genre fehlt.", FILE_ARTISTS, artist, "error"))
+        seen, reported = set(), set()
+        for name in [primary, *(secondary if isinstance(secondary, list) else [])]:
+            if not isinstance(name, str) or not name:
+                continue
+            fold = name.casefold()
+            if fold in seen and fold not in reported:
+                reported.add(fold)
+                findings.append(RawFinding(
+                    f"{artist}:{DUPLICATE}:{name}", f"'{artist}': Genre '{name}' ist mehrfach eingetragen.", FILE_ARTISTS, artist))
+            elif fold not in seen and fold not in known:
+                role = "Primary" if name is primary else "Secondary"
+                findings.append(RawFinding(
+                    f"{artist}:{UNKNOWN}:{name}",
+                    f"'{artist}': {role}-Genre '{name}' ist weder in der Hierarchie noch als Alias bekannt.", FILE_ARTISTS, artist))
+            seen.add(fold)
+    return findings
+
+
+def check_learned_orphans(mapping_dir: Path) -> List[RawFinding]:
+    """Gelernte Einträge, die auf kein verwertbares Genre verweisen oder kein gültiges Schema haben."""
+    path = Path(mapping_dir) / FILE_LEARNED
+    if not path.is_file():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    entries = data.get("ARTIST_GENRE_MAP") if isinstance(data, dict) else None
+    known = _known_names(mapping_dir)
+    findings: List[RawFinding] = []
+    for artist, entry in (entries if isinstance(entries, dict) else {}).items():
+        primary = entry.get("primary") if isinstance(entry, dict) else None
+        if not isinstance(entry, dict):
+            problem = "Der Eintrag ist kein Objekt."
+        elif str(entry.get("confidence", "")).upper() not in _LEARN_STATES:
+            problem = f"Der Lernstatus '{entry.get('confidence')}' ist unbekannt."
+        elif not isinstance(primary, str) or not primary.strip():
+            problem = "Das Primary-Genre fehlt."
+        elif known and primary.casefold() not in known:
+            problem = f"Primary-Genre '{primary}' ist weder in der Hierarchie noch als Alias bekannt."
+        else:
+            continue
+        findings.append(RawFinding(artist, f"'{artist}': {problem}", FILE_LEARNED))
+    return findings
+
+
 # Regel -> (Bezeichnung, Schweregrad, Funktion)
 GENRE_CHECKS = {
     "mapping_duplicate_keys": ("Doppelte YAML-Schlüssel", "error", check_duplicate_keys),
@@ -237,4 +328,7 @@ GENRE_CHECKS = {
     "channel_genre_unknown": ("Channel-Genre — Genre", "warning", check_channel_genres),
     "genre_filter_child_genre": ("Genre-Filter — Untergenre", "info", check_filtered_genres),
     "special_channels_conflict": ("Spezialkanäle — Zuordnung", "warning", check_special_channels),
+    "artist_genre_reference": ("Artist-Genres — Genre-Verweis", "warning", check_artist_references),
+    "artist_genre_duplicate": ("Artist-Genres — doppelter Artist", "error", check_artist_duplicates),
+    "learned_genre_orphan": ("Auto Learn — verwaister Eintrag", "warning", check_learned_orphans),
 }

@@ -29,7 +29,8 @@
       return Offcanvas ? Offcanvas.getOrCreateInstance($("list-panel")) : null;
     },
 
-    // opts: { sub, title, html, notice, saveLabel, save(), remove: { label, run() }, fields: [chipField …] }
+    // opts: { sub, title, html, notice, saveLabel, save(), remove: { label, run() }, fields: [chipField …],
+    //         closeLabel, back() } – `back` ersetzt den Schließen-Knopf unten durch „Zurück“ zur vorigen Ansicht.
     // Ohne `save` ist das Panel reine Anzeige.
     open(opts) {
       if (!this.current) this.back = ccRememberFocus();
@@ -45,6 +46,9 @@
       $("list-panel-remove").hidden = !opts.remove;
       $("list-panel-remove-label").textContent = opts.remove?.label || "";
       $("list-panel-save-label").textContent = opts.saveLabel || "Speichern";
+      $("list-panel-close").textContent = opts.closeLabel || "Schließen";
+      $("list-panel-close").hidden = !!opts.back;
+      $("list-panel-back").hidden = !opts.back;
       this.setBusy(false);
       opts.initial = this.snapshot();
       this.instance()?.show();
@@ -57,6 +61,13 @@
     },
     dirty() { return !!this.current?.save && this.snapshot() !== this.current.initial; },
     value(id) { return ($(id)?.value || "").trim(); },
+    // Fragt nach, bevor ungespeicherte Eingaben verloren gehen.
+    async mayLeave() {
+      return !this.dirty() || ccConfirm({
+        title: "Änderungen verwerfen?", text: "Deine Eingaben sind noch nicht gespeichert.",
+        confirmLabel: "Verwerfen", danger: true,
+      });
+    },
     close() { if (!this.current) return; this.force = true; this.instance()?.hide(); },
     setBusy(busy) {
       this.busy = busy;
@@ -74,14 +85,14 @@
     root.addEventListener("hide.bs.offcanvas", async (event) => {
       if (panel.force || !panel.dirty()) return;
       event.preventDefault();
-      const discard = await ccConfirm({
-        title: "Änderungen verwerfen?", text: "Deine Eingaben sind noch nicht gespeichert.",
-        confirmLabel: "Verwerfen", danger: true,
-      });
-      if (discard) panel.close();
+      if (await panel.mayLeave()) panel.close();
     });
     root.addEventListener("hidden.bs.offcanvas", () => { panel.current = null; panel.back?.(); });
     window.addEventListener("beforeunload", (event) => { if (panel.dirty()) event.preventDefault(); });
+    $("list-panel-back").addEventListener("click", async () => {
+      const back = panel.current?.back;
+      if (back && !panel.busy && await panel.mayLeave()) back();
+    });
     $("list-panel-remove").addEventListener("click", () => { if (!panel.busy) panel.current?.remove?.run(); });
     $("list-panel-form").addEventListener("submit", (event) => {
       event.preventDefault();

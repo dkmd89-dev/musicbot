@@ -11,7 +11,7 @@ Baseline-Tabellen sind eingefrorene Schnappschüsse (aktuell
 [v15](engineering/MusicBot_ENGINEERING_BASELINE_v15.md) eingefroren,
 [v16](engineering/MusicBot_ENGINEERING_BASELINE_v16.md) DRAFT).
 
-**Stand:** 2026-12-25. Die Spalte „Bereich“ wurde je Zeile von Hand zugeordnet
+**Stand:** 2026-12-26. Die Spalte „Bereich“ wurde je Zeile von Hand zugeordnet
 („Sonstige“, wenn keine sichere Zuordnung möglich ist). ID und Status stehen ungekürzt.
 
 ## Offen und zurückgestellt
@@ -19,8 +19,10 @@ Baseline-Tabellen sind eingefrorene Schnappschüsse (aktuell
 | ID | Status | Priorität | Bereich | Kurzbeschreibung | Quelle |
 |---|---|---|---|---|---|
 | — (Befund-Bestätigung gilt unabhängig vom Genre) | OPEN (2026-12-25) | P3 | Mapping | Die Whitelist kennt nur Prüfbereich und Artist. Ändert sich nach „Manuelles Mapping behalten“ ein Genre erneut, bleibt der Befund bestätigt. | [Mappings](control-center/MAPPINGS.md) 3.9 |
-| — (CONFIRMED-Einträge sind nicht lösch- oder änderbar) | OPEN (2026-12-25, Entscheidung offen) | P3 | Mapping | Ein falsch bestätigter Wert (Namensgleichheit in externen Quellen) lässt sich nur durch ein manuelles Mapping übersteuern. | [Mappings](control-center/MAPPINGS.md) 3.9 |
-| — (Mapping Management 2.0: Restumfang) | OPEN (2026-12-25) | P3 | Control Center | Nicht umgesetzt: Genre-Baum-Umbau, eigene Identitätsverwaltung mit Konfliktbearbeitung, Empfehlungsschema in der Genre-Analyse, Wiederherstellen gelöschter Auto-Learn-Einträge in der Oberfläche. | [Mappings](control-center/MAPPINGS.md) 3.10 |
+| — (CONFIRMED-Einträge sind nicht änderbar) | OPEN, teilweise erledigt (2026-12-26) | P3 | Mapping | Ein falsch bestätigter Wert (Namensgleichheit in externen Quellen) lässt sich mit Begründung löschen oder durch ein manuelles Mapping übersteuern, aber nicht direkt ändern. | [Mappings](control-center/MAPPINGS.md) 3.9 |
+| — (Entscheidungsdialog: Hinweise ohne Dialog) | OPEN (2026-12-26) | P3 | Control Center | Reine Hinweise ohne Konsistenzbefund behalten ihre bisherigen Wege: Alias-Schreibweise, fehlende Beschreibung und fehlendes Mapping in Artist-Genres, Status im Reiter Discogs Artist, Hinweise in Artist Aliases. | [Mappings](control-center/MAPPINGS.md) 2.4 |
+| — (Verweise auf nicht eingeordnete Genres in Artist-Genres) | OPEN (Nutzerentscheidung, 2026-12-26) | P3 | Genre/Mapping | CARY verweist auf `Garage`, Ellice auf `Contemporary`; beide sind weder Genre noch Alias. Keine Regel belegt ein Ziel, die Genre-Analyse empfiehlt deshalb „Zurückstellen“. | [Mappings](control-center/MAPPINGS.md) 2.4 |
+| — (Mapping Management 2.0: Restumfang) | OPEN (2026-12-25) | P3 | Control Center | Nicht umgesetzt: Genre-Baum-Umbau, eigene Identitätsverwaltung mit Konfliktbearbeitung, Wiederherstellen gelöschter Auto-Learn-Einträge in der Oberfläche. | [Mappings](control-center/MAPPINGS.md) 3.10 |
 | — (Jahr aus dem YouTube-Upload, wenn es keine passende Release-Gruppe gibt) | OPEN (2026-12-25) | P3 | Metadaten | Bewusster Rückfall: Album-Tracks ohne eigene Single, Remixe und andere Fassungen bekommen das Upload-Jahr; überlastetes MusicBrainz ebenso. Bereits geladene Dateien bleiben unverändert. | [Metadaten](music-pipeline/METADATA.md) |
 | — (MusicBrainz-IDs können von einer Live- oder Sampler-Fassung stammen) | OPEN (2026-12-25) | P3 | Metadaten | Liefert die Suche nur solche Fassungen, werden ihre IDs geschrieben (live: AC/DC „Thunderstruck“, Tyler „See You Again“). | — |
 | — (Artist-Schreibweise ungeprüft, wenn MusicBrainz nicht antwortet) | OPEN (akzeptiert, 2026-12-25) | P3 | Artist-Identität | Bei 503-Phasen gelten die Parser-Regeln, „Simon & Garfunkel“ wird dann getrennt; Warnung in `logs/musicbrainzclient.log`. | `docs/music-pipeline/ARTIST_TITLE.md` |

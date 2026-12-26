@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from config import Config
 from services import genre_audit, mapping_backups
 from services.access_control import AccessLevel
+from services.decision_contract import DecisionError
 from services.genre_alias_removal import AliasDependencyError, preview_alias_removal, remove_alias
 from services.genre_analysis import GenreRow, get_report, record_decision, revoke_decision
 from services.genre_bulk_removal import remove_unused_genres
@@ -47,6 +48,7 @@ from ..schemas.genre_analysis import (
     GenreRowResponse,
 )
 from ..schemas.mapping_admin import COMMENT_LOSS_WARNING
+from .decision_errors import decision_http_error
 from .mapping_admin import _mapping_http_error
 
 _logger = logging.getLogger("control_center.genre_analysis")
@@ -110,7 +112,9 @@ def post_genre_decision(
     try:
         result = record_decision(
             _mapping_dir(), Config().NAVIDROME_DB_PATH, **_paths(),
-            check=body.check, key=body.key, reason=body.reason)
+            check=body.check, key=body.key, reason=body.reason, note=body.note, etag=body.etag)
+    except DecisionError as exc:
+        raise decision_http_error(exc) from exc
     except WhitelistActionError as exc:
         raise _action_error(exc) from exc
     if result["changed"]:

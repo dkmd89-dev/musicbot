@@ -124,7 +124,7 @@ Die Konsistenzprüfung untersucht Beziehungen und mögliche Widersprüche zwisch
 
 Sie ist keine reine Syntaxprüfung. Eine Datei kann syntaktisch korrekt sein und trotzdem widersprüchliche oder auffällige Einträge enthalten.
 
-Aktuell umfasst die Prüfung 15 Bereiche. Die letzten sieben (seit 2026-12-24, `services/mapping_check_genres.py`) prüfen die Genre-Dateien:
+Aktuell umfasst die Prüfung 18 Bereiche. Die letzten zehn (`services/mapping_check_genres.py`) prüfen Genre-Dateien und Genre-Verweise der Artists:
 
 | Prüfbereich | Aufgabe |
 |---|---|
@@ -143,16 +143,19 @@ Aktuell umfasst die Prüfung 15 Bereiche. Die letzten sieben (seit 2026-12-24, `
 | `channel_genre_unknown` | Kanal-Genre ist weder Genre noch Alias (Warnung) oder nur ein Alias (Hinweis). |
 | `genre_filter_child_genre` | Gefiltertes Secondary-Genre ist ein Untergenre der Hierarchie (Hinweis; gefilterte Wurzel-Genres sind üblich und werden nicht gemeldet). |
 | `special_channels_conflict` | Kanal in mehreren Kategorien (Warnung), doppelt oder leere Kategorie (Hinweis). |
+| `artist_genre_reference` | Manuelle Zuordnung ohne Primary-Genre (Fehler), mit einem Genre, das weder Genre noch Alias ist, oder mit einem doppelten Genre (Warnung). |
+| `artist_genre_duplicate` | Artist steht in unterschiedlicher Schreibung mehrfach in `artist_genre.yaml` (Fehler). |
+| `learned_genre_orphan` | Verwaister gelernter Eintrag: kein Primary-Genre, Genre weder in der Hierarchie noch als Alias, unbekannter Lernstatus oder ungültige Struktur. Fehlt der Artist nur in Navidrome, gilt der Eintrag nicht als verwaist. |
 
 Jeder Befund hat einen Schweregrad: **Fehler** (`error`), **Warnung** (`warning`) oder **Hinweis** (`info`). Die Regeln ändern nichts an den Dateien und schlagen keine automatische Korrektur vor.
 
 ### Ergebnisdarstellung
 
-Jeder Befund liefert zusätzlich `state` (`open`, `confirmed`, `manual_priority`) und `guidance` mit der Handlungsempfehlung (`services/mapping_check_guidance.py`): Was ist los (die Meldung), warum relevant, betroffene Quellen, Auswirkungen, was tun, mögliche Aktion. Ein bestätigter Widerspruch zwischen Auto Learn und manuellem Mapping heißt „Durch manuelle Priorität übersteuert“. Die Zeile bietet „Handlungsempfehlung“ und bei Artist-Befunden „Artist-Details“ (3.10).
+Jeder Befund liefert zusätzlich `state` (`open`, `confirmed`, `manual_priority`, `deferred`, `ignored`) und `guidance` mit der Handlungsempfehlung (`services/mapping_check_guidance.py`): Was ist los (die Meldung), warum relevant, betroffene Quellen, Auswirkungen, was tun, mögliche Aktion. Ein bestätigter Widerspruch zwischen Auto Learn und manuellem Mapping heißt „Durch manuelle Priorität übersteuert“. Die Zeile bietet „Handlungsempfehlung“ und bei Artist-Befunden „Artist-Details“ (3.10).
 
-Oben steht der **nächste Schritt**: der dringlichste offene Befund mit dem Weg, ihn zu klären (Artist-Details, Eintrag oder Empfehlung). Ist nichts offen, steht dort „Keine offenen Befunde“.
+Oben steht der **nächste Schritt**: der dringlichste offene Befund mit dem Weg, ihn zu klären („Entscheiden“). Ist nichts offen, steht dort „Keine offenen Befunde“.
 
-Zwei Filterebenen mit Anzahl: zuerst Alle / Offen (voreingestellt) / Bestätigt, darin Fehler / Warnungen / Hinweise. Die Befunde stehen in Gruppen nach Schweregrad, sortierbar nach Status, Prüfbereich oder Eintrag; „/“ springt in die Suche. Ein Direktlink mit `?q=` sucht in allen Befunden. Die Zahl der Whitelist-Einträge steht unter der Liste, fehlerhafte Prüfbereiche erscheinen als Hinweis darüber.
+Zwei Filterebenen mit Anzahl: zuerst Alle / Offen (voreingestellt) / Entschieden, darin Fehler / Warnungen / Hinweise. Die Befunde stehen in Gruppen nach Schweregrad, sortierbar nach Status, Prüfbereich oder Eintrag; „/“ springt in die Suche. Ein Direktlink mit `?q=` sucht in allen Befunden. Die Zahl der Whitelist-Einträge steht unter der Liste, fehlerhafte Prüfbereiche erscheinen als Hinweis darüber.
 
 Jeder Befund enthält Informationen zum Prüfbereich, zum betroffenen Eintrag, zur Auffälligkeit und – sofern verfügbar – zur Quelldatei.
 
@@ -160,9 +163,31 @@ Innerhalb einer Gruppe stehen offene Befunde zuerst. Zusätzlich lässt sich nac
 
 Fehler eines einzelnen Prüfbereichs verhindern nicht automatisch die Ausführung der übrigen Prüfungen.
 
+### Entscheidungsdialog (alle Bereiche)
+
+„Entscheiden“ öffnet überall denselben Dialog im Seitenpanel (`static/pages/decision_dialog.js`): YAML-, JSON- und Konsistenzprüfung, Genre-Analyse, Auto Learn (Übersicht, Learn Genre, Featured Artists), Artist-Identität, Artist-Genres und Artist-Details. YAML- und JSON-Prüfung listen dafür unter der Dateitabelle auch die offenen inhaltlichen Befunde zu ihren Dateien.
+
+Empfehlung, Optionen, Vorher/Nachher und Begründungspflicht berechnet das Backend (`services/decision_contract.py`, `mapping_decisions.py`, `genre_decisions.py`) und liefert sie als `decision_dialog`. Die empfohlene Option ist vorausgewählt und wird nie automatisch ausgeführt.
+
+| Befund | Empfehlung | Sicherheit |
+|---|---|---|
+| Auto Learn weicht vom manuellen Mapping ab | Manuelles Mapping behalten (Whitelist) | Regel |
+| Ungültiger Genre-Verweis (Artist, Alias, Kanal) | Verweis korrigieren | Regel |
+| Verwaister gelernter Eintrag | löschen und neu lernen lassen (Backup) | Regel; ist der Datensatz nicht sicher löschbar: Zurückstellen |
+| Hierarchie-Fehler (Zyklus, ungültiger Parent) | Parent-Zuordnung korrigieren oder entfernen | Regel |
+| Widersprüchliche oder doppelte Artist-Einträge | manuell entscheiden, nichts zusammenführen | keine |
+| Genre mit Regeltreffer | Als Alias zuordnen bzw. einordnen | Regel ab Konfidenz 0,9, sonst Anhaltspunkt |
+| Genre ohne Regeltreffer | Zurückstellen; ähnlich benannte Genres nur als Alternative | Fallback |
+| Ungenutztes Genre | Zurückstellen; Löschen nur, wenn nichts darauf verweist | Fallback |
+| Syntaxfehler | YAML-Editor, sonst Version wiederherstellen, sonst Hinweis auf den Server | Regel / keine |
+
+- **Begründung Pflicht** bei destruktiven Optionen, bei „Ignorieren“ und wenn ein Befund entgegen einer Regel ohne Korrektur geschlossen wird. „Zurückstellen“ bleibt frei. Der Service prüft das selbst (422), auch für `consistency/confirm` und `genre-analysis/decision`.
+- **Änderungsschutz:** Vor dem Schreiben entsteht der Befund neu aus den Dateien. Weicht der ETag der Quelldateien ab oder besteht der Befund nicht mehr, wird nichts geschrieben (409). Der Dialog zeigt den aktuellen Stand, behält die Eingabe und verlangt eine neue Bestätigung.
+- **Getrennte Schreibwege:** Behalten, Zurückstellen und Ignorieren ändern nur die Whitelist. „Löschen“ ändert nur `auto_learned_genre.json`, „Secondary-Genre entfernen“ nur `artist_genre.yaml`. Alle übrigen Korrekturen öffnen den vorhandenen Editor oder die Vorschau der Genre-Analyse.
+
 ### Bestätigen und Zurücknehmen
 
-Ein erkannter Befund kann über die Oberfläche bestätigt werden.
+Ein erkannter Befund kann über den Entscheidungsdialog bestätigt werden.
 
 Eine Bestätigung bedeutet, dass die Auffälligkeit bekannt ist und bewusst akzeptiert wird.
 
@@ -202,7 +227,7 @@ Widerspricht eine weitere Quelle (Filter, Artist-/Channel-Zuordnung), sinkt die 
 
 - **Nächster Schritt:** Über der Liste steht der offene Befund mit den meisten Tracks samt Ursache und Knopf „… prüfen“: Konflikte zuerst, danach Einordnungen. Ungenutzte Genres stehen stattdessen in der Sammelleiste. Darunter folgen vier Kennzahlen (Genres, Offen, Konflikte, Ungenutzt).
 - **Was ist zu tun?** nennt je offenem Befund die Aufgabe und den Grund, sonst nur den Grund. Beide Texte kommen aus dem Backend (`guidance.todo`, `guidance.summary`).
-- **Zeilenknöpfe:** Gibt es genau einen Vorschlag, steht er direkt in der Zeile („Als Alias anlegen“, „Als Subgenre einordnen“, „Entfernen“); das Auge öffnet die Details. Konflikte bieten „Lösen“, Befunde ohne Vorschlag „Prüfen“; beides öffnet das Seitenpanel.
+- **Zeilenknöpfe:** Offene Befunde bieten „Entscheiden“ (Entscheidungsdialog, 2.4). Gibt es genau einen Vorschlag, steht er zusätzlich als Symbol in der Zeile (Alias, Subgenre, Entfernen); das Auge öffnet die Details mit den Lösungskarten.
 - **Nichts offen:** Ist unter „Offen“ alles erledigt, sagt die Liste das und führt zu „Alle Genres ansehen“.
 - **Konfliktursache:** Statt „Konflikt“ zeigt das Badge „Laufzeit-Konflikt“ (ein exakter Alias schreibt externe Tags um) und/oder „Filter-Konflikt“ (Untergenre steht im Genre-Filter), Feld `conflict_kinds`. Trägt kein Track das Genre, kommt „Ungenutzt“ hinzu.
 - **Seitenpanel:** Oben stehen Badges, Verwendung, Ursache und „Was passiert heute?“, darunter je Lösung eine Karte mit Schritten, Folge und Hinweisen. Die empfohlene Karte ist hervorgehoben; eine gesperrte nennt den Grund und hat keinen Knopf. Danach folgen „Nichts ändern“, Links zu den Regeln und eingeklappt Verwendung, Abhängigkeiten und technische Details. Ohne Vorschlag führt „Selbst eine Regel anlegen“ zu Aliasen und Hierarchie.
@@ -773,6 +798,7 @@ Zusätzlich wurden JavaScript- und Python-Syntaxprüfungen sowie `git diff --che
 
 - `tests/test_control_center_mapping_checks_api.py`
 - `tests/test_mapping_check_genres_service.py`
+- `tests/test_mapping_decisions.py`, `tests/test_genre_decisions.py`, `tests/test_control_center_decision_dialog.py` (Entscheidungsdialog: Empfehlung, Ausführung, Oberfläche)
 - `tests/test_control_center_mapping_list_pages.py` (Verhalten der Listen und Panels)
 - `tests/test_learn_genre_actions.py`
 - `tests/test_auto_learn_genre_lock_in.py`

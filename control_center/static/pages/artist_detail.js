@@ -2,7 +2,7 @@
 // Zentrale Artist-Detailansicht im gemeinsamen Seitenpanel (mapping_list.js).
 // Gelesen wird ein Gesamtbild (GET …/mapping-checks/artist-profile), geschrieben
 // ausschließlich über die bestehenden Endpunkte mit deren ETags. Drei Vorgänge
-// bleiben getrennt: Bestätigen (Whitelist), Bearbeiten und Löschen.
+// bleiben getrennt: Entscheiden (decision_dialog.js), Bearbeiten und Löschen.
 (function () {
   "use strict";
 
@@ -17,6 +17,8 @@
     open: ["warn", "Offen"],
     manual_priority: ["override", "Durch manuelle Priorität übersteuert"],
     confirmed: ["ok", "Bestätigt"],
+    deferred: ["neutral", "Zurückgestellt"],
+    ignored: ["neutral", "Ignoriert"],
   };
   const EFFECTIVE = {
     manual: ["ok", "Manuelles Mapping wirkt"],
@@ -54,11 +56,9 @@
   const promoteButton = () => (profile.learned.confidence === "OBSERVED" ? button("promote", "check", "Als gelernt") : "");
   const deleteButton = () => button("delete-learned", "trash", "Auto Learn löschen", "outline-danger");
 
-  function confirmButton(finding, index, keepsManual) {
-    return finding.whitelisted
-      ? button("unconfirm", "x", "Bestätigung zurücknehmen", "", ` data-index="${index}"`)
-      : button("confirm", "check", keepsManual ? "Manuelles Mapping behalten" : "Als korrekt bestätigen", "primary", ` data-index="${index}"`);
-  }
+  const decisionButton = (finding, index) => (finding.whitelisted
+    ? button("unconfirm", "x", "Entscheidung zurücknehmen", "", ` data-index="${index}"`)
+    : button("decide", "check", "Entscheiden", "primary", ` data-index="${index}"`));
 
   function compareSide(title, entry, active, note, action) {
     return `<div class="col-12 col-sm-6 d-flex"><div class="card flex-fill${active ? " border-teal" : ""}"><div class="card-body p-3 d-flex flex-column">
@@ -74,7 +74,7 @@
     const index = findings.findIndex((finding) => finding.check === DRIFT || isDrift(finding));
     const finding = findings[index];
     const actions = [
-      finding ? confirmButton(finding, index, true) : "",
+      finding ? decisionButton(finding, index) : "",
       learned.editable ? promoteButton() : "",
       learned.deletable ? deleteButton().replace('class="btn btn-sm', 'class="btn btn-sm ms-auto') : "",
     ].join("");
@@ -140,7 +140,7 @@
       ? `<details class="small"${open ? " open" : ""}><summary class="mb-2">Handlungsempfehlung</summary>${ccList.guidanceHtml(finding)}</details>` : "";
     return card(esc(finding.label), ccStatusBadge(...STATES[finding.state]),
       `${hint && open ? "" : `<div class="text-break mb-2">${esc(finding.message)}</div>`}${hint}`,
-      decided ? "" : confirmButton(finding, index, finding.check.startsWith("auto_learned_") && profile.manual));
+      decided ? "" : decisionButton(finding, index));
   }
 
   // Fundstellen eines Artists in den Mapping-Dateien, mit Link zum Eintrag.
@@ -217,7 +217,10 @@
   async function open(name, options) {
     artist = name;
     onChange = options?.onChange || null;
-    return load();
+    if (!(await load())) return false;
+    // Direkt in einen der Editoren, z. B. aus dem Entscheidungsdialog.
+    if (options?.edit) openEditor(options.edit);
+    return true;
   }
 
   // Ein Schreibvorgang: Erfolg meldet erst die Antwort. Danach werden Panel und Liste neu geladen.
@@ -318,6 +321,11 @@
     });
   }
 
+  function openEditor(editor) {
+    if (editor === "manual") editManual();
+    else if (profile.learned?.editable) editLearned();
+  }
+
   // ── Löschen und Entscheidungen ─────────────────────────────────────────
 
   // Vorschau der Löschung und Pflichtbegründung. Der ETag gehört zum angezeigten Stand.
@@ -358,33 +366,30 @@
       "Auf LEARNED gesetzt", "Hochstufen fehlgeschlagen");
   }
 
-  async function decide(finding, action) {
-    const confirm = action === "confirm";
-    const keep = confirm && finding.check.startsWith("auto_learned_") && profile.manual;
-    if (!(await ccConfirm({
-      title: keep ? "Manuelles Mapping behalten?" : confirm ? "Befund bestätigen?" : "Bestätigung zurücknehmen?",
-      text: keep
-        ? `${profile.artist}: Das manuelle Mapping bleibt wirksam. Nur die Entscheidung wird in der Whitelist gespeichert; kein Genre-Datensatz wird geändert oder gelöscht.`
-        : confirm ? `${finding.message} Der Befund wird in die Whitelist aufgenommen. Keine Mapping-Datei wird geändert.`
-          : `${finding.message} Der Befund gilt danach wieder als offen.`,
-      confirmLabel: keep ? "Behalten" : confirm ? "Bestätigen" : "Zurücknehmen",
-    }))) return;
-    write(() => ccApi("POST", `${CHECKS_API}/${action}`, { check: finding.check, key: finding.key }),
-      confirm ? "Entscheidung gespeichert" : "Bestätigung zurückgenommen", "Aktion fehlgeschlagen");
+  function decide(finding) {
+    const same = (other) => other.check === finding.check && other.key === finding.key;
+    window.ccDecisionDialog?.open({
+      finding, back: () => showOverview(), edit: openEditor,
+      reload: async () => { onChange?.(); return (await load()) ? profile.findings.find((f) => same(f) && !f.whitelisted) : undefined; },
+      done: async () => { await load(); onChange?.(); },
+    });
   }
 
-  async function back() {
-    if (panel.dirty() && !(await ccConfirm({
-      title: "Änderungen verwerfen?", text: "Deine Eingaben sind noch nicht gespeichert.", confirmLabel: "Verwerfen", danger: true,
+  async function reopen(finding) {
+    if (!(await ccConfirm({
+      title: "Entscheidung zurücknehmen?", text: `${finding.message} Der Befund gilt danach wieder als offen.`, confirmLabel: "Zurücknehmen",
     }))) return;
-    showOverview();
+    write(() => ccApi("POST", `${CHECKS_API}/unconfirm`, { check: finding.check, key: finding.key }),
+      "Entscheidung zurückgenommen", "Aktion fehlgeschlagen");
   }
+
+  async function back() { if (await panel.mayLeave()) showOverview(); }
 
   const ACTIONS = {
     "edit-manual": editManual, "edit-learned": editLearned, "delete-learned": deleteLearned, promote, back,
     reload: () => load(),
-    confirm: (el) => decide(profile.findings[Number(el.dataset.index)], "confirm"),
-    unconfirm: (el) => decide(profile.findings[Number(el.dataset.index)], "unconfirm"),
+    decide: (el) => decide(profile.findings[Number(el.dataset.index)]),
+    unconfirm: (el) => reopen(profile.findings[Number(el.dataset.index)]),
   };
 
   document.getElementById("list-panel-body")?.addEventListener("click", (event) => {

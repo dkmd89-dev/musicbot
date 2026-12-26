@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Any, Iterable, List, Optional, Sequence, Set, Tuple
 
 from services import mapping_check_actions as actions
+from services.decision_contract import Decision, DecisionConflictError, check_reason, files_etag
+from services.genre_decisions import build_genre_decision
 from services.genre_resolution import SOURCE_FILES, GenreRefs, GenreResolver, GenreSourceError
 from services.genre_solutions import Guidance, build_guidance
 from utils.file_signature import file_signature
@@ -77,6 +79,7 @@ class GenreRow:
     decision: Optional[str] = None  # rejected | ignored | deferred | confirmed
     conflict_kinds: List[str] = field(default_factory=list)  # nur bei CONFLICT: runtime | filter
     guidance: Optional[Guidance] = None  # Ursache und Lösungen in Worten
+    decision_dialog: Optional[Decision] = None  # nur bei offenen Befunden
 
     @property
     def open(self) -> bool:
@@ -332,7 +335,9 @@ def analyze_genres(
     tracks: Counter = Counter()
     for row in rows:
         tracks[row.key] += row.tracks
-    return [replace(row, guidance=build_guidance(row, resolver, tracks)) for row in rows]
+    rows = [replace(row, guidance=build_guidance(row, resolver, tracks)) for row in rows]
+    etag = files_etag(mapping_dir, SOURCE_FILES)
+    return [replace(row, decision_dialog=build_genre_decision(row, resolver, etag)) for row in rows]
 
 
 # Zuletzt berechneter Stand. Der Schluessel enthaelt alle Quelldateien, sodass jede
@@ -369,15 +374,26 @@ def get_report(
 
 def record_decision(
     mapping_dir: Path, db_path: str, *, whitelist_path: Path,
-    check: str, key: str, reason: str,
+    check: str, key: str, reason: str, note: str = "", etag: Optional[str] = None,
 ) -> dict:
-    """Vermerkt Ablehnen/Ignorieren/Zurueckstellen, aber nur fuer einen aktuell bestehenden Befund."""
+    """Vermerkt Ablehnen/Ignorieren/Zurueckstellen, aber nur fuer einen aktuell bestehenden Befund.
+
+    Verlangt die Entscheidung eine Begruendung (`note`), wird sie ohne nicht gespeichert.
+    """
     report = get_report(mapping_dir, db_path, whitelist_path=whitelist_path)
     if not report.available:
         raise actions.WhitelistActionError(report.message)
-    if not any(row.check == check and row.key == key for row in report.rows):
+    row = next((row for row in report.rows if row.check == check and row.key == key), None)
+    if row is None:
         raise actions.WhitelistActionError(
             "Der Befund ist in der aktuellen Analyse nicht mehr vorhanden. Bitte die Analyse aktualisieren.")
+    dialog = row.decision_dialog
+    if dialog is not None:
+        if etag is not None and etag != dialog.etag:
+            raise DecisionConflictError("Die Mapping-Dateien wurden zwischenzeitlich geändert. Es wurde nichts gespeichert.")
+        option = next((o for o in dialog.options if o.run.get("reason") == reason), None)
+        if option is not None:
+            check_reason(option, note)
     return actions.set_decision(whitelist_path, check, key, reason)
 
 

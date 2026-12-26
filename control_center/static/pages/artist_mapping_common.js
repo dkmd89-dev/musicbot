@@ -70,6 +70,9 @@
         ${group.same ? "" : '<span class="badge bg-secondary-lt align-self-center">Anderer Name</span>'}</div>`;
     }
 
+    const findings = window.ccDecisionDialog?.watch({ checks: /^case_preserve_/, list: () => list });
+    const namesOf = (group) => group.members.map((item) => item.name);
+
     const list = ccList.create({
       content: "artist-mapping-content", refresh: "artist-mapping-refresh", title: cfg.title, api: API,
       note: `${cfg.restartNote} Änderungen wirken nach einem Bot-Neustart; vor jedem Schreiben entsteht ein Backup.`,
@@ -108,9 +111,9 @@
         `<td class="cc-ag-secondary">${hasValue ? chipsHtml(group) : ""}${hintsHtml(group.members, true)}</td>`,
         `<td class="cc-ag-status">${status(group)}</td>`,
       ],
-      actions: () => [...(hasValue ? [{ id: "add", icon: "plus", label: "Schreibung ergänzen" }] : []), { id: "artist", icon: "users", label: "Artist-Details" }, { id: "open", icon: "edit", label: "Bearbeiten" }],
+      actions: (group) => [...(findings?.actions(namesOf(group)) || []), ...(hasValue ? [{ id: "add", icon: "plus", label: "Schreibung ergänzen" }] : []), { id: "artist", icon: "users", label: "Artist-Details" }, { id: "open", icon: "edit", label: "Bearbeiten" }],
       create: { label: "Neuer Eintrag", run: () => openEditor(null) },
-      onAction: (action, item) => ({ open: openGroup, edit: openEditor, add: addForm, peer: openPeer, artist: openArtist })[action](item),
+      onAction: (action, item) => ({ open: openGroup, edit: openEditor, add: addForm, peer: openPeer, artist: openArtist, decide: decideGroup })[action](item),
       emptyText: "Die Datei enthält noch keine Einträge.",
       extra: renderCheckCard,
     });
@@ -119,6 +122,7 @@
       if (event.target.closest("#am-check")) runChecks();
     });
 
+    const decideGroup = (item) => findings.open(namesOf(groups(list.data).find((group) => group.members.includes(item))));
     const addForm = (item) => openEditor(null, "", item.value);
     // Die Zeile bündelt alle Schreibungen eines Ziel-Artists.
     const openArtist = (item) => window.ccArtistDetail?.open(hasValue ? item.value : item.name, { onChange: list.load });

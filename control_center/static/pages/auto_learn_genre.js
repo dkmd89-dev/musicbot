@@ -16,6 +16,8 @@
   // „Auto-learned via Last.fm (rule)“ → „Last.fm“
   const shortSource = (text) => /^Auto-learned via (.+?) \(/.exec(text)?.[1] || text;
 
+  const findings = window.ccDecisionDialog?.watch({ checks: /^(auto_learned_|learned_genre_)/, list: () => list });
+
   const list = ccList.create({
     content: "auto-learn-content", refresh: "auto-learn-refresh", title: "Learn Genre", api: ENDPOINT,
     note: "Hier stehen OBSERVED- und LEARNED-Einträge. CONFIRMED gilt als abgeschlossen und wird nur gezählt.",
@@ -50,12 +52,13 @@
       wide(`<span class="text-secondary small">${esc((item.sources || []).map(shortSource).join(", ") || "–")}</span>`),
     ],
     actions: (item) => [
+      ...(findings?.actions([item.artist]) || []),
       ...(status(item) === "OBSERVED" ? [{ id: "promote", icon: "check", label: "OBSERVED → LEARNED", tone: "primary", text: "Als gelernt" }] : []),
       { id: "transfer", icon: "arrow-right", label: "In Artist-Genres übernehmen", tone: "primary" },
       { id: "artist", icon: "users", label: "Artist-Details" },
       { id: "edit", icon: "edit", label: "Bearbeiten" },
     ],
-    onAction: (action, item) => ({ edit: openEditor, promote, transfer, artist: openArtist })[action](item),
+    onAction: (action, item) => ({ edit: openEditor, promote, transfer, artist: openArtist, decide: () => findings.open([item.artist]) })[action](item),
     emptyTitle: "Keine Learn-Genre-Einträge",
     emptyText: "Aktuell gibt es keine Artists mit dem Status OBSERVED oder LEARNED.",
   });

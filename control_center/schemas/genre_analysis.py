@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from services.genre_bulk_removal import MAX_GENRES
 
+from .decision import DecisionDialogResponse
+
 
 class _FromService(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -85,6 +87,7 @@ class GenreRowResponse(_FromService):
     decision: Optional[str]
     conflict_kinds: List[str]
     guidance: GuidanceResponse
+    decision_dialog: Optional[DecisionDialogResponse] = None
     open: bool
 
 
@@ -102,6 +105,8 @@ class GenreFindingBody(BaseModel):
 class GenreDecisionBody(GenreFindingBody):
     reason: str = Field(min_length=1, max_length=32)
     note: str = Field(default="", max_length=1000)
+    # ETag aus `decision_dialog`; ohne ihn entfällt nur der Vergleich mit der Anzeige.
+    etag: Optional[str] = Field(default=None, max_length=64)
 
 
 class GenreDecisionResponse(BaseModel):

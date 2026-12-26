@@ -698,8 +698,11 @@ def test_nothing_open_is_reported_instead_of_a_next_step():
     assert "Keine offenen Befunde" in out["notice"] and "Nächster Schritt" not in out["notice"]
 
 
-def test_confirming_a_finding_sends_check_and_key():
-    out = _checks([_finding("x", "warning")], 'await act("confirm", "genre_alias_target x");')
+def test_a_decision_can_be_taken_back():
+    path = "/api/v1/admin/mapping-checks/consistency"
+    out = _run(["mapping_checks.js"], "mapping-checks-content", {
+        f"GET {path}": ok({"findings": [_finding("x", "warning", True)], "errors": [], "summary": {"whitelist_entries": 1}}),
+        f"POST {path}/unconfirm": ok({"changed": True})}, 'await pill("confirmed"); await act("unconfirm", "genre_alias_target x");')
     assert _writes(out)[0]["body"] == {"check": "genre_alias_target", "key": "x"} and "Befund x" in out["confirms"][0]
 
 
@@ -898,7 +901,7 @@ def _click(action, **data):
 def test_detail_compares_assignments_and_offers_only_delete_when_confirmed():
     panel = _detail({})["panel"]
     assert "Indie Pop" in panel and "auto_learned_genre" not in panel.split("Auto Learn")[0]
-    assert "delete-learned" in panel and "Manuelles Mapping behalten" in panel and "Warum-Text" in panel
+    assert "delete-learned" in panel and "Entscheiden" in panel and "Warum-Text" in panel
     assert "auto &lt;Pop&gt;" in panel and "<Pop>" not in panel
     confirmed = _detail({f"GET {_PROFILE}": _profile("CONFIRMED")})["panel"]
     assert "delete-learned" in confirmed and "edit-learned" not in confirmed
@@ -907,7 +910,7 @@ def test_detail_compares_assignments_and_offers_only_delete_when_confirmed():
 def test_detail_shows_both_assignments_side_by_side_without_repeating_actions():
     panel = _detail({})["panel"]
     assert "Manuell und Auto Learn" in panel and "Wirkt" in panel and "Übersteuert" in panel
-    for action in ("edit-manual", "edit-learned", "delete-learned", "confirm"):
+    for action in ("edit-manual", "edit-learned", "delete-learned", "decide"):
         assert panel.count(f'data-artist-action="{action}"') == 1
 
 
@@ -920,13 +923,6 @@ def test_detail_delete_sends_etag_and_reason():
 @pytest.mark.parametrize("reason", [None, "   "])
 def test_detail_delete_without_reason_writes_nothing(reason):
     assert _writes(_detail({}, _click("delete-learned"), prompt=reason)) == []
-
-
-def test_keeping_manual_mapping_only_writes_the_whitelist():
-    out = _detail({f"POST {_CONSISTENCY}/confirm": ok({"changed": True})}, _click("confirm", index="0"))
-    assert _writes(out) == [{"call": f"POST {_CONSISTENCY}/confirm",
-                             "body": {"check": "auto_learned_vs_manual", "key": "Ellice"}}]
-    assert "kein Genre-Datensatz wird geändert oder gelöscht" in out["confirms"][0]
 
 
 def test_consistency_list_marks_manual_priority_and_links_artist_details():
