@@ -14,7 +14,7 @@
 |---|---|
 | Baseline | v16 (DRAFT, angelegt 2026-12-24, Stand 2026-12-26) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | 9802 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-26, Stand PR #505, in drei Teilen nacheinander) |
+| Letzte Full-Suite-Zahl | 9815 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-26, Stand PR #506, in drei Teilen nacheinander) |
 
 ---
 
@@ -51,6 +51,7 @@
 | Artist/Metadaten | PR #496, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Gast-Artists kommen auch aus der Artist-Liste von YouTube Music, aus MusicBrainz und aus Titeln ohne Artist; „Stay With Me“ wird nicht mehr zu „Stay“ mit Gast „Me“ |
 | Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Hinweise auf die Tonqualität („BEST QUALITY“, „(HQ Audio)“) fallen aus Titel und MusicBrainz-Suche weg |
 | Mapping/Control Center | [Mappings](../control-center/MAPPINGS.md) 3.9/3.10 | Mapping Management 2.0, erster Teil: Auto-Learn-Einträge löschen (ETag, Sperre, Backup, Begründung), gemeinsame Artist-Details, Handlungsempfehlung je Konsistenzbefund, Auto-Learn-Übersicht |
+| Control Center | [Ausbauplan](../control-center/MAPPING_UI_PLAN.md) Phase 8 | YAML-/JSON-Prüfung führt zur Korrektur (Editor an der Fehlerzeile, Versionen); Fix: eine Mapping-Version ließ sich nicht wiederherstellen, solange die aktuelle Datei fehlerhaft war |
 | Control Center | [Ausbauplan](../control-center/MAPPING_UI_PLAN.md) Phase 7 | Neustart-Status für Artist-Genres, Artist-Identität und Auto Learn; der Bot meldet deren Hashes beim Start. Bei selbst beschriebenen Dateien Warnung nur nach eigener Änderung (`changed_outside` sonst) |
 | Control Center | [Ausbauplan](../control-center/MAPPING_UI_PLAN.md) Phase 6 | Genre-Mappings: Sortierung (Kanäle, Aliase, Filter, Hierarchie), kompakter Listenkopf, globale Suche im Seitenkopf, „Verwendung“ im Editor-Panel und im Genre-Baum (nur Darstellung, keine neuen Schreibwege) |
 | Control Center | [Ausbauplan](../control-center/MAPPING_UI_PLAN.md) Phase 5 | Artist-Genres und Artist-Identität als Verwaltungsliste (Sortierung, Konflikte zuerst, „Verwendung“, „/“); Fix: das Artist-Genres-Panel zeigte seit #463 beim Öffnen „[object HTMLButtonElement]“ als Warnung |

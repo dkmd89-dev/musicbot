@@ -81,6 +81,7 @@ const target = (dataset) => ({ dataset, closest(sel) {
   const text = (name) => { const p = part(name); return p ? p.innerHTML || p.textContent : ""; };
   // Toast-Timer nicht abwarten.
   process.stdout.write(JSON.stringify({ content: content.innerHTML, body: text("body"), count: text("count"), pills: text("pills"), notice: text("notice"), foot: text("foot"),
+    table: (els["mapping-checks-table"] || {}).innerHTML || "",
     panel: (els["list-panel-body"] || {}).innerHTML || "", toasts, calls, confirms, prompts, focused }), () => process.exit(0));
 })().catch((e) => { console.error(e); process.exit(1); });
 """
@@ -949,3 +950,23 @@ def test_mapping_log_asks_for_its_areas_and_shows_entries_escaped():
     assert "Known Artists · Nutzer 7 (ADMIN)" in panel and "Entfernt" in panel
     calls = [c["call"] for c in out["calls"] if "mapping-audit" in c["call"]]
     assert calls == [f"{url}?area=known-artists&area=case-preserve&limit=50"]
+
+
+# ── YAML-Prüfung: Wege zur Korrektur ─────────────────────────────────────
+
+
+def test_broken_files_offer_the_repair_ways_or_say_there_is_none():
+    base = {"ok": False, "error": "kaputt", "line": 3, "column": 1, "source_line": "<x>"}
+    out = _run(["mapping_checks.js"], "mapping-checks-content", {
+        "GET /api/v1/admin/mapping-checks/yaml": ok({"kind": "yaml", "total": 3, "valid": 1, "invalid": 2, "results": [
+            {**base, "filename": "genre_aliases.yaml", "repair": [
+                {"kind": "yaml", "link": "/mappings?type=genre-aliases&open=yaml&line=3"},
+                {"kind": "versions", "link": "/mappings?type=genre-aliases&open=versions"}]},
+            {**base, "filename": "artist_genre.yaml", "repair": []},
+            {"filename": "genre_filters.yaml", "ok": True, "summary": "1 Eintrag"}]})}, tab="yaml")
+    html = out["table"]
+
+    assert 'href="/mappings?type=genre-aliases&amp;open=yaml&amp;line=3"' in html
+    assert "Im Editor korrigieren" in html and "Version wiederherstellen" in html
+    # Jede Zeile steht zweimal im HTML (mobil und breit).
+    assert html.count("auf dem Server korrigieren") == 2 and html.count("Im Editor korrigieren") == 2

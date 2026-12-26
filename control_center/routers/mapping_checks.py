@@ -26,6 +26,7 @@ from services.mapping_check_actions import (
 from services.artist_mapping_profile import ArtistProfileError, build_artist_profile
 from services.mapping_check_consistency import analyze
 from services.mapping_check_guidance import MANUAL_PRIORITY_CHECKS, describe_finding
+from services.mapping_admin import mapping_file_names
 from services.learn_genre_actions import (
     delete_learned_genre,
     ArtistAlreadyExistsError,
@@ -125,14 +126,38 @@ def _with_links(consistency: dict) -> dict:
     return consistency
 
 
+# Die Hierarchie ist ein Baum und hat bewusst keinen Rohtext-Editor.
+_NO_RAW_EDITOR = frozenset({"genre_hierarchy.yaml"})
+
+
+def _repair_links(filename: str, line: int | None) -> list[dict]:
+    """Wege im Control Center, eine fehlerhafte Datei zu korrigieren (leer: nur auf dem Server)."""
+    mapping_id = next((mid for mid, name in mapping_file_names().items() if name == filename), None)
+    if mapping_id is None:
+        return []
+    page = f"/mappings?type={mapping_id}"
+    links = [{"kind": "versions", "link": f"{page}&open=versions"}]
+    if filename not in _NO_RAW_EDITOR:
+        at = f"&line={line}" if line else ""
+        links.insert(0, {"kind": "yaml", "link": f"{page}&open=yaml{at}"})
+    return links
+
+
+def _with_repair(result: dict) -> dict:
+    for item in result["results"]:
+        if not item["ok"]:
+            item["repair"] = _repair_links(item["filename"], item.get("line"))
+    return result
+
+
 @router.get("/yaml")
 def get_yaml_checks():
-    return check_yaml(_mapping_dir())
+    return _with_repair(check_yaml(_mapping_dir()))
 
 
 @router.get("/json")
 def get_json_checks():
-    return check_json(_mapping_dir())
+    return _with_repair(check_json(_mapping_dir()))
 
 
 @router.get("/consistency")
@@ -143,6 +168,8 @@ def get_consistency_checks():
 @router.get("/all")
 def get_all_mapping_checks():
     result = check_all(_mapping_dir(), _whitelist_path())
+    _with_repair(result["yaml"])
+    _with_repair(result["json"])
     _with_links(result["consistency"])
     return result
 

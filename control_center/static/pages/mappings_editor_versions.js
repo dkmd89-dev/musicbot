@@ -67,11 +67,16 @@
       (res.changed || []).map((t) => diffLine("mod", _escapeHtml(t))),
     ).join("");
     const same = res.change === "unchanged";
-    el.innerHTML = `
+    // Ohne lesbare Datei gibt es keinen fachlichen Vergleich.
+    const unreadable = res.current_unreadable
+      ? `<div class="alert alert-danger" role="alert"><div class="d-flex">${ccIcon("alert", "me-2")}<div>Die aktuelle Datei ist fehlerhaft, ein Vergleich ist nicht möglich. Beim Wiederherstellen wird sie vollständig ersetzt und vorher als Version gesichert.</div></div></div>`
+      : "";
+    el.innerHTML = `${unreadable}
       <h4 class="text-uppercase text-secondary fs-5 mb-2">Version vom ${_escapeHtml(fmtTime(res.created_at))} gegenüber dem aktuellen Stand</h4>
       <div class="cc-mapping-diff p-3 mb-3">
         <div class="mb-2">${changeBadge(res.change)}</div>
         ${same ? '<div class="text-secondary">Diese Version entspricht dem aktuellen Stand.</div>'
+               : res.current_unreadable ? '<div class="text-secondary">Aktueller Stand nicht auswertbar.</div>'
                : (lines || '<div class="text-secondary">Kein fachlicher Unterschied (nur Formatierung/Kommentare).</div>')}
       </div>
       ${warningsHtml(res.warnings)}
@@ -108,4 +113,14 @@
   E.actions.versions = (el) => openVersions(el.dataset.type);
   E.actions["ver-preview"] = (el) => previewVersion(el.dataset.version);
   E.actions["ver-restore"] = () => restoreVersion();
+
+  // Sprung aus der YAML-Prüfung (?type=…&open=yaml|versions). Öffnet nur, schreibt nie.
+  // Zuletzt geladenes Editor-Skript: alle Modi sind hier registriert.
+  const open = ccQueryParam("open");
+  const type = ccQueryParam("type");
+  if ((open === "yaml" || open === "versions") && window.ccMappingsPage.typeInfo(type)) {
+    checkAuth().then((who) => {
+      if (who) E.actions[open]({ dataset: { type, line: ccQueryParam("line") } });
+    });
+  }
 })();

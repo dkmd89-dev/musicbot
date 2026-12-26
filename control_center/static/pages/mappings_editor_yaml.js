@@ -8,7 +8,8 @@
   const E = window.ccMappingsEditor;
   const { API, ed, $, info, panel, setHeader, setFooter, showApiError, changeBadge, diffLine, warningsHtml, scheduleFormPreview, onConflict } = E;
 
-  async function openYaml(typeId) {
+  // `line` (aus der YAML-Prüfung): Cursor direkt auf die fehlerhafte Zeile.
+  async function openYaml(typeId, line) {
     Object.assign(ed, { mode: "yaml", typeId, preview: null, version: null });
     ed.seq += 1; clearTimeout(ed.timer);
     setHeader(info(typeId).title, "YAML");
@@ -21,7 +22,22 @@
     } catch (err) { showApiError(body, err); return; }
     ed.yamlText = ed.yamlMeta.text || "";
     renderYamlEditor();
+    if (line) selectLine(line);
     scheduleFormPreview();
+  }
+
+  function selectLine(line) {
+    const field = $("mappings-f-yaml");
+    if (!field || !field.setSelectionRange) return;
+    const lines = ed.yamlText.split("\n");
+    const index = Math.min(line, lines.length) - 1;
+    const start = lines.slice(0, index).reduce((sum, text) => sum + text.length + 1, 0);
+    // Erst nach dem Einblenden des Panels lässt sich das Feld fokussieren und scrollen.
+    setTimeout(() => {
+      field.focus();
+      field.setSelectionRange(start, start + lines[index].length);
+      field.scrollTop = Math.max(0, index - 3) * (field.scrollHeight / lines.length);
+    }, 350);
   }
 
   function renderYamlEditor() {
@@ -96,7 +112,7 @@
     reopen: () => openYaml(ed.typeId),
   };
 
-  E.actions.yaml = (el) => openYaml(el.dataset.type);
+  E.actions.yaml = (el) => openYaml(el.dataset.type, Number(el.dataset.line) || 0);
 
   E.inputHandlers.push((event) => {
     const t = event.target;
