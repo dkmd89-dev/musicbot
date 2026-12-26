@@ -340,6 +340,8 @@ def test_discovered_is_a_status_in_the_panel_and_an_action_in_the_menu():
         assert "entdeckt" not in actions and "ntdeckt" in menu
         assert actions.count("btn-primary") == 1
     assert "Bereits entdeckt" not in none[0] and "data-dx-status" not in none[0]
+    # Neutral wie ein Hinweis, nicht in der Farbe einer aktiven Auswahl.
+    assert '<span class="badge bg-secondary-lt cc-dx-neutral">' in discovered[0]
     assert "Bereits entdeckt</span>" in discovered[0] and "<button" not in discovered[0] and "<a " not in discovered[0]
     assert "Nicht mehr als entdeckt führen" in discovered[2]
     assert "Vorgemerkt</span>" in later[0]

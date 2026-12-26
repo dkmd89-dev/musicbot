@@ -255,6 +255,13 @@ für 7, 30 und 90 Tage: kein einziger Fall. Falsch war die Darstellung:
 - Vergessene Einzeltitel stehen in keinem Bereich mehr: „Wiederentdecken“ zeigt sie nicht, und „Für dich“ lässt sie
   weiterhin aus, weil die Empfehlungslogik unverändert ist (siehe Findings-Index).
 
+### Phase 3a.2 – Panel-Feinschliff (2026-12-26)
+
+| Punkt | Umsetzung | Status |
+|---|---|---|
+| Panel-Aktionen | kompakterer Innenabstand, damit „Nicht interessiert“ auch bei 320 px und vergrößerter Schrift in eine Zeile passt | ERWEITERT |
+| „Bereits entdeckt“ | neutrales graues Badge statt grün, im Panel und auf den Karten; nicht klickbar | ERWEITERT |
+
 ## 6. Offene Entscheidungen
 
 | Punkt | Phase |

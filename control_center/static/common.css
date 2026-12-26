@@ -1287,11 +1287,13 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 /* Aktionen im Detailpanel: eine Zeile, schmal die Hauptaktion über den beiden anderen. */
 .cc-dx-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
 .cc-dx-actions > :first-child { grid-column: 1 / -1; }
-.cc-dx-actions > .btn { white-space: nowrap; }
+.cc-dx-actions > .btn { padding-inline: 0.25rem; white-space: nowrap; }
 @media (min-width: 576px) {
   .cc-dx-actions { grid-template-columns: repeat(3, auto); }
   .cc-dx-actions > :first-child { grid-column: auto; }
 }
+/* Neutraler Status; Tablers Grau auf Grau ist im hellen Design zu kontrastarm. */
+.badge.cc-dx-neutral { color: var(--tblr-body-color) !important; }
 /* Titel enden nach zwei Zeilen, der volle Text steht im Detailpanel. */
 .cc-dc-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .cc-dx-badge:empty { display: none; }

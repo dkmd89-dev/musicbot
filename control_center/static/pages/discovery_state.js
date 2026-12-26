@@ -6,7 +6,7 @@
 const _DX_API = "/api/v1/music-intelligence/discovery";
 const _DX_STATUS = {
   later: { label: "Vorgemerkt", action: "Für später", undo: "Vormerkung entfernen", icon: "clock", color: "teal" },
-  discovered: { label: "Entdeckt", full: "Bereits entdeckt", action: "Bereits entdeckt", undo: "Nicht mehr als entdeckt führen", icon: "check", color: "green" },
+  discovered: { label: "Entdeckt", full: "Bereits entdeckt", action: "Bereits entdeckt", undo: "Nicht mehr als entdeckt führen", icon: "check", color: "secondary", cls: " cc-dx-neutral" },
   not_interested: { label: "Nicht interessiert", action: "Nicht interessiert", undo: "Wieder vorschlagen", icon: "x", color: "secondary" },
   in_playlist: { label: "In Playlist", icon: "playlist", color: "purple" },
 };
@@ -59,7 +59,7 @@ function _dxAgo(iso) {
 
 function _dxBadgeHtml(ref, full) {
   const status = _DX_STATUS[_dxStatusOf(ref)];
-  return status ? `<span class="badge bg-${status.color}-lt">${ccIcon(status.icon, "icon-sm me-1")}${(full && status.full) || status.label}</span>` : "";
+  return status ? `<span class="badge bg-${status.color}-lt${status.cls || ""}">${ccIcon(status.icon, "icon-sm me-1")}${(full && status.full) || status.label}</span>` : "";
 }
 
 function _dxBadge(ref) {
