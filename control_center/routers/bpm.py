@@ -27,16 +27,17 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from config import Config
 from logger import get_module_logger
 from services.access_control import AccessLevel
-from services.bpm import engine, runner, scanner
+from services.bpm import engine, next_steps, runner, scanner
 from services.bpm import cache as bcache
 from services.bpm import service as bsvc
-from services.bpm import tag_reviews
+from services.bpm import tag_audit, tag_reviews
 from services.jobs.job_registry import JobRegistry
 from services.jobs.models import JobStatus
 from services.library_repair import bpm_service, bpm_undo
@@ -52,11 +53,14 @@ from ..schemas.bpm import (
     BpmApplyRequest,
     BpmHistoryEntry,
     BpmHistoryResponse,
+    BpmNextStepsResponse,
     BpmOverviewResponse,
     BpmPreviewResponse,
     BpmRunDetailResponse,
     BpmSegmentCheckResponse,
     BpmSegmentStartRequest,
+    BpmTagReviewBulkRequest,
+    BpmTagReviewBulkResponse,
     BpmTagReviewRequest,
     BpmUndoRequest,
 )
@@ -99,6 +103,15 @@ def get_overview(registry: JobRegistry = Depends(get_job_registry)) -> BpmOvervi
         **data, analysis_running=running, repair_running=is_repair_running(),
         progress=runner.read_progress() if running else None,
     )
+
+
+@router.get("/next-steps", response_model=BpmNextStepsResponse)
+def get_next_steps() -> BpmNextStepsResponse:
+    scan = scanner.load_scan(bsvc.scan_path())
+    cache = bcache.load_cache(bsvc.cache_path())
+    groups = bsvc.build_preview(scan, cache)["groups"] if scan else None
+    return BpmNextStepsResponse(**next_steps.build_next_steps(
+        bsvc.build_overview(scan, cache), groups, tag_audit.current_tag_audit()))
 
 
 @router.get("/preview", response_model=BpmPreviewResponse)
@@ -214,7 +227,8 @@ async def start_analyze(
         raise _err(409, "BPM_JOB_RUNNING", "Es läuft bereits ein Scan oder eine Analyse.")
     if payload.scope == "selected" and not payload.track_ids:
         raise _err(422, "BPM_NO_TRACKS", "Keine Tracks ausgewählt.")
-    tracks = bsvc.select_tracks(scan, payload.scope, payload.track_ids, payload.include_valid)
+    tracks = bsvc.select_tracks(scan, payload.scope, payload.track_ids, payload.include_valid,
+                                bcache.load_cache(bsvc.cache_path()))
     if not tracks:
         raise _err(422, "BPM_NO_TRACKS", "Keine geeigneten Tracks gefunden.")
     job = registry.create(kind=KIND_ANALYZE, initiator=str(user_id), context={"tracks": len(tracks), "scope": payload.scope})
@@ -222,7 +236,7 @@ async def start_analyze(
     return job_to_schema(job)
 
 
-# ── Segmentlauf fuer gueltige, aber unsichere Tags ──────────────────────
+# ── Segmentlauf fuer unsichere Analysen (gueltige Tags oder offene Tracks) ──
 
 
 def _ensure_segment_idle(registry: JobRegistry) -> None:
@@ -231,11 +245,11 @@ def _ensure_segment_idle(registry: JobRegistry) -> None:
 
 
 @router.get("/segment-check", response_model=BpmSegmentCheckResponse)
-def get_segment_check() -> BpmSegmentCheckResponse:
+def get_segment_check(scope: Literal["tags", "open"] = "tags") -> BpmSegmentCheckResponse:
     scan = scanner.load_scan(bsvc.scan_path())
     if scan is None:
         return BpmSegmentCheckResponse(scanned=False)
-    sel = bsvc.select_segment_tracks(scan, bcache.load_cache(bsvc.cache_path()))
+    sel = bsvc.select_segment_tracks(scan, bcache.load_cache(bsvc.cache_path()), scope=scope)
     selected = len(sel["tracks"])
     return BpmSegmentCheckResponse(
         scanned=True, scan_id=scan.get("scan_id"), selected=selected,
@@ -260,7 +274,7 @@ async def start_segment_check(
     _ensure_segment_idle(registry)
     cache = bcache.load_cache(bsvc.cache_path())
     # SHA-256 ueber hunderte Dateien: nicht im Event-Loop.
-    sel = await asyncio.to_thread(bsvc.select_segment_tracks, scan, cache, _library_root())
+    sel = await asyncio.to_thread(bsvc.select_segment_tracks, scan, cache, _library_root(), scope=payload.scope)
     tracks = sel["tracks"]
     if len(tracks) != payload.expected_count:
         detail = ", ".join(f"{k}: {v}" for k, v in {**sel["by_status"], **sel["excluded"]}.items() if v)
@@ -285,6 +299,21 @@ async def review_tag(payload: BpmTagReviewRequest, user_id: int = Depends(get_cu
         raise _err(422, "BPM_NO_TRACKS", "Kein Track mit gültigem BPM-Tag.")
     tag_reviews.set_review(track["rel"], track["existing_bpm"], f"control_center:{user_id}", payload.reviewed)
     return {"track_id": payload.track_id, "reviewed": payload.reviewed}
+
+
+@router.post("/tag-review/bulk", response_model=BpmTagReviewBulkResponse, dependencies=[Depends(verify_same_origin)])
+async def review_supported_tags(
+    payload: BpmTagReviewBulkRequest, user_id: int = Depends(get_current_user_id),
+) -> BpmTagReviewBulkResponse:
+    """Vermerkt Tags, mit denen die Referenz uebereinstimmt. Aendert keine Audiodatei."""
+    if not payload.confirmed:
+        raise _err(422, "CONFIRMATION_REQUIRED", "Der Sammelvermerk wurde nicht ausdrücklich bestätigt.")
+    try:
+        result = await asyncio.to_thread(
+            tag_audit.confirm_supported, payload.track_ids, payload.scan_id, f"control_center:{user_id}")
+    except ValueError as e:
+        raise _err(409, "BPM_SCAN_CHANGED", str(e)) from e
+    return BpmTagReviewBulkResponse(**result)
 
 
 # ── Schreiben (Apply und Rückgängig) ────────────────────────────────────

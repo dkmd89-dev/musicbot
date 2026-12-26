@@ -176,8 +176,11 @@ def _audit_row(track: dict, row: dict, ref_row: dict, journaled: Optional[dict],
         level = LEVEL_WEAK_QUALITY
 
     origin = _origin(tag, journaled)
+    reviewed = _is_reviewed(tag, review, origin)
     return {
-        "options": _correction_options(tag, a, ref), "reviewed": _is_reviewed(tag, review, origin),
+        "options": _correction_options(tag, a, ref), "reviewed": reviewed,
+        # Gesammelt als richtig vermerkbar: nur bei Uebereinstimmung, nicht bei geringer Abweichung.
+        "confirmable": not reviewed and level == LEVEL_REFERENCE_SUPPORTED and tag_to_ref == rcmp.REL_MATCH,
         "bulk_value": _bulk_value(tag, a, ref),
         "track_id": track["id"], "rel": track["rel"], "artist": track.get("artist"),
         "title": track.get("title"), "album": track.get("album"), "tag_bpm": tag,
@@ -206,14 +209,14 @@ def build_tag_audit(scan: Optional[dict], cache: dict, store: dict, journal: Opt
     empty_groups = {level: 0 for level in LEVELS}
     if scan is None:
         return {"scanned": False, "scan_id": None, "scanned_at": None, "rows": [], "groups": empty_groups,
-                "origins": {}, "totals": {"tracks": 0, "valid_tags": 0, "audited": 0, "analysis_ok": 0}}
+                "origins": {}, "totals": {"tracks": 0, "valid_tags": 0, "audited": 0, "analysis_ok": 0, "stale": 0}}
     journal, reviews = journal or {}, reviews or {}
     entries = rprov.active_entries(store)
     index = rmatch.ReferenceIndex(entries)
     second_methods = rsvc.load_second_methods()
     rows, groups = [], dict(empty_groups)
     origins = {ORIGIN_JOURNAL: 0, ORIGIN_JOURNAL_CHANGED: 0, ORIGIN_UNJOURNALED: 0}
-    totals = {"tracks": len(scan["tracks"]), "valid_tags": 0, "audited": 0, "analysis_ok": 0}
+    totals = {"tracks": len(scan["tracks"]), "valid_tags": 0, "audited": 0, "analysis_ok": 0, "stale": 0}
     for track in scan["tracks"]:
         if track["existing_state"] != bpm.EXISTING_VALID:
             continue
@@ -222,6 +225,7 @@ def build_tag_audit(scan: Optional[dict], cache: dict, store: dict, journal: Opt
         row = bsvc.build_row(track, entry)
         analysis = row["analysis"]
         if analysis is None:
+            totals["stale"] += row["cache_state"] == bsvc.CACHE_STALE
             continue
         if analysis["status"] == bpm.STATUS_OK:
             totals["analysis_ok"] += 1
@@ -273,3 +277,23 @@ def current_tag_audit() -> dict:
     scan = scanner.load_scan(bsvc.scan_path())
     return build_tag_audit(scan, bcache.load_cache(bsvc.cache_path()), rstore.load_store(), load_journal_index(),
                            tag_reviews.load_reviews())
+
+
+def confirm_supported(track_ids: list, scan_id: str, user: str) -> dict:
+    """Vermerkt Tags gesammelt als richtig, wenn die Referenz mit ihnen uebereinstimmt.
+
+    Rechnet je Track neu und uebernimmt nichts vom Client. Schreibt nur den Pruefvermerk, nie eine
+    Audiodatei. ValueError, wenn der Scan nicht mehr der angezeigte ist."""
+    audit = current_tag_audit()
+    if not audit["scanned"] or audit["scan_id"] != scan_id:
+        raise ValueError("Der Scan hat sich geändert. Bitte die Ansicht neu laden.")
+    rows = {r["track_id"]: r for r in audit["rows"]}
+    tags, skipped = {}, []
+    for track_id in dict.fromkeys(track_ids):
+        row = rows.get(track_id)
+        if row is not None and row["confirmable"]:
+            tags[row["rel"]] = row["tag_bpm"]
+        else:
+            skipped.append(track_id)
+    tag_reviews.add_reviews(tags, user)
+    return {"reviewed": len(tags), "skipped": skipped}

@@ -23,13 +23,14 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 
 from logger import get_module_logger
 from services.access_control import AccessLevel
 from services.bpm import cache as bcache
 from services.bpm import reference_service as rsvc
 from services.bpm import reference_store as rstore
+from services.bpm import reference_worksheet
 from services.bpm import scanner
 from services.bpm import service as bsvc
 from services.jobs.job_registry import JobRegistry
@@ -79,6 +80,15 @@ def get_overview() -> RefOverviewResponse:
 @router.get("/tracks", response_model=RefTracksResponse)
 def get_tracks() -> RefTracksResponse:
     return RefTracksResponse(**rsvc.build_reference_view(*_inputs()))
+
+
+@router.get("/worksheet")
+def get_worksheet() -> Response:
+    """Arbeitsliste der offenen Tracks als CSV-Download; ausgefuellt nimmt sie der normale Import an."""
+    text, _ = reference_worksheet.build_csv_text(
+        scanner.load_scan(bsvc.scan_path()), bcache.load_cache(bsvc.cache_path()), open_only=True)
+    return Response(text.encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="bpm_offene_tracks.csv"'})
 
 
 @router.post("/import/preview", dependencies=[Depends(verify_same_origin)])

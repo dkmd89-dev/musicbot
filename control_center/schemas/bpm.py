@@ -123,8 +123,19 @@ class BpmPreviewResponse(BaseModel):
     groups: BpmGroupsSchema
 
 
+class BpmNextStepSchema(BaseModel):
+    code: str
+    count: int
+
+
+class BpmNextStepsResponse(BaseModel):
+    steps: list[BpmNextStepSchema]  # empfohlene Reihenfolge, erster = naechster Schritt
+    open_conflicts: int
+    open_reviews: int
+
+
 class BpmAnalyzeRequest(BaseModel):
-    scope: Literal["eligible", "selected"] = "eligible"
+    scope: Literal["eligible", "selected", "stale"] = "eligible"
     track_ids: list[str] = Field(default_factory=list, max_length=5000)
     include_valid: bool = False
 
@@ -143,12 +154,24 @@ class BpmSegmentStartRequest(BaseModel):
     scan_id: str
     expected_count: int = Field(ge=1)  # die im Dialog bestaetigte Anzahl
     confirmed: bool = False
+    scope: Literal["tags", "open"] = "tags"
 
 
 class BpmTagReviewRequest(BaseModel):
     scan_id: str
     track_id: str
     reviewed: bool = True
+
+
+class BpmTagReviewBulkRequest(BaseModel):
+    scan_id: str = Field(min_length=1, max_length=64)
+    track_ids: list[str] = Field(min_length=1, max_length=5000)
+    confirmed: bool = False
+
+
+class BpmTagReviewBulkResponse(BaseModel):
+    reviewed: int
+    skipped: list[str]
 
 
 class BpmApplyItemRequest(BaseModel):

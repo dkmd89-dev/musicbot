@@ -135,16 +135,18 @@ Es wird nie rekodiert. Das Journal wird nach jeder Datei geschrieben.
 | Methode | Pfad | Zweck |
 |---|---|---|
 | GET | `/overview` | Kennzahlen, Engine, laufende Analyse |
+| GET | `/next-steps` | offene Aufgaben in empfohlener Reihenfolge (7.4) |
 | GET | `/preview` | Zeilen und Gruppen (`ready`, `review`, `disagreement`, `failed`) |
 | GET | `/history` | BPM-Schreibläufe, neueste zuerst (`undo_of` nennt den zurückgesetzten Lauf) |
 | GET | `/history/{repair_id}` | ein Lauf mit Vorher/Nachher je Track, `undoable` und `undo_blocker` (7.3); 404 `BPM_RUN_NOT_FOUND` |
 | POST | `/history/{repair_id}/undo` | Job `bpm_apply` (`scan_id`, `track_ids`, `confirmed: true`); setzt den protokollierten früheren Wert zurück (7.3) |
 | POST | `/scan` | Job `bpm_scan` |
-| POST | `/analyze` | Job `bpm_analyze` (`scope` = `eligible`/`selected`, `track_ids`, `include_valid`); 409 ohne Scan oder bei laufendem Job, 503 ohne Engine |
+| POST | `/analyze` | Job `bpm_analyze` (`scope` = `eligible`/`selected`/`stale`, `track_ids`, `include_valid`); 409 ohne Scan oder bei laufendem Job, 503 ohne Engine |
 | POST | `/apply` | Job `bpm_apply` (`scan_id`, `confirmed: true`, `items`); 422 bei ungültiger Anfrage |
-| GET, POST | `/segment-check` | Segmentlauf für unsichere, gültige Tags (13.1) |
+| GET, POST | `/segment-check` | Segmentlauf für unsichere Analysen, `scope` = `tags` (Standard) oder `open` (13.1) |
 | GET | `/tag-audit` | Tag-Prüfung, rein lesend (13) |
 | POST | `/tag-review` | Prüfvermerk „Tag ist richtig“ (13.3) |
+| POST | `/tag-review/bulk` | Sammelvermerk (`scan_id`, `track_ids`, `confirmed: true`) nur für Tags, mit denen die Referenz übereinstimmt (13.3) |
 
 ### 6.1 Erklärung der Analyse (`analysis.reasons`, `agreement`, `quality`, `levels`)
 
@@ -172,8 +174,8 @@ Abbrechen: `POST /api/v1/jobs/{id}/cancel` (nur Analyse). Der Apply-Job ist atom
 
 ## 7. Nutzung
 
-1. **Bibliothek scannen** → Übersicht zeigt fehlende/ungültige Werte.
-2. **BPM analysieren** (alle geeigneten oder einzelne Tracks), Fortschritt im Seitenkopf.
+1. **Übersicht:** nennt den nächsten Schritt und führt mit einem Knopf dorthin (7.4).
+2. **Scan & Analyse:** Bibliothek scannen, danach analysieren (alle geeigneten, einzelne oder nur veraltete), Fortschritt im Seitenkopf.
 3. **Vorschau & Freigabe:** „Bereit zur Freigabe“ per Auswahl → Freigabe-Panel. Unsichere Tracks: Kandidat wählen. Abweichungen: „Überschreiben …“. Ein Klick auf den Titel öffnet die Track-Details.
 4. **Verlauf:** Schreibläufe; „Ansehen“ zeigt Vorher/Nachher je Track und macht einen Lauf rückgängig (7.3).
 
@@ -249,6 +251,26 @@ vorhandener Wert). Höchstens 500 Tracks je Durchgang. Im Journal steht `decisio
 Rückgängig-Lauf lässt sich nicht selbst zurücksetzen; der Wert wird bei Bedarf neu freigegeben. Während Scan oder Analyse ist
 Rückgängig gesperrt.
 
+### 7.4 Nächster Schritt
+
+`services/bpm/next_steps.py` zählt offene Aufgaben aus Scan, Analyse-Cache und Tag-Prüfung; `bpm_overview.js` zeigt die erste
+groß, die übrigen unter „Danach“. Aufgaben ohne Arbeit entfallen. Es wird nichts bewertet oder geschrieben.
+
+| Reihenfolge | Code | Ziel |
+|---|---|---|
+| 1 | `SCAN` (nur ohne Scan) | Scan & Analyse |
+| 2 | `ANALYSE_OPEN`: ohne BPM und ohne aktuelle Analyse | Scan & Analyse |
+| 3 | `RELEASE_READY`: zur Sammelfreigabe bereit | Vorschau, „Bereit“ |
+| 4 | `TAG_CONFLICTS`: Referenz widerspricht dem Tag | Tag-Prüfung, „Widerspruch zur Referenz“ |
+| 5 | `DISAGREEMENTS`: sichere Analyse widerspricht dem Tag | Vorschau, „Abweichung“ |
+| 6 | `CONFIRM_SUPPORTED`: Referenz stimmt überein, Vermerk fehlt | Tag-Prüfung, „Referenz stützt den Tag“ |
+| 7 | `STALE_ANALYSES`: Analyse passt nicht mehr zur Datei | Scan & Analyse |
+| 8 | `REVIEW_OPEN`: ohne BPM, Einzelentscheidung | Vorschau, „Unsicher“ |
+| 9 | `TAG_REVIEW`: übrige unsichere Tags | Tag-Prüfung |
+
+Zähler am Reiter: offene Tracks (Vorschau) und Widersprüche (Tag-Prüfung). Der offene Reiter steht in der Adresse
+(`#bpm-tab-…`) und bleibt beim Neuladen erhalten.
+
 CLI (intern vom Control Center genutzt): `scripts/library_repair.py --bpm-only --bpm-snapshot <datei> --library <wurzel> --apply|--dry-run`.
 
 ## 8. Kalibrierung (read-only, 12 Scratchpad-Kopien echter Tracks)
@@ -278,7 +300,7 @@ automatisiert getestet und wird nicht behauptet. Manuell:
 ## 11. Tests
 
 `tests/test_bpm_repairs.py`, `test_bpm_executor.py` (echte M4A), `test_bpm_analysis.py`, `test_bpm_runner.py`
-(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_undo.py` (Verlauf und Rückgängig, echte M4A und echte CLI), `test_bpm_track_details.py` (Track-Details, Blättern, Tastenkürzel, Filter, Freigabe in zwei Schritten), `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
+(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_next_steps.py` (Aufgabenreihenfolge, Sammelvermerk, offene Segmente, Arbeitsliste), `test_bpm_undo.py` (Verlauf und Rückgängig, echte M4A und echte CLI), `test_bpm_track_details.py` (Track-Details, Blättern, Tastenkürzel, Filter, Freigabe in zwei Schritten), `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
 `test_bpm_consistency_check.py` (zweites Verfahren, siehe `BPM_CONSISTENCY_CHECK.md`). Referenz-Abgleich:
 `test_bpm_reference_text_csv.py`, `test_bpm_reference_matching.py`, `test_bpm_reference_service.py`,
 `test_control_center_bpm_reference_api.py`, `test_control_center_bpm_reference_page.py`.
@@ -390,6 +412,11 @@ entfernt ihn wieder.
 - Auch hier gilt: Treffer sind erst nach manueller Bestätigung gültig, mehrere Treffer sind nie eindeutig, die BPM-Schreibregel
   aus 12.8 bleibt unverändert (offene Tracks, bestätigt, `MATCH`/`SMALL_DEVIATION`). Tracks mit vorhandenem gültigem Wert
   werden nie überschrieben.
+
+**Download im Reiter:** Solange offene Tracks keine Referenz haben, erklärt der Reiter die drei Schritte und bietet die Liste als
+`bpm_offene_tracks.csv` an (`GET /reference/worksheet`). Sie hat dieselben Spalten, enthält aber nur Tracks ohne gültigen
+BPM-Wert, die nicht zur Sammelfreigabe bereitstehen, auch solche mit sicherem Ergebnis und instabilen Segmenten. Auf dem
+Server entsteht keine Datei.
 
 ### 12.4 Matching (`reference_matcher.py`)
 
@@ -524,11 +551,15 @@ die einzige Ausnahme im Reiter ist der Segmentlauf (13.1), der nur den Analyse-C
 Eine spätere Korrekturfunktion (Einzelbestätigung über den Executor mit Backup und Journal) wäre eine eigene, ausdrücklich
 freigegebene Erweiterung.
 
-### 13.1 Segmentlauf für unsichere, gültige Tags
+### 13.1 Segmentlauf für unsichere Analysen
 
 Der Button „Unsichere BPM-Tags segmentweise prüfen“ im Reiter Tag-Prüfung (`bpm_segment_start.js`) startet die
 Segmentanalyse. Er ist die einzige Aktion dieses Reiters und ergänzt ausschließlich den Analyse-Cache; Tags und
 Audiodateien bleiben unverändert, eine Apply-Freigabe entsteht daraus nicht.
+
+Derselbe Lauf steht mit `scope: "open"` für unsichere Tracks **ohne** gültigen BPM-Wert im Reiter „Vorschau & Freigabe“ bereit.
+Eine normale Analyse misst deren Segmente weiterhin nicht. Das Ergebnis erscheint in den Track-Details; die Sammelfreigabe
+bleibt für unsichere Verdikte auch bei stabilen Segmenten ausgeschlossen.
 
 - `GET /api/v1/music-intelligence/bpm/segment-check`: Anzahl und Statusverteilung (Schnellcheck, rein lesend).
 - `POST /api/v1/music-intelligence/bpm/segment-check` (`scan_id`, `expected_count`, `confirmed`): wählt serverseitig gültige Tags mit
@@ -589,6 +620,10 @@ Angeboten werden nur die hohe und tiefe Tempoebene (bei Halb-/Doppeltempo) und e
 ganzzahlige Referenz, jeweils ohne den jetzigen Wert. Der Server berechnet die Werte beim Schreiben selbst neu; andere
 Werte lehnt er ab. Im Journal steht der Befund `BPM_DISAGREEMENT` mit der Herkunft
 `tag_audit`; korrigierte Tracks gelten als geprüft. Während Scan oder Analyse ist das Schreiben gesperrt.
+
+**Sammelvermerk** (`POST /tag-review/bulk`): „Bestätigte Tags als geprüft vermerken …“ listet Tags, mit denen eine eindeutige oder
+bestätigte Referenz übereinstimmt (`MATCH`: Unterschied höchstens 1 BPM oder 1 %; größere Abweichungen nicht), einzeln abwählbar im Panel aus 7.1. Der Server rechnet
+je Track nach und meldet Übersprungenes. Geschrieben wird nur `data/bpm_tag_reviews.json`, nie eine Musikdatei.
 
 **Sammelübernahme der klaren Fälle** (`source: "tag_audit_bulk"`): die einzige Ausnahme von der Regel, dass vorhandene
 Werte nur einzeln überschrieben werden. Ein klarer Fall ist: der Tag steht auf dem doppelten Tempo der verwendbaren

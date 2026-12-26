@@ -137,6 +137,8 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `BpmRunTrackSchema` | `track_id: str`, `rel: str`, `artist: str`?, `title: str`?, `album: str`?, `status: str`, `error: str`?, `before_bpm: int`?, `before_state: str`?, `after_bpm: int`?, `source: str`?, `undoable: bool`, `undo_blocker: str`? |
 | `BpmLevelSchema` | `bpm: int`, `raw: float`, `source: str` |
 | `BpmLevelsSchema` | `high: BpmLevelSchema`, `low: BpmLevelSchema` |
+| `BpmNextStepSchema` | `code: str`, `count: int` |
+| `BpmNextStepsResponse` | `steps: list[BpmNextStepSchema]`, `open_conflicts: int`, `open_reviews: int` |
 | `BpmOverviewResponse` | `scanned: bool`, `scan_id: str`?, `scanned_at: str`?, `tracks_total: int`, `with_bpm: int`, `missing: int`, `invalid: int`, `unreadable: int`, `analysed: int`, `analysis_ok: int`, `uncertain: int`, `failed: int`, `stale: int`, `disagreements: int`, `pending: int`, `engine_available: bool`, `engine: str`, `analysis_running: bool`, `repair_running: bool`, `progress: dict`? |
 | `BpmPreviewResponse` | `scanned: bool`, `scan_id: str`?, `scanned_at: str`?, `rows: list[BpmRowSchema]`, `groups: BpmGroupsSchema` |
 | `BpmQualitySchema` | `confidence: BpmQualityValueSchema`, `beat_cv: BpmQualityValueSchema` |
@@ -144,6 +146,7 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `BpmReasonSchema` | `code: str`, `value: float`?, `limit: float`? |
 | `BpmRowSchema` | `track_id: str`, `rel: str`, `artist: str`?, `title: str`?, `album: str`?, `existing_bpm: int`?, `existing_state: str`, `cache_state: str`, `analysis: BpmAnalysisSchema`?, `issue_code: str`?, `action: str`, `proposed_bpm: int`?, `candidates: list[int]`, `bulk_eligible: bool`, `requires_single_confirmation: bool`, `reason: str` |
 | `BpmSegmentCheckResponse` | `scanned: bool`, `scan_id: str`?, `selected: int`, `startable: bool`, `by_status: dict[str, int]`, `excluded: dict[str, int]`, `segments: dict[str, int]` |
+| `BpmTagReviewBulkResponse` | `reviewed: int`, `skipped: list[str]` |
 
 ### `control_center/schemas/bpm_reference.py`
 
@@ -172,13 +175,13 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `TagAuditOriginSchema` | `state: str`, `timestamp: str`?, `source: str`?, `individually_confirmed: bool` |
 | `TagAuditReferenceSchema` | `status: str`, `bpm: float`?, `quality: str`?, `tag_relation: str`?, `rejected: int` |
 | `TagAuditResponse` | `scanned: bool`, `scan_id: str`?, `scanned_at: str`?, `rows: list[TagAuditRowSchema]`, `groups: dict[str, int]`, `origins: dict[str, int]`, `totals: TagAuditTotalsSchema` |
-| `TagAuditRowSchema` | `track_id: str`, `rel: str`, `artist: str`?, `title: str`?, `album: str`?, `tag_bpm: int`, `analysis: TagAuditAnalysisSchema`, `tag_vs_primary: str`?, `tag_vs_secondary: str`?, `tag_level: str`?, `reference: TagAuditReferenceSchema`, `origin: TagAuditOriginSchema`, `segments: TagAuditSegmentsSchema`?, `audit_level: str`, `priority: str`, `options: list[TagAuditOptionSchema]`, `reviewed: bool`, `bulk_value: int`? |
+| `TagAuditRowSchema` | `track_id: str`, `rel: str`, `artist: str`?, `title: str`?, `album: str`?, `tag_bpm: int`, `analysis: TagAuditAnalysisSchema`, `tag_vs_primary: str`?, `tag_vs_secondary: str`?, `tag_level: str`?, `reference: TagAuditReferenceSchema`, `origin: TagAuditOriginSchema`, `segments: TagAuditSegmentsSchema`?, `audit_level: str`, `priority: str`, `options: list[TagAuditOptionSchema]`, `reviewed: bool`, `bulk_value: int`?, `confirmable: bool` |
 | `TagAuditSegmentSchema` | `index: int`, `start: float`?, `end: float`?, `primary: float`?, `percival: float`?, `ratio: float`?, `confidence: float`?, `beat_cv: float`?, `status: str` |
 | `TagAuditSegmentsSchema` | `status: str`, `segment_count: int`, `median_ratio: float`?, `details_available: bool`, `tempo: TagAuditTempoSchema`, `items: list[TagAuditSegmentSchema]` |
 | `TagAuditTempoEstimatorSchema` | `status: str`, `median: float`?, `min: float`?, `max: float`?, `spread_pct: float`?, `groups: list[TagAuditTempoGroupSchema]` |
 | `TagAuditTempoGroupSchema` | `count: int`, `bpm: float` |
 | `TagAuditTempoSchema` | `status: str`, `reason: str`?, `valid_segments: int`, `total_segments: int`, `primary: TagAuditTempoEstimatorSchema`?, `percival: TagAuditTempoEstimatorSchema`? |
-| `TagAuditTotalsSchema` | `tracks: int`, `valid_tags: int`, `audited: int`, `analysis_ok: int` |
+| `TagAuditTotalsSchema` | `tracks: int`, `valid_tags: int`, `audited: int`, `analysis_ok: int`, `stale: int` |
 
 ### `control_center/schemas/downloads.py`
 

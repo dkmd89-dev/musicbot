@@ -106,6 +106,7 @@ class TagAuditRowSchema(BaseModel):
     options: list[TagAuditOptionSchema] = []
     reviewed: bool = False
     bulk_value: Optional[int] = None
+    confirmable: bool = False
 
 
 class TagAuditTotalsSchema(BaseModel):
@@ -113,6 +114,7 @@ class TagAuditTotalsSchema(BaseModel):
     valid_tags: int
     audited: int
     analysis_ok: int
+    stale: int = 0
 
 
 class TagAuditResponse(BaseModel):

@@ -29,6 +29,7 @@ from services.library_repair import bpm_repairs as bpm
 DEFAULT_FILENAME = "beatport_reference_review.csv"
 SEARCH_URL = "https://www.beatport.com/search/tracks?q="
 DELIMITER = ";"
+OPEN_STATES = (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID)
 UNCERTAIN_STATUSES = (bpm.STATUS_LOW_CONFIDENCE, bpm.STATUS_HALF_DOUBLE, bpm.STATUS_IMPLAUSIBLE)
 
 COLUMNS = (
@@ -87,13 +88,18 @@ def _search_url(artist: str, base_title: str, version: str) -> str:
     return SEARCH_URL + quote_plus(query)
 
 
-def select_uncertain(scan: dict, cache: dict) -> tuple:
-    """(Zeilen, Zaehler). Zeilen: bsvc.build_row je unsicherem Track, ohne doppelte Pfade."""
+def select_uncertain(scan: dict, cache: dict, open_only: bool = False) -> tuple:
+    """(Zeilen, Zaehler). Zeilen: bsvc.build_row je unsicherem Track, ohne doppelte Pfade.
+
+    `open_only`: nur Tracks ohne gueltigen BPM-Wert, die nicht zur Sammelfreigabe bereitstehen,
+    auch wenn nur die Segmentpruefung sie zurueckhaelt."""
     rows, seen = [], set()
     counts = {"tracks": 0, "uncertain": 0, "no_current_analysis": 0, "failed": 0, "duplicate_path": 0}
     for track in scan.get("tracks", []):
         counts["tracks"] += 1
         rel = track.get("rel")
+        if open_only and track.get("existing_state") not in OPEN_STATES:
+            continue
         if rel in seen:
             counts["duplicate_path"] += 1
             continue
@@ -105,7 +111,7 @@ def select_uncertain(scan: dict, cache: dict) -> tuple:
             continue
         if analysis["status"] == bpm.STATUS_FAILED:
             counts["failed"] += 1
-        elif analysis["status"] in UNCERTAIN_STATUSES:
+        elif analysis["status"] in UNCERTAIN_STATUSES or (open_only and not row["bulk_eligible"]):
             row["_duration"] = track.get("duration")
             row["_isrc"] = rt.norm_isrc(track.get("isrc")) or ""
             rows.append(row)
@@ -113,9 +119,9 @@ def select_uncertain(scan: dict, cache: dict) -> tuple:
     return rows, counts
 
 
-def build_worksheet(scan: dict, cache: dict) -> dict:
+def build_worksheet(scan: dict, cache: dict, open_only: bool = False) -> dict:
     """Arbeitsliste samt Zusammenfassung. `rows` sind Dicts mit den Schluesseln aus COLUMNS."""
-    selected, counts = select_uncertain(scan, cache)
+    selected, counts = select_uncertain(scan, cache, open_only)
     prepared = []
     keys: dict = {}
     for row in selected:
@@ -170,7 +176,7 @@ def render_csv(rows: list) -> str:
     return "\ufeff" + buf.getvalue()
 
 
-def build_csv_text(scan: Optional[dict], cache: dict) -> tuple:
+def build_csv_text(scan: Optional[dict], cache: dict, open_only: bool = False) -> tuple:
     """(CSV-Text, Zusammenfassung); ohne Scan eine leere Liste mit nur der Kopfzeile."""
-    result = build_worksheet(scan or {"tracks": []}, cache)
+    result = build_worksheet(scan or {"tracks": []}, cache, open_only)
     return render_csv(result["rows"]), result["summary"]

@@ -32,6 +32,7 @@ function _brelReturnTo(reopen, back, next) { _brel.returnTo = reopen ? { reopen,
  * o.check    Text eines Pflicht-Häkchens; ohne Angabe gibt es keines
  * o.confirmText  zusätzlicher Satz für Schritt 2
  * o.wording(items)  optional { title, text, label } für Schritt 2, wenn kein neuer Wert entsteht
+ * o.note     optional { heads, foot }: reiner Vermerk, es wird keine Musikdatei geschrieben (braucht wording)
  * o.send(items)  sendet die bestätigten Tracks; Ergebnis false: nicht gestartet
  */
 function _brelOpen(o) {
@@ -47,13 +48,13 @@ function _brelOpen(o) {
       <td class="text-nowrap">${_escapeHtml(_brelBefore(before))}</td>
       <td class="text-nowrap"><strong>${_escapeHtml(_brelAfter(after))}</strong></td>
       <td class="d-none d-sm-table-cell text-secondary small">${_escapeHtml(info || "")}</td></tr>`).join("");
-  _brelEl("bpm-apply-body").innerHTML = `<div class="subheader mb-2">Schritt 1 von 2 · Vorschau, noch nichts geschrieben</div>
+  _brelEl("bpm-apply-body").innerHTML = `<div class="subheader mb-2">Schritt 1 von 2 · Vorschau, noch nichts ${o.note ? "gespeichert" : "geschrieben"}</div>
     ${o.notice || ""}
-    <div class="table-responsive"><table class="table table-vcenter"><thead><tr>${o.pick ? "<th></th>" : ""}<th>Track</th><th>Bisher</th><th>Neu</th>
+    <div class="table-responsive"><table class="table table-vcenter"><thead><tr>${o.pick ? "<th></th>" : ""}<th>Track</th><th>${_escapeHtml(o.note ? o.note.heads[0] : "Bisher")}</th><th>${_escapeHtml(o.note ? o.note.heads[1] : "Neu")}</th>
       <th class="d-none d-sm-table-cell">Grundlage</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${o.check ? `<label class="form-check mt-3"><input type="checkbox" id="bpm-apply-check" class="form-check-input"><span class="form-check-label">${_escapeHtml(o.check)}</span></label>` : ""}
     ${returnTo?.next ? `<label class="form-check mt-3"><input type="checkbox" id="bpm-apply-next" class="form-check-input"${_brel.goOn ? " checked" : ""}><span class="form-check-label">Danach den nächsten Track öffnen</span></label>` : ""}
-    <p class="text-secondary small mt-3 mb-0">Vor jeder Änderung wird ein Backup außerhalb der Bibliothek angelegt. Es wird nur das Tempo-Atom geschrieben, das Audio bleibt unverändert.</p>`;
+    <p class="text-secondary small mt-3 mb-0">${_escapeHtml(o.note ? o.note.foot : "Vor jeder Änderung wird ein Backup außerhalb der Bibliothek angelegt. Es wird nur das Tempo-Atom geschrieben, das Audio bleibt unverändert.")}</p>`;
   _brelSync();
   _brelPanel()?.show();
 }
@@ -98,8 +99,8 @@ async function _brelConfirm() {
   await _brelPause(c);
   const sure = await ccConfirm({
     title: words.title,
-    text: `${words.text}${c.confirmText ? ` ${c.confirmText}` : ""} Backup und Journal werden angelegt.`,
-    confirmLabel: words.label, danger: true,
+    text: `${words.text}${c.confirmText ? ` ${c.confirmText}` : ""}${c.note ? "" : " Backup und Journal werden angelegt."}`,
+    confirmLabel: words.label, danger: !c.note,
   });
   _brel.asking = false;
   // Während der Frage kann ein anderer Job gestartet worden sein.

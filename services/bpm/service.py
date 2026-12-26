@@ -170,13 +170,17 @@ def build_overview(scan: Optional[dict], cache: dict) -> dict:
     return out
 
 
-def select_tracks(scan: dict, scope: str, track_ids: Optional[list], include_valid: bool) -> list:
+def select_tracks(scan: dict, scope: str, track_ids: Optional[list], include_valid: bool,
+                  cache: Optional[dict] = None) -> list:
     """Tracks fuer einen Analyselauf: `eligible` (fehlend/ungueltig, optional
-    auch gueltige zur Abweichungspruefung) oder `selected` (explizite IDs)."""
+    auch gueltige zur Abweichungspruefung), `selected` (explizite IDs) oder
+    `stale` (vorhandene Analyse passt nicht mehr zur Datei, braucht `cache`)."""
     tracks = [t for t in scan["tracks"] if t["existing_state"] != STATE_UNREADABLE]
     if scope == "selected":
         wanted = set(track_ids or [])
         return [t for t in tracks if t["id"] in wanted]
+    if scope == "stale":
+        return [t for t in tracks if _cache_state(t, (cache or {}).get(t["rel"])) == CACHE_STALE]
     allowed = {bpm.EXISTING_MISSING, bpm.EXISTING_INVALID}
     if include_valid:
         allowed.add(bpm.EXISTING_VALID)
@@ -186,8 +190,19 @@ def select_tracks(scan: dict, scope: str, track_ids: Optional[list], include_val
 _SEGMENT_VERDICTS = (bpm.STATUS_LOW_CONFIDENCE, bpm.STATUS_HALF_DOUBLE)
 
 
-def select_segment_tracks(scan: dict, cache: dict, library_root: Optional[Path] = None) -> dict:
-    """Gueltige, aber unsichere Tags ohne aktuelle Segmentbewertung.
+SEGMENT_SCOPE_TAGS = "tags"  # gueltige Tags mit unsicherer Analyse
+SEGMENT_SCOPE_OPEN = "open"  # Tracks ohne gueltigen Tag mit unsicherer Analyse
+_SEGMENT_STATES = {
+    SEGMENT_SCOPE_TAGS: (bpm.EXISTING_VALID,),
+    SEGMENT_SCOPE_OPEN: (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID),
+}
+
+
+def select_segment_tracks(scan: dict, cache: dict, library_root: Optional[Path] = None,
+                          scope: str = SEGMENT_SCOPE_TAGS) -> dict:
+    """Unsichere Tracks ohne aktuelle Segmentbewertung, je nach `scope` mit oder ohne gueltigen Tag.
+
+    Offene Tracks tragen `segment_check`: Eine normale Analyse misst ihre Segmente nicht, nur dieser Lauf.
 
     Ohne `library_root` genuegt der Schnellcheck (Anzeige); mit `library_root`
     wird jeder Kandidat zusaetzlich per SHA-256 geprueft (Startpfad). Rein lesend.
@@ -195,7 +210,7 @@ def select_segment_tracks(scan: dict, cache: dict, library_root: Optional[Path] 
     tracks, by_status, segments = [], {}, {}
     excluded = {"ok": 0, "implausible": 0, "failed": 0, "cache_missing": 0, "cache_stale": 0, "done": 0}
     for track in scan["tracks"]:
-        if track["existing_state"] != bpm.EXISTING_VALID:
+        if track["existing_state"] not in _SEGMENT_STATES[scope]:
             continue
         entry = cache.get(track["rel"])
         state = _cache_state(track, entry)
@@ -219,5 +234,5 @@ def select_segment_tracks(scan: dict, cache: dict, library_root: Optional[Path] 
             excluded["cache_stale"] += 1
             continue
         by_status[status] = by_status.get(status, 0) + 1
-        tracks.append(track)
+        tracks.append({**track, "segment_check": True} if scope == SEGMENT_SCOPE_OPEN else track)
     return {"tracks": tracks, "by_status": by_status, "excluded": excluded, "segments": segments}

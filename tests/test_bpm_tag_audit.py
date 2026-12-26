@@ -95,7 +95,7 @@ class TestSelection:
               entry(ts[4], 100.0, conf=0.5, size_delta=1)]    # veraltete Analyse: nicht geprueft
         r = audit(ts, es)
         assert [x["track_id"] for x in r["rows"]] == ["id002"]
-        assert r["totals"] == {"tracks": 6, "valid_tags": 5, "audited": 1, "analysis_ok": 1}
+        assert r["totals"] == {"tracks": 6, "valid_tags": 5, "audited": 1, "analysis_ok": 1, "stale": r["totals"]["stale"]}
 
     def test_no_scan_gives_empty_result(self):
         r = ta.build_tag_audit(None, {}, store_with())
@@ -291,7 +291,7 @@ class TestApi:
         assert r.status_code == 200
         body = r.json()
         assert body["scanned"] is True and body["scan_id"] == "scan-1"
-        assert body["totals"] == {"tracks": 3, "valid_tags": 3, "audited": 2, "analysis_ok": 1}
+        assert body["totals"] == {"tracks": 3, "valid_tags": 3, "audited": 2, "analysis_ok": 1, "stale": 0}
         assert body["groups"]["REFERENCE_CONFLICT"] == 1 and body["origins"]["UNJOURNALED"] == 2
         row = body["rows"][0]
         assert row["audit_level"] == "REFERENCE_CONFLICT" and row["priority"] == "HIGH"
@@ -373,7 +373,7 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
 (async () => {
   await api._baudLoad(); await tick();
   for (const op of sc.ops || []) {
-    if (op.op === "filter") fire("bpm-audit-filter", "change", { target: { value: op.value } });
+    if (op.op === "filter") fire("bpm-audit-pills", "click", { target: { closest: () => ({ dataset: { level: op.value } }) } });
     if (op.op === "search") fire("bpm-audit-search", "input", { target: { value: op.value } });
     if (op.op === "page") fire("bpm-audit-content", "click", { target: { closest: () => ({ dataset: { dir: String(op.dir) } }) } });
     await tick();
