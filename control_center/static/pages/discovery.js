@@ -7,6 +7,7 @@ const _DC_ROWS_VISIBLE = 4;
 const _DC_TRACKS_VISIBLE = 5;
 const _DC_ARTISTS_VISIBLE = 6;
 const _DC_CHOSEN_MAX = 5;
+const _DC_GROUP_PER_ARTIST = 4; // damit kein Künstler die gemeinsame Playlist füllt
 const _DC_PERIODS = [7, 30, 90];
 const _DC_GENRE_SOURCES = {
   mapping: "Genres laut Artist-Mapping",
@@ -201,6 +202,21 @@ function _dcOnSimilarClick(event) {
   card.scrollIntoView();
 }
 
+// Die gewählten Künstler und ihre gemeinsamen Treffer; im Builder einzeln abwählbar.
+function _dcGroupPlaylist(names, similar) {
+  const params = { artist: [...names, ...similar.map((e) => e.name)], per_artist: _DC_GROUP_PER_ARTIST, name: names.join(", ") };
+  return `<a class="btn btn-sm" href="${_escapeHtml(_dsUrl("smart-playlists", params))}">${ccIcon("playlist", "me-1")}Playlist mit diesen ${params.artist.length} Künstlern</a>`;
+}
+
+// Genres, die im Zeitraum prägend waren und noch Ungehörtes haben.
+function _dcGenres(genres) {
+  _dcEl("dc-card-genres").hidden = !genres.length;
+  _dcEl("dc-genres").innerHTML = genres.map((g) =>
+    `<a class="cc-sp-preset" href="${_escapeHtml(_dsUrl("smart-playlists", { genre: g.name, max_plays: 0, name: `${g.name}: noch nicht gehört` }))}">`
+    + `<span class="cc-sp-art">${ccIcon("tag")}</span><span class="fw-semibold">${_escapeHtml(g.name)}</span>`
+    + `<span class="text-secondary small">${_dcCount(g.count, "ungehörter Titel", "ungehörte Titel")}</span></a>`).join("");
+}
+
 async function _dcLoadSimilar() {
   const names = _dcChosen, artist = names[0];
   const el = _dcEl("dc-similar"), actions = _dcEl("dc-similar-actions"), request = ++_dcRequest;
@@ -216,9 +232,9 @@ async function _dcLoadSimilar() {
     if (request !== _dcRequest) return;
     _dcRender("dc-similar", data.similar, (list) => _dcArtists(list, _dcSimilarCard),
       names.length > 1 ? "Kein Künstler passt zu mindestens zwei der gewählten." : "Kein Künstler teilt genug Genres oder Tracks.");
-    actions.innerHTML = `<div class="btn-list">${_dsPlaylistLink(artist, 1)}`
+    actions.innerHTML = names.length > 1 ? _dcGroupPlaylist(names, data.similar) : `<div class="btn-list">${_dsPlaylistLink(artist, 1)}`
       + `<a class="btn btn-sm" href="${_escapeHtml(_dsUrl("artist-intelligence", { artist }))}">${ccIcon("trending-up", "me-1")}Artist Intelligence</a></div>`;
-    actions.hidden = names.length > 1; // beide Ziele gelten für genau einen Künstler
+    actions.hidden = false;
     _stHydrateImages();
     _dxLogShown();
   } catch (err) {
@@ -260,6 +276,7 @@ async function _dcLoad(quiet) {
     if (data.unheard.length) {
       _dcEl("dc-unheard-sub").textContent = `Passend ausgewählt aus ${_stNum(data.unheard_total)} nie abgespielten Titeln`;
     }
+    _dcGenres(data.genres || []);
     status.innerHTML = data.state_available === false ? _DX_DAMAGED : "";
     if (!data.history_available) {
       status.innerHTML += `<div class="alert alert-info mb-3">${ccIcon("info", "me-2")}`
@@ -290,6 +307,7 @@ async function _dcLoad(quiet) {
     if (quiet) ccToast("error", "Nicht aktualisiert", err.message);
     else {
       _dcHero(null);
+      _dcGenres([]);
       areas.forEach((id) => _dsError(_dcEl(id), err, () => _dcLoad()));
     }
   }

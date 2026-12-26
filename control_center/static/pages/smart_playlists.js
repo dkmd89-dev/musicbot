@@ -4,8 +4,10 @@
 // serverseitig; die Seite sendet nur Regeln bzw. die IDs der Vorschau.
 
 const _spState = {
+  // `meta`: Antwort der Regel-Vorschau; null, wenn die Titel in Discover gesammelt wurden.
   presets: [], tracks: [], meta: null, options: null, playlists: [],
-  started: false, link: "", // zuletzt angewendeter Link (?similar_to= / ?artist=)
+  plan: 0, // verwirft überholte Vergleiche mit der Ziel-Playlist
+  started: false, link: "", // zuletzt angewendeter Link aus Discover
   // Mehrfachauswahl je Feld: Auswählen fügt hinzu, der Chip entfernt wieder.
   chosen: { genres: [], exclude_genres: [], artists: [], exclude_artists: [] },
 };
@@ -85,8 +87,10 @@ function _spMarkPreset(id) {
 function _spReset() {
   _spApplyRules({});
   _spMarkPreset("");
-  _spEl("sp-name").value = "";
+  _spSuggestName("");
   _spState.tracks = [];
+  _spState.meta = null;
+  _dlSync();
   _spEl("sp-summary").textContent = "";
   _spEl("sp-save").hidden = true;
   _spEmptyPreview();
@@ -162,14 +166,44 @@ function _spRenderPreview() {
   _spEl("sp-save").hidden = tracks.length === 0;
   if (!tracks.length) {
     _spEl("sp-summary").textContent = "";
-    ccState.empty(body, "Keine passenden Songs", "Regeln lockern und erneut versuchen.");
+    if (_spState.meta) ccState.empty(body, "Keine passenden Songs", "Regeln lockern und erneut versuchen.");
+    else _spEmptyPreview();
     return;
   }
   const meta = _spState.meta;
-  _spEl("sp-summary").textContent = `${tracks.length} von ${meta.matched} Treffern`
-    + (meta.duplicates_removed ? ` · ${meta.duplicates_removed} Duplikate ausgelassen` : "");
+  _spEl("sp-summary").textContent = !meta ? "Deine Auswahl aus Discover" : `${tracks.length} von ${meta.matched} Treffern`
+    + (meta && meta.duplicates_removed ? ` · ${meta.duplicates_removed} Duplikate ausgelassen` : "");
   body.innerHTML = _spStats(tracks) + _stMore(tracks.map(_spTrackRow), _SP_VISIBLE);
   _stHydrateImages();
+  _spShowPlan();
+}
+
+// Neuer Inhalt beginnt immer als neue Playlist. Sonst ergänzte oder ersetzte er
+// das Ziel, das noch vom letzten Speichern eingestellt ist.
+function _spSuggestName(name) {
+  _spEl("sp-target").value = "";
+  _spEl("sp-name").value = name.slice(0, 200);
+  _spShowPlan();
+}
+
+// Titel aus Discover statt aus Regeln.
+function _spUseSelection(tracks) {
+  if (_spState.meta) {
+    _spMarkPreset("");
+    _spSuggestName("");
+  }
+  _spState.tracks = tracks;
+  _spState.meta = null;
+  _spRenderPreview();
+}
+
+// Von Hand gesammelte Titel gehen nicht ungefragt verloren.
+async function _spMayReplaceSelection() {
+  const count = _dlSelected().length;
+  return !count || ccConfirm({
+    title: "Auswahl verwerfen?", danger: true, confirmLabel: "Verwerfen",
+    text: `Du hast ${count} Titel aus Discover gesammelt und noch nicht gespeichert. Die neue Vorschau ersetzt sie.`,
+  });
 }
 
 async function _spPreview() {
@@ -180,6 +214,7 @@ async function _spPreview() {
     const result = await ccApi("POST", "/api/v1/music-intelligence/playlists/preview", _spReadRules());
     _spState.tracks = result.tracks;
     _spState.meta = result;
+    _dlSync();
     _spRenderPreview();
   } catch (err) {
     _dsError(body, err, _spPreview);
@@ -197,7 +232,7 @@ function _spPlaylistRow(p) {
   return '<div class="d-flex align-items-center gap-3 cc-dc-row">'
     + _stCoverImg(p.id, "playlist", "avatar-md")
     + `<div class="flex-fill min-w-0"><a class="text-reset fw-semibold text-truncate d-block" href="${url}">${name}</a>`
-    + `<div class="text-secondary small">${_stNum(p.song_count)} Tracks${p.duration ? ` · ${_spDuration(p.duration)}` : ""}</div></div>`
+    + `<div class="text-secondary small">${_stNum(p.song_count)} Tracks${p.duration ? ` · ${_spDuration(p.duration)}` : ""}${p.readonly ? " · automatisch erzeugt" : ""}</div></div>`
     + `<div class="btn-list flex-nowrap gap-1"><a class="btn btn-sm btn-icon btn-ghost-teal" href="${url}" title="Öffnen und abspielen" aria-label="${name}: Öffnen und abspielen">${ccIcon("player-play")}</a>`
     + action("rename", "edit", "Umbenennen", "btn-ghost-secondary") + action("delete", "trash", "Löschen", "btn-ghost-danger")
     + "</div></div>";
@@ -209,8 +244,14 @@ async function _spLoadPlaylists() {
   try {
     const data = await ccApi("GET", `${_SP_API}?page_size=100`);
     _spState.playlists = data.items;
-    _spEl("sp-target").innerHTML = '<option value="">Als neue Playlist</option>'
-      + data.items.map((p) => `<option value="${_escapeHtml(p.id)}">Ersetzen: ${_escapeHtml(p.name)}</option>`).join("");
+    // Automatisch erzeugte Playlists überschreibt Navidrome selbst, sie sind kein Ziel.
+    const own = data.items.filter((p) => !p.readonly);
+    const group = (label, mode) => (own.length ? `<optgroup label="${label}">${own.map((p) =>
+      `<option value="${mode}:${_escapeHtml(p.id)}">${label}: ${_escapeHtml(p.name)}</option>`).join("")}</optgroup>` : "");
+    const target = _spEl("sp-target"), before = target.value;
+    target.innerHTML = '<option value="">Als neue Playlist</option>' + group("Ergänzen", "append") + group("Ersetzen", "replace");
+    if (own.some((p) => before.endsWith(`:${p.id}`))) target.value = before;
+    _spShowPlan();
     if (data.items.length) {
       list.innerHTML = _stMore(data.items.map(_spPlaylistRow), 0, true)
         + (data.has_next ? `<a class="btn btn-sm btn-ghost-secondary" href="${apiUrl("/navidrome")}">Weitere auf der Navidrome-Seite</a>` : "");
@@ -258,56 +299,135 @@ function _spOnPlaylistClick(event) {
   if (playlist) (button.dataset.spRename ? _spRename : _spDelete)(playlist);
 }
 
+// Ziel aus der Auswahl: {mode: "create" | "append" | "replace", id, name}
+function _spTarget() {
+  const [mode, id] = _spEl("sp-target").value.split(/:(.*)/s);
+  if (!mode) return { mode: "create", id: "", name: _spEl("sp-name").value.trim() };
+  return { mode, id, name: (_spState.playlists.find((p) => p.id === id) || {}).name || "" };
+}
+
+function _spFetchPlan(target) {
+  return ccApi("POST", "/api/v1/music-intelligence/playlists/plan", {
+    track_ids: _spState.tracks.map((t) => t.id), playlist_id: target.id,
+  });
+}
+
+function _spKeepDuplicates() { return !!(_spEl("sp-duplicates") || {}).checked; }
+
+// Steht vor dem Speichern unter dem Ziel: Was passiert mit der gewählten Playlist?
+async function _spShowPlan() {
+  const el = _spEl("sp-plan"), target = _spTarget(), request = ++_spState.plan;
+  _spEl("sp-name").disabled = target.mode !== "create";
+  _spEl("sp-save-label").textContent = { create: "Neu anlegen", append: "Ergänzen", replace: "Ersetzen" }[target.mode];
+  if (target.mode === "create" || !_spState.tracks.length) {
+    el.innerHTML = "";
+    return;
+  }
+  const keep = _spKeepDuplicates();
+  try {
+    const plan = await _spFetchPlan(target);
+    if (request !== _spState.plan) return;
+    if (target.mode === "replace") {
+      el.innerHTML = `<div class="text-secondary small">Die ${_stNum(plan.song_count)} Titel in „${_escapeHtml(plan.name)}“ werden durch ${_stNum(_spState.tracks.length)} ersetzt.</div>`;
+      return;
+    }
+    const twice = plan.already_in.length;
+    el.innerHTML = `<div class="text-secondary small">${_stNum(plan.new_tracks)} neu für „${_escapeHtml(plan.name)}“ (${_stNum(plan.song_count)} Titel)`
+      + `${twice ? `, ${_stNum(twice)} schon enthalten: ${_escapeHtml(plan.already_in.slice(0, 3).join(", "))}${twice > 3 ? " …" : ""}` : ""}</div>`
+      + (twice ? `<label class="form-check mt-1 mb-0"><input class="form-check-input" type="checkbox" id="sp-duplicates"${keep ? " checked" : ""}>`
+        + '<span class="form-check-label">Auch schon enthaltene Titel noch einmal hinzufügen</span></label>' : "");
+  } catch (err) {
+    if (request === _spState.plan && err.status !== 401) {
+      el.innerHTML = `<div class="text-danger small">Vergleich nicht möglich: ${_escapeHtml(err.message)}</div>`;
+    }
+  }
+}
+
+function _spQuestion(target, plan, count) {
+  if (target.mode === "create") {
+    const same = _spState.playlists.some((p) => p.name.toLowerCase() === target.name.toLowerCase());
+    return { title: "Neue Playlist anlegen?", confirmLabel: "Neu anlegen",
+      text: `„${target.name}“ mit ${count} Songs in Navidrome anlegen.${same ? " Eine Playlist mit diesem Namen gibt es schon, sie bleibt unverändert." : ""}` };
+  }
+  if (target.mode === "append") {
+    return { title: "Playlist ergänzen?", confirmLabel: "Ergänzen",
+      text: `${count} Songs kommen ans Ende von „${plan.name}“. Die vorhandenen ${plan.song_count} bleiben unverändert.` };
+  }
+  return { title: "Playlist ersetzen?", confirmLabel: "Ersetzen", danger: true,
+    text: `Alle ${plan.song_count} Songs in „${plan.name}“ werden durch ${count} andere ersetzt. Das lässt sich nicht rückgängig machen.` };
+}
+
 async function _spSave() {
-  const target = _spEl("sp-target");
-  const name = _spEl("sp-name").value.trim();
-  const replace = target.value;
-  if (!replace && !name) {
+  const target = _spTarget(), button = _spEl("sp-save-btn");
+  if (target.mode === "create" && !target.name) {
     ccToast("error", "Name fehlt", "Bitte einen Namen für die neue Playlist eingeben.");
     return;
   }
-  const count = _spState.tracks.length;
-  const ok = await ccConfirm(replace
-    ? { title: "Playlist ersetzen?", text: `Der Inhalt von „${target.selectedOptions[0].textContent.replace("Ersetzen: ", "")}“ wird durch ${count} Songs ersetzt.`, confirmLabel: "Ersetzen", danger: true }
-    : { title: "Playlist speichern?", text: `„${name}“ mit ${count} Songs in Navidrome anlegen.`, confirmLabel: "Speichern" });
-  if (!ok) return;
-  const button = _spEl("sp-save-btn");
+  const ids = _spState.tracks.map((t) => t.id), keep = _spKeepDuplicates();
   button.disabled = true;
   try {
+    const plan = target.mode === "create" ? null : await _spFetchPlan(target);
+    const count = target.mode === "append" && !keep ? plan.new_tracks : ids.length;
+    if (!count) {
+      ccToast("warn", "Nichts zu ergänzen", `Alle Titel sind schon in „${plan.name}“.`);
+      return;
+    }
+    if (!await ccConfirm(_spQuestion(target, plan, count))) return;
     const result = await ccApi("POST", "/api/v1/music-intelligence/playlists/save", {
-      track_ids: _spState.tracks.map((t) => t.id), name: replace ? "" : name, playlist_id: replace,
+      track_ids: ids, mode: target.mode, name: target.mode === "create" ? target.name : "", playlist_id: target.id,
+      allow_duplicates: keep, expected_changed: plan ? plan.changed : "",
     });
-    ccToast("success", "Gespeichert", `${result.song_count} Songs in Navidrome.`);
+    ccToast("success", { create: "Playlist angelegt", append: "Playlist ergänzt", replace: "Playlist ersetzt" }[target.mode],
+      `${result.song_count} Songs in „${plan ? plan.name : target.name}“.`);
     _spEl("sp-saved").innerHTML = `<div class="alert alert-success mb-3">${ccIcon("check", "me-2")}Playlist gespeichert. `
       + `<a href="${_spPlaylistUrl(result.playlist_id)}">Öffnen und abspielen</a></div>`;
+    // Gespeichert ist gespeichert: Die nächste Auswahl beginnt leer.
+    if (!_spState.meta) _spReset();
+    _spEl("sp-target").value = "";
+    _dcStateChanged(false); // Übernommene Empfehlungen tragen jetzt einen Status.
     await _spLoadPlaylists();
   } catch (err) {
-    ccToast("error", "Nicht gespeichert", err.message);
+    ccToast("error", err.status === 409 ? "Playlist wurde inzwischen geändert" : "Nicht gespeichert",
+      err.status === 409 ? "Es wurde nichts gespeichert. Bitte die neuen Angaben prüfen und erneut speichern." : err.message);
+    if (err.status === 409) await _spLoadPlaylists();
   } finally {
     button.disabled = false;
   }
 }
 
-// Links aus Empfehlungen und Artist Intelligence: ?similar_to=<Artist> oder ?artist=<Artist>.
-// Unbekannte Namen werden ignoriert.
+// Links aus Discover: ?similar_to=<Artist>, ?artist=<Artist> (auch mehrfach) oder
+// ?genre=<Genre>, dazu max_plays, per_artist und name. Unbekanntes wird ignoriert.
 // Derselbe Link wird nur einmal angewendet, sonst gingen beim Reiterwechsel
 // eigene Anpassungen verloren.
-function _spApplyDeepLink(params) {
+async function _spApplyDeepLink(params) {
   const options = _spState.options;
-  const similarTo = params.get("similar_to"), artist = params.get("artist");
-  const link = JSON.stringify([similarTo, artist]);
+  const similarTo = params.get("similar_to"), wanted = params.getAll("artist"), genre = params.get("genre");
+  const link = [...params].filter(([key]) => key !== "tab").join("|");
   if (!options || link === _spState.link) return;
-  _spState.link = link;
-  const known = (name) => options.artists.some((a) => a.name === name);
-  if (similarTo && known(similarTo)) {
-    _spApplyRules({ similar_to: similarTo });
-    _spEl("sp-name").value = `Ähnlich wie ${similarTo}`;
-  } else if (artist && known(artist)) {
-    _spApplyRules({ artists: [artist] });
-    _spEl("sp-name").value = `Mit ${artist}`;
+  const known = (list, name) => list.some((entry) => entry.name === name);
+  const artists = wanted.filter((name) => known(options.artists, name)).slice(0, 200);
+  const rules = {};
+  let name = "";
+  if (similarTo && known(options.artists, similarTo)) {
+    rules.similar_to = similarTo;
+    name = `Ähnlich wie ${similarTo}`;
+  } else if (artists.length) {
+    rules.artists = artists;
+    name = `Mit ${artists[0]}`;
+  } else if (genre && known(options.genres, genre)) {
+    rules.genres = [genre];
+    name = genre;
   } else {
+    _spState.link = link;
     return;
   }
+  for (const [key, rule] of [["max_plays", "max_plays"], ["per_artist", "max_per_artist"]]) {
+    if (/^\d{1,3}$/.test(params.get(key) || "")) rules[rule] = Number(params.get(key));
+  }
+  _spState.link = link;
+  if (!await _spMayReplaceSelection()) return;
+  _spApplyRules(rules);
+  _spSuggestName(params.get("name") || name);
   _spMarkPreset("");
   _spPreview();
 }
@@ -339,27 +459,33 @@ async function _spLoadOptions(params) {
 }
 
 function _spInit(params) {
-  _spEl("sp-form").addEventListener("submit", (e) => { e.preventDefault(); _spPreview(); });
-  _spEl("sp-presets").addEventListener("click", (e) => {
+  _spEl("sp-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (await _spMayReplaceSelection()) _spPreview();
+  });
+  _spEl("sp-presets").addEventListener("click", async (e) => {
     const button = e.target.closest("[data-sp-preset]");
     const preset = button && _spState.presets.find((p) => p.id === button.dataset.spPreset);
-    if (!preset) return;
+    if (!preset || !await _spMayReplaceSelection()) return;
     _spApplyRules(preset.rules);
     _spMarkPreset(preset.id);
-    _spEl("sp-name").value = preset.label;
+    _spSuggestName(preset.label);
     _spPreview();
   });
+  _spEl("sp-target").addEventListener("change", _spShowPlan);
   for (const [key, id] of Object.entries(_SP_LISTS)) _spBindPicker(key, id);
   _spEl("sp-form").addEventListener("change", _spCountMore);
-  _spEl("sp-reset").addEventListener("click", _spReset);
+  _spEl("sp-reset").addEventListener("click", async () => { if (await _spMayReplaceSelection()) _spReset(); });
   _spEl("sp-playlists").addEventListener("click", _spOnPlaylistClick);
-  _spEmptyPreview();
+  if (_spState.tracks.length) _spRenderPreview();
+  else _spEmptyPreview();
   _spEl("sp-preview").addEventListener("click", (e) => {
     const button = e.target.closest("[data-sp-remove]");
     if (!button) return;
     const open = !!_spEl("sp-preview").querySelector(".cc-st-more.open");
     _spState.tracks.splice(Number(button.dataset.spRemove), 1);
     _spRenderPreview();
+    _dlSync();
     // Aufgeklappte Liste bleibt nach dem Entfernen offen.
     const more = open && _spEl("sp-preview").querySelector("[data-st-more]");
     if (more) more.click();

@@ -146,6 +146,8 @@ class PlaylistItem(BaseModel):
     owner: Optional[str] = None
     duration: Optional[int] = None
     public: Optional[bool] = None
+    # Von Navidrome selbst erzeugt (.nsp), Inhalt nicht änderbar.
+    readonly: bool = False
 
 
 class PlaylistListResponse(BaseModel):

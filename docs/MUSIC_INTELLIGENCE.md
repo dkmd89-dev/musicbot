@@ -22,7 +22,7 @@ davon wird zusätzlich gespeichert; der Katalog liegt 120 s im Speicher.
 
 | Seite | API | Rechte |
 |---|---|---|
-| `/discover?tab=smart-playlists` | `GET /api/v1/music-intelligence/playlists/options`, `POST …/playlists/preview`, `POST …/playlists/save` | ab USER |
+| `/discover?tab=smart-playlists` | `GET /api/v1/music-intelligence/playlists/options`, `POST …/playlists/preview`, `POST …/playlists/plan`, `POST …/playlists/save` | ab USER |
 | `/discover?tab=recommendations` | `GET …/discovery?days=7\|30\|90`, `GET …/similar-artists?artist=` (bis zu fünfmal), `GET …/similar-tracks?track=`, `GET`/`PUT …/discovery/state`, `POST …/discovery/events` | ab USER, eigene Merkliste |
 | `/discover?tab=artist-intelligence&artist=` | `GET …/artist-profile?artist=`, `GET …/discovery` (Auswahl) | ab USER |
 | `/` (Block „Bibliothek“) | `GET …/library-summary` | ab USER |
@@ -44,8 +44,12 @@ ausschließlich in Library und Maintenance gepflegt.
 - Ein Bereichsfilter (BPM, Jahr, Bitrate) schließt Songs ohne den Wert aus.
 - Gleicher Artist + Titel (Single und Album) kommt nur einmal vor; Remix-Titel
   bleiben eigenständig.
-- Höchstens 200 Songs. Gespeichert wird mit `createPlaylist`; „Ersetzen“
-  überschreibt den Inhalt einer bestehenden Playlist nach Bestätigung.
+- Höchstens 200 Songs. Jede Rückfrage nennt, ob eine Playlist neu
+  angelegt, ergänzt oder ersetzt wird. „Ergänzen“ lässt schon enthaltene Titel aus,
+  „Ersetzen“ überschreibt den ganzen Inhalt. Wurde die Playlist inzwischen geändert,
+  wird nichts gespeichert. Von Navidrome erzeugte Playlists sind kein Ziel.
+- Titel aus den Empfehlungen (ganze Reihe, einzeln, Künstlergruppe, Genre) landen in
+  derselben Vorschau, siehe [Discovery 2.0](music-intelligence/DISCOVERY_2_0.md) Abschnitt 7.
 - „Dynamisch“ heißt: Vorlage erneut ausführen und die Playlist ersetzen. Regeln
   werden nicht gespeichert, `.nsp`-Dateien nicht in die Library geschrieben.
 - „BPM“ ist der Tag-Wert (mögliche Half/Double-Time), Stimmung wird nicht abgeleitet.
@@ -60,7 +64,8 @@ ausschließlich in Library und Maintenance gepflegt.
 - „Merkliste“ zeigt alles Markierte und den Verlauf; dort lässt sich jeder Status zurücksetzen.
 - Artist Intelligence → „Ähnliche Playlist“, „Discovery“, „In der Library öffnen“.
 - Library-Artist-Seite → „In Discover öffnen“.
-- Deep-Links: `/discover?tab=smart-playlists&similar_to=<Artist>` und `&artist=<Artist>`.
+- Deep-Links: `/discover?tab=smart-playlists&similar_to=<Artist>`, `&artist=<Artist>` (mehrfach möglich)
+  oder `&genre=<Genre>`, dazu `&max_plays=`, `&per_artist=` und `&name=`.
 - Nach dem Speichern führt ein Link direkt zur Playlist auf der Navidrome-Seite (Abspielen).
 
 ## Empfehlungen

@@ -388,3 +388,68 @@ async def test_daily_suggestion_shows_the_current_heart(client, taste, monkeypat
     cat.clear_cache()
     again = (await client.get(f"{_BASE}/discovery")).json()["daily"]
     assert again["id"] == first["id"] and again["starred"] is True
+
+
+# --- Bestehende Playlists ergänzen und ersetzen -------------------------------------
+
+@pytest.fixture
+def playlist(monkeypatch, _setup):
+    """Playlist mit Song 1; `_setup` zeichnet alle Aufrufe auf."""
+    current = {"id": "p1", "name": "Mix", "changed": "c1", "entry": [_SONGS[0]]}
+    before = NavidromeAPI.make_request
+
+    def _fake(self, endpoint, params=None):
+        answer = before(self, endpoint, params)
+        return {"subsonic-response": {"status": "ok", "playlist": current}} if endpoint == "getPlaylist" else answer
+
+    monkeypatch.setattr(NavidromeAPI, "make_request", _fake)
+    return current
+
+
+def _writes(calls):
+    return [c for c in calls if c[0] in ("createPlaylist", "updatePlaylist")]
+
+
+@pytest.mark.asyncio
+async def test_plan_shows_duplicates_and_writes_nothing(client, playlist, _setup):
+    body = {"track_ids": ["1", "2"], "playlist_id": "p1"}
+    assert (await client.post(f"{_BASE}/playlists/plan", json=body)).status_code == 403
+    res = await client.post(f"{_BASE}/playlists/plan", json=body, headers=_SAME_ORIGIN)
+    assert res.json() == {"name": "Mix", "song_count": 1, "changed": "c1", "readonly": False,
+                          "new_tracks": 1, "already_in": ["A – Schnell"]}
+    assert _writes(_setup) == []
+
+
+@pytest.mark.asyncio
+async def test_append_reports_only_added_songs(client, playlist, _setup):
+    body = {"track_ids": ["1", "2"], "playlist_id": "p1", "mode": "append", "expected_changed": "c1"}
+    res = await client.post(f"{_BASE}/playlists/save", json=body, headers=_SAME_ORIGIN)
+    assert res.json() == {"success": True, "playlist_id": "p1", "song_count": 1}
+    assert _writes(_setup) == [("updatePlaylist", {"playlistId": "p1", "songIdToAdd": ["2"]})]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["append", "replace"])
+async def test_playlist_changed_meanwhile_is_a_conflict(client, playlist, _setup, mode):
+    body = {"track_ids": ["2"], "playlist_id": "p1", "mode": mode, "expected_changed": "c0"}
+    res = await client.post(f"{_BASE}/playlists/save", json=body, headers=_SAME_ORIGIN)
+    assert res.status_code == 409 and res.json()["error"]["code"] == "PLAYLIST_CHANGED"
+    assert _writes(_setup) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", [
+    {"mode": "create", "name": "Neu", "playlist_id": "p1"}, {"mode": "append", "name": "Neu"},
+    {"mode": "replace", "name": "Neu"}, {"mode": "löschen", "playlist_id": "p1"},
+])
+async def test_mode_must_match_the_target(client, playlist, _setup, body):
+    res = await client.post(f"{_BASE}/playlists/save", json={"track_ids": ["2"], **body}, headers=_SAME_ORIGIN)
+    assert res.status_code == 422 and _writes(_setup) == []
+
+
+@pytest.mark.asyncio
+async def test_generated_playlist_cannot_be_changed(client, playlist, _setup):
+    playlist["readonly"] = True
+    body = {"track_ids": ["2"], "playlist_id": "p1", "mode": "replace"}
+    res = await client.post(f"{_BASE}/playlists/save", json=body, headers=_SAME_ORIGIN)
+    assert res.status_code == 422 and "Navidrome selbst" in res.json()["error"]["message"] and _writes(_setup) == []

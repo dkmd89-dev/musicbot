@@ -1,6 +1,6 @@
 # Discovery 2.0 — Zielarchitektur und Fahrplan
 
-**Status:** Phase 1 bis 4 umgesetzt (2026-12-26), Phase 5 und 6 geplant und **noch nicht freigegeben**.
+**Status:** Phase 1 bis 5 umgesetzt (2026-12-27), Phase 6 geplant und **noch nicht freigegeben**.
 Das aktuelle Verhalten beschreibt [Music Intelligence](../MUSIC_INTELLIGENCE.md); dieses Dokument
 enthält Bestand, Zielbild und Reihenfolge.
 
@@ -10,7 +10,7 @@ enthält Bestand, Zielbild und Reihenfolge.
 |---|---|---|
 | `catalog.py` | Songs aus Navidrome, Verlauf, Plays je Track | Grundlage, Zuordnung in Phase 1 verbessert |
 | `discovery.py` | Künstlerprofile, Ähnlichkeit, neue Künstler, Wiederentdecken | bleibt die einzige Empfehlungslogik, wird erweitert |
-| `playlists.py`, `/playlists/preview`, `/playlists/save` | Regeln, Vorschau, neu anlegen und ersetzen | Phase 5; „ergänzen“ fehlt |
+| `playlists.py`, `/playlists/preview`, `/playlists/plan`, `/playlists/save` | Regeln, Vorschau, neu anlegen, ergänzen und ersetzen | seit Phase 5 Ziel aller Discovery-Playlists |
 | `services/bpm/reference_text.py` | zerlegt Titel in Basistitel, Version, Gäste | Zuordnung und Versionserkennung |
 | `navidrome_player.js` | Player mit Warteschlange | seit Phase 4 auch auf `/discover`; kein zweiter Player |
 | `/api/v1/navidrome/cover/{id}` | Cover | Cover-Reihen |
@@ -142,7 +142,7 @@ Herzen und Bewertungen). Die Zahl ordnet die Größe ein, sie ist kein Beleg fü
 | In Playlist übernommen | NEU IMPLEMENTIERT, setzt der Server beim Speichern |
 | Merkliste und Verlauf | NEU IMPLEMENTIERT |
 | Player auf Discover, ähnliche Tracks, erweiterte Ähnlichkeit | seit Phase 4, siehe Abschnitt 6 |
-| Playlist-Workflows aus Discovery | NICHT FREIGEGEBEN (Phase 5) |
+| Playlist-Workflows aus Discovery | seit Phase 5, siehe Abschnitt 7 |
 | Neue Veröffentlichungen, externe Dienste | NICHT FREIGEGEBEN (Phase 6) |
 
 ### Statusmodell
@@ -306,9 +306,41 @@ für 7, 30 und 90 Tage: kein einziger Fall. Falsch war die Darstellung:
 
 - Doppeltes oder halbes Tempo (70 zu 140 BPM) gilt nicht als ähnlich.
 - Vergessene Einzeltitel erscheinen nur, wenn sie zum Geschmack des Zeitraums passen, höchstens zwei je Künstler.
-- Eine Künstlergruppe lässt sich noch nicht als Playlist übernehmen (Phase 5).
 
-## 7. Offene Entscheidungen
+## 7. Phase 5: Discovery-Playlists (2026-12-27)
+
+Alle Wege führen in die Vorschau von „Smart Playlists“. Gespeichert wird nur dort und nur nach einer Rückfrage.
+
+| Funktion | Verhalten | Status |
+|---|---|---|
+| Empfehlungsreihe | „Als Playlist“ an „Für dich“, „Noch nicht gehört“ und den ähnlichen Titeln nimmt die ganze Reihe, auch eingeklappte Titel | NEU IMPLEMENTIERT |
+| Einzelne Titel | Menü „Für Playlist auswählen“; der Knopf „Auswahl“ zeigt die Anzahl und öffnet die Vorschau | NEU IMPLEMENTIERT |
+| Künstlergruppe | „Playlist mit diesen Künstlern“ übernimmt die gewählten Künstler und ihre gemeinsamen Treffer, höchstens vier Titel je Künstler | NEU IMPLEMENTIERT |
+| Genre entdecken | bis zu sieben prägende Genres des Zeitraums mit der Zahl nie gespielter Titel; ein Klick stellt sie zusammen | NEU IMPLEMENTIERT |
+| Bestehende Playlist ergänzen | Songs kommen ans Ende, der Rest bleibt unverändert | NEU IMPLEMENTIERT |
+| Vorschau | entfernen, neue und schon enthaltene Titel vor dem Speichern | ERWEITERT |
+
+### Regeln
+
+- **Neu, ergänzen, ersetzen** steht im Ziel, auf dem Knopf und in der Rückfrage. Neuer Inhalt beginnt immer als neue
+  Playlist, nie mit dem zuletzt eingestellten Ziel.
+- **Schon enthalten** ist ein Titel auch dann, wenn Künstler und Titel aus einer anderen Datei übereinstimmen. Er wird
+  beim Ergänzen ausgelassen, außer der Nutzer verlangt ihn ausdrücklich.
+- **Zwischenzeitlich geändert:** Weicht Navidromes Änderungszeitpunkt vom angezeigten Stand ab, wird nichts geschrieben
+  (409 `PLAYLIST_CHANGED`).
+- **Automatisch erzeugte Playlists** (`.nsp`) baut Navidrome selbst neu auf. Sie sind kein Ziel, der Server lehnt sie ab.
+- Von Hand gesammelte Titel verschwinden nicht ungefragt, wenn eine andere Vorschau sie ersetzen würde. Sie liegen nur
+  in der geöffneten Seite; Neuladen verwirft sie.
+- „Genre entdecken“ lässt sehr verbreitete Genres aus, wie die Empfehlungen.
+
+**Grenzen**
+
+- Zwischen der letzten Prüfung und dem Schreiben bleibt ein kurzer Moment; Navidrome bietet keine Sperre an.
+- Ersetzen lässt sich nicht rückgängig machen.
+- Playlists gehören dem eingerichteten Navidrome-Konto.
+- Neue Veröffentlichungen als Sammlung gehören zu Phase 6.
+
+## 8. Offene Entscheidungen
 
 | Punkt | Phase |
 |---|---|

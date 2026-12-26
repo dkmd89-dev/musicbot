@@ -676,6 +676,7 @@ async def list_playlists(
             owner=p.get("owner"),
             duration=p.get("duration"),
             public=p.get("public"),
+            readonly=bool(p.get("readonly")),
         )
         for p in playlists_raw
     ]

@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from typing import Iterable, List, Optional, Sequence, Tuple
 
 from logger import get_module_logger
-from services.music_intelligence.catalog import Catalog, Track
+from services.music_intelligence.catalog import Catalog, Track, _to_track
 from services.music_intelligence.discovery import build_profiles, similar_artists
 
 MAX_PLAYLIST_SIZE = 200
@@ -28,6 +28,23 @@ _logger = get_module_logger("music_intelligence.playlists")
 
 class PlaylistError(RuntimeError):
     """Navidrome hat das Speichern nicht bestätigt."""
+
+
+class PlaylistConflict(RuntimeError):
+    """Die Playlist wurde seit der Ankündigung geändert."""
+
+
+@dataclass(frozen=True)
+class PlaylistPlan:
+    """Was beim Ergänzen einer bestehenden Playlist geschehen würde."""
+
+    playlist_id: str
+    name: str
+    song_count: int
+    changed: str  # Navidromes Änderungszeitpunkt, erkennt zwischenzeitliche Änderungen
+    readonly: bool
+    new_ids: Tuple[str, ...]
+    already_in: Tuple[Track, ...]
 
 
 @dataclass(frozen=True)
@@ -183,6 +200,60 @@ def build_playlist(
     )
 
 
+def _request(api, endpoint: str, params: dict) -> dict:
+    try:
+        payload = api.make_request(endpoint, params)
+    except RuntimeError as err:
+        raise PlaylistError("Navidrome ist nicht erreichbar") from err
+    response = (payload or {}).get("subsonic-response") or {}
+    if response.get("status") != "ok":
+        raise PlaylistError("Navidrome hat die Anfrage abgelehnt")
+    return response
+
+
+def _checked_ids(catalog: Catalog, track_ids: Sequence[str]) -> List[str]:
+    ids = list(dict.fromkeys(track_ids))
+    if not ids or len(ids) > MAX_PLAYLIST_SIZE:
+        raise ValueError(f"1 bis {MAX_PLAYLIST_SIZE} Songs erlaubt")
+    if set(ids) - {t.id for t in catalog.tracks}:
+        raise ValueError("Die Auswahl enthält Songs, die es in Navidrome nicht (mehr) gibt")
+    return ids
+
+
+def plan_playlist(api, catalog: Catalog, *, track_ids: Sequence[str], playlist_id: str) -> PlaylistPlan:
+    """Vergleicht die Auswahl mit einer bestehenden Playlist, ohne sie zu ändern.
+
+    Als enthalten gilt auch derselbe Artist und Titel aus einer anderen Datei."""
+    ids = _checked_ids(catalog, track_ids)
+    playlist = _request(api, "getPlaylist", {"id": playlist_id}).get("playlist") or {}
+    if not playlist.get("id"):
+        raise PlaylistError("Navidrome hat die Playlist nicht geliefert")
+    entries = [_to_track(e) for e in playlist.get("entry") or []]
+    known_ids, known_keys = {t.id for t in entries}, {t.key for t in entries}
+    tracks = {t.id: t for t in catalog.tracks}
+    present = [tracks[i] for i in ids if i in known_ids or tracks[i].key in known_keys]
+    skip = {t.id for t in present}
+    return PlaylistPlan(
+        playlist_id=str(playlist["id"]),
+        name=playlist.get("name") or "",
+        song_count=len(entries),
+        changed=str(playlist.get("changed") or ""),
+        readonly=bool(playlist.get("readonly")),
+        new_ids=tuple(i for i in ids if i not in skip),
+        already_in=tuple(present),
+    )
+
+
+def _writable(api, catalog: Catalog, ids: Sequence[str], playlist_id: str, expected_changed: str) -> PlaylistPlan:
+    """Aktueller Stand der Playlist; Fehler, wenn sie nicht oder nicht mehr so beschrieben werden darf."""
+    plan = plan_playlist(api, catalog, track_ids=ids, playlist_id=playlist_id)
+    if plan.readonly:
+        raise ValueError("Diese Playlist erzeugt Navidrome selbst, sie lässt sich nicht ändern")
+    if expected_changed and expected_changed != plan.changed:
+        raise PlaylistConflict("Die Playlist wurde zwischenzeitlich geändert")
+    return plan
+
+
 def save_playlist(
     api,
     catalog: Catalog,
@@ -190,31 +261,44 @@ def save_playlist(
     track_ids: Sequence[str],
     name: str = "",
     playlist_id: str = "",
+    expected_changed: str = "",
 ) -> str:
     """Legt eine Navidrome-Playlist an oder ersetzt den Inhalt einer bestehenden.
 
-    Nur IDs aus dem Katalog werden gesendet; Reihenfolge bleibt wie übergeben."""
-    ids = list(dict.fromkeys(track_ids))
-    if not ids or len(ids) > MAX_PLAYLIST_SIZE:
-        raise ValueError(f"1 bis {MAX_PLAYLIST_SIZE} Songs erlaubt")
-    unknown = set(ids) - {t.id for t in catalog.tracks}
-    if unknown:
-        raise ValueError("Die Auswahl enthält Songs, die es in Navidrome nicht (mehr) gibt")
-    if not playlist_id and not name.strip():
-        raise ValueError("Name darf nicht leer sein")
-
+    Nur IDs aus dem Katalog werden gesendet; Reihenfolge bleibt wie übergeben.
+    `expected_changed`: Stand aus `plan_playlist()`, weicht er ab, wird nichts geschrieben."""
+    ids = _checked_ids(catalog, track_ids)
     params: dict = {"songId": ids}
     if playlist_id:
+        _writable(api, catalog, ids, playlist_id, expected_changed)
         params["playlistId"] = playlist_id
-    else:
+    elif name.strip():
         params["name"] = name.strip()
-    try:
-        payload = api.make_request("createPlaylist", params)
-    except RuntimeError as err:
-        raise PlaylistError("Navidrome ist nicht erreichbar") from err
-    response = (payload or {}).get("subsonic-response") or {}
-    if response.get("status") != "ok":
-        raise PlaylistError("Navidrome hat das Speichern abgelehnt")
+    else:
+        raise ValueError("Name darf nicht leer sein")
+    response = _request(api, "createPlaylist", params)
     saved_id = str((response.get("playlist") or {}).get("id") or playlist_id)
     _logger.info(f"Playlist gespeichert: id={saved_id}, {len(ids)} Songs")
     return saved_id
+
+
+def append_to_playlist(
+    api,
+    catalog: Catalog,
+    *,
+    track_ids: Sequence[str],
+    playlist_id: str,
+    allow_duplicates: bool = False,
+    expected_changed: str = "",
+) -> List[str]:
+    """Hängt Songs an eine bestehende Playlist an und liefert die ergänzten IDs.
+
+    Schon enthaltene Songs bleiben weg, außer `allow_duplicates` verlangt sie."""
+    ids = _checked_ids(catalog, track_ids)
+    plan = _writable(api, catalog, ids, playlist_id, expected_changed)
+    added = ids if allow_duplicates else list(plan.new_ids)
+    if not added:
+        raise ValueError("Alle Songs sind schon in der Playlist")
+    _request(api, "updatePlaylist", {"playlistId": playlist_id, "songIdToAdd": added})
+    _logger.info(f"Playlist ergänzt: id={playlist_id}, {len(added)} Songs")
+    return added

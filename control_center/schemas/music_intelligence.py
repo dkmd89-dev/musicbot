@@ -46,6 +46,29 @@ class PlaylistSaveRequest(BaseModel):
     track_ids: list[str] = Field(min_length=1, max_length=MAX_PLAYLIST_SIZE)
     name: str = Field(default="", max_length=200)
     playlist_id: str = Field(default="", max_length=100)
+    # Ohne Angabe wie bisher: mit playlist_id ersetzen, sonst neu anlegen.
+    mode: Optional[Literal["create", "append", "replace"]] = None
+    allow_duplicates: bool = False
+    # `changed` aus /playlists/plan: schreibt nur, wenn die Playlist noch so ist.
+    expected_changed: str = Field(default="", max_length=64)
+
+
+class PlaylistPlanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    track_ids: list[str] = Field(min_length=1, max_length=MAX_PLAYLIST_SIZE)
+    playlist_id: str = Field(min_length=1, max_length=100)
+
+
+class PlaylistPlanResponse(BaseModel):
+    """Vergleich der Auswahl mit einer bestehenden Playlist, ohne Änderung."""
+
+    name: str
+    song_count: int
+    changed: str
+    readonly: bool
+    new_tracks: int
+    already_in: list[str]
 
 
 class CountedName(BaseModel):
@@ -156,6 +179,8 @@ class DiscoveryResponse(BaseModel):
     for_you: list[TrackSuggestion] = Field(default_factory=list)
     unheard: list[TrackSuggestion] = Field(default_factory=list)
     unheard_total: int = 0
+    # Genres, die im Zeitraum oft liefen, mit der Zahl nie abgespielter Titel.
+    genres: list[CountedName] = Field(default_factory=list)
     favorites: list[ArtistSuggestion]
     new_artists: list[ArtistSuggestion]
     rediscover: list[ArtistSuggestion]
