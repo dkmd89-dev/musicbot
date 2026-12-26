@@ -38,6 +38,16 @@ def test_similar_names_are_offered_but_not_recommended(tmp_path):
     assert "ellice" in option.effect
 
 
+def test_a_filtered_tag_is_ignored_unless_something_assigns_it(tmp_path):
+    tracks = [(["Contemporary"], "Ellice", "a")]
+    dialog = _dialogs(*_setup(tmp_path / "frei", tracks, filters=["contemporary"]))["Contemporary"]
+    assert (dialog.recommended_option_id, dialog.confidence) == ("ignore", "rule") and "Genre-Filter" in dialog.reason
+    assert dialog.option("ignore").requires_reason
+    dialog = _dialogs(*_setup(tmp_path / "zugeordnet", tracks, filters=["contemporary"],
+                              artists={"ellice": {"primary": "Pop", "secondary": ["Contemporary"]}}))["Contemporary"]
+    assert (dialog.recommended_option_id, dialog.confidence) == ("defer", "heuristic") and "ellice" in dialog.reason
+
+
 def test_a_rule_hit_recommends_the_alias(tmp_path):
     dialog = _dialogs(*_setup(tmp_path, [(["Indie Poprock"], "A", "a")], aliases={**ALIASES, "poprock": "Pop"}))["Indie Poprock"]
     assert dialog.recommended_option_id == "alias" and not dialog.is_fallback and dialog.confidence in ("rule", "heuristic")

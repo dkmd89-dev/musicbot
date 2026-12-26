@@ -459,6 +459,7 @@ def post_promote_learn_genre(
 _DECISION_AUDIT = {
     "confirm": ("mapping-checks", "confirmed"), "defer": ("mapping-checks", "deferred"), "ignore": ("mapping-checks", "ignored"),
     "delete_auto": ("learn-genre", "removed"), "remove_reference": ("artist-genre", "removed"),
+    "replace_reference": ("artist-genre", "saved"),
 }
 
 

@@ -79,6 +79,16 @@ def _alias_lookup(aliases: Dict[str, str]) -> Dict[str, str]:
     return {key.strip().lower(): target for key, target in aliases.items()}
 
 
+def load_genres(mapping_dir: Path) -> Dict[str, Optional[str]]:
+    """Genres der Hierarchie mit ihrem Elternteil; leer, wenn die Datei fehlt."""
+    return _hierarchy(mapping_dir)
+
+
+def alias_targets(mapping_dir: Path) -> Dict[str, str]:
+    """Alias in Kleinschreibung → Ziel."""
+    return _alias_lookup(_aliases(mapping_dir))
+
+
 def check_duplicate_keys(mapping_dir: Path) -> List[RawFinding]:
     """Doppelte Schluessel im selben YAML-Abschnitt: der letzte ueberschreibt still."""
     findings: List[RawFinding] = []
