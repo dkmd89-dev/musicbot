@@ -823,7 +823,8 @@ body.nav-has-player #cc-toast-container { bottom: 84px !important; }
   .nav-np-transport [data-np-act="shuffle"],
   .nav-np-transport [data-np-act="repeat"],
   .nav-np-transport [data-np-act="prev"] { display: none; }
-  .nav-player { min-height: 64px; }
+  .nav-player { min-height: 64px; gap: 0.5rem; }
+  .nav-np-info { min-width: 0; }
   .nav-np-cover-box { width: 44px; height: 44px; }
 }
 .nav-fullplayer { height: 100% !important; }
@@ -1250,7 +1251,7 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   position: absolute; left: 0.4rem; top: 0.4rem; display: flex; pointer-events: none;
   background: var(--tblr-bg-surface); border-radius: var(--tblr-border-radius);
 }
-.cc-dc-cover { position: relative; display: block; }
+.cc-dc-cover { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; }
 .cc-dc-cover > .avatar { width: 100%; height: auto; aspect-ratio: 1; border-radius: 10px; }
 .cc-dc-cover:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; border-radius: 10px; }
 .cc-dc-round .cc-dc-cover:focus-visible { border-radius: 50%; }
@@ -1259,7 +1260,15 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   color: var(--tblr-primary-fg); background: var(--tblr-primary); border-radius: 50%;
   opacity: 0; transform: translateY(0.35rem); transition: opacity 0.15s, transform 0.15s;
 }
-.cc-dc-cover:hover .cc-dc-play, .cc-dc-cover:focus-visible .cc-dc-play { opacity: 1; transform: none; }
+.cc-dc-cover:hover .cc-dc-play, .cc-dc-cover:focus-visible .cc-dc-play, .cc-dp-current .cc-dc-play { opacity: 1; transform: none; }
+/* Titel, der gerade im Player ist. */
+.cc-dc-cover.cc-dp-current > .avatar { box-shadow: 0 0 0 3px var(--tblr-primary); }
+.cc-dp-icon { display: inline-flex; }
+.cc-dp-icon.cc-dc-play { display: grid; }
+/* Gewählte Künstler für die gemeinsame Suche. */
+.cc-dc-chosen { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cc-dc-chosen:not(:empty) { margin-bottom: 1rem; }
+.cc-dc-chosen .btn { max-width: 100%; }
 /* Ohne Maus gibt es kein Überfahren: Der Knopf auf dem Cover ist immer da. */
 @media (hover: none), (max-width: 991.98px) { .cc-dc-track .cc-dc-play { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .cc-dc-play { transition: none; } }
@@ -1378,6 +1387,9 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   .cc-dc-days { --tblr-nav-link-padding-x: 0.5rem; --tblr-nav-gap: 0; }
   #dx-marks-open { padding-inline: 0.6rem; }
   .cc-dc-page .cc-dc-hero h3 { font-size: 1.4rem; }
+  /* Auswahlfeld unter der Überschrift, damit diese nicht umbricht. */
+  .cc-dc-head:has(.form-select) { flex-wrap: wrap; }
+  .cc-dc-head .form-select { max-width: none; flex: 1 1 100%; }
 }
 /* Künstlerspalte neben dem Banner: beginnt auf gleicher Höhe. */
 @media (min-width: 1400px) { .cc-dc-first { margin-top: 0; } }
@@ -1388,7 +1400,7 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 @media (max-width: 991.98px), (hover: none) {
   .cc-dc-days { --tblr-nav-height: 3rem; }
   .cc-dc-chips .btn, .cc-dc-hero .btn, .cc-dc-head .btn, .cc-dc-head .form-select, .cc-dc-tools .btn, .cc-dc-page .cc-dc-row .btn, .cc-dc-track .btn,
-  .cc-dc-artist .btn, .cc-dc-page [data-st-more], #dc-similar-actions .btn, #dx-panel-actions .btn, #dx-panel .btn-close, #dx-marks .btn-close { min-width: 44px; min-height: 44px; }
+  .cc-dc-artist .btn, .cc-dc-page [data-st-more], .cc-dc-chosen .btn, #dx-panel .cc-dc-row .btn, .offcanvas [data-st-more], #dc-similar-actions .btn, #dx-panel-actions .btn, #dx-panel .btn-close, #dx-marks .btn-close { min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 767.98px) {
   .cc-sp-presets { display: flex; gap: 0.5rem; overflow-x: auto; scroll-snap-type: x proximity; }

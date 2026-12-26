@@ -318,11 +318,11 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 |---|---|
 | `ArtistCoversResponse` | `artists: dict[str, str]` (Name in Kleinschreibung → Cover-ID) |
 | `ArtistProfileResponse` | `name: str`, `description: str`, `genres: list[str]`, `genre_source: Literal['mapping', 'tracks']`, `genre_distribution: list[CountedName]`, `own_tracks: int`, `appearances: int`, `albums: int`, `plays: int`, `median_bpm: int`?, `bpm_distribution: list[CountedName]`, `years: list[CountedName]`, `collaborators: list[CountedName]`, `similar: list[ArtistSuggestion]`, `discogs: DiscogsEvidence`? |
-| `ArtistSuggestion` | `name: str`, `score: float`, `reasons: list[str]`, `own_tracks: int`, `appearances: int`, `plays: int`, `genres: list[str]`, `genre_source: Literal['mapping', 'tracks', 'shared_tracks']`, `bpm: int`?, `sample_tracks: list[str]`, `shared_genres: int`? (nur `/similar-artists` und Artist-Profil), `unheard_tracks: int`? (nur `rediscover`) |
+| `ArtistSuggestion` | `name: str`, `score: float`, `reasons: list[str]`, `own_tracks: int`, `appearances: int`, `plays: int`, `genres: list[str]`, `genre_source: Literal['mapping', 'tracks', 'shared_tracks']`, `bpm: int`?, `sample_tracks: list[str]`, `shared_genres: int`? (nur `/similar-artists` und Artist-Profil), `unheard_tracks: int`? (nur `rediscover`), `matched_artists: int`? (nur bei mehreren gewählten Artists) |
 | `CountedName` | `name: str`, `count: int` |
 | `DiscogsEvidence` | `genres: list[CountedName]`, `styles: list[CountedName]`, `release_count: int` |
 | `DiscoveryPeriod` | `days: int`, `start: Optional[str]`, `end: Optional[str]`, `plays: int` |
-| `TrackSuggestion` | `id: str`, `title: str`, `artist: str`, `year: Optional[int]`, `bpm: Optional[int]`, `genres: list[str]`, `plays: int`, `reasons: list[str]`, `matching_genres: int` (Genres, die im Zeitraum oft liefen) |
+| `TrackSuggestion` | `id: str`, `title: str`, `artist: str`, `year: Optional[int]`, `bpm: Optional[int]`, `genres: list[str]`, `plays: int`, `reasons: list[str]`, `matching_genres: int` (Genres, die im Zeitraum oft liefen), `shared_genres: int`? (nur `/similar-tracks`), `album: str`, `duration: int`, `starred: bool` |
 | `RecommendationState` | `status: Literal['later', 'not_interested', 'discovered', 'in_playlist']`, `updated_at: str` |
 | `RecommendationStateResponse` | `success: bool`, `keys: list[str]`, `state: RecommendationState`? |
 | `DiscoveryEventsResponse` | `recorded: int` |
@@ -337,7 +337,8 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `PlaylistSaveResponse` | `success: bool`, `playlist_id: str`, `song_count: int` |
 | `PreviewTrack` | `id: str`, `title: str`, `artist: str`, `album: str`, `year: int`?, `bpm: int`?, `genres: list[str]`, `plays: int`, `duration: int` |
 | `RecentTrack` | `title: str`, `artist: str`, `added: str` |
-| `SimilarArtistsResponse` | `artist: str`, `similar: list[ArtistSuggestion]` |
+| `SimilarTracksResponse` | `track: TrackSuggestion`, `tracks: list[TrackSuggestion]` |
+| `SimilarArtistsResponse` | `artist: str`, `artists: list[str]`, `similar: list[ArtistSuggestion]` |
 
 ### `control_center/schemas/navidrome.py`
 

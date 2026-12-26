@@ -8,7 +8,8 @@ ihre Belege (`reasons`); nichts wird über einen Artist behauptet, was nicht in
 der Library, im Genre-Mapping oder im Verlauf steht.
 
 Ähnlichkeit zweier Artists = gemeinsame Genres (seltene zählen mehr, "Hip Hop"
-bei fast allen kaum), Nähe des mittleren Tempos und gemeinsame Tracks.
+bei fast allen kaum), Nähe des mittleren Tempos und gemeinsame Tracks. Genres,
+die sehr viele Artists haben, stellen für sich allein keine Ähnlichkeit her.
 """
 
 from __future__ import annotations
@@ -36,6 +37,11 @@ LONG_UNPLAYED_ARTIST_PLAYS = 10
 _GENRE_WEIGHT, _BPM_WEIGHT, _COLLAB_WEIGHT = 0.7, 0.15, 0.15
 _BPM_SPREAD = 40.0
 _MIN_GENRE_OVERLAP = 0.15
+# Mehr als jeder dritte Artist hat das Genre: Es unterscheidet nichts. In einer
+# kleinen Library sagt die Häufigkeit dagegen noch nichts aus.
+_BROAD_SHARE, _BROAD_MIN_ARTISTS = 1 / 3, 10
+# So viele Artists lassen sich gemeinsam als Ausgangspunkt wählen.
+MAX_GROUP = 5
 
 
 @dataclass(frozen=True)
@@ -102,15 +108,27 @@ def genre_weights(profiles: Dict[str, ArtistProfile]) -> Dict[str, float]:
     return {g: math.log((total + 1) / count) for g, count in frequency.items()}
 
 
-def similarity(a: ArtistProfile, b: ArtistProfile, weights: Dict[str, float]) -> Tuple[float, List[str]]:
-    """(Wert 0..1, Begründungen). 0, wenn weder Genres noch Tracks verbinden."""
+def broad_genres(profiles: Dict[str, ArtistProfile]) -> FrozenSet[str]:
+    """Genres, die so verbreitet sind, dass sie allein nichts verbinden ("Hip Hop")."""
+    own = [p for p in profiles.values() if p.own_tracks]
+    if len(own) < _BROAD_MIN_ARTISTS:
+        return frozenset()
+    frequency = Counter(g for p in own for g in set(p.genres))
+    return frozenset(g for g, count in frequency.items() if count > len(own) * _BROAD_SHARE)
+
+
+def similarity(
+    a: ArtistProfile, b: ArtistProfile, weights: Dict[str, float], broad: FrozenSet[str] = frozenset(),
+) -> Tuple[float, List[str]]:
+    """(Wert 0..1, Begründungen). 0, wenn weder Genres noch Tracks verbinden oder
+    nur Genres aus `broad` übereinstimmen."""
     shared = set(a.genres) & set(b.genres)
     union = set(a.genres) | set(b.genres)
     default = max(weights.values(), default=1.0)
     union_weight = sum(weights.get(g, default) for g in union)
     overlap = sum(weights.get(g, default) for g in shared) / union_weight if union_weight else 0.0
     together = a.collaborators[b.name.casefold()]
-    if overlap < _MIN_GENRE_OVERLAP and not together:
+    if not together and (overlap < _MIN_GENRE_OVERLAP or shared <= broad):
         return 0.0, []
 
     reasons = []
@@ -151,16 +169,50 @@ def similar_artists(
     base = profiles.get(name.casefold())
     if base is None:
         return []
-    weights = genre_weights(profiles)
+    weights, broad = genre_weights(profiles), broad_genres(profiles)
     scored = []
     for key, profile in profiles.items():
         if key == name.casefold() or not profile.own_tracks or dismissed.artist(profile.name):
             continue
-        score, reasons = similarity(base, profile, weights)
+        score, reasons = similarity(base, profile, weights, broad)
         if score > 0:
             entry = _artist_entry(profile, score, reasons)
             entry["shared_genres"] = len(set(base.genres) & set(profile.genres))
             scored.append(entry)
+    scored.sort(key=lambda e: (-e["score"], e["name"].casefold()))
+    return scored[:limit]
+
+
+def similar_to_group(
+    profiles: Dict[str, ArtistProfile], names: Sequence[str], limit: int = 10, *,
+    dismissed: Dismissed = NOTHING_DISMISSED,
+) -> List[dict]:
+    """Artists, die zu mehreren gewählten zugleich passen.
+
+    Ein Treffer muss zu mindestens zweien passen, sonst wäre er nur ein Vorschlag
+    zu einem einzelnen. Der Wert ist das Mittel über alle gewählten."""
+    chosen = {n.casefold(): profiles[n.casefold()] for n in names if n.casefold() in profiles}
+    weights, broad = genre_weights(profiles), broad_genres(profiles)
+    default = max(weights.values(), default=1.0)
+    scored = []
+    for key, profile in profiles.items():
+        if key in chosen or not profile.own_tracks or dismissed.artist(profile.name):
+            continue
+        rated = [(base, similarity(base, profile, weights, broad)[0]) for base in chosen.values()]
+        matches = [base for base, value in rated if value > 0]
+        if len(matches) < 2:
+            continue
+        reasons = [f"Passt zu {len(matches)} von {len(chosen)} gewählten Künstlern"]
+        for base in matches:
+            shared = sorted(set(base.genres) & set(profile.genres), key=lambda g: (-weights.get(g, default), g))
+            together = base.collaborators[key]
+            links = [", ".join(shared[:3])] if shared else []
+            if together:
+                links.append("1 gemeinsamer Track" if together == 1 else f"{together} gemeinsame Tracks")
+            reasons.append(f"Mit {base.name}: {'; '.join(links)}")
+        entry = _artist_entry(profile, sum(value for _, value in rated) / len(chosen), reasons)
+        entry["matched_artists"] = len(matches)
+        scored.append(entry)
     scored.sort(key=lambda e: (-e["score"], e["name"].casefold()))
     return scored[:limit]
 
@@ -215,7 +267,7 @@ def rediscover_artists(
     if not favorites:
         return []
     favorite_keys = {p.name.casefold() for p in favorites}
-    weights = genre_weights(profiles)
+    weights, broad = genre_weights(profiles), broad_genres(profiles)
     result = []
     for key, profile in profiles.items():
         if key in favorite_keys or len(profile.own_tracks) < ESTABLISHED_TRACKS or dismissed.artist(profile.name):
@@ -224,7 +276,7 @@ def rediscover_artists(
         share = len(unheard) / len(profile.own_tracks)
         if share < 0.5:
             continue
-        matches = [(similarity(fav, profile, weights), fav) for fav in favorites]
+        matches = [(similarity(fav, profile, weights, broad), fav) for fav in favorites]
         (score, reasons), closest = max(matches, key=lambda m: m[0][0])
         if score <= 0:
             continue

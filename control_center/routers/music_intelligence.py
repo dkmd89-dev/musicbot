@@ -19,10 +19,10 @@ from __future__ import annotations
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
 from config import Config
 from logger import get_module_logger
@@ -61,6 +61,7 @@ from ..schemas.music_intelligence import (
     RecommendationStateRequest,
     RecommendationStateResponse,
     SimilarArtistsResponse,
+    SimilarTracksResponse,
     TrackSuggestion,
 )
 
@@ -115,7 +116,11 @@ def _daily_pick(store, state: dict, complete: bool, for_you: list[dict], index) 
         # Eine beschädigte Datei schreibt erst eine Aktion des Nutzers neu.
         entry = store.update(lambda s: discovery_state.pick_daily(s, for_you, index, today)) if complete \
             else discovery_state.pick_daily(state, for_you, index, today)
-        return TrackSuggestion(**entry) if entry else None
+        if not entry:
+            return None
+        # Der Eintrag ist vom Morgen, das Herz kann sich seither geändert haben.
+        track = index.track(entry["id"])
+        return TrackSuggestion(**{**entry, "album": track.album, "duration": track.duration, "starred": track.starred})
     except (discovery_state.DiscoveryStateError, ValidationError) as err:
         _logger.warning(f"⚠️ Kein Tagesvorschlag: {type(err).__name__}")
         return None
@@ -222,8 +227,6 @@ def discovery(
     tracks = track_picks.recommend_tracks(
         catalog, plays, linked, start, days,
         use_likes=catalog_service.is_configured_account(username),
-        # Steht schon unter "Wiederentdecken".
-        exclude=frozenset(e["cover_id"] for e in found["long_unplayed"] if e["cover_id"]),
         dismissed=dismissed,
     )
     index = discovery_state.ContentIndex(catalog)
@@ -328,20 +331,42 @@ def discovery_events(
 
 @router.get("/similar-artists", response_model=SimilarArtistsResponse)
 def similar_artists(
-    artist: str = Query(min_length=1, max_length=200),
+    artist: list[Annotated[str, Field(min_length=1, max_length=200)]] = Query(
+        min_length=1, max_length=discovery_service.MAX_GROUP),
     limit: int = Query(default=10, ge=1, le=30),
     user_id: int = Depends(get_current_user_id),
 ) -> SimilarArtistsResponse:
+    """Mehrfach angegebenes `artist`: Artists, die zu mehreren davon passen."""
     catalog = _catalog()
     plays, _ = _taste(catalog, user_id)
     profiles = discovery_service.build_profiles(catalog, plays)
-    if artist.casefold() not in profiles:
+    if any(name.casefold() not in profiles for name in artist):
         raise _error(404, "ARTIST_NOT_FOUND", "Artist nicht in Navidrome gefunden")
-    return SimilarArtistsResponse(
-        artist=profiles[artist.casefold()].name,
-        similar=discovery_service.similar_artists(
-            profiles, artist, limit, dismissed=discovery_state.dismissed(_state_store(user_id).read()[0])),
+    names = list(dict.fromkeys(profiles[name.casefold()].name for name in artist))
+    dismissed = discovery_state.dismissed(_state_store(user_id).read()[0])
+    similar = discovery_service.similar_artists(profiles, names[0], limit, dismissed=dismissed) if len(names) == 1 \
+        else discovery_service.similar_to_group(profiles, names, limit, dismissed=dismissed)
+    return SimilarArtistsResponse(artist=names[0], artists=names, similar=similar)
+
+
+@router.get("/similar-tracks", response_model=SimilarTracksResponse)
+def similar_tracks(
+    track: str = Query(min_length=1, max_length=100),
+    limit: int = Query(default=track_picks.SIMILAR_LIMIT, ge=1, le=30),
+    user_id: int = Depends(get_current_user_id),
+) -> SimilarTracksResponse:
+    catalog = _catalog()
+    username = _own_username(user_id)
+    history = catalog_service.load_user_history(username)
+    linked = catalog_service.link_history(catalog, history)
+    found = track_picks.similar_tracks(
+        catalog, catalog_service.play_counts(catalog, history, username, linked=linked), linked, track, limit,
+        use_likes=catalog_service.is_configured_account(username),
+        dismissed=discovery_state.dismissed(_state_store(user_id).read()[0]),
     )
+    if found is None:
+        raise _error(404, "TRACK_NOT_FOUND", "Track nicht in Navidrome gefunden")
+    return SimilarTracksResponse(**found)
 
 
 @router.get("/artist-profile", response_model=ArtistProfileResponse)

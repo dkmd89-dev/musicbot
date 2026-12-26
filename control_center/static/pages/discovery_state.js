@@ -32,7 +32,7 @@ function _dxContentKey(type, id) { return type === "artist" ? `artist:${_stArtis
 function _dxPrimary(type, id) {
   return type === "artist"
     ? { href: _dsUrl("artist-intelligence", { artist: id }), label: "Entdecken", icon: "compass" }
-    : { href: apiUrl(`/navidrome#/song/${encodeURIComponent(id)}`), label: "Anhören", icon: "player-play" };
+    : { href: apiUrl(`/navidrome#/song/${encodeURIComponent(id)}`), label: "In Navidrome öffnen", icon: "headphones" };
 }
 
 // item: {type, id, name, artist, reasons, genres, bpm, plays, ownTracks, …}
@@ -68,6 +68,9 @@ function _dxBadge(ref) {
 
 function _dxPrimaryLink(ref, cls) {
   const item = _dxItems.get(ref), primary = _dxPrimary(item.type, item.id);
+  if (item.type === "track") {
+    return _dpButton(ref, `btn btn-sm flex-shrink-0 ${cls || ""}`, `${_dpIcon()}<span class="cc-dx-label ms-1" data-dp-label>Abspielen</span>`);
+  }
   return `<a class="btn btn-sm flex-shrink-0 ${cls || ""}" href="${_escapeHtml(primary.href)}"`
     + ` title="${primary.label}" aria-label="${primary.label}: ${_escapeHtml(item.name)}">`
     + `${ccIcon(primary.icon, "m-0")}<span class="cc-dx-label ms-1">${primary.label}</span></a>`;
@@ -92,10 +95,17 @@ function _dxMenuItems(ref) {
     const s = _DX_STATUS[status];
     return status === current ? button('data-dx-set=""', "refresh", s.undo) : button(`data-dx-set="${status}"`, s.icon, s.action);
   });
-  return choices.join("") + '<div class="dropdown-divider"></div>'
-    + button("data-dx-open", "info-circle", "Weitere Informationen")
-    + (item.playlist ? `<a class="dropdown-item" href="${_escapeHtml(_dsUrl("smart-playlists", item.playlist.params))}">`
-      + `${ccIcon("playlist", "me-2")}${item.playlist.label}</a>` : "");
+  const link = (href, icon, text) => `<a class="dropdown-item" href="${_escapeHtml(href)}">${ccIcon(icon, "me-2")}${text}</a>`;
+  const add = (where, icon, text) =>
+    `<button type="button" class="dropdown-item" data-dp-add="${where}" data-dp-ref="${_escapeHtml(ref)}">${ccIcon(icon, "me-2")}${text}</button>`;
+  const play = item.type === "track"
+    ? add("next", "skip-forward", "Als Nächstes spielen") + add("end", "plus", "Zur Warteschlange") + '<div class="dropdown-divider"></div>' : "";
+  const page = _dxPrimary(item.type, item.id);
+  return play + choices.join("") + '<div class="dropdown-divider"></div>'
+    + button("data-dx-open", "info-circle", item.type === "track" ? "Details und ähnliche Titel" : "Weitere Informationen")
+    + (item.type === "track" ? link(page.href, page.icon, page.label)
+      : `<button type="button" class="dropdown-item" data-dc-similar="${_escapeHtml(item.id)}">${ccIcon("users", "me-2")}Ähnliche Künstler finden</button>`)
+    + (item.playlist ? link(_dsUrl("smart-playlists", item.playlist.params), "playlist", item.playlist.label) : "");
 }
 
 // --- Detailpanel -----------------------------------------------------------------
@@ -124,7 +134,8 @@ function _dxPanelHtml(ref) {
     + list("Warum dieser Vorschlag?", item.reasons || [])
     + (facts ? `<h3 class="subheader mt-4 mb-2">Angaben</h3><div class="datagrid">${facts}</div>` : "")
     + (item.genreSource ? `<div class="text-secondary small mt-2">${item.genreSource}</div>` : "")
-    + list("Zum Reinhören", samples);
+    + list("Zum Reinhören", samples)
+    + (item.type === "track" ? '<h3 class="subheader mt-4 mb-2">Ähnliche Titel</h3><div id="dp-similar" data-dp-queue></div>' : "");
 }
 
 function _dxPanelActions(ref) {
@@ -140,6 +151,9 @@ function _dxFillPanel(ref) {
   _dxEl("dx-panel-body").innerHTML = _dxPanelHtml(ref);
   _dxEl("dx-panel-actions").innerHTML = _dxPanelActions(ref);
   _stHydrateImages();
+  _dpSync();
+  const item = _dxItems.get(ref);
+  if (item.type === "track") _dpFillSimilar(_dxEl("dp-similar"), item.id);
 }
 
 // Nach dem Schließen kehrt der Fokus zum Auslöser zurück.
@@ -151,9 +165,13 @@ function _dxShowOffcanvas(id, trigger) {
 
 function _dxOpen(ref, trigger) {
   if (!_dxItems.has(ref)) return;
+  const panel = _dxEl("dx-panel"), open = panel.classList.contains("show");
   _dxPanelRef = ref;
   _dxFillPanel(ref);
-  _dxShowOffcanvas("dx-panel", trigger);
+  if (open) { // von einem ähnlichen Titel zum nächsten: oben neu beginnen
+    _dxEl("dx-panel-body").scrollTop = 0;
+    panel.focus({ preventScroll: true });
+  } else _dxShowOffcanvas("dx-panel", trigger);
   const item = _dxItems.get(ref);
   _dxLog("viewed", [{ content_type: item.type, content_id: item.id }]);
 }
@@ -251,6 +269,7 @@ async function _dxLoadMarks() {
     if (data.items.length || data.events.length || !data.state_available) el.innerHTML = _dxMarksHtml(data);
     else ccState.empty(el, "Noch nichts gemerkt", "Über das Menü neben einer Empfehlung merkst du sie für später.");
     _stHydrateImages();
+    _dpSync();
   } catch (err) {
     _dsError(el, err, _dxLoadMarks);
   }

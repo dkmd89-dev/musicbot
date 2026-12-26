@@ -1,6 +1,6 @@
 # Discovery 2.0 — Zielarchitektur und Fahrplan
 
-**Status:** Phase 1 bis 3 umgesetzt (2026-12-26), Phase 4 bis 6 geplant und **noch nicht freigegeben**.
+**Status:** Phase 1 bis 4 umgesetzt (2026-12-26), Phase 5 und 6 geplant und **noch nicht freigegeben**.
 Das aktuelle Verhalten beschreibt [Music Intelligence](../MUSIC_INTELLIGENCE.md); dieses Dokument
 enthält Bestand, Zielbild und Reihenfolge.
 
@@ -12,7 +12,7 @@ enthält Bestand, Zielbild und Reihenfolge.
 | `discovery.py` | Künstlerprofile, Ähnlichkeit, neue Künstler, Wiederentdecken | bleibt die einzige Empfehlungslogik, wird erweitert |
 | `playlists.py`, `/playlists/preview`, `/playlists/save` | Regeln, Vorschau, neu anlegen und ersetzen | Phase 5; „ergänzen“ fehlt |
 | `services/bpm/reference_text.py` | zerlegt Titel in Basistitel, Version, Gäste | Zuordnung und Versionserkennung |
-| `navidrome_player.js` | Player mit Warteschlange, nur auf `/navidrome` | Phase 4; kein zweiter Player |
+| `navidrome_player.js` | Player mit Warteschlange | seit Phase 4 auch auf `/discover`; kein zweiter Player |
 | `/api/v1/navidrome/cover/{id}` | Cover | Cover-Reihen |
 | `/discover` | drei Reiter, Zustand in der Adresse | bleibt der Rahmen |
 | `discovery_state.py` | Merkliste und Verlauf je Nutzer | seit Phase 3 |
@@ -32,7 +32,7 @@ enthält Bestand, Zielbild und Reihenfolge.
 
 ```text
 Navidrome ─┐                    ┌─ discovery.py       Künstler, Wiederentdecken
-Verlauf ───┼─ catalog.py ───────┼─ track_picks.py     Für dich, Noch nicht gehört
+Verlauf ───┼─ catalog.py ───────┼─ track_picks.py     Für dich, Noch nicht gehört, ähnliche Tracks
 Mapping ───┘  play_matching.py  └─ playlists.py       Vorschau, Speichern
                                         │
              discovery_state.py ────────┤  Interaktionen, getrennt vom Verlauf
@@ -47,7 +47,7 @@ Mapping ───┘  play_matching.py  └─ playlists.py       Vorschau, Spei
 | Für dich, Noch nicht gehört | Tracks der Library mit Gründen, Zeitraum 7/30/90 Tage | 2 |
 | Wiederentdecken, Neue Künstler, Ähnliche Künstler | bestehend, Zeitraum für Wiederentdecken | 2 |
 | Startseite mit Banner, Künstlerspalte, Merkliste und Verlauf | siehe Abschnitt 5 | 3 |
-| Seitenpanel mit ähnlichen Tracks, Player | vorhandener Player wird seitenübergreifend nutzbar | 4 |
+| Seitenpanel mit ähnlichen Tracks, Player, Künstlergruppen | siehe Abschnitt 6 | 4 |
 | Auswahl als Playlist, mehrere Künstler, Genre | Vorschau und Speichern bestehen | 5 |
 | Neue Musik, externe Quellen | nur nach eigener Freigabe | 6 |
 
@@ -60,7 +60,7 @@ Wiedergaben bleibt allein der Hörverlauf.
 |---|---|---|
 | `GET …/discovery?days=7\|30\|90` | 2 | umgesetzt, Felder nur ergänzt |
 | `GET`/`PUT …/discovery/state`, `POST …/discovery/events` | 3 | umgesetzt |
-| `GET …/similar-tracks?track=` | 4 | geplant |
+| `GET …/similar-tracks?track=`, `GET …/similar-artists?artist=A&artist=B` | 4 | umgesetzt |
 | `POST …/playlists/save` mit `mode=create\|append\|replace` | 5 | geplant |
 | `GET …/releases` | 6 | geplant, Quelle offen |
 
@@ -141,7 +141,7 @@ Herzen und Bewertungen). Die Zahl ordnet die Größe ein, sie ist kein Beleg fü
 | Für später, Nicht interessiert, Bereits entdeckt | NEU IMPLEMENTIERT |
 | In Playlist übernommen | NEU IMPLEMENTIERT, setzt der Server beim Speichern |
 | Merkliste und Verlauf | NEU IMPLEMENTIERT |
-| Player auf Discover, ähnliche Tracks, erweiterte Ähnlichkeit | NICHT FREIGEGEBEN (Phase 4) |
+| Player auf Discover, ähnliche Tracks, erweiterte Ähnlichkeit | seit Phase 4, siehe Abschnitt 6 |
 | Playlist-Workflows aus Discovery | NICHT FREIGEGEBEN (Phase 5) |
 | Neue Veröffentlichungen, externe Dienste | NICHT FREIGEGEBEN (Phase 6) |
 
@@ -206,7 +206,7 @@ Nur Darstellung. Auswahl, Reihenfolge, Statusregeln und Speicherformat sind unve
 | Navigation | Marken mit aktivem Abschnitt; Auslaufen am rechten Rand nur, wenn dort noch etwas kommt | ERWEITERT |
 | Zeitraum 7/30/90 | eigene Segmentleiste, getrennt von den Marken | ERWEITERT |
 | Laden | Platzhalter in Bannergröße, die Seite springt nicht | NEU IMPLEMENTIERT |
-| Direktes Abspielen auf Discover | — | NICHT FREIGEGEBEN (Phase 4) |
+| Direktes Abspielen auf Discover | — | seit Phase 4, siehe Abschnitt 6 |
 
 **Neue Zahlen vom Server.** Die Oberfläche liest keine Zahl aus einem Begründungssatz.
 
@@ -252,8 +252,7 @@ für 7, 30 und 90 Tage: kein einziger Fall. Falsch war die Darstellung:
 
 - Das Standardbild wird an seinem Inhalt erkannt. Liefert eine neue Navidrome-Version ein anderes, erscheint es wieder,
   bis `_ARTIST_PLACEHOLDER_SHA256` in `navidrome_api.py` angepasst ist. Seiten außerhalb von Discover zeigen es weiterhin.
-- Vergessene Einzeltitel stehen in keinem Bereich mehr: „Wiederentdecken“ zeigt sie nicht, und „Für dich“ lässt sie
-  weiterhin aus, weil die Empfehlungslogik unverändert ist (siehe Findings-Index).
+- Vergessene Einzeltitel standen in keinem Bereich; seit Phase 4 können sie in „Für dich“ erscheinen.
 
 ### Phase 3a.2 – Panel-Feinschliff (2026-12-26)
 
@@ -262,13 +261,57 @@ für 7, 30 und 90 Tage: kein einziger Fall. Falsch war die Darstellung:
 | Panel-Aktionen | kompakterer Innenabstand, damit „Nicht interessiert“ auch bei 320 px und vergrößerter Schrift in eine Zeile passt | ERWEITERT |
 | „Bereits entdeckt“ | neutrales graues Badge statt grün, im Panel und auf den Karten; nicht klickbar | ERWEITERT |
 
-## 6. Offene Entscheidungen
+## 6. Phase 4: Künstler und Player (2026-12-26)
+
+### Entscheidungen
+
+| Frage | Entscheidung | Grund |
+|---|---|---|
+| Player auf allen Seiten? | nein, auf `/navidrome` und `/discover` | [UI-Standard](../control-center/UI_STANDARD.md) §15 schließt eine Leiste in der gemeinsamen Hülle aus |
+| Play-Knopf | spielt sofort; die Titelseite steht im Menü als „In Navidrome öffnen“ | im Bestand vorhandener Player |
+| Vergessene Einzeltitel | nehmen an „Für dich“ teil | „Wiederentdecken“ zeigt nur Künstler |
+
+### Funktionen
+
+| Funktion | Verhalten | Status |
+|---|---|---|
+| Abspielen | Der angeklickte Titel beginnt, seine Reihe wird zur Warteschlange. Banner, Panel und Merkliste spielen nur den einen Titel. Derselbe Knopf hält an | NEU IMPLEMENTIERT |
+| Menü eines Titels | „Als Nächstes spielen“, „Zur Warteschlange“ | NEU IMPLEMENTIERT |
+| Ähnliche Titel | im Detailpanel jedes Titels und über das Funkeln-Symbol im Player zum laufenden Titel | NEU IMPLEMENTIERT |
+| Ähnliche Künstler | bis zu fünf auswählen; ab zwei zählen nur Künstler, die zu mindestens zweien passen | ERWEITERT |
+| Verbreitete Genres | „Hip Hop“ oder „Deutschrap“ allein macht Künstler nicht mehr ähnlich | ERWEITERT |
+
+### Regeln
+
+- **Ähnliche Titel** (`similar_tracks()`): 60 % gemeinsame Genres (seltene zählen mehr), 25 % Tempo, 15 % Künstler.
+  Voraussetzung ist ein nicht sehr verbreitetes gemeinsames Genre oder ein gemeinsamer Künstler; Tempo allein genügt nicht.
+  Höchstens zwei je Künstler, keine andere Version desselben Titels, nichts Abgelehntes.
+- **Verbreitet** ist ein Genre, das mehr als ein Drittel der Künstler hat, ab zehn Künstlern in der Library
+  (`broad_genres()`). Die Regel gilt überall, wo Künstlerähnlichkeit zählt, auch für `similar_to` in Smart Playlists.
+- **Künstlergruppe** (`similar_to_group()`): Reihenfolge nach dem Mittel über alle gewählten Künstler.
+- Die Wiedergabe läuft beim Wechsel der Reiter weiter. Ein Seitenwechsel hält sie an, Titel und Position bleiben erhalten.
+- Gezählt wird eine Wiedergabe wie auf `/navidrome` (Scrobble über das eingerichtete Konto). Discovery schreibt den Hörverlauf nicht.
+
+### Messung (nur lesend, 1.370 Titel)
+
+| Messwert | Ergebnis |
+|---|---|
+| Künstlerpaare, die nur über sehr verbreitete Genres ähnlich waren | 84 von 1.231, jetzt 0 |
+| Künstler ohne ähnlichen Künstler | 10 von 144, vorher 6 |
+| „Für dich“ bei 7 und 90 Tagen | unverändert |
+| „Für dich“ bei 30 Tagen | 2 von 18 Titeln anders, beide neuen sind vergessene Einzeltitel |
+| Titel mit vollen 12 ähnlichen Titeln | 110 von 120 geprüften, einer ohne Treffer |
+
+**Grenzen**
+
+- Doppeltes oder halbes Tempo (70 zu 140 BPM) gilt nicht als ähnlich.
+- Vergessene Einzeltitel erscheinen nur, wenn sie zum Geschmack des Zeitraums passen, höchstens zwei je Künstler.
+- Eine Künstlergruppe lässt sich noch nicht als Playlist übernehmen (Phase 5).
+
+## 7. Offene Entscheidungen
 
 | Punkt | Phase |
 |---|---|
-| Player auf allen Seiten oder nur zusätzlich auf Discover | 4 |
-| Direktes Abspielen; bis dahin öffnet der Play-Knopf die Titelseite in Navidrome | 4 |
-| Vergessene Einzeltitel wieder zeigen, zum Beispiel in „Für dich“ | 4 |
 | Quelle für neue Veröffentlichungen, Last.fm | 6 |
 
 ## Zugehörige Dokumentationen

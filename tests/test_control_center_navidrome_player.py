@@ -25,6 +25,7 @@ COMMON_JS = CC_DIR / "static" / "common.js"
 PLAYER_JS = CC_DIR / "static" / "pages" / "navidrome_player.js"
 PAGE_JS = CC_DIR / "static" / "pages" / "navidrome.js"
 PAGE_HTML = CC_DIR / "templates" / "navidrome.html"
+PLAYER_HTML = CC_DIR / "templates" / "_player.html"        # gemeinsam mit /discover
 ICONS = CC_DIR / "templates" / "_icons.html"
 _NODE = shutil.which("node")
 needs_node = pytest.mark.skipif(_NODE is None, reason="node nicht verfuegbar")
@@ -39,6 +40,14 @@ _STORAGE_KEY = "cc-nav-player-v1"
 # ─────────────────────────────────────────────────────────────────────────
 
 
+def _page_html() -> str:
+    """Seite samt eingebundenem Player-Markup."""
+    html = PAGE_HTML.read_text(encoding="utf-8")
+    include = '{% include "_player.html" %}'
+    assert html.count(include) == 1
+    return html.replace(include, PLAYER_HTML.read_text(encoding="utf-8"))
+
+
 def test_player_js_has_no_emoji_and_no_browser_dialogs():
     js = PLAYER_JS.read_text(encoding="utf-8")
     assert not _EMOJI.search(js)
@@ -46,7 +55,7 @@ def test_player_js_has_no_emoji_and_no_browser_dialogs():
 
 
 def test_player_template_parts_and_script_order():
-    html = PAGE_HTML.read_text(encoding="utf-8")
+    html = _page_html()
     for element_id in ("nav-player-bar", "nav-queue-offcanvas", "nav-queue-body", "nav-queue-summary",
                        "nav-queue-clear", "nav-fullplayer", "nav-fullplayer-body"):
         assert f'id="{element_id}"' in html, element_id
@@ -883,7 +892,7 @@ def test_add_more_than_500_songs_is_truncated_with_hint(tmp_path):
 
 
 def test_n5_template_has_playlist_picker_and_row_menu_markup():
-    html = PAGE_HTML.read_text(encoding="utf-8")
+    html = _page_html()
     for element_id in ("nav-playlist-picker", "nav-playlist-picker-list", "nav-playlist-picker-new"):
         assert f'id="{element_id}"' in html, element_id
     js = PAGE_JS.read_text(encoding="utf-8")

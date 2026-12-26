@@ -24,7 +24,7 @@ CC_DIR = Path(__file__).resolve().parent.parent / "control_center"
 PAGES = CC_DIR / "static" / "pages"
 SCRIPTS = [CC_DIR / "static" / "common.js"] + [
     PAGES / f"{name}.js"
-    for name in ("statistics_widgets", "discovery_state", "discovery", "smart_playlists", "artist_intelligence", "discover")
+    for name in ("statistics_widgets", "navidrome_player", "discover_player", "discovery_state", "discovery", "smart_playlists", "artist_intelligence", "discover")
 ]
 _API = "/api/v1/music-intelligence"
 _PREFIX = {"X-Forwarded-Prefix": "/controlcenter"}
@@ -315,7 +315,7 @@ def test_banner_shows_the_daily_suggestion_or_nothing():
         "track:d1": {"status": "later", "updated_at": "2026-12-26T10:00:00"}}}}})
     html = out["html"]["dc-hero"]
     assert out["hidden"]["dc-hero"] is False and "&lt;b&gt;T&lt;/b&gt;" in html and "<b>T" not in html
-    assert 'href="/cc/navidrome#/song/d1"' in html and "Jetzt entdecken" in html and html.count("btn-primary") == 1
+    assert 'data-dp-play="hero|track:d1"' in html and ">Abspielen</span>" in html and html.count("btn-primary") == 1
     assert "Vorgemerkt" in html and "2 gemeinsame Genres" in html and "Warum?" in html
     assert "42 Plays in den letzten 30 Tagen" not in html  # steht im Detailpanel
 
@@ -394,7 +394,7 @@ def test_track_suggestions_show_cover_artist_and_reasons():
     out = _run(then='return _dxPanelHtml("tracks|track:f0");')
     html, panel = out["html"], out["probe"]
     assert 'data-st-cover="f0"' in html["dc-for-you"] and "Alle 8 anzeigen" in html["dc-unheard"]
-    assert 'href="/cc/navidrome#/song/f0"' in html["dc-for-you"] and 'aria-label="Anhören: ' in html["dc-for-you"]
+    assert 'data-dp-play="tracks|track:f0"' in html["dc-for-you"] and 'aria-label="Abspielen: ' in html["dc-for-you"]
     # Die ausführlichen Gründe sind nicht verloren, sondern im Detailpanel.
     for text in ("42 Plays in den letzten 30 Tagen", "3-mal gehört, zuletzt am 1.2.2026"):
         assert text in panel and text not in html["dc-for-you"]
@@ -450,7 +450,7 @@ async def test_sections_have_no_card_frames_and_explanations_are_buttons(client)
     # Sprungmarken und Zeitraum sind getrennte Bedienelemente.
     chips = part[part.index('id="dc-chips"'):part.index("</nav>")]
     assert chips.count("btn-pill") == 5 and "days=" not in chips
-    assert part.count("data-dc-info") == part.count('class="visually-hidden" id="dc-') == 6
+    assert part.count("data-dc-info") == part.count('class="visually-hidden" id="dc-') == 7
     for target in re.findall(r'href="#([^"]+)"', chips):
         assert f'id="{target}"' in part
 
@@ -558,3 +558,96 @@ def test_tab_remembers_its_last_address_and_reapplies_a_link_only_once():
     assert out["probe"] == "?tab=smart-playlists&similar_to=A"
     assert out["pushed"] == ["/cc/discover?tab=recommendations", "/cc/discover?tab=smart-playlists&similar_to=A"]
     assert len([c for c in out["calls"] if c[1].endswith("/preview")]) == 1
+
+
+# --- Abspielen, ähnliche Titel und Künstlergruppen ------------------------------------
+
+# Spielt ohne Ton: hält nur fest, was der echte Player abspielen würde.
+_AUDIO = """global.Audio = class { constructor() { this.paused = true; this.currentTime = 0; this._h = {}; }
+    addEventListener(t, f) { this._h[t] = f; } play() { this.paused = false; this._h.play(); return Promise.resolve(); }
+    pause() { this.paused = true; this._h.pause(); } removeAttribute() {} load() {} };
+  NavPlayer.init();
+  const refs = (list) => list.map((r) => ({ dataset: { dpPlay: r } }));
+  const press = (ref, row) => _dpPlay({ dataset: { dpPlay: ref }, closest: () => (row ? { querySelectorAll: () => refs(row) } : null) });
+  const state = () => [NavPlayer.queue.map((i) => i.id), NavPlayer.index, NavPlayer.playing];
+"""
+
+
+@needs_node
+def test_a_row_becomes_the_queue_and_the_same_button_pauses():
+    flow = _AUDIO + """const row = ["tracks|track:u0", "tracks|track:u1", "tracks|track:u1", "tracks|track:u2"], seen = [];
+      press("tracks|track:u1", row); seen.push(state());
+      press("tracks|track:u1", row); seen.push(state());
+      press("tracks|track:f0", null); seen.push(state());
+      return [seen, NavPlayer.current().title, NavPlayer._audio.src];"""
+    seen, title, src = _run(then=flow)["probe"]
+    assert seen == [[["u0", "u1", "u2"], 1, True], [["u0", "u1", "u2"], 1, False], [["f0"], 0, True]]
+    assert title == "<b>T</b>" and src == "/cc/api/v1/navidrome/stream/f0"
+
+
+@needs_node
+def test_player_links_leave_discover_and_escape_titles():
+    flow = _AUDIO + """NavPlayer.playList([{ id: "s", title: "<b>x</b>", artist: "A", artist_id: "ar", album: "B", album_id: "al" }], 0);
+      return [document.getElementById("nav-player-bar").innerHTML, document.getElementById("nav-fullplayer-body").innerHTML];"""
+    for html in _run(then=flow)["probe"]:
+        assert 'href="/cc/navidrome#/artist/ar"' in html and 'href="/cc/navidrome#/album/al"' in html
+        assert ' href="#/' not in html and "<b>x" not in html and 'data-np-act="similar"' in html
+
+
+@needs_node
+def test_track_menu_queues_and_artist_menu_does_not():
+    flow = _AUDIO + """press("tracks|track:u0", null); ccToast = () => {};
+      const add = (where, id) => _dpOnClick({ target: { closest: () => ({ dataset: { dpAdd: where, dpRef: `tracks|track:${id}` } }) } });
+      add("end", "u1"); add("next", "u2");
+      return [_dxMenuItems("tracks|track:u0"), _dxMenuItems("taste|artist:nah"), state()];"""
+    track, artist, queue = _run(then=flow)["probe"]
+    assert "Als Nächstes spielen" in track and "Zur Warteschlange" in track and 'href="/cc/navidrome#/song/u0"' in track
+    assert "Warteschlange" not in artist and 'data-dc-similar="Nah"' in artist and "data-dc-similar" not in track
+    assert queue == [["u0", "u2", "u1"], 0, True]
+
+
+@needs_node
+def test_panel_lists_similar_tracks_once_loaded():
+    answer = {"track": _track("u0"), "tracks": [_track("s1", shared_genres=3), _track("s2", bpm=None)]}
+    flow = """const el = document.getElementById("dp-similar"); el.isConnected = true;
+      await _dpFillSimilar(el, "u0"); await _dpFillSimilar(el, "u0"); const html = el.innerHTML; _dpForget();
+      await _dpFillSimilar(el, "u0"); return html;"""
+    out = _run(then=flow, **{f"{_API}/similar-tracks": {"body": answer}})
+    assert "3 gemeinsame Genres · 120 BPM" in out["probe"] and "&lt;b&gt;T" in out["probe"] and "<b>T" not in out["probe"]
+    assert "null" not in out["probe"] and "undefined" not in out["probe"]
+    # Zweimal gezeigt, einmal geladen; nach einer Ablehnung neu.
+    assert len([c for c in out["calls"] if "/similar-tracks?track=u0" in c[1]]) == 2
+
+
+@needs_node
+def test_first_choice_replaces_the_preset_artist_and_more_are_added():
+    flow = """const seen = [[..._dcChosen]];
+      for (const name of ["B", "C", "C", "D", "E", "F", "G"]) { await _dcAddArtist(name); seen.push([..._dcChosen]); }
+      const full = document.getElementById("dc-artist").disabled, chips = document.getElementById("dc-chosen").innerHTML;
+      await _dcChoose([]); return [seen, full, chips];"""
+    out = _run(then=flow)
+    seen, full, chips = out["probe"]
+    five = ["B", "C", "D", "E", "F"]
+    assert seen == [["A"], five[:1], five[:2], five[:2], five[:3], five[:4], five, five]
+    assert full is True and chips.count("data-dc-remove") == 5 and 'aria-label="B entfernen"' in chips
+    assert any(url.endswith("/similar-artists?artist=B&artist=C&artist=D") for _, url, _ in out["calls"])
+
+
+@needs_node
+def test_group_card_says_how_many_of_the_chosen_match():
+    answer = {"artist": "B", "artists": ["B", "C", "D"], "similar": [_entry("X", matched_artists=2)]}
+    out = _run(then='await _dcChoose(["B", "C", "D"]); return document.getElementById("dc-similar").innerHTML;',
+               **{f"{_API}/similar-artists": {"body": answer}})
+    assert "passt zu 2 von 3" in out["probe"] and out["hidden"]["dc-similar-actions"] is True
+
+
+@pytest.mark.asyncio
+async def test_discover_uses_the_existing_player(client):
+    html = (await client.get("/discover")).text
+    for element in ("nav-player-bar", "nav-queue-body", "nav-fullplayer-body"):
+        assert html.count(f'id="{element}"') == 1
+    assert html.index("navidrome_player.js") < html.index("discover_player.js") < html.index("pages/discover.js")
+    # Kein zweiter Player: Ton und Stream-Adresse gibt es nur in navidrome_player.js.
+    for name in ("discover_player", "discovery", "discovery_state"):
+        js = (PAGES / f"{name}.js").read_text(encoding="utf-8")
+        assert "new Audio" not in js and "/stream/" not in js, name

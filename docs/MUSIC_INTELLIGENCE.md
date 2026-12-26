@@ -23,7 +23,7 @@ davon wird zusätzlich gespeichert; der Katalog liegt 120 s im Speicher.
 | Seite | API | Rechte |
 |---|---|---|
 | `/discover?tab=smart-playlists` | `GET /api/v1/music-intelligence/playlists/options`, `POST …/playlists/preview`, `POST …/playlists/save` | ab USER |
-| `/discover?tab=recommendations` | `GET …/discovery?days=7\|30\|90`, `GET …/similar-artists?artist=`, `GET`/`PUT …/discovery/state`, `POST …/discovery/events` | ab USER, eigene Merkliste |
+| `/discover?tab=recommendations` | `GET …/discovery?days=7\|30\|90`, `GET …/similar-artists?artist=` (bis zu fünfmal), `GET …/similar-tracks?track=`, `GET`/`PUT …/discovery/state`, `POST …/discovery/events` | ab USER, eigene Merkliste |
 | `/discover?tab=artist-intelligence&artist=` | `GET …/artist-profile?artist=`, `GET …/discovery` (Auswahl) | ab USER |
 | `/` (Block „Bibliothek“) | `GET …/library-summary` | ab USER |
 | `/statistics` (Reiter „Rückblick“) | `GET /api/v1/statistics/me/recap?year=&month=` | ab USER, eigener Verlauf |
@@ -37,8 +37,8 @@ ausschließlich in Library und Maintenance gepflegt.
 ## Smart Playlists
 
 - „Deine Playlists“ zeigt die Navidrome-Playlists mit Umbenennen und Löschen
-  (bestehende API `/api/v1/navidrome/playlists`). Abgespielt wird auf `/navidrome`,
-  nur dort läuft der Player.
+  (bestehende API `/api/v1/navidrome/playlists`). Ganze Playlists werden auf `/navidrome`
+  abgespielt.
 - Tracks, Künstler, Ø BPM und Dauer der Vorschau gelten für die angezeigten Tracks.
 - Alle Filter werden UND-verknüpft; innerhalb von Genres/Artists genügt ein Treffer.
 - Ein Bereichsfilter (BPM, Jahr, Bitrate) schließt Songs ohne den Wert aus.
@@ -52,8 +52,10 @@ ausschließlich in Library und Maintenance gepflegt.
 
 ## Bedienwege
 
-- Empfehlungen → ein Künstlerbild oder „Entdecken“ öffnet Artist Intelligence, ein Cover oder „Anhören“ die Titelseite auf
-  `/navidrome`. Im Menü (⋮): „Für später“, „Bereits entdeckt“, „Nicht interessiert“,
+- Empfehlungen → ein Künstlerbild oder „Entdecken“ öffnet Artist Intelligence, ein Cover oder „Abspielen“ spielt den Titel
+  und reiht den Rest seiner Reihe ein. Der Player ist derselbe wie auf `/navidrome` (`templates/_player.html`,
+  `navidrome_player.js`). Im Menü (⋮) zusätzlich „Als Nächstes spielen“, „Zur Warteschlange“ und bei Künstlern
+  „Ähnliche Künstler finden“, außerdem: „Für später“, „Bereits entdeckt“, „Nicht interessiert“,
   „Weitere Informationen“ (Panel mit allen Gründen) und die passende Playlist.
 - „Merkliste“ zeigt alles Markierte und den Verlauf; dort lässt sich jeder Status zurücksetzen.
 - Artist Intelligence → „Ähnliche Playlist“, „Discovery“, „In der Library öffnen“.
@@ -83,7 +85,11 @@ ausschließlich in Library und Maintenance gepflegt.
 - **Herzen und Bewertungen** zählen nur für das konfigurierte Konto, andere Nutzer bekommen
   Empfehlungen allein aus ihrem Verlauf.
 - **Ähnlich:** 70 % gemeinsame Genres (seltene zählen mehr), 15 % Tempo-Nähe,
-  15 % gemeinsame Tracks. Ohne Genre- oder Track-Verbindung keine Empfehlung.
+  15 % gemeinsame Tracks. Ohne Genre- oder Track-Verbindung keine Empfehlung; ein Genre, das mehr als
+  ein Drittel der Artists hat, reicht allein nicht. Bei mehreren gewählten Artists zählt nur, wer zu
+  mindestens zweien passt.
+- **Ähnliche Titel** (`similar_tracks()`): 60 % Genres, 25 % Tempo, 15 % Artist, siehe
+  [Discovery 2.0](music-intelligence/DISCOVERY_2_0.md) §6.
 - **Neue Artists:** weniger als 3 eigene Tracks, aber als Gast auf
   Library-Tracks (mindestens zwei Auftritte oder einmal gehört).
 - **Künstler nach deinem Geschmack** (API-Feld `rediscover`): mindestens 3 eigene Tracks,

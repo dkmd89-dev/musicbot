@@ -1,5 +1,5 @@
 // control_center/static/pages/navidrome_player.js
-// Player der Navidrome-Seite (CC-UI N4). Läuft nur auf /navidrome: spielt über
+// Player der Navidrome-Seite (CC-UI N4), auch auf /discover eingebunden: spielt über
 // GET /api/v1/navidrome/stream/{song_id} (N3) - der Browser kennt nur sein
 // Session-Cookie, keine Navidrome-Zugangsdaten. Zustand (Warteschlange, Position,
 // Shuffle/Repeat, Lautstärke) bleibt per localStorage über Neuladen erhalten;
@@ -51,6 +51,9 @@ const NavPlayer = {
   volume: 0.8,
   playing: false,
   resumeAt: 0,        // Position (s), die beim ersten Abspielen nach dem Neuladen gesetzt wird
+  linkBase: "",       // Adresse der Navidrome-Seite, wenn der Player woanders läuft
+  onSimilar: null,    // (titel, auslöser): zeigt ähnliche Titel; ohne ihn kein Knopf
+  onRender: null,     // nach jeder Änderung von Titel oder Wiedergabe
   _uid: 0,
   _audio: null,
   _srcUid: null,      // uid des Titels, dessen Stream gerade im Audio-Element steht
@@ -473,11 +476,15 @@ const NavPlayer = {
   },
 
   // ---- Oberfläche ----------------------------------------------------
+  _similarBtn(extra) {
+    return this.onSimilar ? _npBtn("similar", "sparkles", "Ähnliche Titel", extra) : "";
+  },
+
   _artistAlbum(cur) {
     const artist = cur.artist_id
-      ? `<a href="#/artist/${encodeURIComponent(cur.artist_id)}">${_npEsc(cur.artist)}</a>` : _npEsc(cur.artist);
+      ? `<a href="${_npEsc(this.linkBase)}#/artist/${encodeURIComponent(cur.artist_id)}">${_npEsc(cur.artist)}</a>` : _npEsc(cur.artist);
     const album = cur.album_id
-      ? `<a href="#/album/${encodeURIComponent(cur.album_id)}" class="text-reset">${_npEsc(cur.album)}</a>` : _npEsc(cur.album);
+      ? `<a href="${_npEsc(this.linkBase)}#/album/${encodeURIComponent(cur.album_id)}" class="text-reset">${_npEsc(cur.album)}</a>` : _npEsc(cur.album);
     return [artist, album].filter((x) => x).join(" · ");
   },
 
@@ -505,13 +512,13 @@ const NavPlayer = {
       <div class="nav-np-info">
         <button type="button" class="nav-np-coverbtn d-md-none" data-bs-toggle="offcanvas"
           data-bs-target="#nav-fullplayer" aria-label="Player öffnen">${_npCover(cur.cover, 120)}</button>
-        <a class="nav-np-coverbtn d-none d-md-block" href="${_npEsc(cur.album_id ? "#/album/" + encodeURIComponent(cur.album_id) : "#")}"
+        <a class="nav-np-coverbtn d-none d-md-block" href="${_npEsc(this.linkBase + (cur.album_id ? "#/album/" + encodeURIComponent(cur.album_id) : "#/song/" + encodeURIComponent(cur.id)))}"
           tabindex="-1" aria-hidden="true">${_npCover(cur.cover, 120)}</a>
         <div class="nav-np-text">
           <div class="fw-medium text-truncate">${_npEsc(cur.title)}</div>
           <div class="text-secondary small text-truncate">${this._artistAlbum(cur)}</div>
         </div>
-        ${_npFavBtn(cur, "d-none d-md-inline-flex")}
+        ${_npFavBtn(cur, "d-none d-md-inline-flex")}${this._similarBtn("d-none d-md-inline-flex")}
       </div>
       <div class="nav-np-transport">${this._transport(false)}</div>
       <div class="nav-np-seek d-none d-md-flex">
@@ -535,7 +542,7 @@ const NavPlayer = {
           <div class="h2 mb-1">${_npEsc(cur.title)}</div>
           <div class="text-secondary">${this._artistAlbum(cur)}</div>
         </div>
-        ${_npFavBtn(cur)}
+        ${_npFavBtn(cur)}${this._similarBtn()}
       </div>
       <div class="d-flex align-items-center gap-2 mt-3">
         <span class="small text-secondary" id="nav-np-full-cur">0:00</span>
@@ -589,6 +596,7 @@ const NavPlayer = {
     }
     this.decorate();
     this._updateProgress();
+    if (this.onRender) this.onRender();
   },
 
   // Fortschritt ohne Neuaufbau (läuft bei jedem timeupdate).
@@ -642,6 +650,7 @@ const NavPlayer = {
     else if (act === "shuffle") this.toggleShuffle();
     else if (act === "repeat") this.cycleRepeat();
     else if (act === "fav") this.toggleFavorite();
+    else if (act === "similar" && this.current()) this.onSimilar(this.current(), el);
   },
 
   _onInput(ev) {

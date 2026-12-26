@@ -52,6 +52,34 @@ def test_shared_genres_are_counted_completely():
     assert found["Beta"]["reasons"][0].count(",") == 3
 
 
+def _crowd(*special):
+    tracks = [_track(f"x{i}", f"Xeno{i}") for i in range(12)]
+    return cat.Catalog((*tracks, *special), {})
+
+
+def test_a_genre_almost_everyone_has_does_not_connect_artists():
+    catalog = _crowd(_track("p1", "Pia", genres=("Hip Hop", "Trap")), _track("q1", "Quin", genres=("Hip Hop", "Trap")),
+                     _track("duo", "Xeno1", "Xeno2"))
+    profiles = dc.build_profiles(catalog, Counter())
+    assert dc.broad_genres(profiles) == {"Hip Hop"}
+    assert [e["name"] for e in dc.similar_artists(profiles, "Pia")] == ["Quin"]
+    # Ein gemeinsamer Track verbindet weiterhin, auch ohne besonderes Genre.
+    assert [e["name"] for e in dc.similar_artists(profiles, "Xeno1")] == ["Xeno2"]
+    # In einer kleinen Library sagt die Häufigkeit nichts aus.
+    assert dc.broad_genres(dc.build_profiles(_catalog(), Counter())) == frozenset()
+
+
+def test_group_needs_a_match_with_at_least_two_of_the_chosen():
+    catalog = _crowd(_track("a", "Ada", genres=("Trap",)), _track("b", "Bo", genres=("Pop",)), _track("c", "Cy", genres=("Rock",)),
+                     _track("m", "Mia", genres=("Trap", "Pop")), _track("t", "Tom", genres=("Trap",)))
+    profiles = dc.build_profiles(catalog, Counter())
+    found = dc.similar_to_group(profiles, ["Ada", "bo", "Cy", "unbekannt"])
+    assert [(e["name"], e["matched_artists"]) for e in found] == [("Mia", 2)]
+    assert found[0]["reasons"] == ["Passt zu 2 von 3 gewählten Künstlern", "Mit Ada: Trap", "Mit Bo: Pop"]
+    refused = dc.Dismissed(artists=frozenset({"mia"}))
+    assert dc.similar_to_group(profiles, ["Ada", "Bo"], dismissed=refused) == []
+
+
 def test_shared_track_without_shared_genre_counts_zero():
     tracks = (_track("a", "Alpha", "Beta", genres=()), _track("b", "Beta", genres=()))
     mapping = {"alpha": cat.ArtistGenres("Alpha", "Rap", ()), "beta": cat.ArtistGenres("Beta", "Pop", ())}

@@ -9,7 +9,8 @@ Favoriten, Playlists und Player.
 ## Implementierung
 | Teil | Datei |
 |---|---|
-| Seite | `templates/navidrome.html`, `static/pages/navidrome.js`, `navidrome_player.js` |
+| Seite | `templates/navidrome.html`, `static/pages/navidrome.js` |
+| Player | `templates/_player.html`, `static/pages/navidrome_player.js`; auch auf `/discover` eingebunden, die Warteschlange ist dieselbe |
 | Router | `routers/navidrome.py` |
 | Client | `services/clients/navidrome_api.py` |
 
