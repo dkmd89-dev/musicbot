@@ -260,6 +260,8 @@ für 7, 30 und 90 Tage: kein einziger Fall. Falsch war die Darstellung:
 | Punkt | Phase |
 |---|---|
 | Player auf allen Seiten oder nur zusätzlich auf Discover | 4 |
+| Direktes Abspielen; bis dahin öffnet der Play-Knopf die Titelseite in Navidrome | 4 |
+| Vergessene Einzeltitel wieder zeigen, zum Beispiel in „Für dich“ | 4 |
 | Quelle für neue Veröffentlichungen, Last.fm | 6 |
 
 ## Zugehörige Dokumentationen
