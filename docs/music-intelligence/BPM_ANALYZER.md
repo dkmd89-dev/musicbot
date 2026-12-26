@@ -27,12 +27,16 @@ Geschrieben wird ausschließlich durch `services/library_repair/bpm_executor.py`
 | Cache (Identität + Hash) | `services/bpm/cache.py` |
 | Scanner / Track-Schnappschuss | `services/bpm/scanner.py` |
 | Bewertung, Übersicht, Vorschau | `services/bpm/service.py` |
+| Feinmessung und weite Suche (7.7) | `services/bpm/fine_tempo.py` |
+| Empfehlung (7.6), nächster Schritt (7.4) | `services/bpm/recommendation.py`, `services/bpm/next_steps.py` |
+| Tag-Prüfung, Prüfvermerke, ungenaue Tags (13) | `services/bpm/tag_audit.py`, `tag_reviews.py`, `tag_precision.py`, `tempo_stability.py` |
 | Analyse-Subprozess-Steuerung | `services/bpm/runner.py`, `scripts/bpm_analyze.py` |
 | Domänenregeln (rein) | `services/library_repair/bpm_repairs.py` |
 | Schreib-Executor | `services/library_repair/bpm_executor.py` |
 | Apply-Orchestrierung | `services/library_repair/bpm_service.py` |
-| Router / Schemas | `control_center/routers/bpm.py`, `control_center/schemas/bpm.py` |
-| Seite | `templates/bpm_analyzer.html`, `static/pages/bpm_analyzer.js` |
+| Verlauf und Rückgängig (7.3) | `services/library_repair/bpm_undo.py` |
+| Router / Schemas | `control_center/routers/bpm.py`, `bpm_tag_audit.py`, gleichnamige Dateien in `control_center/schemas/` |
+| Seite | `templates/bpm_analyzer.html`, `static/pages/bpm_analyzer.js`, je Funktion eine Datei `static/pages/bpm_*.js` (in den Abschnitten 7, 12 und 13 genannt) |
 | Referenz-Abgleich (Abschnitt 12) | `services/bpm/reference_*.py`, `control_center/routers/bpm_reference.py`, `schemas/bpm_reference.py`, `static/pages/bpm_reference.js` |
 
 Der Executor liegt in einem eigenen Modul, weil `executor.py` bereits über 3000 Zeilen hat.
@@ -123,7 +127,7 @@ Es wird nie rekodiert. Das Journal wird nach jeder Datei geschrieben.
 | Cache-Identität | Schnellcheck Größe/mtime_ns/Engine/Revision; erfolgreicher Eintrag ohne SHA-256 nie aktuell; Inhalt per SHA-256 geprüft bei Cache-Wiederverwendung, nach der Analyse (Abweichung → Ergebnis verworfen) und bei der Freigabe (Abweichung → „Analyse veraltet“). Die Vorschau nutzt nur den Schnellcheck. Nach einem erfolgreichen Schreiben stellt der Apply-Service den Eintrag des geschriebenen Tracks auf die neue Datei um (Größe, mtime, SHA-256), aber nur wenn der Eintrag genau den analysierten Hash trägt; das Audio bleibt laut Audio-Essence-Prüfung unverändert, die Analyse bleibt gültig |
 | Serverseitige Validierung | Wert muss in `allowed_new_values` für den Track liegen; max. 500 Items |
 | Einzelbestätigung | unsichere Ergebnisse und Abweichungen nie im Stapel |
-| Überschreiben | nur genau ein Track pro Anfrage, `individually_confirmed` **und** `overwrite_confirmed`; im UI zwei unabhängige Schritte (Checkbox im Panel, danach Bestätigungsdialog unmittelbar vor dem Job-Start); Sammelfreigabe überschreibt nie. Ausnahmen: klare Fälle (13.3) und Rückgängig (7.3), deren Werte der Server selbst bestimmt |
+| Überschreiben | nur genau ein Track pro Anfrage, `individually_confirmed` **und** `overwrite_confirmed`; im UI zwei unabhängige Schritte (Checkbox im Panel, danach Bestätigungsdialog unmittelbar vor dem Job-Start); Sammelfreigabe überschreibt nie. Ausnahmen: klare Fälle (13.3), ungenaue Tags (13.4) und Rückgängig (7.3), deren Werte der Server selbst bestimmt |
 | Freigabe in zwei Schritten (UI) | jeder Schreibweg läuft über das gemeinsame Freigabe-Panel (`bpm_release.js`, Abschnitt 7.1); die Serverprüfungen gelten unabhängig davon |
 | Journal | alter/neuer Wert, Analyse, Benutzerentscheidung (`after.decision`) |
 | CSRF / Rolle | `verify_same_origin`, `AccessLevel.ADMIN` |
@@ -141,10 +145,11 @@ Es wird nie rekodiert. Das Journal wird nach jeder Datei geschrieben.
 | GET | `/history/{repair_id}` | ein Lauf mit Vorher/Nachher je Track, `undoable` und `undo_blocker` (7.3); 404 `BPM_RUN_NOT_FOUND` |
 | POST | `/history/{repair_id}/undo` | Job `bpm_apply` (`scan_id`, `track_ids`, `confirmed: true`); setzt den protokollierten früheren Wert zurück (7.3) |
 | POST | `/scan` | Job `bpm_scan` |
-| POST | `/analyze` | Job `bpm_analyze` (`scope` = `eligible`/`selected`/`stale`, `track_ids`, `include_valid`); 409 ohne Scan oder bei laufendem Job, 503 ohne Engine |
+| POST | `/analyze` | Job `bpm_analyze` (`scope` = `eligible`/`selected`/`stale`/`precision`, `track_ids`, `include_valid`; `precision` siehe 13.4); 409 ohne Scan oder bei laufendem Job, 503 ohne Engine |
 | POST | `/apply` | Job `bpm_apply` (`scan_id`, `confirmed: true`, `items`); 422 bei ungültiger Anfrage |
 | GET, POST | `/segment-check` | Segmentlauf für unsichere Analysen, `scope` = `tags` (Standard) oder `open` (13.1) |
 | GET | `/tag-audit` | Tag-Prüfung, rein lesend (13) |
+| GET | `/tag-precision` | ungenaue Tags mit bisherigem und gemessenem Wert, rein lesend (13.4) |
 | POST | `/tag-review` | Prüfvermerk „Tag ist richtig“ (13.3) |
 | POST | `/tag-review/bulk` | Sammelvermerk (`scan_id`, `track_ids`, `confirmed: true`) nur für Tags, mit denen die Referenz übereinstimmt (13.3) |
 
@@ -174,10 +179,11 @@ Abbrechen: `POST /api/v1/jobs/{id}/cancel` (nur Analyse). Der Apply-Job ist atom
 
 ## 7. Nutzung
 
-1. **Übersicht:** nennt den nächsten Schritt und führt mit einem Knopf dorthin (7.4).
+1. **Übersicht:** nennt den nächsten Schritt und führt mit einem Knopf dorthin (7.4). „Automatisch vorbereiten“ erledigt Scan, Analyse und Vormerken in einem Durchgang (7.7).
 2. **Scan & Analyse:** Bibliothek scannen, danach analysieren (alle geeigneten, einzelne oder nur veraltete), Fortschritt im Seitenkopf.
 3. **Vorschau & Freigabe:** „Bereit zur Freigabe“ per Auswahl → Freigabe-Panel. Unsichere Tracks: Kandidat je Track antippen, am Ende alle gemeinsam prüfen und schreiben (7.5). Abweichungen: „Überschreiben …“. Ein Klick auf den Titel öffnet die Track-Details.
-4. **Verlauf:** Schreibläufe; „Ansehen“ zeigt Vorher/Nachher je Track und macht einen Lauf rückgängig (7.3).
+4. **Tag-Prüfung:** unsichere vorhandene Tags beurteilen (13), ungenaue Tags messen und gesammelt korrigieren (13.4).
+5. **Verlauf:** Schreibläufe; „Ansehen“ zeigt Vorher/Nachher je Track und macht einen Lauf rückgängig (7.3).
 
 ### 7.1 Track-Details und Freigabe in zwei Schritten
 
@@ -263,10 +269,11 @@ groß, die übrigen unter „Danach“. Aufgaben ohne Arbeit entfallen. Es wird 
 | 3 | `RELEASE_READY`: zur Sammelfreigabe bereit | Vorschau, „Bereit“ |
 | 4 | `TAG_CONFLICTS`: Referenz widerspricht dem Tag | Tag-Prüfung, „Widerspruch zur Referenz“ |
 | 5 | `DISAGREEMENTS`: sichere Analyse widerspricht dem Tag | Vorschau, „Abweichung“ |
-| 6 | `CONFIRM_SUPPORTED`: Referenz stimmt überein, Vermerk fehlt | Tag-Prüfung, „Referenz stützt den Tag“ |
-| 7 | `STALE_ANALYSES`: Analyse passt nicht mehr zur Datei | Scan & Analyse |
-| 8 | `REVIEW_OPEN`: ohne BPM, Einzelentscheidung | Vorschau, „Unsicher“ |
-| 9 | `TAG_REVIEW`: übrige unsichere Tags | Tag-Prüfung |
+| 6 | `TAG_PRECISION`: Tag liegt wenige BPM neben der Feinmessung | Tag-Prüfung, „Genauigkeit der Tags“ |
+| 7 | `CONFIRM_SUPPORTED`: Referenz stimmt überein, Vermerk fehlt | Tag-Prüfung, „Referenz stützt den Tag“ |
+| 8 | `STALE_ANALYSES`: Analyse passt nicht mehr zur Datei | Scan & Analyse |
+| 9 | `REVIEW_OPEN`: ohne BPM, Einzelentscheidung | Vorschau, „Unsicher“ |
+| 10 | `TAG_REVIEW`: übrige unsichere Tags | Tag-Prüfung |
 
 Zähler am Reiter: offene Tracks (Vorschau) und Widersprüche (Tag-Prüfung). Der offene Reiter steht in der Adresse
 (`#bpm-tab-…`) und bleibt beim Neuladen erhalten.
@@ -316,7 +323,7 @@ bestätigte Referenzwert geschrieben werden kann (12.8).
 ### 7.7 Feinmessung und automatische Vorbereitung
 
 `services/bpm/fine_tempo.py` sucht im Umkreis von 4 % um beide Schätzwerte das Tempo, dessen Raster über den ganzen Track am
-besten zu den Anschlägen passt. Die Analyse misst es nur für offene Tracks und legt die Rohwerte im Cache unter `fine` ab; fehlen
+besten zu den Anschlägen passt. Die normale Analyse misst es nur für offene Tracks (gültige Tags nur auf Wunsch, 13.4) und legt die Rohwerte im Cache unter `fine` ab; fehlen
 sie, holt eine normale Analyse nur diesen Teil nach. `exact_bpm` gilt nur, wenn alle vier Belege stimmen: deutliche Spitze, ganze
 Zahl (±0,06), beide Trackhälften gleich, beide Schätzer gleich (bis auf Halb/Doppelt).
 
@@ -578,7 +585,7 @@ Schreiben in mehreren Durchgängen.
 Hinweis zur Genauigkeit: Referenzwerte (insbesondere Beatport) sind ganzzahlig und können selbst von der tatsächlichen
 Geschwindigkeit abweichen. Der geschriebene Wert ist die Referenz, nicht die Messung.
 
-## 13. Tag-Prüfung (gültige, aber unsichere BPM-Tags; rein lesend)
+## 13. Tag-Prüfung (gültige, aber unsichere BPM-Tags)
 
 Die Vorschau (Abschnitt 6) zeigt nur, was sich jetzt ändern lässt. Ein gültiger Tag mit unsicherer Analyse erzeugt dort
 bewusst keinen Vorschlag („vorhandener Wert bleibt unverändert“); die Vorschau ist deshalb leer, sobald jeder Track einen
@@ -610,16 +617,18 @@ Regeln: Eine **abgelehnte**, **mehrdeutige** oder nur vorgeschlagene Referenz wi
 wird je Zeile angezeigt). Eine Referenz mit anderer Version passt nicht. Referenzwerte sind keine Ground Truth; sie können
 selbst auf einer anderen metrischen Ebene liegen.
 
-**Was dieser Reiter nicht tut:** keine Freigabe, keine Korrektur, kein Schreiben von Tags, Cache, Referenzdaten oder Journal, keine
-Änderung von Analyse oder Schwellenwerten, keine neue Aktion im Schreibpfad. Die Prüfansicht ruft ausschließlich diesen GET-Endpunkt auf;
-die einzige Ausnahme im Reiter ist der Segmentlauf (13.1), der nur den Analyse-Cache ergänzt.
-Eine spätere Korrekturfunktion (Einzelbestätigung über den Executor mit Backup und Journal) wäre eine eigene, ausdrücklich
-freigegebene Erweiterung.
+Die Prüfansicht selbst liest nur und ändert weder Analyse noch Schwellenwerte. Aktionen im Reiter sind davon getrennt:
+
+| Aktion | Schreibt |
+|---|---|
+| Segmentlauf (13.1), Tags genau messen (13.4) | nur den Analyse-Cache |
+| Prüfvermerk, einzeln oder gesammelt (13.3) | nur `data/bpm_tag_reviews.json` |
+| Einzelkorrektur und klare Fälle (13.3), ungenaue Tags (13.4) | das Tag `tmpo`, erst nach Vorschau und Bestätigung, mit Backup und Journal |
 
 ### 13.1 Segmentlauf für unsichere Analysen
 
 Der Button „Unsichere BPM-Tags segmentweise prüfen“ im Reiter Tag-Prüfung (`bpm_segment_start.js`) startet die
-Segmentanalyse. Er ist die einzige Aktion dieses Reiters und ergänzt ausschließlich den Analyse-Cache; Tags und
+Segmentanalyse. Er ergänzt ausschließlich den Analyse-Cache; Tags und
 Audiodateien bleiben unverändert, eine Apply-Freigabe entsteht daraus nicht.
 
 Derselbe Lauf steht mit `scope: "open"` für unsichere Tracks **ohne** gültigen BPM-Wert im Reiter „Vorschau & Freigabe“ bereit.
@@ -673,8 +682,7 @@ Freigabe oder Tags.
 
 ### 13.3 Einzelkorrektur und Prüfvermerk
 
-Je Zeile der Tag-Prüfung (`bpm_tag_correct.js`); die Angaben in 13 zum rein lesenden Verhalten gelten seither für die
-Prüfansicht und ihren GET-Endpunkt, nicht für diese beiden Aktionen.
+Je Zeile der Tag-Prüfung (`bpm_tag_correct.js`):
 
 | Aktion | Wirkung |
 |---|---|
@@ -710,8 +718,10 @@ neben der Feinmessung (7.7). Die Karte „Genauigkeit der Tags“ (`bpm_precisio
   bleiben außen vor. Liegt der Messwert genau zwischen zwei ganzen Zahlen (82,5), gelten beide als richtig.
 - Der Server rechnet den Wert je Track neu. Das ist neben den klaren Fällen (13.3) die zweite Ausnahme von der Regel, dass
   vorhandene Werte nur einzeln überschrieben werden. Höchstens 500 Tracks je Freigabe; rückgängig über den Verlauf.
-- Nachgeprüft an 45 Tags (2026-12-26): Das Raster des Feinwerts passte immer besser zum Track, bei 44 in jedem Drittel. Das galt auch
-  für alle 18 Tags, die genau der Referenz entsprachen. Eine Referenz wird deshalb genannt, verhindert die Korrektur aber nicht.
+- Messung an der ganzen Bibliothek (2026-12-26): 1304 gültige Tags gemessen, 1081 davon eindeutig, 108 ungenau (62 um 1 BPM, 42 um 2,
+  4 um 3 bis 4). Bei 107 von 108 passte der Feinwert in jedem Drittel des Tracks besser als der Tag, bei einem in zwei von dreien.
+- Eine frühere Stichprobe enthielt 18 Tags, die genau der Referenz entsprachen; auch dort passte der Feinwert in jedem Drittel besser.
+  Eine Referenz wird deshalb genannt, verhindert die Korrektur aber nicht.
 
 ## Zugehörige Dokumentationen
 

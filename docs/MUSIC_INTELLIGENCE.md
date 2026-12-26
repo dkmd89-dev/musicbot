@@ -105,7 +105,7 @@ kommen gesammelt über `GET /api/v1/music-intelligence/artist-covers` (ab USER).
 
 | Dokumentation | Inhalt |
 |---|---|
-| [BPM Analyzer](music-intelligence/BPM_ANALYZER.md) | BPM analysieren und schreiben |
+| [BPM Analyzer](music-intelligence/BPM_ANALYZER.md) | BPM messen, Werte empfehlen, nach Bestätigung schreiben, vorhandene Tags prüfen und korrigieren |
 | [BPM-Konsistenztest](music-intelligence/BPM_CONSISTENCY_CHECK.md) | unabhängige Stichprobe |
 | [Control Center](CONTROL_CENTER.md) | Web-Oberfläche |
 | [API-Referenz](control-center/API_REFERENCE.md) | Endpunkte |
