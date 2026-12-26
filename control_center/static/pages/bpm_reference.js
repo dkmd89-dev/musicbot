@@ -101,15 +101,24 @@ function _brefWritable() {
   return _bref.data.rows.filter((r) => r.reference_apply !== null && r.reference_apply !== undefined);
 }
 
-async function _brefWrite() {
-  const rows = _brefWritable();
-  if (!rows.length || _bref.busy) return;
-  const ok = await ccConfirm({
-    title: `${rows.length} BPM-Werte in die Musikdateien schreiben?`,
-    text: `Geschrieben wird die ganze BPM der bestätigten Referenz, sofern sie höchstens 4 % von Ihren Schätzern abweicht. Halb-/Doppeltempo und größere Abweichungen sind ausgeschlossen. Es werden nur Tracks ohne gültigen BPM-Wert beschrieben, vorhandene gültige Werte bleiben unberührt. Vor jeder Änderung entstehen Backup und Journal, danach wird geprüft. Sie sehen den Fortschritt oben auf der Seite.`,
-    confirmLabel: `${rows.length} BPM schreiben`, danger: true,
+// Schritt 1 und 2 der Freigabe (bpm_release.js); gesendet wird erst danach.
+function _brefWrite(rows) {
+  if (!rows.length || _bref.busy || _bpm.busy) return;
+  _brelOpen({
+    title: "Bestätigte Referenzwerte schreiben",
+    notice: `<p>Geschrieben wird die ganze BPM der bestätigten Referenz, sofern sie höchstens 4 % von den eigenen Schätzern abweicht.
+      Halb-/Doppeltempo und größere Abweichungen sind ausgeschlossen. Vorhandene gültige Werte bleiben unberührt.
+      Sehr viele Tracks werden in mehreren Durchgängen geschrieben.</p>`,
+    items: rows.map((r) => ({ row: r, before: null, after: r.reference_apply,
+      info: r.reference ? `Referenz ${_brefNum(r.reference.bpm)} · ${r.reference.source_name || r.reference.source || "unbekannt"}` : "bestätigte Referenz" })),
+    pick: rows.length > 1,
+    confirmText: "Grundlage ist die ganze BPM der bestätigten Referenz.",
+    send: (items) => _brefSend(items.map(({ row }) => row)),
   });
-  if (!ok) return;
+}
+
+async function _brefSend(rows) {
+  if (_bref.busy) return;
   _bref.busy = true;
   _brefSyncBulkButton();
   try {
@@ -256,7 +265,8 @@ function _brefRenderRows() {
   if (_bref.page >= pages) _bref.page = pages - 1;
   const slice = rows.slice(_bref.page * _BREF_PAGE_SIZE, (_bref.page + 1) * _BREF_PAGE_SIZE);
   const body = slice.map((r) => `<tr>
-      <td><div>${_escapeHtml(r.artist || "–")} – ${_escapeHtml(r.title || "–")}</div>
+      <td><button type="button" class="btn btn-link p-0 text-start text-wrap bpm-details-open" data-list-action="bpm-details"
+        data-key="${_escapeHtml(r.track_id)}" title="Track-Details öffnen">${_escapeHtml(r.artist || "–")} – ${_escapeHtml(r.title || "–")}</button>
         <div class="text-secondary small text-truncate" title="${_escapeHtml(r.rel)}">${_escapeHtml(r.album || "–")} · ${_escapeHtml(r.rel)}</div></td>
       <td>${_brefEstimates(r)}</td>
       <td>${_brefReferenceCell(r)}</td>
@@ -436,7 +446,7 @@ function _brefBind() {
   });
   _brefEl("bpm-ref-import-btn").addEventListener("click", () => _brefEl("bpm-ref-file").click());
   _brefEl("bpm-ref-bulk-btn").addEventListener("click", _brefBulkConfirm);
-  _brefEl("bpm-ref-write-btn").addEventListener("click", _brefWrite);
+  _brefEl("bpm-ref-write-btn").addEventListener("click", () => _brefWrite(_brefWritable()));
   document.addEventListener("bpm:apply-finished", () => { if (_bref.loaded) _brefLoad(); });
   _brefEl("bpm-ref-file").addEventListener("change", async (ev) => {
     const file = ev.target.files && ev.target.files[0];

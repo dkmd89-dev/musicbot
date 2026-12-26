@@ -1143,6 +1143,10 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 /* BPM Analyzer: Freigabe-Panel, etwas breiter als der Bootstrap-Standard (400px)
    - Tabler bietet keine Offcanvas-Breitenklasse. */
 .offcanvas.cc-bpm-offcanvas { width: 620px; max-width: 96vw; }
+/* Confidence-Skala: Die Schwelle ist der rechte Rand eines darübergelegten Balkens;
+   Tabler kennt keine Markierung im Fortschrittsbalken. */
+.cc-bpm-scale { position: relative; }
+.cc-bpm-scale-limit { position: absolute; top: 0; bottom: 0; left: 0; border-right: 2px solid var(--tblr-body-color); }
 
 /* Track-Tabelle: kompakte Zeilen */
 #av-table-overview .table > :not(caption) > * > *,

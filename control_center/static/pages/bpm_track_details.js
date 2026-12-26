@@ -1,0 +1,236 @@
+// Music Intelligence › BPM Analyzer › Track-Details
+//
+// Ein Seitenpanel mit allen Belegen zu einem Track, in fester Reihenfolge:
+// Kennzahlen, Tempoebenen, Kandidaten, Referenz, Segmente, Entscheidung.
+// Es führt nur zusammen, was /preview, /reference/tracks und /tag-audit bereits liefern,
+// und bewertet nichts selbst. Schreiben läuft über die vorhandenen Wege der Reiter und
+// damit immer über das Freigabe-Panel (bpm_release.js).
+
+// Obergrenze der Confidence-Skala von Essentia (RhythmExtractor2013). Keine Prozentangabe.
+const _BDET_CONFIDENCE_MAX = 5.3;
+
+const _bdet = { id: null, back: null, next: null, errors: {} };
+
+function _bdetEl(id) { return document.getElementById(id); }
+function _bdetPanel() {
+  const Offcanvas = window.tabler && window.tabler.Offcanvas;
+  return Offcanvas ? Offcanvas.getOrCreateInstance(_bdetEl("bpm-details-panel")) : null;
+}
+const _bdetFind = (source) => ((source && source.rows) || []).find((r) => r.track_id === _bdet.id) || null;
+
+// Die drei Quellen eines Tracks. reference gibt es nur für offene Tracks, audit nur für
+// gültige Tags mit unsicherer Analyse.
+function _bdetData() {
+  const preview = _bdetFind(_bpm.preview), reference = _bdetFind(_bref.data), audit = _bdetFind(_baud.data);
+  const row = preview || audit || reference;
+  if (!row) return null;
+  const tag = preview ? preview.existing_bpm : audit ? audit.tag_bpm : null;
+  const valid = preview ? preview.existing_state === "VALID" : Boolean(audit);
+  return { preview, reference, audit, row, tag, valid, analysis: (preview && preview.analysis) || (audit && audit.analysis) || null };
+}
+
+const _bdetText = (text) => `<div class="text-secondary">${text}</div>`;
+function _bdetSection(n, title, hint, body) {
+  return `<section class="mb-4" aria-labelledby="bpm-details-h${n}"><div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 border-bottom pb-1 mb-2">
+      <h3 class="h4 mb-0" id="bpm-details-h${n}">${n}. ${title}</h3><span class="small text-secondary">${hint}</span></div>${body}</section>`;
+}
+function _bdetItem(title, value, note) {
+  return `<div class="datagrid-item"><div class="datagrid-title">${title}</div><div class="datagrid-content"><strong>${value}</strong>
+    <div class="small text-secondary">${note}</div></div></div>`;
+}
+
+// 1. Kennzahlen
+function _bdetMetrics(d) {
+  const a = d.analysis;
+  const q = (a && a.quality) || {};
+  const verdict = (x) => (!x || x.value == null ? "nicht gemessen" : x.ok ? "Grenzwert eingehalten" : "Grenzwert verfehlt");
+  const tagState = d.valid ? "gültig" : d.preview && d.preview.existing_state === "INVALID" ? "ungültig" : d.preview && d.preview.existing_state === "UNREADABLE" ? "nicht lesbar" : "fehlt";
+  const proposal = d.preview ? d.preview.proposed_bpm : null;
+  const grid = `<div class="datagrid">
+    ${_bdetItem("Vorhandener Tag", _escapeHtml(_bpmNum(d.tag)), tagState)}
+    ${_bdetItem("Vorschlag", _escapeHtml(_bpmNum(proposal)), proposal == null ? "kein eindeutiger Vorschlag" : "aus der Analyse")}
+    ${_bdetItem("Confidence", _escapeHtml(_bpmNum(a && a.confidence, 2)), verdict(q.confidence))}
+    ${_bdetItem("Beat-CV", _escapeHtml(_bpmNum(a && a.beat_cv, 3)), verdict(q.beat_cv) + (q.beat_cv ? `, höchstens ${_escapeHtml(_bpmNum(q.beat_cv.limit, 2))}` : ""))}</div>`;
+  if (!a || a.confidence == null || !q.confidence) return grid;
+  const pct = (v) => Math.max(0, Math.min(100, (v / _BDET_CONFIDENCE_MAX) * 100)).toFixed(1);
+  // Die Schwelle ist der rechte Rand eines darübergelegten Balkens, darum genügt eine dynamische Breite.
+  return `${grid}<div class="mt-3" role="img" aria-label="Confidence ${_escapeHtml(_bpmNum(a.confidence, 2))} auf der Skala 0 bis ${_BDET_CONFIDENCE_MAX}, Schwelle ${_escapeHtml(_bpmNum(q.confidence.limit, 1))}">
+      <div class="progress progress-sm cc-bpm-scale"><div class="progress-bar ${q.confidence.ok ? "bg-teal" : "bg-yellow"}" style="width: ${pct(a.confidence)}%"></div>
+        <span class="cc-bpm-scale-limit" style="width: ${pct(q.confidence.limit)}%"></span></div>
+      <div class="d-flex small text-secondary mt-1"><span style="width: ${pct(q.confidence.limit)}%">0</span><span class="flex-fill">Schwelle ${_escapeHtml(_bpmNum(q.confidence.limit, 1))}</span><span>${_BDET_CONFIDENCE_MAX}</span></div></div>`;
+}
+
+const _bdetEstimator = (source) => (source === "primary" ? "Essentia" : "Percival");
+
+// 2. Tempoebenen
+function _bdetLevels(d) {
+  const a = d.analysis;
+  if (!a) return _bdetText("Der Track ist noch nicht analysiert.");
+  if (!a.levels) return _bdetText("Kein Hinweis auf Halb- oder Doppeltempo: Die Schätzer liegen nicht im Verhältnis 2:1.");
+  const line = (name, l) => `<li class="list-group-item d-flex flex-wrap justify-content-between gap-2 px-0"><span><strong>${_escapeHtml(String(l.bpm))} BPM</strong>
+      <span class="text-secondary ms-1">${name}</span></span><span class="small text-secondary">gemessen von ${_bdetEstimator(l.source)} (${_escapeHtml(_bpmNum(l.raw, 1))})${d.tag === l.bpm ? " · entspricht dem Tag" : ""}</span></li>`;
+  return `<ul class="list-group list-group-flush">${line("hohe Ebene", a.levels.high)}${line("tiefe Ebene", a.levels.low)}</ul>`;
+}
+
+// 3. Analyse-Kandidaten
+function _bdetCandidates(d) {
+  const a = d.analysis;
+  if (!a) return _bdetText("Der Track ist noch nicht analysiert.");
+  const reasons = (a.reasons || []).map((r) => `<li>${_escapeHtml(_bpmReasonText(r))}</li>`).join("");
+  return `<div class="datagrid">${_bdetItem("Essentia (PRIMARY)", _escapeHtml(_bpmNum(a.raw_bpm, 1)), "Schätzer A")}
+      ${_bdetItem("Percival", _escapeHtml(_bpmNum(a.secondary_bpm, 1)), "Schätzer B")}
+      ${_bdetItem("Mögliche Werte", _escapeHtml((a.candidates || []).join(" · ") || "–"), "ganze BPM, wie im Tag gespeichert")}</div>
+    ${reasons ? `<ul class="small mt-2 mb-0 ps-3">${reasons}</ul>` : ""}`;
+}
+
+// 4. Referenz
+function _bdetReference(d) {
+  const key = d.valid ? "audit" : "reference";
+  if (_bdet.errors[key]) return `<div class="text-danger mb-2">${ccIcon("alert", "me-1")}Referenzdaten nicht geladen.</div><button type="button" class="btn btn-sm bdet-retry">Erneut versuchen</button>`;
+  if (!(d.valid ? _baud.loaded : _bref.loaded)) return '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Lädt …';
+  if (d.audit) return _baudReferenceCell(d.audit);
+  if (d.valid) return _bdetText("Referenzen vergleicht die Tag-Prüfung nur für Tags mit unsicherer Analyse. Dieser Track gehört nicht dazu.");
+  const r = d.reference;
+  if (!r || !r.assignment.candidates.length) return _bdetText("Für diesen Track gibt es keine Referenz.");
+  const clear = r.assignment.confirmed ? `<button type="button" class="btn btn-sm bref-choose" data-act="clear" data-id="${_escapeHtml(r.track_id)}">Bestätigung zurücknehmen</button>` : "";
+  return `<div class="mb-2">${_brefComparisonCell(r)}</div>${r.assignment.candidates.map((c) => _brefCandidateHtml(c, r)).join("")}${clear}`;
+}
+
+// 5. Segmente: Schätzer-Konsistenz und Tempo-Stabilität sind zwei getrennte Aussagen.
+function _bdetSegments(d) {
+  const q = d.analysis && d.analysis.segment_quality;
+  const s = (d.audit && d.audit.segments) || (q ? { status: q.status, segment_count: q.segment_count || 0, median_ratio: q.median_ratio,
+    details_available: Array.isArray(q.segments), items: q.segments || [], tempo: null } : null);
+  if (!s) return _bdetText("Für diesen Track gibt es keine Segmentanalyse.");
+  const [kind, label] = _BAUD_SEGMENT[s.status] || ["neutral", s.status || "unbekannt"];
+  const [tKind, tLabel] = s.tempo ? _BAUD_TEMPO[s.tempo.status] || ["neutral", s.tempo.status] : ["neutral", "Nicht bewertet"];
+  const line = (name, question, badge) => `<div class="d-flex justify-content-between align-items-center gap-2 mb-2"><div><strong>${name}</strong>
+      <div class="small text-secondary">${question}</div></div>${badge}</div>`;
+  return line("Schätzer-Konsistenz", "Bleibt das Verhältnis der beiden Schätzer gleich?", ccStatusBadge(kind, label))
+    + line("Tempo-Stabilität", s.tempo ? "Bleibt das Tempo über die Laufzeit gleich?" : "Bewertet die Tag-Prüfung nur für gültige Tags mit unsicherer Analyse.", ccStatusBadge(tKind, tLabel))
+    + `<div class="small">${_baudSegmentBody(s)}</div>`;
+}
+
+// 6. Entscheidung: dieselben Aktionen und Bedingungen wie in den Reitern.
+function _bdetDecision(d) {
+  const p = d.preview;
+  const button = (act, bpm, label, extra) => `<button type="button" class="btn btn-outline-primary bpm-act bdet-act" data-act="${act}" data-bpm="${_escapeHtml(String(bpm))}">${_escapeHtml(label)}${extra ? `<span class="text-secondary ms-1">(${_escapeHtml(extra)})</span>` : ""}</button>`;
+  const parts = [];
+  if (p && p.bulk_eligible) parts.push(button("ready", p.proposed_bpm, `${p.proposed_bpm} BPM prüfen …`, "Vorschlag"));
+  else if (p && p.action === "REVIEW_REQUIRED") p.candidates.forEach((c) => parts.push(button("review", c, `${c} BPM prüfen …`, "Kandidat")));
+  else if (p && p.issue_code === "BPM_DISAGREEMENT") parts.push(button("overwrite", p.proposed_bpm, `${p.proposed_bpm} BPM prüfen …`, "ersetzt den Tag"));
+  if (d.reference && d.reference.reference_apply != null) parts.push(button("reference", d.reference.reference_apply, `${d.reference.reference_apply} BPM prüfen …`, "bestätigte Referenz"));
+  if (d.audit) {
+    (d.audit.options || []).forEach((o) => parts.push(button("audit", o.bpm, `${o.bpm} BPM prüfen …`, o.kinds.map((k) => _BAUD_KIND[k] || k).join(", "))));
+    parts.push(`<button type="button" class="btn bdet-act" data-act="note">${d.audit.reviewed ? "Markierung entfernen" : "Tag ist richtig"}</button>`);
+  }
+  const intro = parts.length ? "Jeder Wert öffnet zuerst die Vorschau und wird danach eigens bestätigt."
+    : d.analysis && d.analysis.failed ? "Es gibt keinen verwertbaren Wert. Hier ist nichts freizugeben."
+      : !d.analysis ? "Erst nach einer Analyse gibt es etwas zu entscheiden." : "Es ist keine Änderung nötig oder möglich.";
+  return `<p class="text-secondary">${intro}</p><div class="btn-list">${parts.join("")}</div>${d.audit && d.audit.reviewed ? `<div class="mt-2">${ccStatusBadge("ok", "Geprüft")}</div>` : ""}`;
+}
+
+function _bdetRender() {
+  const body = _bdetEl("bpm-details-body");
+  const d = _bdetData();
+  if (!d) { ccState.empty(body, "Track nicht gefunden", "Der Stand hat sich geändert. Bitte die Ansicht neu laden."); return; }
+  _bdetEl("bpm-details-title").textContent = `${d.row.artist || "–"} – ${d.row.title || "–"}`;
+  const reason = (d.preview && d.preview.reason) || "";
+  body.innerHTML = `<div class="text-secondary small text-break mb-2">${_escapeHtml(d.row.album || "–")} · ${_escapeHtml(d.row.rel)}</div>
+    <div class="mb-3">${d.audit ? _baudLevelBadge(d.audit.audit_level) : _bpmStatusBadge(d.analysis)}${reason ? `<div class="mt-1">${_escapeHtml(reason)}</div>` : ""}</div>`
+    + _bdetSection(1, "Kennzahlen", "", _bdetMetrics(d))
+    + _bdetSection(2, "Tempoebenen", "wird nie automatisch gewählt", _bdetLevels(d))
+    + _bdetSection(3, "Analyse-Kandidaten", "", _bdetCandidates(d))
+    + _bdetSection(4, "Referenz", "Hinweis, keine Ground Truth", _bdetReference(d))
+    + _bdetSection(5, "Segmentanalyse", "", _bdetSegments(d))
+    + _bdetSection(6, "Entscheidung", "", _bdetDecision(d));
+  _bpmApplyBusy();
+}
+
+// Lädt nur die Quelle nach, die für diesen Track zuständig ist und noch fehlt.
+async function _bdetEnsure() {
+  const id = _bdet.id;
+  const d = _bdetData();
+  if (!d) return;
+  const [key, store, load] = d.valid ? ["audit", _baud, _baudLoad] : ["reference", _bref, _brefLoad];
+  if (store.loaded) return;
+  delete _bdet.errors[key];
+  await load();
+  if (!store.loaded) _bdet.errors[key] = true;
+  if (_bdet.id === id) _bdetRender();
+}
+
+function _bdetOpen(id, back) {
+  _bdet.id = id;
+  _bdet.back = back || ccRememberFocus();
+  _bdet.errors = {};
+  _bdetRender();
+  _bdetEl("bpm-details-body").scrollTop = 0;
+  _bdetPanel()?.show();
+  return _bdetEnsure();
+}
+
+// Zwei offene Seitenpanels würden sich den Fokus streitig machen: Details erst schließen, dann die
+// Freigabe öffnen. „Zurück“ in der Freigabe führt wieder hierher.
+function _bdetHandOver(open) {
+  const { id, back } = _bdet;
+  _bdet.next = () => {
+    const reopen = () => _bdetOpen(id, back);
+    _brelReturnTo(reopen, back);
+    open();
+    if (!_brel.current) { _brelReturnTo(null); reopen(); }
+  };
+  const panel = _bdetPanel();
+  if (panel) panel.hide(); else _bdetHidden();
+}
+
+function _bdetHidden() {
+  const { next, back } = _bdet;
+  _bdet.next = null;
+  _bdet.id = null;
+  if (next) next(); else back?.();
+}
+
+async function _bdetAct(act, bpm) {
+  const d = _bdetData();
+  if (!d || _bpm.busy) return;
+  if (act === "note") {
+    const id = _bdet.id;
+    await _bcorReview(d.audit, !d.audit.reviewed);
+    if (_bdet.id === id) { _bdetRender(); _bdetEl("bpm-details-body").querySelector('[data-act="note"]')?.focus(); }
+    return;
+  }
+  const open = {
+    ready: () => _bpmOpenApply("bulk", [{ row: d.preview, bpm }]),
+    review: () => _bpmOpenApply("review", [{ row: d.preview, bpm }]),
+    overwrite: () => _bpmOpenApply("overwrite", [{ row: d.preview, bpm }]),
+    reference: () => _brefWrite([d.reference]),
+    audit: () => _bcorApply(d.audit, bpm),
+  }[act];
+  if (open) _bdetHandOver(open);
+}
+
+function _bdetBind() {
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest?.(".bpm-details-open");
+    if (b) _bdetOpen(b.dataset.key);
+  });
+  _bdetEl("bpm-details-panel").addEventListener("hidden.bs.offcanvas", _bdetHidden);
+  _bdetEl("bpm-details-body").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button");
+    if (!b || b.disabled) return;
+    if (b.classList.contains("bdet-act")) { await _bdetAct(b.dataset.act, Number(b.dataset.bpm)); return; }
+    if (b.classList.contains("bdet-retry")) { _bdet.errors = {}; _bdetRender(); await _bdetEnsure(); return; }
+    if (!b.classList.contains("bref-choose")) return;
+    const id = _bdet.id;
+    await _brefLink(b.dataset.id, b.dataset.act, b.dataset.ref);
+    if (_bdet.id !== id) return;
+    _bdetRender();
+    // Der angeklickte Knopf wurde neu gezeichnet; der Fokus bleibt im Referenz-Abschnitt.
+    _bdetEl("bpm-details-body").querySelector(".bref-choose")?.focus();
+  });
+  // Nach einem Job sind Vorschau und Tag-Prüfung neu geladen; ein offenes Panel zieht nach.
+  document.addEventListener("bpm:job-state", () => { if (_bdet.id) _bdetRender(); });
+}
+
+_bdetBind();

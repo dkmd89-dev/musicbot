@@ -6,7 +6,6 @@
 
 import importlib.util
 import os
-import re
 import shutil
 import sys
 from pathlib import Path
@@ -206,34 +205,23 @@ class TestExecutorToctou:
         assert Path(oc.backup_path).exists()
 
 
-# ── 3. Doppelte Bestaetigung (UI) ─────────────────────────────────────
+# ── 3. Doppelte Bestaetigung (UI): echte Ausfuehrung in test_bpm_track_details.py ──
 
 class TestOverwriteDoubleConfirmation:
-    def body(self):
-        return JS[JS.index("async function _bpmConfirmApply()"):]
-
-    def test_second_confirmation_dialog_precedes_the_apply_request(self):
-        body = self.body()
-        assert body.index("ccConfirm(") < body.index('"POST", `${_BPM_API}/apply`')
-        assert "p.kind === \"overwrite\"" in body.split("ccConfirm(")[0]
-        assert "if (!sure" in body
-
-    def test_first_confirmation_is_a_checkbox_in_the_panel(self):
-        assert "bpm-apply-check" in JS
-        assert 'btn.disabled = kind !== "bulk"' in JS  # overwrite/review startet erst nach Haken
-
-    def test_cancelling_the_second_dialog_sends_nothing(self):
-        body = self.body()
-        assert re.search(r"if \(!sure[^)]*\) return;", body)
-
     def test_bulk_path_never_overwrites_valid_values(self):
-        body = self.body()
-        assert 'p.kind === "bulk" && p.entries.some(({ row }) => row.existing_state === "VALID")' in body
-        assert "overwrite_confirmed: p.kind === \"overwrite\"" in body
+        assert 'p.kind === "bulk" && p.entries.some(({ row }) => row.existing_state === "VALID")' in JS
+        assert "overwrite_confirmed: p.kind === \"overwrite\"" in JS
         # Sammelauswahl kommt nur aus bulk_eligible-Zeilen
         assert "ready: rows.filter((r) => r.bulk_eligible)" in JS
         # genau ein Eintrag je Ueberschreiben
         assert '_bpmOpenApply("overwrite", [{ row, bpm: row.proposed_bpm }])' in JS
+
+    def test_every_write_path_goes_through_the_release_panel(self):
+        pages = REPO / "control_center" / "static" / "pages"
+        writers = [p.name for p in pages.glob("bpm_*.js") if "/apply`" in p.read_text(encoding="utf-8")]
+        assert sorted(writers) == ["bpm_analyzer.js", "bpm_reference.js", "bpm_tag_correct.js"]
+        for name in writers:
+            assert "_brelOpen({" in (pages / name).read_text(encoding="utf-8"), name
 
 
 # ── Cache nach eigenem Schreiben ─────────────────────────────────────────

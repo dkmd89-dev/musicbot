@@ -124,6 +124,7 @@ Es wird nie rekodiert. Das Journal wird nach jeder Datei geschrieben.
 | Serverseitige Validierung | Wert muss in `allowed_new_values` für den Track liegen; max. 500 Items |
 | Einzelbestätigung | unsichere Ergebnisse und Abweichungen nie im Stapel |
 | Überschreiben | nur genau ein Track pro Anfrage, `individually_confirmed` **und** `overwrite_confirmed`; im UI zwei unabhängige Schritte (Checkbox im Panel, danach Bestätigungsdialog unmittelbar vor dem Job-Start); Sammelfreigabe überschreibt nie |
+| Freigabe in zwei Schritten (UI) | jeder Schreibweg läuft über das gemeinsame Freigabe-Panel (`bpm_release.js`, Abschnitt 7.1); die Serverprüfungen gelten unabhängig davon |
 | Journal | alter/neuer Wert, Analyse, Benutzerentscheidung (`after.decision`) |
 | CSRF / Rolle | `verify_same_origin`, `AccessLevel.ADMIN` |
 | Abbruch | SIGTERM; Analyse schreibt nichts, Teilergebnisse bleiben im Cache |
@@ -158,8 +159,8 @@ unverändert; die Erklärung wird nirgends zur Entscheidung herangezogen. Alte C
 | `levels` | Nur bei 2:1: `high` und `low` mit ganzzahligem `bpm`, `raw` und `source` (`primary`/`secondary`). Entspricht den `candidates`. `null` sonst. |
 
 Beispiel: Confidence 0,3 und Beat-CV 0,2 bei 160/80 BPM ergibt den Status `HALF_DOUBLE_AMBIGUOUS` (wie bisher) und
-zusätzlich die Gründe `HALF_DOUBLE`, `LOW_CONFIDENCE`, `UNSTABLE_PULSE`. Im Reiter „Vorschau & Freigabe“ erscheinen sie im
-Bereich „Unsicher – manuelle Prüfung“ und im Freigabe-Dialog als kurze Liste, mit beiden Tempoebenen und getrennten
+zusätzlich die Gründe `HALF_DOUBLE`, `LOW_CONFIDENCE`, `UNSTABLE_PULSE`. Sie erscheinen in den
+Track-Details (Abschnitt 7.1) und im Freigabe-Panel als kurze Liste, mit beiden Tempoebenen und getrennten
 Angaben zu Confidence und Beat-CV. Die Darstellung bietet keine neue Aktion; die Einzelbestätigung bleibt unverändert.
 Fehlgeschlagene Analysen tragen die Felder nicht.
 
@@ -171,8 +172,27 @@ Abbrechen: `POST /api/v1/jobs/{id}/cancel` (nur Analyse). Der Apply-Job ist atom
 
 1. **Bibliothek scannen** → Übersicht zeigt fehlende/ungültige Werte.
 2. **BPM analysieren** (alle geeigneten oder einzelne Tracks), Fortschritt im Seitenkopf.
-3. **Vorschau & Freigabe:** „Bereit zur Freigabe“ per Auswahl → Freigabe-Panel mit Vorschau → „BPM schreiben“. Unsichere Tracks: Kandidat wählen + Bestätigung. Abweichungen: „Überschreiben …“ mit altem/neuem Wert und Begründung.
+3. **Vorschau & Freigabe:** „Bereit zur Freigabe“ per Auswahl → Freigabe-Panel. Unsichere Tracks: Kandidat wählen. Abweichungen: „Überschreiben …“. Ein Klick auf den Titel öffnet die Track-Details.
 4. **Verlauf:** Schreibläufe.
+
+### 7.1 Track-Details und Freigabe in zwei Schritten
+
+**Track-Details** (`bpm_track_details.js`): Der Titel eines Tracks öffnet in jedem Reiter dasselbe Seitenpanel mit sechs
+Abschnitten: Kennzahlen, Tempoebenen, Analyse-Kandidaten, Referenz, Segmentanalyse, Entscheidung. Das Panel führt nur
+zusammen, was `/preview`, `/reference/tracks` und `/tag-audit` liefern, und lädt nur die fehlende Quelle nach. Es bewertet
+nichts selbst und bietet dieselben Aktionen unter denselben Bedingungen wie die Reiter. Fehlende Angaben stehen als solche
+da: Die Tempo-Stabilität (13.2) gibt es nur für gültige Tags mit unsicherer Analyse, einen Referenz-Abgleich nur für offene
+Tracks und für die Tag-Prüfung. Die Confidence ist eine Zahl auf der Essentia-Skala 0 bis 5,3, keine Prozentangabe.
+
+**Freigabe** (`bpm_release.js`), gleich für Sammelfreigabe, unsichere Werte, Überschreiben, Referenzwerte (12.8) und
+Tag-Prüfung (13.3):
+
+| Schritt | Inhalt |
+|---|---|
+| 1. Vorschau | jeder Track mit bisherigem und neuem Wert; bei Referenzwerten und klaren Fällen einzeln abwählbar; Pflicht-Häkchen bei unsicheren Werten und beim einzelnen Überschreiben |
+| 2. Bestätigung | eigener Dialog unmittelbar vor dem Absenden; „Zurück“ führt wieder zur Vorschau |
+
+Vor Schritt 2 wird nichts gesendet. „Zurück“ in der Vorschau führt zu den Track-Details, wenn die Freigabe dort begann.
 
 CLI (intern vom Control Center genutzt): `scripts/library_repair.py --bpm-only --bpm-snapshot <datei> --library <wurzel> --apply|--dry-run`.
 
@@ -203,7 +223,7 @@ automatisiert getestet und wird nicht behauptet. Manuell:
 ## 11. Tests
 
 `tests/test_bpm_repairs.py`, `test_bpm_executor.py` (echte M4A), `test_bpm_analysis.py`, `test_bpm_runner.py`
-(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
+(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_track_details.py` (Track-Details, Freigabe in zwei Schritten), `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
 `test_bpm_consistency_check.py` (zweites Verfahren, siehe `BPM_CONSISTENCY_CHECK.md`). Referenz-Abgleich:
 `test_bpm_reference_text_csv.py`, `test_bpm_reference_matching.py`, `test_bpm_reference_service.py`,
 `test_control_center_bpm_reference_api.py`, `test_control_center_bpm_reference_page.py`.
@@ -404,7 +424,7 @@ offener Track und Wert müssen zum aktuellen Stand des Referenzspeichers passen.
 
 Das gilt auch für Tracks mit unsicherer Analyse (Confidence unter 1,5 oder Halb-/Doppeltempo-Verdacht der Schätzer). Die
 Bestätigung der Zuordnung durch den Benutzer ersetzt die Einzelbestätigung (im Journal `individually_confirmed: true`,
-zusätzlich `decision.source = "reference_match"`). Vor dem Schreiben erscheint eine Sicherheitsabfrage mit der Anzahl; der
+zusätzlich `decision.source = "reference_match"`). Vor dem Schreiben zeigt das Freigabe-Panel (7.1) jeden Track mit neuem Wert, einzeln abwählbar; der
 Fortschritt erscheint im Job-Bereich oben auf der Seite, danach lädt der Reiter neu. Bei mehr als 500 Tracks läuft das
 Schreiben in mehreren Durchgängen.
 
@@ -507,7 +527,7 @@ Prüfansicht und ihren GET-Endpunkt, nicht für diese beiden Aktionen.
 
 | Aktion | Wirkung |
 |---|---|
-| „N BPM übernehmen“ | `POST /apply` mit `source: "tag_audit"`, genau ein Track, nach Bestätigung. Schreibt `tmpo` über den Executor (Repair-Lock, Backup, Journal, SHA-256, Audio-Essence). |
+| „N BPM übernehmen“ | `POST /apply` mit `source: "tag_audit"`, genau ein Track, nach Vorschau mit Pflicht-Häkchen und Bestätigung (7.1). Schreibt `tmpo` über den Executor (Repair-Lock, Backup, Journal, SHA-256, Audio-Essence). |
 | „Tag ist richtig“ / „Markierung entfernen“ | `POST /tag-review`; schreibt nur `data/bpm_tag_reviews.json`. Gilt, solange der Tag diesen Wert trägt. |
 
 Angeboten werden nur die hohe und tiefe Tempoebene (bei Halb-/Doppeltempo) und eine eindeutige oder bestätigte
@@ -517,8 +537,8 @@ Werte lehnt er ab. Im Journal steht der Befund `BPM_DISAGREEMENT` mit der Herkun
 
 **Sammelübernahme der klaren Fälle** (`source: "tag_audit_bulk"`): die einzige Ausnahme von der Regel, dass vorhandene
 Werte nur einzeln überschrieben werden. Ein klarer Fall ist: der Tag steht auf dem doppelten Tempo der verwendbaren
-ganzzahligen Referenz **und** Percival bestätigt die Referenz. Als richtig vermerkte Tags zählen nie dazu. Die Liste
-alt → neu ist abwählbar und wird einmal bestätigt; der Server rechnet je Track nach, der Executor legt je Datei Backup
+ganzzahligen Referenz **und** Percival bestätigt die Referenz. Als richtig vermerkte Tags zählen nie dazu. „Klare Fälle prüfen …“ öffnet
+die Liste alt → neu im Freigabe-Panel (7.1), einzeln abwählbar; der Server rechnet je Track nach, der Executor legt je Datei Backup
 und Journal-Eintrag an. Referenz und Percival sind keine Ground Truth, vorher Stichproben anhören.
 
 ## Zugehörige Dokumentationen

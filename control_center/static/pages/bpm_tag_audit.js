@@ -152,29 +152,31 @@ function _baudSpread(label, e) {
     (${_escapeHtml(_baudValue(e.spread_pct, 1))} %), Gruppen: ${_escapeHtml(groups)}</div>`;
 }
 
-function _baudSegmentDetails(r) {
-  const s = r.segments;
-  if (!s || !_baud.open.has(r.track_id)) return "";
-  let body;
+// Einzelwerte der Segmente; ohne s.tempo (Tempo-Stabilität nicht bewertet) entfällt deren Auswertung.
+function _baudSegmentBody(s) {
   if (!s.details_available) {
-    body = `<div class="text-secondary">Für diese Analyse sind keine Einzelwerte gespeichert. Ein neuer Segmentlauf ergänzt sie.
+    return `<div class="text-secondary">Für diese Analyse sind keine Einzelwerte gespeichert. Ein neuer Segmentlauf ergänzt sie.
       Schätzerverhältnis (Median): ${_escapeHtml(_baudValue(s.median_ratio, 4))} aus ${_escapeHtml(String(s.segment_count))} Segmenten.</div>`;
-  } else if (!s.items.length) {
-    body = '<div class="text-secondary">Keine Segmente: Der Track ist kürzer als ein Analysefenster.</div>';
-  } else {
-    const rows = s.items.map((i) => `<tr><td>${_escapeHtml(String(i.index))}</td>
+  }
+  if (!s.items.length) return '<div class="text-secondary">Keine Segmente: Der Track ist kürzer als ein Analysefenster.</div>';
+  const t = s.tempo;
+  const valid = t ? t.valid_segments : s.items.filter((i) => i.status === "VALID").length;
+  const rows = s.items.map((i) => `<tr><td>${_escapeHtml(String(i.index))}</td>
         <td class="text-nowrap">${_escapeHtml(_baudClock(i.start))}–${_escapeHtml(_baudClock(i.end))}</td>
         <td>${_escapeHtml(_baudValue(i.primary, 1))}</td><td>${_escapeHtml(_baudValue(i.percival, 1))}</td>
         <td>${_escapeHtml(_baudValue(i.ratio, 3))}</td><td>${_escapeHtml(_baudValue(i.confidence, 2))}</td>
         <td>${_escapeHtml(_baudValue(i.beat_cv, 3))}</td>
         <td>${ccStatusBadge(i.status === "VALID" ? "ok" : "warn", _BAUD_SEGMENT_STATE[i.status] || i.status)}</td></tr>`).join("");
-    body = `<div class="mb-2">Schätzerverhältnis (Median): ${_escapeHtml(_baudValue(s.median_ratio, 4))}
-        · gültige Segmente: ${_escapeHtml(String(s.tempo.valid_segments))} von ${_escapeHtml(String(s.tempo.total_segments))}
-        ${_baudSpread("PRIMARY", s.tempo.primary)}${_baudSpread("PERCIVAL", s.tempo.percival)}</div>
+  return `<div class="mb-2">Schätzerverhältnis (Median): ${_escapeHtml(_baudValue(s.median_ratio, 4))}
+        · gültige Segmente: ${_escapeHtml(String(valid))} von ${_escapeHtml(String(t ? t.total_segments : s.items.length))}
+        ${t ? _baudSpread("PRIMARY", t.primary) + _baudSpread("PERCIVAL", t.percival) : ""}</div>
       <div class="table-responsive"><table class="table table-sm table-vcenter mb-0"><thead><tr><th>Nr.</th><th>Zeit</th><th>PRIMARY</th>
         <th>PERCIVAL</th><th>Verhältnis</th><th>Confidence</th><th>Beat-CV</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-  }
-  return `<tr><td colspan="7" class="small">${body}</td></tr>`;
+}
+
+function _baudSegmentDetails(r) {
+  if (!r.segments || !_baud.open.has(r.track_id)) return "";
+  return `<tr><td colspan="7" class="small">${_baudSegmentBody(r.segments)}</td></tr>`;
 }
 
 function _baudRenderSummary() {
@@ -203,7 +205,8 @@ function _baudRenderRows() {
   if (_baud.page >= pages) _baud.page = pages - 1;
   const slice = rows.slice(_baud.page * _BAUD_PAGE_SIZE, (_baud.page + 1) * _BAUD_PAGE_SIZE);
   const body = slice.map((r) => `<tr>
-      <td><div>${_escapeHtml(r.artist || "–")} – ${_escapeHtml(r.title || "–")}</div>
+      <td><button type="button" class="btn btn-link p-0 text-start text-wrap bpm-details-open" data-list-action="bpm-details"
+        data-key="${_escapeHtml(r.track_id)}" title="Track-Details öffnen">${_escapeHtml(r.artist || "–")} – ${_escapeHtml(r.title || "–")}</button>
         <div class="text-secondary small text-truncate" title="${_escapeHtml(r.rel)}">${_escapeHtml(r.album || "–")} · ${_escapeHtml(r.rel)}</div></td>
       <td>${_baudTagCell(r)}${_baudActions(r)}</td>
       <td>${_baudAnalysisCell(r)}</td>

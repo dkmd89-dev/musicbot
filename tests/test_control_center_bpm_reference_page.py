@@ -127,7 +127,8 @@ global.fetch = async (url, opts) => {
   if (!r) r = { status: 500, body: { error: { message: "unerwartet" } } };
   return { status: r.status, ok: r.status >= 200 && r.status < 300, text: async () => (r.body === undefined ? "" : JSON.stringify(r.body)) };
 };
-const src = fs.readFileSync(commonPath, "utf-8") + "\n" + fs.readFileSync(jsPath, "utf-8")
+const src = "const _bpm = { busy: false };\n" + fs.readFileSync(commonPath, "utf-8") + "\n"
+  + fs.readFileSync(jsPath.replace("bpm_reference.js", "bpm_release.js"), "utf-8") + "\n" + fs.readFileSync(jsPath, "utf-8")
   + "\n;ccToast = (k, t, x) => { toasts.push([k, t, x || ''].join('|')); };"
   + "\nccConfirm = async (o) => { confirms.push(o); return sc.confirm !== false; };";
 const api = new Function("toasts", "confirms", "sc", src + "\nreturn { _bref, _brefLoad, _brefChooseFile, _brefCommitImport };")(toasts, confirms, sc);
@@ -384,6 +385,16 @@ class TestBulkConfirm:
 @needs_node
 class TestWriteConfirmed:
     APPLY = f"POST {API}/apply"
+    # Schritt 1 (Vorschau) und Schritt 2 (Bestätigung)
+    REVIEW = {"op": "fire", "id": "bpm-ref-write-btn", "type": "click"}
+    WRITE = [{"op": "load"}, REVIEW, {"op": "fire", "id": "bpm-apply-confirm", "type": "click"}]
+
+    def test_preview_lists_every_value_and_sends_nothing(self, tmp_path):
+        out = run(tmp_path, BASE(self.rows()), [{"op": "load"}, self.REVIEW])
+        body = out["els"]["bpm-apply-body"]["html"]
+        assert "Titel w1" in body and "128 BPM" in body and "Titel w2" in body and "65 BPM" in body and "Titel n1" not in body
+        assert "ganze BPM der bestätigten Referenz" in body and "Schritt 1 von 2" in body
+        assert out["confirms"] == [] and posts(out) == []
 
     def rows(self):
         return [row("w1", reference_apply=128), row("w2", status="CONFIRMED", reference_apply=65),
@@ -401,27 +412,28 @@ class TestWriteConfirmed:
     def test_click_needs_danger_confirmation_then_posts_ids_and_scan(self, tmp_path):
         resp = BASE(self.rows())
         resp[self.APPLY] = {"status": 200, "body": {"job": {"job_id": "j1"}, "planned": 2, "skipped": [], "remaining": 0}}
-        out = run(tmp_path, resp, [{"op": "load"}, {"op": "fire", "id": "bpm-ref-write-btn", "type": "click"}])
+        out = run(tmp_path, resp, self.WRITE)
         c = out["confirms"][0]
         assert c["danger"] is True and "2 BPM-Werte in die Musikdateien" in c["title"] and "ganze BPM der bestätigten Referenz" in c["text"]
+        assert len(out["confirms"]) == 1
         assert posts(out) == [{"call": self.APPLY, "body": {"scan_id": "s1", "track_ids": ["w1", "w2"], "confirmed": True}}]
         assert any(t.startswith("ok|Schreiben von 2 Werten gestartet") for t in out["toasts"])
 
     def test_declined_confirmation_sends_nothing(self, tmp_path):
-        out = run(tmp_path, BASE(self.rows()), [{"op": "load"}, {"op": "fire", "id": "bpm-ref-write-btn", "type": "click"}],
+        out = run(tmp_path, BASE(self.rows()), self.WRITE,
                   confirm=False)
         assert posts(out) == []
 
     def test_remaining_is_announced(self, tmp_path):
         resp = BASE(self.rows())
         resp[self.APPLY] = {"status": 200, "body": {"job": {"job_id": "j1"}, "planned": 1, "skipped": [], "remaining": 3}}
-        out = run(tmp_path, resp, [{"op": "load"}, {"op": "fire", "id": "bpm-ref-write-btn", "type": "click"}])
+        out = run(tmp_path, resp, self.WRITE)
         assert any("3 weitere folgen" in t for t in out["toasts"])
 
     def test_conflict_reloads_and_error_is_shown(self, tmp_path):
         resp = BASE(self.rows())
         resp[self.APPLY] = {"status": 409, "body": {"error": {"message": "Es läuft bereits eine Reparatur - bitte warten."}}}
-        out = run(tmp_path, resp, [{"op": "load"}, {"op": "fire", "id": "bpm-ref-write-btn", "type": "click"}])
+        out = run(tmp_path, resp, self.WRITE)
         assert any(t.startswith("error|Schreiben nicht gestartet|Es läuft bereits") for t in out["toasts"])
         assert [c["call"] for c in out["calls"]].count(f"GET {API}/tracks") == 2
 

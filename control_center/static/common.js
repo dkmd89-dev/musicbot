@@ -516,13 +516,18 @@ function ccConfirm(opts) {
   return new Promise((resolve) => {
     let result = false;
     const onOk = () => { result = true; modal.hide(); };
+    // Bootstrap ignoriert hide() während der Einblendung. Ohne Nachholen bliebe der Dialog nach
+    // einem schnellen OK stehen, und ein folgendes „Zurück“ gälte als Zustimmung.
+    const onShown = () => { if (result) modal.hide(); };
     const onHidden = () => {
       okBtn.removeEventListener("click", onOk);
+      el.removeEventListener("shown.bs.modal", onShown);
       el.removeEventListener("hidden.bs.modal", onHidden);
       resolve(result);
     };
     const modal = Modal.getOrCreateInstance(el);
     okBtn.addEventListener("click", onOk);
+    el.addEventListener("shown.bs.modal", onShown);
     el.addEventListener("hidden.bs.modal", onHidden);
     modal.show();
   });

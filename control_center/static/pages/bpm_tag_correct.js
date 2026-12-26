@@ -1,13 +1,12 @@
 // Music Intelligence › BPM Analyzer › Tag-Prüfung: Einzelkorrektur und Prüfvermerk
 //
-//   Übernehmen     POST /apply        genau ein Track, nach Bestätigung, mit Backup und Journal
+//   Übernehmen     POST /apply        nach Vorschau und Bestätigung (bpm_release.js), mit Backup und Journal
 //   Tag ist richtig POST /tag-review  merkt den Vermerk, ändert keine Datei
 // Welche Werte erlaubt sind, entscheidet der Server.
 
 const _BCOR_API = "/api/v1/music-intelligence/bpm";
 
-// open: Liste sichtbar, skip: abgewählte Tracks
-const _bcor = { busy: false, open: false, skip: new Set() };
+const _bcor = { busy: false };
 
 function _bcorClear() {
   return ((_baud.data && _baud.data.rows) || []).filter((r) => r.bulk_value != null && !r.reviewed);
@@ -16,39 +15,35 @@ function _bcorClear() {
 function _bcorRenderBulk() {
   const el = document.getElementById("bpm-audit-bulk");
   const rows = _bcorClear();
-  if (!rows.length) { el.innerHTML = ""; return; }
-  const count = rows.filter((r) => !_bcor.skip.has(r.track_id)).length;
-  const list = !_bcor.open ? "" : `<div class="table-responsive mt-3"><table class="table table-sm table-vcenter mb-2">
-      <thead><tr><th></th><th>Track</th><th>Alt</th><th>Neu</th></tr></thead><tbody>${rows.map((r) => `<tr>
-        <td><input type="checkbox" class="form-check-input bcor-pick" data-id="${_escapeHtml(r.track_id)}"
-          aria-label="${_escapeHtml(`${r.artist || "–"} – ${r.title || "–"}`)} auswählen" ${_bcor.skip.has(r.track_id) ? "" : "checked"}></td>
-        <td>${_escapeHtml(r.artist || "–")} – ${_escapeHtml(r.title || "–")}</td>
-        <td>${_escapeHtml(String(r.tag_bpm))}</td><td><strong>${_escapeHtml(String(r.bulk_value))}</strong></td></tr>`).join("")}</tbody></table></div>
-    <button type="button" class="btn btn-danger w-100 text-wrap bcor-write" ${count ? "" : "disabled"}>${count} BPM-Werte schreiben</button>`;
-  el.innerHTML = `<div class="card"><div class="card-body">
+  el.innerHTML = !rows.length ? "" : `<div class="card"><div class="card-body">
     <div class="mb-2"><strong>${rows.length}</strong> klare Fälle: Der Tag steht auf dem doppelten Tempo, Referenz und Percival sagen den halben Wert.</div>
-    <button type="button" class="btn btn-outline-primary w-100 text-wrap bcor-toggle" aria-expanded="${_bcor.open}">${_bcor.open ? "Liste schließen" : "Klare Fälle übernehmen"}</button>
-    ${list}</div></div>`;
+    <button type="button" class="btn btn-outline-primary w-100 text-wrap bpm-act bcor-review" ${_bpm.busy ? "disabled" : ""}>Klare Fälle prüfen …</button></div></div>`;
 }
 
-async function _bcorWriteBulk() {
-  if (_bcor.busy || _bpm.busy) return;
-  const rows = _bcorClear().filter((r) => !_bcor.skip.has(r.track_id));
-  if (!rows.length) return;
-  const ok = await ccConfirm({
-    title: `${rows.length} BPM-Tags überschreiben?`,
-    text: "Die ausgewählten Werte werden ersetzt. Für jede Datei wird ein Backup angelegt.",
-    confirmLabel: `${rows.length} Werte schreiben`, danger: true,
+const _bcorInfo = (r) => (r.reference && r.reference.bpm != null ? `Referenz ${_baudNum(r.reference.bpm)}` : "Tempoebene der Analyse");
+
+function _bcorOpenBulk() {
+  const rows = _bcorClear();
+  if (!rows.length || _bcor.busy || _bpm.busy) return;
+  _brelOpen({
+    title: "Klare Fälle überschreiben",
+    notice: `<div class="alert alert-danger" role="alert">${ccIcon("alert", "alert-icon")}<div>Diese Tracks haben einen gültigen BPM-Wert, der ersetzt wird.
+      Referenz und Percival sind keine Ground Truth: Hören Sie vorher Stichproben an und wählen Sie Zweifelsfälle ab.</div></div>`,
+    items: rows.map((r) => ({ row: r, before: r.tag_bpm, after: r.bulk_value, info: _bcorInfo(r) })),
+    pick: true,
+    send: (items) => _bcorSend(items, "tag_audit_bulk"),
   });
-  if (!ok || _bcor.busy || _bpm.busy) return;
+}
+
+async function _bcorSend(items, source) {
+  if (_bcor.busy) return;
   _bcor.busy = true;
   try {
     const job = await ccApi("POST", `${_BCOR_API}/apply`, {
       scan_id: _baud.data.scan_id, confirmed: true,
-      items: rows.map((r) => ({ track_id: r.track_id, new_bpm: r.bulk_value, individually_confirmed: false,
-        overwrite_confirmed: true, source: "tag_audit_bulk" })),
+      items: items.map(({ row, after }) => ({ track_id: row.track_id, new_bpm: after,
+        individually_confirmed: source === "tag_audit", overwrite_confirmed: true, source })),
     });
-    _bcor.open = false;
     _bpmTrackJob(job.job_id);
   } catch (e) {
     ccToast("error", "Schreiben nicht gestartet", e.message);
@@ -61,27 +56,15 @@ function _bcorRow(id) {
   return ((_baud.data && _baud.data.rows) || []).find((r) => r.track_id === id);
 }
 
-async function _bcorApply(row, value) {
+function _bcorApply(row, value) {
   if (_bcor.busy || _bpm.busy) return;
-  const ok = await ccConfirm({
-    title: "BPM-Tag überschreiben?",
-    text: `${row.artist || "–"} – ${row.title || "–"}: ${row.tag_bpm} BPM wird durch ${value} BPM ersetzt. Ein Backup wird angelegt.`,
-    confirmLabel: `${value} BPM schreiben`, danger: true,
+  _brelOpen({
+    title: "Vorhandenen Wert überschreiben",
+    notice: `<div class="alert alert-danger" role="alert">${ccIcon("alert", "alert-icon")}<div>Der Track hat bereits einen gültigen BPM-Wert.</div></div>`,
+    items: [{ row, before: row.tag_bpm, after: value, info: _bcorInfo(row) }],
+    check: `Ja, ${row.tag_bpm} durch ${value} ersetzen.`,
+    send: (items) => _bcorSend(items, "tag_audit"),
   });
-  if (!ok || _bcor.busy || _bpm.busy) return;
-  _bcor.busy = true;
-  try {
-    const job = await ccApi("POST", `${_BCOR_API}/apply`, {
-      scan_id: _baud.data.scan_id, confirmed: true,
-      items: [{ track_id: row.track_id, new_bpm: value, individually_confirmed: true,
-        overwrite_confirmed: true, source: "tag_audit" }],
-    });
-    _bpmTrackJob(job.job_id);
-  } catch (e) {
-    ccToast("error", "Schreiben nicht gestartet", e.message);
-  } finally {
-    _bcor.busy = false;
-  }
 }
 
 async function _bcorReview(row, reviewed) {
@@ -99,17 +82,7 @@ async function _bcorReview(row, reviewed) {
 }
 
 function _bcorBind() {
-  const bulk = document.getElementById("bpm-audit-bulk");
-  bulk.addEventListener("click", (ev) => {
-    if (ev.target.closest(".bcor-toggle")) { _bcor.open = !_bcor.open; _bcorRenderBulk(); return; }
-    if (ev.target.closest(".bcor-write")) _bcorWriteBulk();
-  });
-  bulk.addEventListener("change", (ev) => {
-    const box = ev.target.closest(".bcor-pick");
-    if (!box) return;
-    box.checked ? _bcor.skip.delete(box.dataset.id) : _bcor.skip.add(box.dataset.id);
-    _bcorRenderBulk();
-  });
+  document.getElementById("bpm-audit-bulk").addEventListener("click", (ev) => { if (ev.target.closest(".bcor-review")) _bcorOpenBulk(); });
   document.getElementById("bpm-audit-content").addEventListener("click", (ev) => {
     const apply = ev.target.closest(".baud-apply");
     if (apply) {

@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="de" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MusicBot · BPM Analyzer · Enterprise UX Blueprint 3.1</title>
+<style>
+/* Farben unter den Namen von Tabler, damit eine spätere Integration nur die Klassen übernehmen muss. */
+:root{
+  color-scheme:dark;
+  --tblr-body-bg:#182433;--tblr-bg-surface:#1e293b;--tblr-bg-surface-secondary:#243244;--tblr-bg-surface-tertiary:#151e2b;
+  --tblr-border-color:#2c3e50;--tblr-border-color-translucent:#263445;--tblr-body-color:#e2e8f0;--tblr-secondary:#a3b1c2;
+  --tblr-primary:#0ca678;--tblr-primary-hover:#0a8f67;--tblr-primary-lt:rgba(12,166,120,.15);--tblr-primary-text:#45d5a5;
+  --tblr-green-lt:rgba(47,179,68,.14);--tblr-green-text:#59d477;--tblr-yellow:#f59f00;--tblr-yellow-lt:rgba(245,159,0,.14);--tblr-yellow-text:#f4bd4f;
+  --tblr-red:#d63939;--tblr-red-lt:rgba(214,57,57,.16);--tblr-red-text:#ff8f8f;--tblr-blue-lt:rgba(66,153,225,.14);--tblr-blue-text:#78bdf5;
+  --tblr-focus:#5eead4;--tblr-box-shadow:0 2px 8px rgba(0,0,0,.14);--tblr-border-radius:8px;
+}
+html[data-bs-theme="light"]{
+  color-scheme:light;
+  --tblr-body-bg:#f4f6fa;--tblr-bg-surface:#fff;--tblr-bg-surface-secondary:#f0f3f8;--tblr-bg-surface-tertiary:#e3e9f1;
+  --tblr-border-color:#d3dbe6;--tblr-border-color-translucent:#e7ebf1;--tblr-body-color:#182433;--tblr-secondary:#56657a;
+  --tblr-primary-hover:#087f5b;--tblr-primary-lt:rgba(12,166,120,.12);--tblr-primary-text:#066e4f;
+  --tblr-green-lt:rgba(47,179,68,.13);--tblr-green-text:#1f7a30;--tblr-yellow-lt:rgba(245,159,0,.14);--tblr-yellow-text:#8a5800;
+  --tblr-red-lt:rgba(214,57,57,.10);--tblr-red-text:#b02a2a;--tblr-blue-lt:rgba(66,153,225,.13);--tblr-blue-text:#1c659f;
+  --tblr-focus:#066e4f;--tblr-box-shadow:0 2px 8px rgba(24,36,51,.06);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--tblr-body-bg);color:var(--tblr-body-color);font:14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body.locked{overflow:hidden}
+button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
+a{color:inherit;text-decoration:none}h1,h2,h3,p{margin:0}
+:focus-visible{outline:2px solid var(--tblr-focus);outline-offset:2px}
+.icon{width:18px;height:18px;display:inline-block;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.icon-sm{width:15px;height:15px}.icon-lg{width:22px;height:22px}
+.sidebar{position:fixed;inset:0 auto 0 0;width:248px;background:#182433;color:#dce5ef;border-right:1px solid #263445;padding:18px 14px;display:flex;flex-direction:column;z-index:40;overflow:auto}
+.sidebar :focus-visible{outline-color:#5eead4}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 10px 16px;font-weight:700;font-size:16px}
+.brand-mark{height:31px;width:31px;border-radius:8px;background:var(--tblr-primary);color:#fff;display:grid;place-items:center}
+.nav-label{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:#93a2b5;padding:12px 11px 5px;font-weight:700}
+.nav-link{display:flex;align-items:center;gap:12px;padding:8px 11px;border-radius:6px;color:#b9c5d3;font-size:13px;margin:2px 0}
+.nav-link:hover{background:#243244;color:#fff}.nav-link.active{background:rgba(12,166,120,.17);color:#62ddb5;font-weight:650}
+.sidebar-foot{margin-top:auto;border-top:1px solid #2c3e50;padding:14px 10px 0;color:#a3b1c2;font-size:12px}
+.sidebar-backdrop{display:none}
+.main{margin-left:248px;min-width:0}
+.topbar{height:58px;background:var(--tblr-bg-surface);border-bottom:1px solid var(--tblr-border-color);display:flex;align-items:center;padding:0 28px;gap:14px;position:sticky;top:0;z-index:20}
+.breadcrumb{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0;font-size:13px;color:var(--tblr-secondary)}
+.breadcrumb li+li::before{content:"/";margin-right:6px}.breadcrumb [aria-current]{color:var(--tblr-body-color);font-weight:650}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.avatar{width:29px;height:29px;border-radius:50%;display:grid;place-items:center;background:var(--tblr-primary-lt);color:var(--tblr-primary-text);font-weight:700;font-size:11px}
+.mobile-menu{display:none!important}
+.container{max-width:1580px;margin:0 auto;padding:24px 28px 56px}
+.page-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px}
+.page-icon{height:42px;width:42px;display:grid;place-items:center;border-radius:9px;background:var(--tblr-primary-lt);color:var(--tblr-primary-text)}
+.pretitle{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--tblr-secondary);font-weight:650;margin-bottom:3px}
+h1{font-size:23px;line-height:1.2;margin-bottom:5px;font-weight:680;letter-spacing:-.3px}
+.subtitle{color:var(--tblr-secondary);font-size:13px;max-width:800px}
+.head-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--tblr-border-color);background:var(--tblr-bg-surface);border-radius:6px;padding:8px 12px;color:var(--tblr-body-color);font-weight:600;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px}
+.btn:hover:not(:disabled){background:var(--tblr-bg-surface-secondary)}
+.btn-primary{background:#087f5b;border-color:#087f5b;color:#fff}.btn-primary:hover:not(:disabled){background:#066e4f}
+.btn-danger{background:var(--tblr-red-lt);border-color:rgba(214,57,57,.35);color:var(--tblr-red-text)}
+.btn-ghost{background:transparent;border-color:transparent}.btn-sm{padding:4px 9px;font-size:12px;min-height:30px}.btn-icon{width:36px;padding:0}
+.btn[aria-pressed="true"]{border-color:var(--tblr-primary);background:var(--tblr-primary-lt);color:var(--tblr-primary-text)}
+.btn-danger[aria-pressed="true"]{border-color:var(--tblr-red);background:var(--tblr-red-lt);color:var(--tblr-red-text)}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border-radius:4px;font-size:11px;font-weight:700;white-space:nowrap;background:var(--tblr-bg-surface-tertiary);color:var(--tblr-secondary)}
+.badge.success{background:var(--tblr-green-lt);color:var(--tblr-green-text)}.badge.warning{background:var(--tblr-yellow-lt);color:var(--tblr-yellow-text)}
+.badge.danger{background:var(--tblr-red-lt);color:var(--tblr-red-text)}.badge.info{background:var(--tblr-blue-lt);color:var(--tblr-blue-text)}
+.badge.live{background:var(--tblr-primary-lt);color:var(--tblr-primary-text)}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 1.6s infinite}@keyframes pulse{50%{opacity:.35}}
+.notice{border:1px solid rgba(245,159,0,.32);background:var(--tblr-yellow-lt);border-radius:7px;padding:10px 12px;font-size:13px;display:flex;gap:9px;align-items:flex-start;margin-bottom:14px}
+.notice.info{border-color:rgba(66,153,225,.32);background:var(--tblr-blue-lt)}.notice.success{border-color:rgba(47,179,68,.3);background:var(--tblr-green-lt)}
+.notice strong{display:block;margin-bottom:2px}
+.jobbar{border:1px solid rgba(12,166,120,.4);background:linear-gradient(100deg,var(--tblr-primary-lt),var(--tblr-bg-surface));border-radius:8px;padding:12px 15px;margin-bottom:16px}
+.job-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.job-top .btn{margin-left:auto}
+.job-bottom{display:flex;justify-content:space-between;gap:8px;color:var(--tblr-secondary);font-size:12px;margin-top:7px}
+.progress{height:7px;background:var(--tblr-bg-surface-tertiary);border-radius:10px;overflow:hidden}.progress>span{display:block;height:100%;background:var(--tblr-primary);border-radius:10px;transition:width .25s}
+.job-top+.progress{margin-top:10px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--tblr-border-color);overflow:auto;white-space:nowrap;margin:18px 0;scrollbar-width:thin}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:11px 13px;color:var(--tblr-secondary);font-weight:650;font-size:13px;display:inline-flex;align-items:center;gap:7px}
+.tab:focus-visible{outline-offset:-3px}.tab:hover{color:var(--tblr-body-color)}.tab[aria-selected="true"]{color:var(--tblr-primary-text);border-color:var(--tblr-primary)}
+.tab-count{font-size:11px;background:var(--tblr-bg-surface-tertiary);padding:1px 7px;border-radius:10px;color:var(--tblr-secondary)}
+[hidden]{display:none!important}
+.grid{display:grid;gap:14px}.kpis{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px}.kpis.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.two-col{grid-template-columns:minmax(0,1.45fr) minmax(290px,.85fr)}.three-col{grid-template-columns:repeat(3,minmax(0,1fr))}
+.card{background:var(--tblr-bg-surface);border:1px solid var(--tblr-border-color);border-radius:var(--tblr-border-radius);box-shadow:var(--tblr-box-shadow);min-width:0}
+.card-header{padding:11px 15px;border-bottom:1px solid var(--tblr-border-color);display:flex;align-items:center;gap:10px;min-height:47px;flex-wrap:wrap}
+.card-title{font-size:14px;font-weight:700}.card-header>:last-child:not(:first-child){margin-left:auto}
+.card-body{padding:15px}.card-foot{border-top:1px solid var(--tblr-border-color)}
+.kpi-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--tblr-secondary);font-weight:700}
+.kpi-value{font-size:26px;font-weight:720;letter-spacing:-.6px;margin:3px 0 1px;font-variant-numeric:tabular-nums}.kpi-foot{font-size:12px;color:var(--tblr-secondary)}
+.section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:20px 0 9px;flex-wrap:wrap}
+.section-head h2{font-size:15px;font-weight:700}.section-head p{font-size:12px;color:var(--tblr-secondary);margin-top:3px}
+.next-step{border-left:3px solid var(--tblr-yellow);background:linear-gradient(90deg,var(--tblr-yellow-lt),var(--tblr-bg-surface) 68%)}
+.next-step h3{font-size:16px;margin:8px 0 5px}.next-step p{font-size:13px;color:var(--tblr-secondary);margin-bottom:12px}
+.muted{color:var(--tblr-secondary)}.small{font-size:12px}.mt-2{margin-top:8px}.mt-3{margin-top:14px}
+.flex{display:flex;align-items:center;gap:9px}.between{justify-content:space-between}.wrap{flex-wrap:wrap}
+.table-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.search{position:relative;flex:1;min-width:190px}.search input{width:100%;padding-left:32px}.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--tblr-secondary)}
+input,select{background:var(--tblr-bg-surface-secondary);border:1px solid var(--tblr-border-color);border-radius:6px;color:var(--tblr-body-color);padding:7px 10px;font-size:13px;min-height:36px}
+input[type=checkbox],input[type=radio]{min-height:0;width:17px;height:17px;accent-color:var(--tblr-primary);margin:0;flex:none}
+input[aria-invalid="true"]{border-color:var(--tblr-red)}input::placeholder{color:var(--tblr-secondary)}
+.field-error{color:var(--tblr-red-text);font-size:12px;margin-top:4px}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse}
+th{text-align:left;color:var(--tblr-secondary);font-size:11px;text-transform:uppercase;letter-spacing:.04em;font-weight:700;padding:9px 11px;background:var(--tblr-bg-surface-secondary);border-bottom:1px solid var(--tblr-border-color)}
+td{padding:10px 11px;border-bottom:1px solid var(--tblr-border-color-translucent);font-size:13px;vertical-align:middle;font-variant-numeric:tabular-nums}
+tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:var(--tblr-bg-surface-secondary)}
+.track{display:flex;align-items:center;gap:9px;min-width:0}.track-art{width:32px;height:32px;border-radius:5px;background:linear-gradient(135deg,#324a62,#172b3b);display:grid;place-items:center;color:#a5c0d4;flex:none}
+.track strong{display:block}.track small{display:block;color:var(--tblr-secondary);font-size:12px}
+.actions{display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.metric-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--tblr-border-color-translucent);font-size:13px}.metric-row:last-child{border:0}
+.metric-row>:first-child{color:var(--tblr-secondary)}.metric-row>:last-child{text-align:right}
+.steps{list-style:none;display:flex;margin:0 0 16px;padding:0}.step{flex:1;min-width:0;display:grid;gap:2px;position:relative;padding:34px 8px 0 0;font-size:13px;color:var(--tblr-secondary)}
+.step::before{content:"";position:absolute;left:0;right:0;top:12px;height:1px;background:var(--tblr-border-color)}.step:last-child::before{right:auto;width:0}
+.step-num{position:absolute;top:0;left:0;height:25px;width:25px;border-radius:50%;display:grid;place-items:center;background:var(--tblr-bg-surface);border:1px solid var(--tblr-border-color);font-size:12px;font-weight:700}
+.step strong{color:var(--tblr-body-color)}.step small{font-size:12px}.step.done .step-num{background:#087f5b;border-color:#087f5b;color:#fff}.step.current .step-num{border-color:var(--tblr-yellow);color:var(--tblr-yellow-text);box-shadow:0 0 0 3px var(--tblr-yellow-lt)}
+.empty{padding:22px 14px;text-align:center;color:var(--tblr-secondary);font-size:13px}
+/* Confidence: Zahl von 0 bis 5,3 mit Markierung der Schwelle 1,5 */
+.conf{display:flex;align-items:center;gap:8px}.conf-bar{position:relative;width:72px;height:6px;border-radius:3px;background:var(--tblr-bg-surface-tertiary);flex:none}
+.conf-bar>span{display:block;height:100%;border-radius:3px;background:var(--tblr-primary)}.conf-bar.low>span{background:var(--tblr-red)}.conf-bar.mid>span{background:var(--tblr-yellow)}
+.conf-bar>i{position:absolute;top:-3px;width:2px;height:12px;background:var(--tblr-body-color)}.conf-note{font-size:12px;color:var(--tblr-secondary)}
+.conf-large .conf-bar{width:100%;height:9px}.conf-large>div>i{height:15px}.conf-large b,.conf-large .conf-note{display:none}
+.conf-axis{position:relative;height:18px;font-size:12px;color:var(--tblr-secondary);margin-top:5px}.conf-axis span{position:absolute}.conf-axis span:nth-child(2){transform:translateX(-50%)}.conf-axis span:last-child{right:0}
+/* Track-Details */
+.drawer-backdrop,.modal-backdrop{position:fixed;inset:0;background:rgba(4,10,18,.6);z-index:60;display:none}.drawer-backdrop.open{display:block}
+.drawer{position:fixed;right:0;top:0;height:100vh;height:100dvh;width:min(620px,100vw);background:var(--tblr-bg-surface);border-left:1px solid var(--tblr-border-color);z-index:61;transform:translateX(102%);visibility:hidden;transition:transform .22s ease,visibility .22s;display:flex;flex-direction:column}
+.drawer.open{transform:none;visibility:visible;transition:transform .22s ease;box-shadow:-12px 0 30px rgba(0,0,0,.2)}
+.drawer-head{padding:14px 18px;border-bottom:1px solid var(--tblr-border-color);display:flex;align-items:center;gap:10px}.drawer-head h2{font-size:17px}.drawer-head>div{flex:1;min-width:0}
+.drawer-body{padding:16px 18px;overflow:auto;flex:1}.drawer-foot{padding:12px 18px;border-top:1px solid var(--tblr-border-color);display:flex;gap:8px;align-items:center;flex-wrap:wrap}.drawer-foot #drawer-hint{flex:1;min-width:150px}
+.drawer-section{border:1px solid var(--tblr-border-color);border-radius:8px;margin-bottom:12px}
+.drawer-section>header{padding:9px 13px;border-bottom:1px solid var(--tblr-border-color);display:flex;align-items:center;gap:8px;flex-wrap:wrap}.drawer-section h3{font-size:14px}.drawer-section>header>:last-child:not(h3){margin-left:auto}
+.drawer-section-body{padding:12px 13px}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:var(--tblr-bg-surface-secondary);padding:11px;border-radius:6px}.metric strong{display:block;font-size:19px;font-variant-numeric:tabular-nums}.metric small{color:var(--tblr-secondary);font-size:12px}
+.level-row{display:grid;grid-template-columns:auto 82px 1fr auto;align-items:center;gap:10px;padding:9px 10px;border-radius:6px;background:var(--tblr-bg-surface-secondary);margin-bottom:6px;border:1px solid transparent;cursor:pointer}
+.level-row:has(input:checked){border-color:var(--tblr-primary);background:var(--tblr-primary-lt)}.level-row.off{cursor:not-allowed}.level-row b{font-size:15px;font-variant-numeric:tabular-nums}.level-row small{font-size:12px;color:var(--tblr-secondary)}
+.cand{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:6px;background:var(--tblr-bg-surface-secondary);margin-bottom:6px}.cand b{min-width:66px;font-variant-numeric:tabular-nums}.cand small{color:var(--tblr-secondary);font-size:12px;flex:1;min-width:120px}
+.cand:last-child,.level-row:last-child{margin-bottom:0}
+.seg-table th,.seg-table td{padding:6px 8px;font-size:12px}
+.modal-backdrop{z-index:70;align-items:center;justify-content:center;padding:18px}.modal-backdrop.open{display:flex}
+.modal{width:min(560px,100%);max-height:calc(100dvh - 36px);display:flex;flex-direction:column;background:var(--tblr-bg-surface);border:1px solid var(--tblr-border-color);border-radius:9px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.modal-head,.modal-body,.modal-foot{padding:14px 18px}.modal-head{border-bottom:1px solid var(--tblr-border-color);font-size:16px;font-weight:700}.modal-body{font-size:13px;line-height:1.6;overflow:auto}.modal-body p+p,.modal-body table+*{margin-top:10px}.modal-body ol{margin:0;padding-left:20px}.modal-foot{border-top:1px solid var(--tblr-border-color);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.check{display:flex;gap:9px;align-items:flex-start;padding:10px;border:1px solid var(--tblr-yellow);border-radius:6px;background:var(--tblr-yellow-lt);margin-top:10px}
+.toast-wrap{position:fixed;right:18px;bottom:18px;z-index:100;display:grid;gap:8px;width:min(360px,calc(100vw - 36px))}.dialog-open .toast-wrap{bottom:76px}
+.toast{background:var(--tblr-bg-surface);border:1px solid var(--tblr-border-color);border-left:4px solid var(--tblr-primary);box-shadow:0 6px 24px rgba(0,0,0,.25);padding:10px 13px;border-radius:7px;font-size:13px}.toast strong{display:block}.toast.error{border-left-color:var(--tblr-red)}.toast.warn{border-left-color:var(--tblr-yellow)}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two-col{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){
+ .sidebar{transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility .2s}.sidebar.open{transform:none;visibility:visible;transition:transform .2s}.sidebar.open+.sidebar-backdrop{display:block;position:fixed;inset:0;background:rgba(4,10,18,.6);z-index:39}
+ .main{margin-left:0}.mobile-menu{display:inline-flex!important}.topbar{padding:0 14px}.container{padding:18px 14px 40px}
+ .page-head{flex-wrap:wrap}.head-actions{margin-left:0;width:100%}
+}
+@media(max-width:760px){
+ .page-icon,.user-label,.breadcrumb li:not(:last-child){display:none}.breadcrumb li+li::before{content:none}.head-actions .btn{flex:1}.three-col{grid-template-columns:minmax(0,1fr)}
+ .steps{flex-direction:column;gap:14px}.step{padding:2px 0 0 38px}.step::before{left:12px;right:auto;top:26px;bottom:-14px;width:1px;height:auto}.step:last-child::before{display:none}
+ /* Tabellen werden zu Blöcken, damit nichts seitlich aus dem Bild läuft. */
+ .stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.stack,.stack tbody,.stack tr,.stack td{display:block}
+ .stack tr{padding:10px 13px;border-bottom:1px solid var(--tblr-border-color)}.stack td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;border:0;text-align:right}
+ .stack td[data-label]::before{content:attr(data-label);color:var(--tblr-secondary);font-size:12px;text-align:left}.stack td.track-cell{text-align:left}.stack td:empty{display:none}.stack td .actions{width:100%}
+ .level-row{grid-template-columns:auto 74px 1fr}.level-row .badge{grid-column:2/-1;justify-self:start}
+}
+@media(max-width:460px){.kpi-value{font-size:22px}.card-body{padding:12px}.drawer-body{padding:12px 10px}.drawer-section-body{padding:10px 9px}.seg-table th,.seg-table td{padding:6px 2px;font-size:11px;letter-spacing:0;text-transform:none}.seg-table .badge{padding:2px 3px}.conf-note{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></symbol>
+<symbol id="i-books" viewBox="0 0 24 24"><path d="M4 4h5v16H4zM10 3h5v17h-5zM17 5l4-1 2 15-4 1z"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 14l4-4 4 3 6-7"/></symbol>
+<symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14v-3a9 9 0 0 1 18 0v3M3 14h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2z"/></symbol>
+<symbol id="i-metronome" viewBox="0 0 24 24"><path d="m12 3 8 18H4zM12 7l-2 9 7-5"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 8-2 6-6 2 2-6z"/></symbol>
+<symbol id="i-health" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M20 13 11 22 2 13V3h10z"/><circle cx="7" cy="8" r="1"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2m1-13a4 4 0 0 1 0 8m2 2a5 5 0 0 1 3 5"/></symbol>
+<symbol id="i-dna" viewBox="0 0 24 24"><path d="M7 3c0 9 10 9 10 18M17 3c0 9-10 9-10 18M8 6h8M6 12h12M8 18h8"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+<symbol id="i-logs" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2z"/></symbol>
+<symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 7V4h3m10 0h3v3M20 17v3h-3M7 20H4v-3M4 12h16"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 21h20zM12 9v5m0 3h.01"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v6h5M8 14h8m-8 4h8"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5z"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+</svg>
+<div class="app" id="app">
+<aside class="sidebar" id="sidebar" aria-label="Hauptnavigation">
+  <div class="brand"><span class="brand-mark"><svg class="icon"><use href="#i-music"/></svg></span>MusicBot</div>
+  <nav id="main-nav"></nav>
+  <div class="sidebar-foot">UX Blueprint 3.1<br>Eigenständiger Prototyp ohne Backend</div>
+</aside>
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+<main class="main">
+<header class="topbar">
+  <button type="button" class="btn btn-icon mobile-menu" id="menu-btn" aria-label="Navigation" aria-expanded="false" aria-controls="sidebar"><svg class="icon"><use href="#i-menu"/></svg></button>
+  <nav aria-label="Brotkrumen"><ol class="breadcrumb"><li>MusicBot Control Center</li><li>Music Intelligence</li><li aria-current="page">BPM Analyzer</li></ol></nav>
+  <div class="topbar-right">
+    <button type="button" class="btn btn-icon" id="theme-btn"></button>
+    <span class="avatar" aria-hidden="true">AD</span><span class="small user-label">Administrator</span>
+  </div>
+</header>
+
+<div class="container">
+  <div class="page-head">
+    <div class="page-icon"><svg class="icon icon-lg"><use href="#i-metronome"/></svg></div>
+    <div>
+      <div class="pretitle">Music Intelligence</div>
+      <h1>BPM Analyzer</h1>
+      <p class="subtitle">Tempo der M4A-Bibliothek ermitteln, Ergebnisse nachvollziehbar prüfen und erst nach ausdrücklicher Freigabe in die Metadaten übernehmen.</p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn" data-action="help"><svg class="icon icon-sm"><use href="#i-info"/></svg>Workflow-Hilfe</button>
+    </div>
+  </div>
+
+  <div class="notice info" role="note">
+    <svg class="icon"><use href="#i-shield"/></svg>
+    <div><strong>Prototyp mit Demo-Daten: Hier wird nichts geschrieben</strong>Alle Aktionen ändern nur den Zustand in diesem Browserfenster. Im Produktivsystem laufen Schreibvorgänge ausschließlich über den Library-Repair-Executor mit Backup, SHA-256, TOCTOU-Prüfung, Journal und Rollback.</div>
+  </div>
+
+  <section class="jobbar" id="job-bar" aria-label="Aktueller Job (Simulation)"></section>
+
+  <div class="tabs" role="tablist" aria-label="Bereiche des BPM Analyzers" id="tabs"></div>
+
+  <section id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0">
+    <div class="grid kpis" id="overview-kpis"></div>
+    <div class="grid two-col">
+      <article class="card next-step"><div class="card-body" id="next-step"></div></article>
+      <article class="card"><div class="card-header"><h2 class="card-title">System-Status</h2><span class="badge info">Demo-Werte</span></div><div class="card-body" id="system-status"></div></article>
+    </div>
+    <div class="section-head"><div><h2>Workflow</h2><p>Fünf getrennte Schritte. Erst nach der Freigabe dürfte im Produktivsystem geschrieben werden.</p></div></div>
+    <article class="card"><div class="card-body"><ol class="steps" id="workflow"></ol><div class="grid three-col" id="coverage"></div></div></article>
+    <div class="section-head"><div><h2>Aktuelle Auffälligkeiten</h2><p>Demo-Tracks, die eine Einzelentscheidung brauchen.</p></div><button type="button" class="btn btn-sm" data-action="goto" data-tab="audit">Zur Tag-Prüfung</button></div>
+    <article class="card"><div class="table-wrap"><table class="stack"><thead><tr><th>Track</th><th>Befund</th><th>Analyse-Vorschlag</th><th>Bewertung</th><th>Aktion</th></tr></thead><tbody id="issue-rows"></tbody></table></div></article>
+  </section>
+
+  <section id="panel-scan" role="tabpanel" aria-labelledby="tab-scan" tabindex="0">
+    <div class="notice info"><svg class="icon"><use href="#i-shield"/></svg><div><strong>Read-only</strong>Der Scan liest vorhandene BPM-Tags und ordnet sie ein. Er dekodiert kein Audio und ändert keine Datei.</div></div>
+    <div class="grid two-col">
+      <article class="card"><div class="card-header"><h2 class="card-title">Bibliothek scannen</h2><span class="badge info">Read-only</span></div><div class="card-body"><div id="scan-config"></div>
+        <button type="button" class="btn btn-primary mt-3" data-action="scan"><svg class="icon icon-sm"><use href="#i-scan"/></svg>Scan simulieren</button></div></article>
+      <article class="card"><div class="card-header"><h2 class="card-title">Letztes Scan-Ergebnis</h2><span class="badge info">Demo-Werte</span></div><div class="card-body" id="scan-result"></div></article>
+    </div>
+    <div class="section-head"><div><h2>Scan-Historie</h2><p>Jeder Scan hat eine eigene ID. Eine Freigabe gilt nur für den aktuellen Scan.</p></div></div>
+    <article class="card"><div class="table-wrap"><table class="stack"><thead><tr><th>Zeitpunkt</th><th>Scan-ID</th><th>Tracks</th><th>Ohne gültigen Tag</th><th>Status</th></tr></thead><tbody id="scan-rows"></tbody></table></div></article>
+  </section>
+
+  <section id="panel-analyze" role="tabpanel" aria-labelledby="tab-analyze" tabindex="0">
+    <div class="notice info"><svg class="icon"><use href="#i-shield"/></svg><div><strong>Read-only: Die Analyse ändert keine Tags</strong>Zwei Schätzer berechnen das Tempo. Ergebnisse landen nur im Analyse-Cache und werden danach getrennt geprüft.</div></div>
+    <div class="grid two-col">
+      <article class="card"><div class="card-header"><h2 class="card-title">Analyse starten</h2><span class="badge info">Simulation</span></div><div class="card-body">
+        <label class="flex"><input type="checkbox" id="include-valid"><span>Auch Tracks mit gültigem BPM-Tag prüfen <span class="muted">(findet Abweichungen, überschreibt nichts)</span></span></label>
+        <div class="flex wrap mt-3"><button type="button" class="btn btn-primary" data-action="analyze"><svg class="icon icon-sm"><use href="#i-play"/></svg>Analyse simulieren</button><button type="button" class="btn" data-action="analyze-selected" id="analyze-selected"></button></div>
+        <div class="mt-3" id="engine-limits"></div></div></article>
+      <article class="card"><div class="card-header"><h2 class="card-title">Qualitätskennzahlen</h2><span class="badge" id="quality-scope"></span></div><div class="card-body" id="quality"></div></article>
+    </div>
+    <div class="section-head"><div><h2>Aktive Jobs</h2><p>Dieselbe Simulation wie in der Leiste oben.</p></div></div>
+    <article class="card"><div class="card-body" id="active-job"></div></article>
+  </section>
+
+  <section id="panel-preview" role="tabpanel" aria-labelledby="tab-preview" tabindex="0">
+    <div class="notice"><svg class="icon"><use href="#i-alert"/></svg><div><strong>Vorschau: noch nichts freigegeben</strong>Gesammelt auswählbar sind nur eindeutige Ergebnisse ohne vorhandenen gültigen Tag. Alles andere braucht eine Einzelprüfung.</div></div>
+    <div class="grid kpis" id="preview-kpis"></div>
+    <div class="table-tools">
+      <div class="search"><svg class="icon icon-sm"><use href="#i-search"/></svg><input id="track-search" type="search" placeholder="Künstler, Titel oder Album" aria-label="Tracks suchen"></div>
+      <select id="track-sort" aria-label="Sortierung"><option value="priority">Priorität</option><option value="artist">Künstler A–Z</option><option value="bpm">BPM aufsteigend</option><option value="confidence">Confidence aufsteigend</option></select>
+    </div>
+    <div class="chips" id="status-chips" role="group" aria-label="Nach Status filtern"></div>
+    <article class="card">
+      <div class="card-header"><h2 class="card-title">Analyse-Ergebnisse</h2><span class="small muted" id="conf-legend"></span></div>
+      <div class="table-wrap"><table class="stack"><thead><tr><th><input type="checkbox" id="select-page" aria-label="Alle sammelfähigen Tracks dieser Seite auswählen"></th><th>Track</th><th>Vorhandener Tag</th><th>Analyse-Vorschlag</th><th>Confidence</th><th>Schätzer-Konsistenz</th><th>Tempo-Stabilität</th><th>Status</th><th>Aktion</th></tr></thead><tbody id="preview-rows"></tbody></table></div>
+      <div class="card-body card-foot flex between wrap"><span class="small muted" id="result-count" role="status"></span><div class="flex"><button type="button" class="btn btn-sm" id="prev-page">Zurück</button><span class="small muted" id="page-info"></span><button type="button" class="btn btn-sm" id="next-page">Weiter</button></div></div>
+      <div class="card-body card-foot flex between wrap"><div><strong id="selection-count" role="status"></strong><div class="small muted">Schritt 1 von 2: Vorschau öffnen. Danach folgt eine eigene Bestätigung.</div></div><button type="button" class="btn btn-primary" id="bulk-review" data-action="bulk-review" data-focus="bulk">Auswahl prüfen …</button></div>
+    </article>
+  </section>
+
+  <section id="panel-reference" role="tabpanel" aria-labelledby="tab-reference" tabindex="0">
+    <div class="notice info"><svg class="icon"><use href="#i-info"/></svg><div><strong>Zusätzliche Evidenz, keine Ground Truth</strong>Bestätigen heißt nur: Die Referenz gehört zu diesem Track. Der Referenzwert wird dadurch nie als Zielwert übernommen.</div></div>
+    <div class="grid two-col">
+      <article class="card"><div class="card-header"><h2 class="card-title">Referenzbestand</h2><span class="badge info">Demo-Werte</span></div><div class="card-body"><div id="reference-store"></div>
+        <label class="small" for="csv-file">CSV-Datei für die Importvorschau (wird nicht eingelesen)</label><input id="csv-file" type="file" accept=".csv,text/csv" class="mt-2" style="width:100%">
+        <button type="button" class="btn mt-3" data-action="import">Importvorschau simulieren</button></div></article>
+      <article class="card"><div class="card-header"><h2 class="card-title">Abgleich-Ergebnisse</h2><span class="badge" id="reference-scope"></span></div><div class="card-body" id="reference-results"></div></article>
+    </div>
+    <div class="section-head"><div><h2>Referenz-Kandidaten</h2><p>Dieselben Einträge wie in den Track-Details. Entscheidungen gelten an beiden Stellen.</p></div></div>
+    <article class="card"><div class="table-wrap"><table class="stack"><thead><tr><th>Track</th><th>Analyse-Vorschlag</th><th>Referenz</th><th>Vergleich</th><th>Zuordnung</th><th>Aktion</th></tr></thead><tbody id="reference-rows"></tbody></table></div></article>
+  </section>
+
+  <section id="panel-audit" role="tabpanel" aria-labelledby="tab-audit" tabindex="0">
+    <div class="notice"><svg class="icon"><use href="#i-alert"/></svg><div><strong>Keine automatische Korrektur</strong>Ein gültiger BPM-Tag bleibt unverändert, bis du ihn einzeln prüfst. Ein Prüfvermerk ist keine Freigabe.</div></div>
+    <div class="grid kpis" id="audit-kpis"></div>
+    <div class="table-tools"><div class="search"><svg class="icon icon-sm"><use href="#i-search"/></svg><input type="search" id="audit-search" placeholder="Prüffälle suchen" aria-label="Prüffälle suchen"></div><select id="audit-filter" aria-label="Prüfstufe"></select></div>
+    <article class="card"><div class="table-wrap"><table class="stack"><thead><tr><th>Track</th><th>Prüfstufe</th><th>Vorhandener Tag</th><th>PRIMARY / PERCIVAL</th><th>Segmentqualität</th><th>Prüfvermerk</th><th>Aktion</th></tr></thead><tbody id="audit-rows"></tbody></table></div></article>
+  </section>
+
+  <section id="panel-history" role="tabpanel" aria-labelledby="tab-history" tabindex="0">
+    <div class="notice info"><svg class="icon"><use href="#i-file"/></svg><div><strong>Beispieldaten</strong>Im Produktivsystem stammen die Einträge aus dem Repair-Journal. Simulationen aus dieser Sitzung sind gekennzeichnet und haben keine Datei geändert.</div></div>
+    <div class="grid kpis" id="history-kpis"></div>
+    <div class="table-tools"><div class="search"><svg class="icon icon-sm"><use href="#i-search"/></svg><input id="history-search" type="search" placeholder="Job-ID suchen" aria-label="Schreibläufe suchen"></div><select id="history-filter" aria-label="Ergebnis"></select></div>
+    <article class="card"><div class="card-header"><h2 class="card-title">Schreibläufe</h2></div><div class="table-wrap"><table class="stack"><thead><tr><th>Zeitpunkt</th><th>Job-ID</th><th>Geändert</th><th>Übersprungen</th><th>Fehler</th><th>Status</th><th>Aktion</th></tr></thead><tbody id="history-rows"></tbody></table></div></article>
+    <div class="section-head"><div><h2>Audit-Ereignisse</h2><p>Vorher- und Nachher-Wert, Entscheidung und Nachweis je Track.</p></div></div>
+    <article class="card"><div class="table-wrap"><table class="stack"><thead><tr><th>Zeitpunkt</th><th>Track</th><th>Vorher</th><th>Nachher</th><th>Entscheidung</th><th>Nachweis</th></tr></thead><tbody id="event-rows"></tbody></table></div></article>
+  </section>
+</div>
+</main>
+</div>
+
+<div class="drawer-backdrop" id="drawer-backdrop"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" tabindex="-1">
+  <div class="drawer-head"><div><h2 id="drawer-title">Track-Details</h2><div class="small muted" id="drawer-subtitle"></div></div>
+    <button type="button" class="btn btn-icon" id="drawer-close" aria-label="Track-Details schließen"><svg class="icon"><use href="#i-close"/></svg></button></div>
+  <div class="drawer-body" id="drawer-body" tabindex="0" role="group" aria-label="Inhalt der Track-Details"></div>
+  <div class="drawer-foot"><span class="small muted" id="drawer-hint" role="status"></span><button type="button" class="btn" id="drawer-cancel">Schließen</button><button type="button" class="btn btn-primary" id="drawer-review">Entscheidung prüfen …</button></div>
+</aside>
+
+<div class="modal-backdrop" id="modal-backdrop">
+  <section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-body" tabindex="-1">
+    <h2 class="modal-head" id="modal-title">Hinweis</h2><div class="modal-body" id="modal-body"></div>
+    <div class="modal-foot"><button type="button" class="btn" id="modal-cancel">Zurück</button><button type="button" class="btn btn-primary" id="modal-confirm">Schließen</button></div>
+  </section>
+</div>
+<div class="toast-wrap" id="toast-wrap"></div>
+<script>
+"use strict";
+/* ============================ DEMO-DATEN ============================
+   Track:     id, artist, title, album, old (vorhandener Tag), bpm (Analyse-Vorschlag),
+              confidence (Zahl 0–5,3), status, bulkEligible, reason
+   analysis:  levels.{high,low} = {bpm, reason} · candidates[] · estimatorConsistency · segmentStability
+              segments = {items[], status, tempo:{status}}
+   reference: candidates[]
+   Alle Zahlen der Oberfläche werden aus diesen Daten berechnet. */
+const LIMITS = { confidenceMax: 5.3, confidenceMin: 1.5, beatCvMax: 0.08, targetMin: 40, targetMax: 250, tagMin: 30, tagMax: 300, windowSec: 60, stepSec: 30, maxSec: 360 };
+
+/* Segmentfenster aus Messreihen. Status und Verhältnis ergeben sich aus den Werten. */
+function buildSegments(primary, percival, beatCv, tempoStatus) {
+  const inRange = v => v >= LIMITS.targetMin && v <= LIMITS.targetMax;
+  const items = primary.map((p, i) => {
+    const q = percival[i], measured = p !== null && q !== null;
+    return { start: i * LIMITS.stepSec, end: i * LIMITS.stepSec + LIMITS.windowSec, primary: p, percival: q,
+      ratio: measured ? p / q : null, beatCv: beatCv[i], status: !measured ? "ERROR" : inRange(p) && inRange(q) ? "VALID" : "OUT_OF_RANGE" };
+  });
+  const worst = ["ERROR", "OUT_OF_RANGE"].find(s => items.some(i => i.status === s)) || "VALID";
+  return { items, status: worst, tempo: { status: tempoStatus } };
+}
+const NONE = [null, null, null, null, null];
+
+const tracks = [
+  { id: "t1", artist: "M83", title: "Midnight City", album: "Hurry Up, We're Dreaming", old: null, bpm: 105, confidence: 2.4, status: "review", bulkEligible: false,
+    reason: "Zwei plausible Tempoebenen: 105 und 210 BPM. Es wird nicht automatisch halbiert oder verdoppelt.",
+    analysis: {
+      levels: { high: { bpm: 210, reason: "PERCIVAL misst in mehreren Segmenten das Doppelte." }, low: { bpm: 52.5, reason: "Rechnerisches Halbtempo, von keinem Schätzer gemessen." } },
+      candidates: [{ bpm: 105, source: "Essentia", note: "PRIMARY" }, { bpm: 210, source: "Percival", note: "Doppeltempo" }],
+      estimatorConsistency: "mittel", segmentStability: "stabil",
+      segments: buildSegments([105, 105, 105, 106, 105, 105], [210, 105, 262, 210, 105, 210], [0.06, 0.07, 0.08, 0.07, 0.06, 0.08], "stabil") },
+    reference: { candidates: [{ bpm: 105, source: "Beatport (CSV)", version: "Original Mix" }, { bpm: 210, source: "Eigene CSV", version: "ohne Versionsangabe" }] } },
+  { id: "t2", artist: "RÜFÜS DU SOL", title: "Innerbloom", album: "Bloom", old: 128, bpm: 122, confidence: 3.1, status: "disagreement", bulkEligible: false,
+    reason: "Der vorhandene gültige Tag weicht von der Analyse ab. Überschreiben braucht zwei getrennte Bestätigungen.",
+    analysis: {
+      levels: { high: { bpm: 244, reason: "Rechnerisches Doppeltempo, knapp unter der Obergrenze." }, low: { bpm: 61, reason: "Rechnerisches Halbtempo, von keinem Schätzer gemessen." } },
+      candidates: [{ bpm: 122, source: "Essentia", note: "PRIMARY" }, { bpm: 123, source: "Percival", note: "Konsistent" }],
+      estimatorConsistency: "hoch", segmentStability: "stabil",
+      segments: buildSegments([122, 122, 122, 122, 121, 122], [123, 123, 122, 123, 122, 123], [0.05, 0.04, 0.05, 0.06, 0.05, 0.05], "stabil") },
+    reference: { candidates: [{ bpm: 122, source: "Beatport (CSV)", version: "Original Mix" }] } },
+  { id: "t3", artist: "Bicep", title: "Glue", album: "Bicep", old: 129, bpm: 129, confidence: 3.6, status: "review", bulkEligible: false,
+    reason: "Beide Schätzer laufen gleich, aber das Tempo schwankt zwischen den Segmenten. Einzelprüfung nötig.",
+    analysis: {
+      levels: { high: { bpm: 258, reason: "Rechnerisches Doppeltempo, über der zulässigen Obergrenze." }, low: { bpm: 64.5, reason: "Rechnerisches Halbtempo, von keinem Schätzer gemessen." } },
+      candidates: [{ bpm: 129, source: "Essentia", note: "PRIMARY" }, { bpm: 128, source: "Percival", note: "Konsistent" }],
+      estimatorConsistency: "hoch", segmentStability: "schwankt",
+      segments: buildSegments([129, 129, 136, 137, 129, 129], [128, 128, 135, 136, 128, 128], [0.06, 0.07, 0.10, 0.11, 0.07, 0.06], "schwankt") },
+    reference: { candidates: [{ bpm: 130, source: "Eigene CSV", version: "Album Version" }] } },
+  { id: "t4", artist: "Fred again..", title: "Delilah (pull me out of this)", album: "Actual Life 3", old: null, bpm: 130, confidence: 4.1, status: "ready", bulkEligible: true,
+    reason: "Beide Schätzer stimmen überein, die Segmente sind stabil.",
+    analysis: {
+      levels: { high: { bpm: 260, reason: "Rechnerisches Doppeltempo, über der zulässigen Obergrenze." }, low: { bpm: 65, reason: "Rechnerisches Halbtempo, von keinem Schätzer gemessen." } },
+      candidates: [{ bpm: 130, source: "Essentia", note: "PRIMARY" }, { bpm: 131, source: "Percival", note: "Konsistent" }],
+      estimatorConsistency: "hoch", segmentStability: "stabil",
+      segments: buildSegments([130, 130, 130, 130, 130, 130], [131, 131, 130, 131, 131, 131], [0.03, 0.03, 0.04, 0.03, 0.04, 0.03], "stabil") },
+    reference: { candidates: [] } },
+  { id: "t5", artist: "Bicep", title: "Apricots", album: "Isles", old: null, bpm: 126, confidence: 4, status: "ready", bulkEligible: true,
+    reason: "Beide Schätzer messen denselben Wert, die Segmente sind stabil.",
+    analysis: {
+      levels: { high: { bpm: 252, reason: "Rechnerisches Doppeltempo, über der zulässigen Obergrenze." }, low: { bpm: 63, reason: "Rechnerisches Halbtempo, von keinem Schätzer gemessen." } },
+      candidates: [{ bpm: 126, source: "Essentia", note: "PRIMARY" }, { bpm: 126, source: "Percival", note: "Konsistent" }],
+      estimatorConsistency: "hoch", segmentStability: "stabil",
+      segments: buildSegments([126, 126, 126, 126, 126], [126, 126, 126, 126, 126], [0.04, 0.04, 0.05, 0.04, 0.04], "stabil") },
+    reference: { candidates: [] } },
+  { id: "t6", artist: "Jon Hopkins", title: "Emerald Rush", album: "Singularity", old: null, bpm: 124, confidence: 1.2, status: "review", bulkEligible: false,
+    reason: "Die Confidence liegt unter der Schwelle, und beide Schätzer springen zwischen den Segmenten.",
+    analysis: {
+      levels: { high: { bpm: 248, reason: "Rechnerisches Doppeltempo, knapp unter der Obergrenze." }, low: { bpm: 62, reason: "Rechnerisches Halbtempo, von keinem Schätzer gemessen." } },
+      candidates: [{ bpm: 124, source: "Essentia", note: "PRIMARY" }, { bpm: 138, source: "Percival", note: "Abweichend" }],
+      estimatorConsistency: "schwach", segmentStability: "schwankt",
+      segments: buildSegments([124, 117, 131, 124, null, 109], [138, 146, 128, 151, null, 142], [0.17, 0.21, 0.19, 0.18, null, 0.24], "schwankt") },
+    reference: { candidates: [] } },
+  { id: "t7", artist: "Moderat", title: "Bad Kingdom", album: "II", old: null, bpm: null, confidence: null, status: "failed", bulkEligible: false,
+    reason: "Das Audio ließ sich nicht auswerten. Es gibt keinen Vorschlag.",
+    analysis: {
+      levels: { high: { bpm: null, reason: "Ohne Messwert gibt es kein Doppeltempo." }, low: { bpm: null, reason: "Ohne Messwert gibt es kein Halbtempo." } },
+      candidates: [], estimatorConsistency: null, segmentStability: null, segments: buildSegments(NONE, NONE, NONE, null) },
+    reference: { candidates: [] } },
+  { id: "t8", artist: "Lane 8", title: "Atlas", album: "Rise", old: null, bpm: 122, confidence: 3.8, status: "ready", bulkEligible: true,
+    reason: "Beide Schätzer messen denselben Wert, die Segmente sind stabil.",
+    analysis: {
+      levels: { high: { bpm: 244, reason: "Rechnerisches Doppeltempo, knapp unter der Obergrenze." }, low: { bpm: 61, reason: "Rechnerisches Halbtempo, von keinem Schätzer gemessen." } },
+      candidates: [{ bpm: 122, source: "Essentia", note: "PRIMARY" }, { bpm: 122, source: "Percival", note: "Konsistent" }],
+      estimatorConsistency: "hoch", segmentStability: "stabil",
+      segments: buildSegments([122, 122, 122, 122, 122], [122, 122, 122, 122, 122], [0.05, 0.05, 0.04, 0.05, 0.05], "stabil") },
+    reference: { candidates: [] } },
+  { id: "t9", artist: "Bonobo", title: "Kerala", album: "Migration", old: 125, bpm: 125, confidence: 3.9, status: "ready", bulkEligible: false,
+    reason: "Die Analyse bestätigt den vorhandenen Tag. Es ist keine Änderung nötig.",
+    analysis: {
+      levels: { high: { bpm: 250, reason: "Rechnerisches Doppeltempo, genau an der Obergrenze." }, low: { bpm: 62.5, reason: "Rechnerisches Halbtempo, von keinem Schätzer gemessen." } },
+      candidates: [{ bpm: 125, source: "Essentia", note: "PRIMARY" }, { bpm: 125, source: "Percival", note: "Konsistent" }],
+      estimatorConsistency: "hoch", segmentStability: "stabil",
+      segments: buildSegments([125, 125, 125, 125, 125], [125, 125, 125, 125, 125], [0.04, 0.05, 0.04, 0.04, 0.05], "stabil") },
+    reference: { candidates: [{ bpm: 125, source: "Beatport (CSV)", version: "Original Mix" }] } },
+  { id: "t10", artist: "Four Tet", title: "Baby", album: "Sixteen Oceans", old: 62, bpm: 124, confidence: 2.9, status: "disagreement", bulkEligible: false,
+    reason: "Der vorhandene Tag entspricht dem halben Analysewert. Welche Tempoebene gemeint ist, entscheidest du.",
+    analysis: {
+      levels: { high: { bpm: 248, reason: "Rechnerisches Doppeltempo, knapp unter der Obergrenze." }, low: { bpm: 62, reason: "Von PERCIVAL gemessen; entspricht dem vorhandenen Tag." } },
+      candidates: [{ bpm: 124, source: "Essentia", note: "PRIMARY" }, { bpm: 62, source: "Percival", note: "Halbtempo" }],
+      estimatorConsistency: "mittel", segmentStability: "stabil",
+      segments: buildSegments([124, 124, 124, 124, 124, 124], [62, 62, 62, 62, 62, 62], [0.05, 0.06, 0.05, 0.06, 0.05, 0.06], "stabil") },
+    reference: { candidates: [{ bpm: 124, source: "Beatport (CSV)", version: "Original Mix" }] } },
+];
+
+const demo = {
+  engine: { name: "Essentia", revision: "Demo-Revision 3.1", available: true, estimators: ["PRIMARY", "PERCIVAL"], workerDefault: 2, workerMax: 4, workerMb: 700 },
+  scans: [
+    { id: "scan_demo_1018", time: "26.12.2026 10:18", duration: "2 min 14 s", valid: 10224, missing: 1876, invalid: 154, unreadable: 232 },
+    { id: "scan_demo_2104", time: "25.12.2026 21:04", duration: "2 min 11 s", valid: 10223, missing: 1872, invalid: 154, unreadable: 232 },
+  ],
+  imports: [
+    { time: "24.12.2026 19:32", source: "Beatport (CSV)", entries: 2960 },
+    { time: "18.12.2026 08:15", source: "Eigene CSV", entries: 460 },
+  ],
+  runs: [
+    { id: "bpm_apply_demo_0914", time: "26.12.2026 09:14", changed: 24, skipped: 0, failed: 0 },
+    { id: "bpm_apply_demo_2042", time: "25.12.2026 20:42", changed: 36, skipped: 2, failed: 0 },
+    { id: "bpm_apply_demo_1708", time: "24.12.2026 17:08", changed: 11, skipped: 1, failed: 1 },
+  ],
+  events: [
+    { time: "26.12.2026 09:14", trackId: "t9", before: null, after: 125, decision: "Sammelfreigabe", evidence: "Backup und SHA-256 im Journal", run: "bpm_apply_demo_0914" },
+    { time: "25.12.2026 20:42", trackId: "t3", before: null, after: 129, decision: "Einzelfreigabe", evidence: "Backup und SHA-256 im Journal", run: "bpm_apply_demo_2042" },
+  ],
+};
+
+/* Zustand nur in diesem Browserfenster. Musikdateien und Server sind nicht beteiligt. */
+const state = {
+  tab: "overview", filter: "all", page: 0, selected: new Set(),
+  references: new Map(),  // "t1:0" → "confirmed" | "rejected"; gilt für Tabelle und Track-Details
+  reviewed: new Set(["t9"]),
+  decisions: new Map(),   // Track-ID → simuliert freigegebener BPM-Wert
+  track: null, choice: null, manual: "",
+  job: { id: "bpm_analyze_demo_042", kind: "analyze", title: "BPM-Analyse · Bibliothek", unit: "Tracks", done: 1284, total: demo.scans[0].missing, state: "running", started: "10:42",
+    events: [["10:42:00", "Job gestartet (Simulation)"], ["10:42:04", `${demo.engine.workerDefault} Worker bereit`], ["10:44:12", "Erste Ergebnisse im Analyse-Cache"], ["10:46:18", "Segmentprüfung läuft"]] },
+};
+const PAGE_SIZE = 8;
+
+/* ============================ HILFSFUNKTIONEN ============================ */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const esc = v => v == null ? "" : String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const icon = name => `<svg class="icon icon-sm" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const num = v => v == null ? "—" : v.toLocaleString("de-DE", { maximumFractionDigits: 1 });
+const fixed = (v, digits) => v == null ? "—" : v.toLocaleString("de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const bpmText = v => v == null ? "—" : `${num(v)} BPM`;
+const percent = (part, whole) => whole ? Math.round(part / whole * 100) : 0;
+const clock = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+const now = () => new Date().toLocaleTimeString("de-DE");
+const stamp = () => new Date().toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", "");
+const badge = (text, tone = "") => `<span class="badge ${tone}">${esc(text)}</span>`;
+const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
+const byId = id => tracks.find(t => t.id === id);
+const count = test => tracks.filter(test).length;
+const row = (label, value) => `<div class="metric-row"><span>${label}</span><strong>${value}</strong></div>`;
+const kpi = (label, value, foot = "") => `<article class="card"><div class="card-body"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div><div class="kpi-foot">${foot}</div></div></article>`;
+const bar = (label, part, whole) => `<div><div class="flex between small"><span class="muted">${label}</span><strong>${num(part)} / ${num(whole)}</strong></div><div class="progress mt-2"><span style="width:${percent(part, whole)}%"></span></div></div>`;
+const trackCell = t => `<div class="track"><span class="track-art">${icon("music")}</span><div><strong>${esc(t.title)}</strong><small>${esc(t.artist)} · ${esc(t.album)}</small></div></div>`;
+const detailButton = (t, area, label = "Details") => `<button type="button" class="btn btn-sm" data-action="open" data-id="${t.id}" data-focus="open:${area}:${t.id}" aria-label="${label}: ${esc(t.title)}">${label}</button>`;
+const emptyRow = (cols, text) => `<tr><td colspan="${cols}"><div class="empty">${text}</div></td></tr>`;
+
+const STATUS = { ready: ["Eindeutig", "success"], review: ["Manuell prüfen", "warning"], disagreement: ["Abweichung", "danger"], failed: ["Fehlgeschlagen", "danger"] };
+const PRIORITY = ["disagreement", "review", "failed", "ready"];
+const CONSISTENCY = { hoch: ["Hoch", "success"], mittel: ["Mittel", "warning"], schwach: ["Schwach", "danger"] };
+const STABILITY = { stabil: ["Stabil", "success"], schwankt: ["Schwankt", "warning"], instabil: ["Instabil", "danger"] };
+const SEGMENT = { VALID: ["Gültig", "success"], OUT_OF_RANGE: ["Außerhalb", "warning"], ERROR: ["Fehler", "danger"], TOO_SHORT: ["Zu kurz", ""] };
+const mapped = (map, key) => badge(...(map[key] || ["Nicht bewertbar", ""]));
+const statusBadge = t => mapped(STATUS, t.status);
+const consistencyBadge = t => mapped(CONSISTENCY, t.analysis.estimatorConsistency);
+const stabilityBadge = t => mapped(STABILITY, t.analysis.segmentStability);
+
+/* ============================ FACHREGELN ============================ */
+const hasValidTag = t => t.old != null && t.old >= LIMITS.tagMin && t.old <= LIMITS.tagMax;
+const tagValue = bpm => Math.round(bpm);  // das MP4-Atom tmpo speichert nur ganze Zahlen
+const allowedTarget = bpm => bpm != null && bpm >= LIMITS.targetMin && bpm <= LIMITS.targetMax;
+/* Sammelfreigabe: nur ausdrücklich geeignete Tracks ohne gültigen Tag. Das Datenfeld allein reicht nicht. */
+const bulkAllowed = t => t.bulkEligible && t.status === "ready" && !hasValidTag(t) && !state.decisions.has(t.id);
+const needsDecision = t => t.status !== "ready" && !state.decisions.has(t.id);
+const isDouble = (a, b) => a != null && b != null && [2, 0.5].some(f => Math.abs(a / b / f - 1) <= 0.06);
+const halfDouble = t => t.analysis.candidates.some(c => isDouble(c.bpm, t.bpm));
+const estimator = (t, source) => t.analysis.candidates.find(c => c.source === source)?.bpm ?? null;
+const beatCv = t => {
+  const values = t.analysis.segments.items.map(i => i.beatCv).filter(v => v != null).sort((a, b) => a - b);
+  return values.length ? (values[Math.floor((values.length - 1) / 2)] + values[Math.ceil((values.length - 1) / 2)]) / 2 : null;
+};
+const COMPARE = { match: ["Übereinstimmung", "success"], near: ["Geringe Abweichung", "warning"], double: ["Halb-/Doppeltempo", "warning"], conflict: ["Konflikt", "danger"], none: ["Kein Analysewert", ""] };
+function compareReference(t, ref) {
+  if (t.bpm == null) return "none";
+  if (Math.round(ref.bpm) === Math.round(t.bpm)) return "match";
+  if (isDouble(ref.bpm, t.bpm)) return "double";
+  return Math.abs(ref.bpm - t.bpm) <= Math.max(2, t.bpm * 0.03) ? "near" : "conflict";
+}
+const references = () => tracks.flatMap(t => t.reference.candidates.map((ref, i) => ({ t, ref, key: `${t.id}:${i}` })));
+const AUDIT = { conflict: ["Weicht von der Analyse ab", "danger"], tempo: ["Tempoebene offen", "warning"], quality: ["Schwache Qualität", "warning"], ok: ["Unauffällig", "success"] };
+function auditLevel(t) {
+  if (isDouble(t.old, t.bpm)) return "tempo";
+  if (t.status === "disagreement") return "conflict";
+  return t.confidence < LIMITS.confidenceMin || t.analysis.estimatorConsistency !== "hoch" || t.analysis.segmentStability !== "stabil" ? "quality" : "ok";
+}
+/* Wählbare Werte: Analyse-Vorschlag, Schätzer und Tempoebenen, je Wert einmal. Referenzen gehören bewusst nicht dazu. */
+function choices(t) {
+  const found = new Map();
+  const add = (bpm, label) => { if (allowedTarget(bpm)) found.set(bpm, [...(found.get(bpm) || []), label]); };
+  add(t.bpm, "Analyse-Vorschlag");
+  t.analysis.candidates.forEach(c => add(c.bpm, c.source));
+  add(t.analysis.levels.low.bpm, "Halbtempo");
+  add(t.analysis.levels.high.bpm, "Doppeltempo");
+  return [...found].map(([bpm, labels]) => ({ bpm, label: `${bpmText(bpm)} – ${labels.join(", ")}` }));
+}
+
+/* Die Demo-Daten müssen die fachlichen Regeln selbst einhalten; Verstöße fallen beim Öffnen in der Konsole auf. */
+function checkDemoData() {
+  tracks.forEach(t => {
+    const a = t.analysis, ok = (test, text) => console.assert(test, `${t.id}: ${text}`);
+    ok(!t.bulkEligible || (t.status === "ready" && !hasValidTag(t)), "bulkEligible nur bei ready ohne gültigen Tag");
+    ok(t.confidence === null || (t.confidence >= 0 && t.confidence <= LIMITS.confidenceMax), "Confidence außerhalb der Skala");
+    ok(t.status === "failed" || a.candidates.length >= 2, "mindestens zwei Analyse-Kandidaten");
+    ok(t.status !== "ready" || (t.confidence >= LIMITS.confidenceMin && beatCv(t) <= LIMITS.beatCvMax), "ready unterschreitet einen Grenzwert");
+    ok(a.segments.items.length >= 5 && a.segments.items.every(i => i.end - i.start === LIMITS.windowSec && i.end <= LIMITS.maxSec), "Segmentfenster");
+    ok(a.segments.tempo.status === a.segmentStability, "Tempo-Stabilität widersprüchlich");
+  });
+}
+
+/* Confidence ist eine Zahl von 0 bis 5,3, keine Prozentangabe. */
+function confidenceCell(conf, large = false) {
+  if (conf == null) return '<span class="muted">nicht gemessen</span>';
+  const position = v => Math.max(0, Math.min(100, v / LIMITS.confidenceMax * 100)), above = conf >= LIMITS.confidenceMin;
+  const note = `${above ? "über" : "unter"} ${num(LIMITS.confidenceMin)}`;
+  return `<div class="conf ${large ? "conf-large" : ""}" role="img" aria-label="Confidence ${fixed(conf, 1)} auf der Skala 0 bis ${num(LIMITS.confidenceMax)}, ${note}">
+    <div class="conf-bar ${above ? conf < 3 ? "mid" : "" : "low"}"><span style="width:${position(conf)}%"></span><i style="left:${position(LIMITS.confidenceMin)}%"></i></div>
+    <b>${fixed(conf, 1)}</b><span class="conf-note">${note}</span></div>`;
+}
+
+/* ============================ DARSTELLUNG ============================ */
+const NAV = [
+  ["Overview", [["home", "Overview"]]],
+  ["Music", [["download", "Downloads"], ["books", "Library"], ["chart", "Statistics"], ["headphones", "Navidrome"]]],
+  ["Music Intelligence", [["metronome", "BPM Analyzer"], ["compass", "Discover"]]],
+  ["Maintenance", [["health", "Health"], ["tag", "Genre-Verwaltung"], ["users", "Artist-Identität"], ["dna", "Auto Learn"], ["check", "Mapping Checks"]]],
+  ["System", [["logs", "Logs"], ["settings", "Administration"]]],
+];
+const TABS = [
+  ["overview", "Übersicht"], ["scan", "Bibliothek scannen"], ["analyze", "BPM analysieren", () => state.job.state === "running" ? 1 : 0],
+  ["preview", "Vorschau & Freigabe", () => count(bulkAllowed)], ["reference", "Referenz-Abgleich", () => references().filter(r => !state.references.has(r.key)).length],
+  ["audit", "Tag-Prüfung", () => auditTracks().filter(t => !state.reviewed.has(t.id)).length], ["history", "Verlauf"],
+];
+function renderShell() {
+  $("#main-nav").innerHTML = NAV.map(([group, links]) => `<div class="nav-label">${group}</div>` + links.map(([name, label]) => {
+    const active = label === "BPM Analyzer";
+    return `<a class="nav-link${active ? " active" : ""}" href="#"${active ? ' aria-current="page"' : ""} data-action="nav" data-label="${label}"><svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>${label}</a>`;
+  }).join("")).join("");
+  $("#tabs").innerHTML = TABS.map(([id, label]) => `<button type="button" class="tab" role="tab" id="tab-${id}" aria-controls="panel-${id}" data-tab="${id}">${esc(label)}<span class="tab-count" hidden></span></button>`).join("");
+}
+function renderTabs() {
+  TABS.forEach(([id, , counter]) => {
+    const active = id === state.tab, tab = $(`#tab-${id}`), n = counter ? counter() : 0, chip = $(".tab-count", tab);
+    tab.setAttribute("aria-selected", String(active)); tab.tabIndex = active ? 0 : -1;
+    chip.hidden = !n; chip.textContent = n;
+    $(`#panel-${id}`).hidden = !active;
+  });
+}
+function goto(id, focus = false) {
+  if (!TABS.some(([key]) => key === id)) return;
+  state.tab = id;
+  renderTabs();
+  try { history.replaceState(null, "", `#${id}`); } catch { /* in eingebetteten Vorschauen nicht erlaubt */ }
+  $(`#tab-${id}`).scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (focus) $(`#tab-${id}`).focus();
+}
+
+const JOB_STATE = { running: "Job läuft", done: "Job abgeschlossen", canceled: "Job abgebrochen" };
+function jobParts() {
+  const j = state.job, p = percent(j.done, j.total);
+  return { p, live: `<span class="badge ${j.state === "canceled" ? "warning" : "live"}">${j.state === "running" ? '<span class="dot"></span>' : ""}Simulation · ${JOB_STATE[j.state]}</span>`,
+    bar: `<div class="progress" role="progressbar" aria-label="Fortschritt ${esc(j.title)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><span style="width:${p}%"></span></div>`,
+    text: `${num(j.done)} von ${num(j.total)} ${j.unit} · gestartet ${j.started}` };
+}
+const logButton = place => `<button type="button" class="btn btn-sm" data-action="job-log" data-focus="log:${place}">${icon("logs")}Ereignisprotokoll</button>`;
+function renderJob() {
+  const j = state.job, { p, live, bar: progress, text } = jobParts();
+  $("#job-bar").innerHTML = `<div class="job-top">${live}<strong>${esc(j.title)}</strong><span class="small muted">Job-ID: ${esc(j.id)}</span>${logButton("bar")}</div>${progress}<div class="job-bottom"><span>${text}</span><strong>${p} %</strong></div>`;
+  $("#active-job").innerHTML = `<div class="flex between wrap"><div><strong>${esc(j.title)}</strong><div class="small muted">${esc(j.id)}</div></div>${live}</div><div class="mt-3">${progress}</div><div class="flex between small muted mt-2"><span>${text}</span><strong>${p} %</strong></div>
+    <div class="flex wrap mt-3">${logButton("tab")}<button type="button" class="btn btn-sm btn-danger" data-action="job-cancel" data-focus="cancel"${j.state === "running" ? "" : " disabled"}>Simulation abbrechen</button></div>
+    <p class="small muted mt-2">Im Produktivsystem lassen sich nur Analyse-Jobs abbrechen. Ein Schreiblauf ist nicht abbrechbar.</p>`;
+}
+
+const scanTotal = s => s.valid + s.missing + s.invalid + s.unreadable;
+const withoutTag = s => s.missing + s.invalid;
+function renderOverview() {
+  const scan = demo.scans[0], ready = count(bulkAllowed), open = count(needsDecision), simulated = state.decisions.size;
+  $("#overview-kpis").innerHTML = [
+    kpi("Tracks im letzten Scan", num(scanTotal(scan)), scan.time),
+    kpi("Ohne gültigen BPM-Tag", num(withoutTag(scan)), `${num(scan.missing)} fehlen · ${num(scan.invalid)} ungültig`),
+    kpi("Bereit zur Prüfung", num(ready), `sammelfähig in ${num(tracks.length)} Demo-Tracks`),
+    kpi("Einzelentscheidung nötig", num(open), `in ${num(tracks.length)} Demo-Tracks`),
+  ].join("");
+  $("#next-step").innerHTML = badge("Nächster Schritt", "warning") + (ready
+    ? `<h3>${plural(ready, "eindeutiges Ergebnis wartet", "eindeutige Ergebnisse warten")} auf deine Prüfung</h3><p>Unsichere Analysen, Abweichungen und Tracks mit gültigem Tag sind davon ausgenommen.</p><button type="button" class="btn btn-primary" data-action="goto" data-tab="preview">Vorschau öffnen</button>`
+    : open ? `<h3>${plural(open, "Track braucht", "Tracks brauchen")} eine Einzelentscheidung</h3><p>Alle sammelfähigen Ergebnisse sind in dieser Simulation erledigt.</p><button type="button" class="btn btn-primary" data-action="goto" data-tab="preview">Einzelfälle ansehen</button>`
+      : `<h3>Alles entschieden</h3><p>In den Demo-Daten ist nichts mehr offen.</p><button type="button" class="btn" data-action="goto" data-tab="history">Verlauf ansehen</button>`);
+  const e = demo.engine;
+  $("#system-status").innerHTML = row("Engine", `${esc(e.name)} ${badge(e.available ? "Verfügbar" : "Nicht verfügbar", e.available ? "success" : "danger")}`) + row("Schätzer", e.estimators.join(" · ")) + row("Analyse-Revision", esc(e.revision)) + row("Letzter Scan", scan.time) + row("Repair-Lock", badge("Frei", "success"));
+  const running = state.job.state === "running" && state.job.kind === "analyze";
+  const decided = count(t => t.status === "ready" && t.bulkEligible && state.decisions.has(t.id)), eligible = count(t => t.bulkEligible);
+  const steps = [
+    ["Bibliotheksscan", "Read-only", scan.time, true], ["Analyse", "Read-only, Cache", running ? "läuft (Simulation)" : JOB_STATE[state.job.state], !running],
+    ["Vorschau", "Read-only", `${num(tracks.length)} Ergebnisse`, simulated > 0], ["Freigabe", "nur mit Bestätigung", simulated ? `${num(simulated)} simuliert` : "noch keine", simulated > 0],
+    ["Verifikation", "Repair-Journal", simulated ? "Simulation im Verlauf" : "nach der Freigabe", false],
+  ];
+  const current = simulated ? 4 : 2;
+  $("#workflow").innerHTML = steps.map(([name, mode, info, done], i) => `<li class="step${i === current ? " current" : done ? " done" : ""}"${i === current ? ' aria-current="step"' : ""}><span class="step-num">${done && i !== current ? "✓" : i + 1}</span><strong>${name}</strong><small>${mode}</small><small>${info}</small></li>`).join("");
+  $("#coverage").innerHTML = bar("Lesbare Tracks im Scan", scanTotal(scan) - scan.unreadable, scanTotal(scan)) + bar(`Aktueller Job (${state.job.unit})`, state.job.done, state.job.total) + bar("Sammelfähige simuliert freigegeben", decided, eligible);
+  const issues = tracks.filter(needsDecision).sort((a, b) => PRIORITY.indexOf(a.status) - PRIORITY.indexOf(b.status)).slice(0, 5);
+  $("#issue-rows").innerHTML = issues.map(t => `<tr><td class="track-cell">${trackCell(t)}</td><td data-label="Befund">${statusBadge(t)}</td><td data-label="Analyse-Vorschlag">${bpmText(t.bpm)}</td><td data-label="Bewertung">${esc(t.reason)}</td><td><div class="actions">${detailButton(t, "issues")}</div></td></tr>`).join("") || emptyRow(5, "Keine offenen Einzelentscheidungen.");
+}
+
+function renderScan() {
+  const [scan] = demo.scans;
+  $("#scan-config").innerHTML = row("Dateityp", "M4A") + row("Gelesenes Feld", "MP4-Atom <code>tmpo</code>") + row("Gültiger vorhandener Tag", `${LIMITS.tagMin}–${LIMITS.tagMax} BPM`) + row("Aktuelle Scan-ID", esc(scan.id));
+  $("#scan-result").innerHTML = `<div class="grid kpis pair">${[["Gültig", scan.valid], ["Fehlt", scan.missing], ["Ungültig", scan.invalid], ["Nicht lesbar", scan.unreadable]].map(([l, v]) => `<div><div class="kpi-label">${l}</div><div class="kpi-value">${num(v)}</div></div>`).join("")}</div>` + row("Gesamt", num(scanTotal(scan))) + row("Abgeschlossen", scan.time) + row("Dauer", scan.duration);
+  $("#scan-rows").innerHTML = demo.scans.map((s, i) => `<tr><td data-label="Zeitpunkt">${s.time}</td><td data-label="Scan-ID">${esc(s.id)}</td><td data-label="Tracks">${num(scanTotal(s))}</td><td data-label="Ohne gültigen Tag">${num(withoutTag(s))}</td><td data-label="Status">${i ? badge("Ersetzt") : badge(s.simulated ? "Aktuell · Simulation" : "Aktuell", "success")}</td></tr>`).join("");
+}
+
+function renderAnalyze() {
+  const e = demo.engine, measured = tracks.filter(t => t.confidence !== null), share = (label, test) => bar(label, measured.filter(test).length, measured.length);
+  $("#engine-limits").innerHTML = row("Engine", `${esc(e.name)} · ${e.estimators.join(" und ")}`) + row("Worker", `${e.workerDefault} (höchstens ${e.workerMax})`) + row("Speicher je Worker", `${num(e.workerMb)} MB`) + row("Segmentfenster", `${LIMITS.windowSec} s, Schritt ${LIMITS.stepSec} s, höchstens ${LIMITS.maxSec / 60} min`);
+  $("#quality-scope").textContent = `${measured.length} ausgewertete Demo-Tracks`;
+  $("#quality").innerHTML = `<div class="grid">${share("Schätzer-Konsistenz hoch", t => t.analysis.estimatorConsistency === "hoch")}${share("Tempo-Stabilität stabil", t => t.analysis.segmentStability === "stabil")}${share(`Confidence ab ${num(LIMITS.confidenceMin)}`, t => t.confidence >= LIMITS.confidenceMin)}${share(`Beat-CV bis ${fixed(LIMITS.beatCvMax, 2)}`, t => beatCv(t) <= LIMITS.beatCvMax)}</div>
+    <div class="mt-3">${row("Verdacht auf Halb-/Doppeltempo", num(measured.filter(halfDouble).length))}${row("Nicht auswertbar", num(tracks.length - measured.length))}</div>
+    <p class="small muted mt-2">Konsistenz und Stabilität sind getrennte Aussagen. Keine davon garantiert, dass ein BPM-Wert stimmt.</p>`;
+  $("#analyze-selected").textContent = `Auswahl aus der Vorschau (${state.selected.size})`;
+  $("#analyze-selected").disabled = !state.selected.size;
+}
+
+function previewList() {
+  const query = $("#track-search").value.trim().toLowerCase(), sort = $("#track-sort").value, last = v => v ?? Infinity;
+  const order = { priority: (a, b) => PRIORITY.indexOf(a.status) - PRIORITY.indexOf(b.status), artist: (a, b) => a.artist.localeCompare(b.artist, "de"), bpm: (a, b) => last(a.bpm) - last(b.bpm), confidence: (a, b) => last(a.confidence) - last(b.confidence) }[sort];
+  return tracks.filter(t => (state.filter === "all" || t.status === state.filter) && `${t.artist} ${t.title} ${t.album}`.toLowerCase().includes(query)).sort(order);
+}
+const pageItems = () => previewList().slice(state.page * PAGE_SIZE, (state.page + 1) * PAGE_SIZE);
+function decisionText(t) {
+  if (state.decisions.has(t.id)) return badge(`Simuliert: ${bpmText(state.decisions.get(t.id))}`, "info");
+  if (bulkAllowed(t)) return badge("Sammelfähig", "live");
+  return t.status === "ready" ? badge("Keine Änderung nötig") : badge("Nur einzeln");
+}
+function renderPreview() {
+  const statusCount = status => count(t => t.status === status);
+  $("#preview-kpis").innerHTML = kpi("Sammelfähig", num(count(bulkAllowed)), "eindeutig, ohne gültigen Tag") + kpi("Manuell prüfen", num(statusCount("review")), "Qualität oder Tempoebene offen") + kpi("Abweichungen", num(statusCount("disagreement")), "gültiger Tag vorhanden") + kpi("Fehlgeschlagen", num(statusCount("failed")), "kein Vorschlag");
+  $("#status-chips").innerHTML = ["all", "ready", "review", "disagreement", "failed"].map(s => `<button type="button" class="btn btn-sm" data-action="filter" data-status="${s}" data-focus="filter:${s}" aria-pressed="${state.filter === s}">${s === "all" ? "Alle" : STATUS[s][0]} ${num(s === "all" ? tracks.length : statusCount(s))}</button>`).join("");
+  $("#conf-legend").textContent = `Confidence: Skala 0 bis ${num(LIMITS.confidenceMax)}, Strich bei ${num(LIMITS.confidenceMin)}`;
+  const list = previewList(), pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  state.page = Math.min(state.page, pages - 1);
+  const shown = pageItems(), selectable = shown.filter(bulkAllowed), chosen = selectable.filter(t => state.selected.has(t.id)).length;
+  $("#preview-rows").innerHTML = shown.map(t => `<tr>
+    <td${bulkAllowed(t) ? ' data-label="Auswählen"' : ""}>${bulkAllowed(t) ? `<input type="checkbox" data-select="${t.id}" data-focus="select:${t.id}" aria-label="${esc(t.title)} auswählen"${state.selected.has(t.id) ? " checked" : ""}>` : ""}</td>
+    <td class="track-cell">${trackCell(t)}</td><td data-label="Vorhandener Tag">${num(t.old)}</td><td data-label="Analyse-Vorschlag"><strong>${num(t.bpm)}</strong></td>
+    <td data-label="Confidence">${confidenceCell(t.confidence)}</td><td data-label="Schätzer-Konsistenz">${consistencyBadge(t)}</td><td data-label="Tempo-Stabilität">${stabilityBadge(t)}</td>
+    <td data-label="Status"><span class="flex wrap">${statusBadge(t)}${decisionText(t)}</span></td><td><div class="actions">${detailButton(t, "preview")}</div></td></tr>`).join("") || emptyRow(9, "Kein Track passt zu Suche und Filter.");
+  const first = state.page * PAGE_SIZE;
+  $("#result-count").textContent = list.length ? `${first + 1}–${first + shown.length} von ${list.length} Demo-Tracks` : "Keine Treffer";
+  $("#page-info").textContent = `Seite ${state.page + 1} von ${pages}`;
+  $("#prev-page").disabled = state.page === 0; $("#next-page").disabled = state.page >= pages - 1;
+  const all = $("#select-page"); all.disabled = !selectable.length; all.checked = !!selectable.length && chosen === selectable.length; all.indeterminate = chosen > 0 && chosen < selectable.length;
+  $("#selection-count").textContent = plural(state.selected.size, "Track ausgewählt", "Tracks ausgewählt");
+  $("#bulk-review").disabled = !state.selected.size;
+}
+
+const REFERENCE = { confirmed: ["Zugeordnet (Demo)", "success"], rejected: ["Abgelehnt (Demo)", "danger"] };
+const referenceState = key => mapped({ ...REFERENCE, undefined: ["Offen", ""] }, state.references.get(key));
+const referenceActions = (key, t, place) => [["confirmed", "Bestätigen", ""], ["rejected", "Ablehnen", " btn-danger"]].map(([value, label, cls]) =>
+  `<button type="button" class="btn btn-sm${cls}" data-action="reference" data-key="${key}" data-value="${value}" data-focus="ref:${place}:${key}:${value}" aria-pressed="${state.references.get(key) === value}" aria-label="Referenz ${label.toLowerCase()}: ${esc(t.title)}">${label}</button>`).join("");
+function renderReference() {
+  const all = references(), kinds = all.map(({ t, ref }) => compareReference(t, ref)), { imports } = demo;
+  $("#reference-store").innerHTML = `<div class="grid kpis pair"><div><div class="kpi-label">Einträge</div><div class="kpi-value">${num(imports.reduce((sum, i) => sum + i.entries, 0))}</div></div><div><div class="kpi-label">Importe</div><div class="kpi-value">${num(imports.length)}</div></div></div>` + imports.map(i => row(`${esc(i.source)} · ${i.time}`, num(i.entries))).join("");
+  $("#reference-scope").textContent = `${tracks.length} Demo-Tracks`;
+  $("#reference-results").innerHTML = ["match", "near", "double", "conflict"].map(k => row(COMPARE[k][0], num(kinds.filter(x => x === k).length))).join("") + row("Tracks mit mehreren Kandidaten", num(count(t => t.reference.candidates.length > 1))) + row("Tracks ohne Referenz", num(count(t => !t.reference.candidates.length))) + '<p class="small muted mt-2">Mehrere Kandidaten gelten nie als eindeutig. Auch eine Übereinstimmung ist kein Beweis.</p>';
+  $("#reference-rows").innerHTML = all.map(({ t, ref, key }, i) => `<tr><td class="track-cell">${trackCell(t)}</td><td data-label="Analyse-Vorschlag">${bpmText(t.bpm)}</td><td data-label="Referenz"><span><strong>${bpmText(ref.bpm)}</strong><br><span class="small muted">${esc(ref.source)} · ${esc(ref.version)}</span></span></td><td data-label="Vergleich">${badge(...COMPARE[kinds[i]])}</td><td data-label="Zuordnung">${referenceState(key)}</td><td><div class="actions">${referenceActions(key, t, "table")}${detailButton(t, `ref${key}`)}</div></td></tr>`).join("");
+}
+
+const auditTracks = () => tracks.filter(hasValidTag);  // geprüft werden nur vorhandene gültige Tags
+function renderAudit() {
+  const all = auditTracks(), of = level => all.filter(t => auditLevel(t) === level).length;
+  const query = $("#audit-search").value.trim().toLowerCase(), filter = $("#audit-filter").value || "all";
+  $("#audit-kpis").innerHTML = kpi("Offene Prüfungen", num(all.filter(t => !state.reviewed.has(t.id)).length), `von ${num(all.length)} vorhandenen Tags`) + kpi("Abweichungen", num(of("conflict")), "Tag und Analyse verschieden") + kpi("Tempoebene offen", num(of("tempo")), "Halb- oder Doppeltempo möglich") + kpi("Vermerk gesetzt", num(all.filter(t => state.reviewed.has(t.id)).length), "nur Demo-Zustand");
+  const shown = all.filter(t => (filter === "all" || auditLevel(t) === filter) && `${t.artist} ${t.title}`.toLowerCase().includes(query)).sort((a, b) => Object.keys(AUDIT).indexOf(auditLevel(a)) - Object.keys(AUDIT).indexOf(auditLevel(b)));
+  $("#audit-rows").innerHTML = shown.map(t => {
+    const done = state.reviewed.has(t.id);
+    return `<tr><td class="track-cell">${trackCell(t)}</td><td data-label="Prüfstufe">${badge(...AUDIT[auditLevel(t)])}</td><td data-label="Vorhandener Tag"><strong>${num(t.old)}</strong></td><td data-label="PRIMARY / PERCIVAL">${num(estimator(t, "Essentia"))} / ${num(estimator(t, "Percival"))}</td>
+      <td data-label="Segmentqualität"><span class="flex wrap"><span class="small muted">Konsistenz</span>${consistencyBadge(t)}<span class="small muted">Tempo</span>${stabilityBadge(t)}</span></td><td data-label="Prüfvermerk">${done ? badge("Tag ist richtig (Demo)", "success") : badge("Offen")}</td>
+      <td><div class="actions"><button type="button" class="btn btn-sm" data-action="review-note" data-id="${t.id}" data-focus="note:${t.id}">${done ? "Vermerk entfernen" : "Tag ist richtig"}</button>${detailButton(t, "audit", "Prüfen")}</div></td></tr>`;
+  }).join("") || emptyRow(7, "Kein Prüffall passt zu Suche und Filter.");
+}
+
+const RUN = { ok: ["Beispiel · Erfolgreich", "success"], partial: ["Beispiel · Teilweise", "warning"], simulated: ["Simulation", "info"] };
+const runState = r => r.simulated ? "simulated" : r.failed ? "partial" : "ok";
+function renderHistory() {
+  const examples = demo.runs.filter(r => !r.simulated), sum = key => num(examples.reduce((total, r) => total + r[key], 0));
+  $("#history-kpis").innerHTML = kpi("Beispiel-Schreibläufe", num(examples.length)) + kpi("Geändert", sum("changed"), "in den Beispielen") + kpi("Übersprungen / Fehler", `${sum("skipped")} / ${sum("failed")}`, "in den Beispielen") + kpi("Simulationen", num(demo.runs.length - examples.length), "diese Sitzung, keine Datei geändert");
+  const query = $("#history-search").value.trim().toLowerCase(), filter = $("#history-filter").value || "all";
+  $("#history-rows").innerHTML = demo.runs.filter(r => (filter === "all" || runState(r) === filter) && r.id.toLowerCase().includes(query)).map(r => `<tr><td data-label="Zeitpunkt">${r.time}</td><td data-label="Job-ID">${esc(r.id)}</td><td data-label="Geändert">${r.simulated ? "0 Dateien" : num(r.changed)}</td><td data-label="Übersprungen">${num(r.skipped)}</td><td data-label="Fehler">${num(r.failed)}</td><td data-label="Status">${badge(...RUN[runState(r)])}</td><td><div class="actions"><button type="button" class="btn btn-sm" data-action="run" data-id="${esc(r.id)}" data-focus="run:${esc(r.id)}" aria-label="Details zu ${esc(r.id)}">Details</button></div></td></tr>`).join("") || emptyRow(7, "Kein Schreiblauf passt zu Suche und Filter.");
+  $("#event-rows").innerHTML = demo.events.map(e => { const t = byId(e.trackId); return `<tr><td data-label="Zeitpunkt">${e.time}</td><td class="track-cell">${trackCell(t)}</td><td data-label="Vorher">${e.before == null ? "kein Tag" : bpmText(e.before)}</td><td data-label="Nachher">${bpmText(e.after)}${e.simulated ? " (simuliert)" : ""}</td><td data-label="Entscheidung">${esc(e.decision)}</td><td data-label="Nachweis">${esc(e.evidence)}</td></tr>`; }).join("");
+}
+
+/* Neu zeichnen ersetzt Knöpfe; der Fokus kehrt über data-focus auf denselben Knopf zurück. */
+function render() {
+  const key = document.activeElement?.dataset?.focus;
+  renderTabs(); renderJob(); renderOverview(); renderScan(); renderAnalyze(); renderPreview(); renderReference(); renderAudit(); renderHistory();
+  if (state.track) renderDrawer();
+  const active = document.activeElement;
+  if (key && (!active?.dataset?.focus || active.disabled) && !focusKey(key)) fallbackFocus();
+}
+const fallbackFocus = () => (state.track ? $("#drawer") : $(`#tab-${state.tab}`)).focus();
+const focusKey = key => { const el = $$("[data-focus]").find(e => e.dataset.focus === key && !e.disabled && e.offsetParent); el?.focus({ preventScroll: true }); return !!el; };
+
+/* ============================ MELDUNGEN ============================ */
+function toast(title, text, kind = "success") {
+  const el = document.createElement("div");
+  el.className = `toast ${kind}`; el.setAttribute("role", kind === "error" ? "alert" : "status");
+  el.innerHTML = `<strong>${esc(title)}</strong>${esc(text)}`;
+  $("#toast-wrap").append(el);
+  while ($("#toast-wrap").children.length > 4) $("#toast-wrap").firstChild.remove();
+  setTimeout(() => el.remove(), 5500);
+}
+
+/* ============================ DIALOGE ============================
+   Höchstens zwei Ebenen: Track-Details, darüber ein Modal. Alles unter der obersten Ebene ist inert. */
+const isOpen = el => el.classList.contains("open");
+const remember = () => ({ el: document.activeElement, key: document.activeElement?.dataset?.focus });
+function restore(opener) {
+  if (opener?.el?.isConnected && !opener.el.disabled && opener.el !== document.body && opener.el.offsetParent) opener.el.focus();
+  else if (!(opener?.key && focusKey(opener.key))) fallbackFocus();
+}
+function syncLayers() {
+  const drawer = isOpen($("#drawer")), modal = isOpen($("#modal-backdrop"));
+  $("#app").inert = drawer || modal; $("#drawer").inert = !drawer || modal; $("#modal").inert = !modal;
+  document.body.classList.toggle("locked", drawer || modal); document.body.classList.toggle("dialog-open", drawer || modal);
+}
+const focusable = root => $$('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])', root).filter(el => !el.disabled && el.offsetParent !== null);
+function trapFocus(container, event) {
+  if (event.key !== "Tab") return;
+  const items = focusable(container), first = items[0], last = items[items.length - 1], active = document.activeElement;
+  if (!items.length) { event.preventDefault(); return; }
+  if (!container.contains(active) || active === container || (event.shiftKey ? active === first : active === last)) {
+    event.preventDefault(); (event.shiftKey ? last : first).focus();
+  }
+}
+
+let modalOpener = null, modalConfirm = null;
+/* body ist HTML; Werte darin vorher mit esc() absichern. Felder mit data-required sperren die Bestätigung, bis sie angehakt sind.
+   Ohne onConfirm ist das Modal ein reiner Hinweis. */
+function showModal(title, body, confirmLabel = "Schließen", onConfirm = null) {
+  modalOpener = remember(); modalConfirm = onConfirm;
+  $("#modal-title").textContent = title; $("#modal-body").innerHTML = body; $("#modal-confirm").textContent = confirmLabel;
+  $("#modal-cancel").hidden = !onConfirm;
+  $("#modal-confirm").disabled = !!$("#modal-body [data-required]");
+  $("#modal-backdrop").classList.add("open"); syncLayers();
+  (onConfirm ? $("#modal-body [data-required]") || $("#modal-cancel") : $("#modal-confirm")).focus();
+}
+function closeModal() {
+  if (!isOpen($("#modal-backdrop"))) return;
+  $("#modal-backdrop").classList.remove("open"); modalConfirm = null; syncLayers(); restore(modalOpener);
+}
+
+/* ============================ TRACK-DETAILS ============================ */
+let drawerOpener = null;
+const section = (id, title, side, body) => `<section class="drawer-section" aria-labelledby="ds-${id}"><header><h3 id="ds-${id}">${title}</h3>${side}</header><div class="drawer-section-body">${body}</div></section>`;
+function openTrack(t) {
+  if (!t) return;
+  drawerOpener = remember();
+  state.track = t; state.manual = "";
+  // Vorausgewählt ist nur ein eindeutiger Vorschlag. In allen anderen Fällen wählst du selbst.
+  state.choice = state.decisions.get(t.id) ?? (bulkAllowed(t) ? t.bpm : null);
+  if (state.choice !== null && !choices(t).some(c => c.bpm === state.choice)) { state.manual = String(state.choice); state.choice = "manual"; }
+  renderDrawer(); $("#drawer-body").scrollTop = 0;
+  $("#drawer").classList.add("open"); $("#drawer-backdrop").classList.add("open"); syncLayers();
+  $("#drawer-close").focus();
+}
+function closeDrawer() {
+  if (!state.track) return;
+  state.track = null;
+  $("#drawer").classList.remove("open"); $("#drawer-backdrop").classList.remove("open"); syncLayers(); restore(drawerOpener);
+}
+function levelRow(t, bpm, reason, name) {
+  const usable = allowedTarget(bpm);
+  return `<label class="level-row${usable ? "" : " off"}"><input type="radio" name="tempo-level" value="${bpm ?? ""}" data-focus="level:${name}"${usable ? "" : " disabled"}><b>${bpmText(bpm)}</b><small>${esc(reason)}</small>${badge(usable || bpm == null ? name : `${name} · nicht wählbar`, name === "Vorschlag" ? "live" : "")}</label>`;
+}
+function renderDrawer() {
+  const t = state.track, a = t.analysis, cv = beatCv(t), scroll = $("#drawer-body").scrollTop;
+  $("#drawer-title").textContent = t.title; $("#drawer-subtitle").textContent = `${t.artist} · ${t.album}`;
+  const spans = [0, LIMITS.confidenceMin, LIMITS.confidenceMax].map(v => `<span style="left:${v === LIMITS.confidenceMax ? "auto" : v / LIMITS.confidenceMax * 100 + "%"}">${v === LIMITS.confidenceMin ? "Schwelle " : ""}${num(v)}</span>`).join("");
+  const metrics = `<div class="detail-grid">
+      <div class="metric"><div class="kpi-label">Vorhandener Tag</div><strong>${num(t.old)}</strong><small>${hasValidTag(t) ? "gültig, bleibt geschützt" : "kein gültiger Tag"}</small></div>
+      <div class="metric"><div class="kpi-label">Analyse-Vorschlag</div><strong>${num(t.bpm)}</strong><small>PRIMARY ${num(estimator(t, "Essentia"))} · PERCIVAL ${num(estimator(t, "Percival"))}</small></div>
+      <div class="metric"><div class="kpi-label">Confidence (0–${num(LIMITS.confidenceMax)})</div><strong>${fixed(t.confidence, 1)}</strong><small>${t.confidence == null ? "nicht gemessen" : t.confidence >= LIMITS.confidenceMin ? "über der Schwelle" : "unter der Schwelle"}</small></div>
+      <div class="metric"><div class="kpi-label">Beat-CV</div><strong>${fixed(cv, 2)}</strong><small>${cv == null ? "nicht gemessen" : `Median der Segmente, Grenze ${fixed(LIMITS.beatCvMax, 2)}`}</small></div></div>${t.confidence == null ? "" : `<div class="mt-3">${confidenceCell(t.confidence, true)}<div class="conf-axis" aria-hidden="true">${spans}</div></div>`}`;
+  const levels = levelRow(t, a.levels.high.bpm, a.levels.high.reason, "Doppeltempo") + (t.bpm == null ? "" : levelRow(t, t.bpm, "Hauptwert der Analyse, liegt zwischen beiden Ebenen.", "Vorschlag")) + levelRow(t, a.levels.low.bpm, a.levels.low.reason, "Halbtempo");
+  const candidates = a.candidates.map(c => `<div class="cand"><b>${bpmText(c.bpm)}</b><small>${esc(c.source)}</small>${badge(c.note)}</div>`).join("") || '<div class="empty">Die Analyse hat keinen Kandidaten geliefert.</div>';
+  const refs = t.reference.candidates.map((ref, i) => { const key = `${t.id}:${i}`; return `<div class="cand"><b>${bpmText(ref.bpm)}</b><small>${esc(ref.source)} · ${esc(ref.version)}</small>${badge(...COMPARE[compareReference(t, ref)])}${referenceState(key)}<span class="actions">${referenceActions(key, t, "drawer")}</span></div>`; }).join("");
+  const segments = `<div class="metric-row"><span>Schätzer-Konsistenz: Laufen PRIMARY und PERCIVAL gleich?</span>${consistencyBadge(t)}</div><div class="metric-row"><span>Tempo-Stabilität: Bleibt das Tempo über die Segmente gleich?</span>${stabilityBadge(t)}</div><div class="metric-row"><span>Segmentstatus gesamt</span>${mapped(SEGMENT, a.segments.status)}</div>
+    <div class="table-wrap mt-2"><table class="seg-table"><thead><tr><th>Start</th><th>Ende</th><th>PRIMARY</th><th>PERCIVAL</th><th>Verh.</th><th>Beat-CV</th><th>Status</th></tr></thead><tbody>${a.segments.items.map(s => `<tr><td>${clock(s.start)}</td><td>${clock(s.end)}</td><td><strong>${num(s.primary)}</strong></td><td>${num(s.percival)}</td><td>${fixed(s.ratio, 2)}</td><td>${fixed(s.beatCv, 2)}</td><td>${mapped(SEGMENT, s.status)}</td></tr>`).join("")}</tbody></table></div><p class="small muted mt-2">Zwei getrennte Aussagen: Schätzer können gleich laufen, obwohl das Tempo schwankt.</p>`;
+  const decided = state.decisions.has(t.id);
+  const decision = `<label class="small" for="decision-bpm">BPM-Wert für die Vorschau</label><select id="decision-bpm" class="mt-2" style="width:100%"><option value="">Bitte wählen …</option>${choices(t).map(c => `<option value="${c.bpm}">${esc(c.label)}</option>`).join("")}<option value="manual">Manueller Wert …</option></select>
+    <div id="manual-field" class="mt-2" hidden><label class="small" for="manual-bpm">Manueller Wert, ganze Zahl von ${LIMITS.targetMin} bis ${LIMITS.targetMax}</label><input id="manual-bpm" type="text" inputmode="numeric" class="mt-2" style="width:100%" autocomplete="off" aria-describedby="manual-error"><div class="field-error" id="manual-error" role="alert"></div></div>
+    <p class="mt-2" id="decision-diff" role="status"></p>${t.reference.candidates.length ? '<p class="small muted mt-2">Referenzwerte stehen hier bewusst nicht zur Auswahl.</p>' : ""}
+    ${decided ? `<div class="notice info mt-3" style="margin-bottom:0"><div><strong>Simuliert freigegeben: ${bpmText(state.decisions.get(t.id))}</strong>Keine Datei wurde geändert. <button type="button" class="btn btn-sm mt-2" data-action="undo" data-focus="undo">Simulation zurücknehmen</button></div></div>` : ""}`;
+  $("#drawer-body").innerHTML = `<div class="notice ${t.status === "ready" ? "success" : ""}"><div>${statusBadge(t)} ${decisionText(t)}<p class="mt-2">${esc(t.reason)}</p></div></div>`
+    + section("metrics", "1. Kennzahlen", "", metrics) + section("levels", "2. Tempoebenen", '<span class="small muted">wird nie automatisch gewählt</span>', levels)
+    + section("candidates", "3. Analyse-Kandidaten", `<span class="small muted">${demo.engine.name}</span>`, candidates)
+    + section("references", "4. Referenzkandidaten", badge("Nur Hinweis, keine Ground Truth", "warning"), refs || '<div class="empty">Für diesen Track gibt es keine Referenz.</div>')
+    + section("segments", "5. Segmentanalyse", `<span class="small muted">Fenster ${LIMITS.windowSec} s, Schritt ${LIMITS.stepSec} s</span>`, segments) + section("decision", "6. Entscheidung", badge("Nur Vorschau", "info"), decision);
+  $("#manual-bpm").value = state.manual;
+  $("#drawer-body").scrollTop = scroll;
+  syncChoice();
+}
+/* Gewählter Zielwert oder ein Hinweis, warum noch keiner feststeht. */
+function currentTarget() {
+  const t = state.track;
+  if (state.choice === null) return { hint: "Bitte zuerst einen BPM-Wert wählen." };
+  if (state.choice === "manual") {
+    const text = state.manual.trim(), value = Number(text);
+    if (!text) return { hint: "Bitte einen manuellen Wert eingeben." };
+    if (!/^\d+$/.test(text) || !allowedTarget(value)) return { hint: "Der manuelle Wert ist ungültig.", error: `Erlaubt sind ganze Zahlen von ${LIMITS.targetMin} bis ${LIMITS.targetMax}.` };
+    return check(value, "Manueller Wert");
+  }
+  return check(tagValue(state.choice), choices(t).find(c => c.bpm === state.choice).label.split(" – ")[1]);
+  function check(value, source) {
+    if (state.decisions.get(t.id) === value) return { value, hint: "Dieser Wert ist bereits simuliert." };
+    return value === t.old ? { value, hint: "Der Tag hat diesen Wert schon. Keine Änderung nötig." } : { value, source, ok: true, hint: "Noch nichts freigegeben." };
+  }
+}
+/* Tempoebene, Auswahlliste und manuelles Feld zeigen immer dieselbe Wahl. */
+function syncChoice() {
+  const t = state.track, target = currentTarget(), manual = state.choice === "manual";
+  $$('input[name="tempo-level"]').forEach(r => { r.checked = !manual && state.choice !== null && r.value === String(state.choice); });
+  $("#decision-bpm").value = state.choice === null ? "" : String(state.choice);
+  $("#manual-field").hidden = !manual; $("#manual-error").textContent = target.error || ""; $("#manual-bpm").setAttribute("aria-invalid", String(!!target.error));
+  const rounded = !manual && target.value != null && target.value !== state.choice ? ` Der Tag speichert nur ganze Zahlen, ${num(state.choice)} wird gerundet.` : "";
+  $("#decision-diff").textContent = target.value == null ? "" : `Vorher: ${t.old == null ? "kein Tag" : bpmText(t.old)} → Nachher: ${bpmText(target.value)}.${rounded}`;
+  $("#drawer-hint").textContent = target.hint; $("#drawer-review").disabled = !target.ok;
+}
+
+/* ============================ FREIGABE (SIMULATION) ============================
+   Immer zwei Schritte: erst die Vorschau, dann eine eigene Bestätigung. */
+function reviewRelease(items) {
+  const overwrite = items.filter(i => hasValidTag(i.t)), many = items.length > 1;
+  if (many && !items.every(i => bulkAllowed(i.t))) { toast("Nicht möglich", "Die Auswahl enthält Tracks, die eine Einzelprüfung brauchen.", "error"); return; }
+  const table = `<table><thead><tr><th>Track</th><th>Vorher</th><th>Nachher</th></tr></thead><tbody>${items.map(i => `<tr><td>${esc(i.t.artist)} – ${esc(i.t.title)}</td><td>${i.t.old == null ? "kein Tag" : num(i.t.old)}</td><td><strong>${num(i.value)}</strong></td></tr>`).join("")}</tbody></table>`;
+  const warning = overwrite.length ? `<label class="check"><input type="checkbox" data-required><span>Der vorhandene gültige Tag (${bpmText(overwrite[0].t.old)}) würde überschrieben. Das ist beabsichtigt.</span></label>` : "";
+  showModal("Schritt 1 von 2: Freigabevorschau", `${table}<p>Quelle: ${esc([...new Set(items.map(i => i.source))].join(", "))}. Es wurde noch nichts freigegeben.</p>${warning}`, "Weiter zur Bestätigung", () =>
+    showModal("Schritt 2 von 2: Freigabe simulieren?", `<p>${plural(items.length, "Track wird", "Tracks werden")} in dieser Sitzung als simuliert freigegeben markiert. <strong>Es wird keine Musikdatei geändert.</strong></p><p>Im Produktivsystem würde der Library-Repair-Executor jetzt Scan-ID, SHA-256 und Zielwert erneut prüfen, ein Backup anlegen und das Ergebnis im Journal verifizieren.</p>`, "Freigabe simulieren", () => simulateRelease(items)));
+}
+function simulateRelease(items) {
+  const id = `simulation_${String(demo.runs.filter(r => r.simulated).length + 1).padStart(2, "0")}`, time = stamp();
+  items.forEach(({ t, value, source }) => {
+    state.decisions.set(t.id, value); state.selected.delete(t.id);
+    demo.events.unshift({ time, trackId: t.id, before: t.old, after: value, decision: `${items.length > 1 ? "Sammelfreigabe" : "Einzelfreigabe"} · ${source}`, evidence: "Simulation, keine Datei geändert", run: id, simulated: true });
+  });
+  demo.runs.unshift({ id, time, changed: 0, skipped: 0, failed: 0, simulated: true });
+  render();
+  toast("Simulation abgeschlossen", `${plural(items.length, "Track", "Tracks")} nur im Browser markiert. Keine Datei geändert.`);
+}
+
+/* ============================ JOB-SIMULATION ============================ */
+function startJob(kind, title, unit, total) {
+  const time = now(), suffix = time.replace(/\D/g, "");
+  state.job = { id: `bpm_${kind}_demo_${suffix}`, kind, title, unit, total, done: 0, state: "running", started: time.slice(0, 5), events: [[time, "Job gestartet (Simulation)"]] };
+  render(); toast("Simulation gestartet", `${title}. Es werden keine Dateien gelesen oder geändert.`);
+}
+function confirmJob(title, text, start) {
+  const running = state.job.state === "running" ? "<p>Der laufende Demo-Job wird dabei ersetzt. Im Produktivsystem müsstest du auf ihn warten.</p>" : "";
+  showModal(title, `<p>${text}</p>${running}`, "Simulation starten", start);
+}
+function tickJob() {
+  const j = state.job;
+  if (j.state !== "running") return;
+  j.done = Math.min(j.total, j.done + Math.max(1, Math.round(j.total / (j.kind === "scan" ? 12 : 150))));
+  if (j.done < j.total) {
+    const key = document.activeElement?.dataset?.focus;
+    renderJob();
+    if (key && !document.activeElement?.dataset?.focus) focusKey(key);
+    return;
+  }
+  j.state = "done"; j.events.push([now(), "Job abgeschlossen (Simulation)"]);
+  if (j.kind === "scan") demo.scans.unshift({ ...demo.scans[0], id: `scan_demo_${j.id.split("_").pop()}`, time: stamp(), duration: "simuliert", simulated: true });
+  render(); toast("Simulation abgeschlossen", `${j.title}. Keine Datei gelesen oder geändert.`);
+}
+
+/* ============================ AKTIONEN ============================ */
+const actions = {
+  goto: el => goto(el.dataset.tab, true),
+  nav: el => { closeSidebar(); if (el.dataset.label !== "BPM Analyzer") toast("Nur im Prototyp", `„${el.dataset.label}“ ist hier nicht enthalten.`, "warn"); },
+  open: el => openTrack(byId(el.dataset.id)),
+  filter: el => { state.filter = el.dataset.status; state.page = 0; render(); },
+  help: () => showModal("Workflow in fünf Schritten", "<ol><li><strong>Bibliotheksscan:</strong> liest vorhandene Tags.</li><li><strong>Analyse:</strong> berechnet Vorschläge, schreibt nur in den Cache.</li><li><strong>Vorschau:</strong> zeigt Vorschlag, Qualität und Unsicherheit.</li><li><strong>Freigabe:</strong> nur nach ausdrücklicher Bestätigung.</li><li><strong>Verifikation:</strong> prüft das Ergebnis im Repair-Journal.</li></ol>"),
+  "job-log": () => showModal("Ereignisprotokoll", `<p><strong>${esc(state.job.id)}</strong> · Simulation</p><table><tbody>${state.job.events.map(([time, text]) => `<tr><td>${esc(time)}</td><td>${esc(text)}</td></tr>`).join("")}</tbody></table>`),
+  "job-cancel": () => showModal("Simulation abbrechen?", "<p>Der Demo-Job hält an. Es läuft kein echter Prozess.</p>", "Simulation abbrechen", () => {
+    if (state.job.state !== "running") return;
+    state.job.state = "canceled"; state.job.events.push([now(), "Job abgebrochen (Simulation)"]); render(); toast("Simulation abgebrochen", "Es lief kein echter Job.", "warn");
+  }),
+  scan: () => confirmJob("Scan simulieren?", "Der Scan liest im Produktivsystem nur vorhandene BPM-Tags.", () => startJob("scan", "Bibliotheksscan", "Tracks", scanTotal(demo.scans[0]))),
+  analyze: () => { const scan = demo.scans[0], total = withoutTag(scan) + ($("#include-valid").checked ? scan.valid : 0); confirmJob("Analyse simulieren?", `${num(total)} Tracks aus dem letzten Scan. Die Analyse schreibt nur in den Cache und ändert keine Tags.`, () => startJob("analyze", "BPM-Analyse · Bibliothek", "Tracks", total)); },
+  "analyze-selected": () => { const total = state.selected.size; confirmJob("Auswahl erneut analysieren?", `${plural(total, "Track", "Tracks")} aus der Vorschau. Die Analyse ändert keine Tags.`, () => startJob("analyze", "BPM-Analyse · Auswahl", "Tracks", total)); },
+  import: () => { const file = $("#csv-file").files[0]; showModal("Importvorschau (Simulation)", `<p>${file ? `Gewählt: <strong>${esc(file.name)}</strong>. Der Prototyp liest die Datei nicht ein.` : "Keine CSV-Datei gewählt."}</p><p>Im Produktivsystem zeigt die Vorschau ungültige Zeilen und Dopplungen, bevor etwas gespeichert wird.</p>`); },
+  reference: el => {
+    const { key, value } = el.dataset, t = byId(key.split(":")[0]), undo = state.references.get(key) === value;
+    if (undo) state.references.delete(key); else state.references.set(key, value);
+    render();
+    toast(undo ? "Zuordnung wieder offen (Demo)" : value === "confirmed" ? "Referenz zugeordnet (Demo)" : "Referenz abgelehnt (Demo)", `„${t.title}“: Tag und Analyse-Vorschlag bleiben unverändert.`, value === "confirmed" || undo ? "success" : "warn");
+  },
+  "review-note": el => { const { id } = el.dataset, had = state.reviewed.delete(id); if (!had) state.reviewed.add(id); render(); toast(had ? "Vermerk entfernt (Demo)" : "Vermerk gesetzt (Demo)", "Der BPM-Tag bleibt unverändert."); },
+  "bulk-review": () => reviewRelease(tracks.filter(t => state.selected.has(t.id)).map(t => ({ t, value: tagValue(t.bpm), source: "Analyse-Vorschlag" }))),
+  undo: () => { state.decisions.delete(state.track.id); render(); $("#drawer-close").focus(); toast("Simulation zurückgenommen", "Der Track ist wieder offen."); },
+  run: el => { const r = demo.runs.find(x => x.id === el.dataset.id), own = demo.events.filter(e => e.run === r.id);
+    showModal("Schreiblauf", `<p><strong>${esc(r.id)}</strong> · ${r.time}</p><p>${r.simulated ? "Simulation in dieser Sitzung. Keine Datei wurde geändert." : `Beispieldaten: ${num(r.changed)} geändert, ${num(r.skipped)} übersprungen, ${num(r.failed)} fehlgeschlagen.`}</p><p>${own.length ? own.map(e => `${esc(byId(e.trackId).title)}: ${e.before == null ? "kein Tag" : num(e.before)} → ${num(e.after)}`).join("<br>") : "Zu diesem Beispiel sind keine Einzelereignisse hinterlegt."}</p>`); },
+};
+document.addEventListener("click", event => {
+  const el = event.target.closest("[data-action]");
+  if (!el || el.disabled) return;
+  if (el.tagName === "A") event.preventDefault();
+  actions[el.dataset.action](el);
+});
+document.addEventListener("change", event => {
+  const el = event.target;
+  if (el.dataset.select) { if (el.checked) state.selected.add(el.dataset.select); else state.selected.delete(el.dataset.select); render(); }
+  else if (el.id === "select-page") { pageItems().filter(bulkAllowed).forEach(t => el.checked ? state.selected.add(t.id) : state.selected.delete(t.id)); render(); }
+  else if (el.name === "tempo-level") { state.choice = Number(el.value); syncChoice(); }
+  else if (el.id === "decision-bpm") { state.choice = el.value === "" ? null : el.value === "manual" ? "manual" : Number(el.value); syncChoice(); if (el.value === "manual") $("#manual-bpm").focus(); }
+  else if (el.dataset.required !== undefined) $("#modal-confirm").disabled = $$("#modal-body [data-required]").some(box => !box.checked);
+});
+document.addEventListener("input", event => { if (event.target.id === "manual-bpm") { state.manual = event.target.value; syncChoice(); } });
+["#track-search", "#track-sort"].forEach(sel => $(sel).addEventListener("input", () => { state.page = 0; renderPreview(); }));
+["#audit-search", "#audit-filter"].forEach(sel => $(sel).addEventListener("input", renderAudit));
+["#history-search", "#history-filter"].forEach(sel => $(sel).addEventListener("input", renderHistory));
+const turnPage = step => { state.page += step; renderPreview(); if (document.activeElement === document.body || document.activeElement.disabled) $(step > 0 ? "#prev-page" : "#next-page").focus(); };
+$("#prev-page").addEventListener("click", () => turnPage(-1)); $("#next-page").addEventListener("click", () => turnPage(1));
+
+$("#tabs").addEventListener("click", event => { const tab = event.target.closest("[role=tab]"); if (tab) goto(tab.dataset.tab); });
+$("#tabs").addEventListener("keydown", event => {
+  const index = TABS.findIndex(([id]) => id === state.tab), next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[event.key];
+  if (next === undefined) return;
+  event.preventDefault(); goto(TABS[(next + TABS.length) % TABS.length][0], true);
+});
+
+["#drawer-close", "#drawer-cancel", "#drawer-backdrop"].forEach(sel => $(sel).addEventListener("click", closeDrawer));
+$("#drawer-review").addEventListener("click", () => { const target = currentTarget(); if (target.ok) reviewRelease([{ t: state.track, value: target.value, source: target.source }]); });
+$("#modal-cancel").addEventListener("click", closeModal);
+$("#modal-backdrop").addEventListener("mousedown", event => { if (event.target === event.currentTarget) closeModal(); });
+// Erst schließen, dann ausführen: So kann die Aktion selbst das nächste Modal öffnen.
+$("#modal-confirm").addEventListener("click", () => { const confirm = modalConfirm; closeModal(); confirm?.(); });
+
+function closeSidebar() { if (!isOpen($("#sidebar"))) return; $("#sidebar").classList.remove("open"); $("#menu-btn").setAttribute("aria-expanded", "false"); $("#menu-btn").focus(); }
+$("#menu-btn").addEventListener("click", () => { $("#sidebar").classList.add("open"); $("#menu-btn").setAttribute("aria-expanded", "true"); $("#main-nav a").focus(); });
+$("#sidebar-backdrop").addEventListener("click", closeSidebar);
+document.addEventListener("keydown", event => {
+  const modal = isOpen($("#modal-backdrop"));
+  if (event.key === "Escape") { if (modal) closeModal(); else if (state.track) closeDrawer(); else closeSidebar(); return; }
+  if (modal) trapFocus($("#modal"), event); else if (state.track) trapFocus($("#drawer"), event); else if (isOpen($("#sidebar"))) trapFocus($("#sidebar"), event);
+});
+
+function syncTheme() { const dark = document.documentElement.dataset.bsTheme === "dark"; $("#theme-btn").innerHTML = icon(dark ? "sun" : "moon"); $("#theme-btn").setAttribute("aria-label", dark ? "Zum hellen Design wechseln" : "Zum dunklen Design wechseln"); }
+$("#theme-btn").addEventListener("click", () => { const root = document.documentElement; root.dataset.bsTheme = root.dataset.bsTheme === "dark" ? "light" : "dark"; syncTheme(); });
+
+/* ============================ START ============================ */
+checkDemoData();
+renderShell(); syncTheme();
+$("#audit-filter").innerHTML = '<option value="all">Alle Prüfstufen</option>' + Object.entries(AUDIT).map(([k, [label]]) => `<option value="${k}">${label}</option>`).join("");
+$("#history-filter").innerHTML = '<option value="all">Alle Ergebnisse</option>' + Object.entries(RUN).map(([k, [label]]) => `<option value="${k}">${label}</option>`).join("");
+render(); syncLayers();
+goto(TABS.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : "overview");
+setInterval(tickJob, 2000);
+</script>
+</body>
+</html>
