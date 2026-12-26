@@ -219,7 +219,7 @@ class TestOverwriteDoubleConfirmation:
     def test_every_write_path_goes_through_the_release_panel(self):
         pages = REPO / "control_center" / "static" / "pages"
         writers = [p.name for p in pages.glob("bpm_*.js") if "/apply`" in p.read_text(encoding="utf-8")]
-        assert sorted(writers) == ["bpm_analyzer.js", "bpm_reference.js", "bpm_tag_correct.js"]
+        assert sorted(writers) == ["bpm_analyzer.js", "bpm_precision.js", "bpm_reference.js", "bpm_tag_correct.js"]
         for name in writers:
             assert "_brelOpen({" in (pages / name).read_text(encoding="utf-8"), name
 

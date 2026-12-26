@@ -38,7 +38,7 @@ from services.bpm import engine, next_steps, recommendation, runner, scanner
 from services.bpm import reference_store as rstore
 from services.bpm import cache as bcache
 from services.bpm import service as bsvc
-from services.bpm import tag_audit, tag_reviews
+from services.bpm import tag_audit, tag_precision, tag_reviews
 from services.jobs.job_registry import JobRegistry
 from services.jobs.models import JobStatus
 from services.library_repair import bpm_service, bpm_undo
@@ -60,6 +60,7 @@ from ..schemas.bpm import (
     BpmRunDetailResponse,
     BpmSegmentCheckResponse,
     BpmSegmentStartRequest,
+    BpmTagPrecisionResponse,
     BpmTagReviewBulkRequest,
     BpmTagReviewBulkResponse,
     BpmTagReviewRequest,
@@ -112,7 +113,8 @@ def get_next_steps() -> BpmNextStepsResponse:
     cache = bcache.load_cache(bsvc.cache_path())
     groups = bsvc.build_preview(scan, cache)["groups"] if scan else None
     return BpmNextStepsResponse(**next_steps.build_next_steps(
-        bsvc.build_overview(scan, cache), groups, tag_audit.current_tag_audit()))
+        bsvc.build_overview(scan, cache), groups, tag_audit.current_tag_audit(),
+        tag_precision.count_corrections(scan, cache)))
 
 
 @router.get("/preview", response_model=BpmPreviewResponse)
@@ -292,6 +294,11 @@ async def start_segment_check(
     return job_to_schema(job)
 
 
+@router.get("/tag-precision", response_model=BpmTagPrecisionResponse)
+def get_tag_precision() -> BpmTagPrecisionResponse:
+    return BpmTagPrecisionResponse(**tag_precision.current_tag_precision())
+
+
 @router.post("/tag-review", dependencies=[Depends(verify_same_origin)])
 async def review_tag(payload: BpmTagReviewRequest, user_id: int = Depends(get_current_user_id)) -> dict:
     scan = scanner.load_scan(bsvc.scan_path())
@@ -373,7 +380,7 @@ async def start_apply(
     if scan is None or scan.get("scan_id") != payload.scan_id:
         raise _err(409, "BPM_SCAN_CHANGED", "Der Scan hat sich seit der Vorschau geändert. Bitte Vorschau neu laden.")
     # Ein laufender Analyse-Job wuerde den nachgefuehrten Cache-Eintrag ueberschreiben.
-    audit_sources = (bpm_service.TAG_AUDIT_SOURCE, bpm_service.TAG_AUDIT_BULK_SOURCE)
+    audit_sources = (bpm_service.TAG_AUDIT_SOURCE, bpm_service.TAG_AUDIT_BULK_SOURCE, bpm_service.TAG_PRECISION_SOURCE)
     if (any(i.source in audit_sources for i in items)
             and _running(registry, KIND_SCAN, KIND_ANALYZE)):
         raise _err(409, "BPM_JOB_RUNNING", "Es läuft gerade ein Scan oder eine Analyse - bitte warten.")

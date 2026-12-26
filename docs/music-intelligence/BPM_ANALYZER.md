@@ -359,7 +359,7 @@ automatisiert getestet und wird nicht behauptet. Manuell:
 ## 11. Tests
 
 `tests/test_bpm_repairs.py`, `test_bpm_executor.py` (echte M4A), `test_bpm_analysis.py`, `test_bpm_runner.py`
-(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_recommendation.py` (Empfehlungsregeln), `test_bpm_fine_tempo.py` (Feinmessung, automatische Vorbereitung), `test_bpm_collect.py` (Vormerken, gemeinsamer Auftrag), `test_bpm_next_steps.py` (Aufgabenreihenfolge, Sammelvermerk, offene Segmente, Arbeitsliste), `test_bpm_undo.py` (Verlauf und Rückgängig, echte M4A und echte CLI), `test_bpm_track_details.py` (Track-Details, Blättern, Tastenkürzel, Filter, Freigabe in zwei Schritten), `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
+(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_recommendation.py` (Empfehlungsregeln), `test_bpm_fine_tempo.py` (Feinmessung, automatische Vorbereitung), `test_bpm_tag_precision.py` (ungenaue Tags), `test_bpm_collect.py` (Vormerken, gemeinsamer Auftrag), `test_bpm_next_steps.py` (Aufgabenreihenfolge, Sammelvermerk, offene Segmente, Arbeitsliste), `test_bpm_undo.py` (Verlauf und Rückgängig, echte M4A und echte CLI), `test_bpm_track_details.py` (Track-Details, Blättern, Tastenkürzel, Filter, Freigabe in zwei Schritten), `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
 `test_bpm_consistency_check.py` (zweites Verfahren, siehe `BPM_CONSISTENCY_CHECK.md`). Referenz-Abgleich:
 `test_bpm_reference_text_csv.py`, `test_bpm_reference_matching.py`, `test_bpm_reference_service.py`,
 `test_control_center_bpm_reference_api.py`, `test_control_center_bpm_reference_page.py`.
@@ -684,11 +684,28 @@ Werte lehnt er ab. Im Journal steht der Befund `BPM_DISAGREEMENT` mit der Herkun
 bestätigte Referenz übereinstimmt (`MATCH`: Unterschied höchstens 1 BPM oder 1 %; größere Abweichungen nicht), einzeln abwählbar im Panel aus 7.1. Der Server rechnet
 je Track nach und meldet Übersprungenes. Geschrieben wird nur `data/bpm_tag_reviews.json`, nie eine Musikdatei.
 
-**Sammelübernahme der klaren Fälle** (`source: "tag_audit_bulk"`): die einzige Ausnahme von der Regel, dass vorhandene
+**Sammelübernahme der klaren Fälle** (`source: "tag_audit_bulk"`): eine von zwei Ausnahmen (13.4) von der Regel, dass vorhandene
 Werte nur einzeln überschrieben werden. Ein klarer Fall ist: der Tag steht auf dem doppelten Tempo der verwendbaren
 ganzzahligen Referenz **und** Percival bestätigt die Referenz. Als richtig vermerkte Tags zählen nie dazu. „Klare Fälle prüfen …“ öffnet
 die Liste alt → neu im Freigabe-Panel (7.1), einzeln abwählbar; der Server rechnet je Track nach, der Executor legt je Datei Backup
 und Journal-Eintrag an. Referenz und Percival sind keine Ground Truth, vorher Stichproben anhören.
+
+### 13.4 Ungenaue Tags korrigieren
+
+`services/bpm/tag_precision.py` findet gültige Tags, die auf der richtigen Tempoebene liegen, aber wenige BPM (höchstens 4 %)
+neben der Feinmessung (7.7). Die Karte „Genauigkeit der Tags“ (`bpm_precision.js`) führt durch zwei Schritte:
+
+| Schritt | Aufruf | Wirkung |
+|---|---|---|
+| Vorhandene Tags genau messen | `POST /analyze` mit `scope: "precision"` | misst gültige Tags mit aktueller Analyse nach, ergänzt nur den Cache |
+| Ungenaue Tags prüfen … | `POST /apply` mit `source: "tag_precision"` | Liste mit Vorher/Nachher, einzeln abwählbar; schreibt nach Bestätigung mit Backup und Journal |
+
+- Vorgeschlagen wird nur mit allen vier Belegen der Feinmessung. Halb- und Doppeltempo wird nie geändert, als richtig vermerkte Tags
+  bleiben außen vor. Liegt der Messwert genau zwischen zwei ganzen Zahlen (82,5), gelten beide als richtig.
+- Der Server rechnet den Wert je Track neu. Das ist neben den klaren Fällen (13.3) die zweite Ausnahme von der Regel, dass
+  vorhandene Werte nur einzeln überschrieben werden. Höchstens 500 Tracks je Freigabe; rückgängig über den Verlauf.
+- Nachgeprüft an 45 Tags (2026-12-26): Das Raster des Feinwerts passte immer besser zum Track, bei 44 in jedem Drittel. Das galt auch
+  für alle 18 Tags, die genau der Referenz entsprachen. Eine Referenz wird deshalb genannt, verhindert die Korrektur aber nicht.
 
 ## Zugehörige Dokumentationen
 

@@ -189,17 +189,26 @@ def build_overview(scan: Optional[dict], cache: dict) -> dict:
     return out
 
 
+def needs_precision(track: dict, entry: Optional[dict]) -> bool:
+    """Gueltiger Tag mit aktueller Analyse, dessen Tempo noch nicht fein gemessen wurde."""
+    return (track["existing_state"] == bpm.EXISTING_VALID and _cache_state(track, entry) == CACHE_CURRENT
+            and bool(entry.get("ok")) and (entry.get("fine") or {}).get("revision") != fine_tempo.FINE_REVISION)
+
+
 def select_tracks(scan: dict, scope: str, track_ids: Optional[list], include_valid: bool,
                   cache: Optional[dict] = None) -> list:
     """Tracks fuer einen Analyselauf: `eligible` (fehlend/ungueltig, optional
-    auch gueltige zur Abweichungspruefung), `selected` (explizite IDs) oder
-    `stale` (vorhandene Analyse passt nicht mehr zur Datei, braucht `cache`)."""
+    auch gueltige zur Abweichungspruefung), `selected` (explizite IDs),
+    `stale` (vorhandene Analyse passt nicht mehr zur Datei) oder `precision`
+    (gueltige Tags ohne Feinmessung); die beiden letzten brauchen `cache`."""
     tracks = [t for t in scan["tracks"] if t["existing_state"] != STATE_UNREADABLE]
     if scope == "selected":
         wanted = set(track_ids or [])
         return [t for t in tracks if t["id"] in wanted]
     if scope == "stale":
         return [t for t in tracks if _cache_state(t, (cache or {}).get(t["rel"])) == CACHE_STALE]
+    if scope == "precision":
+        return [{**t, "fine_check": True} for t in tracks if needs_precision(t, (cache or {}).get(t["rel"]))]
     allowed = {bpm.EXISTING_MISSING, bpm.EXISTING_INVALID}
     if include_valid:
         allowed.add(bpm.EXISTING_VALID)
