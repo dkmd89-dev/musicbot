@@ -1,6 +1,6 @@
 # Discovery 2.0 — Zielarchitektur und Fahrplan
 
-**Status:** Phase 1 und 2 umgesetzt (2026-12-26), Phase 3 bis 6 geplant und **noch nicht freigegeben**.
+**Status:** Phase 1 bis 3 umgesetzt (2026-12-26), Phase 4 bis 6 geplant und **noch nicht freigegeben**.
 Das aktuelle Verhalten beschreibt [Music Intelligence](../MUSIC_INTELLIGENCE.md); dieses Dokument
 enthält Bestand, Zielbild und Reihenfolge.
 
@@ -15,7 +15,7 @@ enthält Bestand, Zielbild und Reihenfolge.
 | `navidrome_player.js` | Player mit Warteschlange, nur auf `/navidrome` | Phase 4; kein zweiter Player |
 | `/api/v1/navidrome/cover/{id}` | Cover | Cover-Reihen |
 | `/discover` | drei Reiter, Zustand in der Adresse | bleibt der Rahmen |
-| Speicher für „Für später“ / „Nicht interessiert“ | fehlt | Phase 3 |
+| `discovery_state.py` | Merkliste und Verlauf je Nutzer | seit Phase 3 |
 | Quelle für neue Veröffentlichungen | fehlt | Phase 6, braucht Entscheidung |
 
 ### Datenlage (nur lesend gemessen, 2026-12-26)
@@ -35,7 +35,7 @@ Navidrome ─┐                    ┌─ discovery.py       Künstler, Wiedere
 Verlauf ───┼─ catalog.py ───────┼─ track_picks.py     Für dich, Noch nicht gehört
 Mapping ───┘  play_matching.py  └─ playlists.py       Vorschau, Speichern
                                         │
-             discovery_state (Phase 3) ─┤  Interaktionen, getrennt vom Verlauf
+             discovery_state.py ────────┤  Interaktionen, getrennt vom Verlauf
                                         ▼
              routers/music_intelligence.py → /discover
 ```
@@ -46,22 +46,20 @@ Mapping ───┘  play_matching.py  └─ playlists.py       Vorschau, Spei
 |---|---|---|
 | Für dich, Noch nicht gehört | Tracks der Library mit Gründen, Zeitraum 7/30/90 Tage | 2 |
 | Wiederentdecken, Neue Künstler, Ähnliche Künstler | bestehend, Zeitraum für Wiederentdecken | 2 |
-| Startseite mit Banner, „Alle anzeigen“ mit Genre- und Tempofilter | Prototyp liegt vor | 3 |
+| Startseite mit Banner, Künstlerspalte, Merkliste und Verlauf | siehe Abschnitt 5 | 3 |
 | Seitenpanel mit ähnlichen Tracks, Player | vorhandener Player wird seitenübergreifend nutzbar | 4 |
 | Auswahl als Playlist, mehrere Künstler, Genre | Vorschau und Speichern bestehen | 5 |
 | Neue Musik, externe Quellen | nur nach eigener Freigabe | 6 |
 
-**Datenmodell für Phase 3 (Entwurf):** ein Eintrag je Navidrome-Nutzer und Track mit Status
-(`later`, `dismissed`, `in_playlist`, `discovered`) und Zeitpunkt, dazu ein begrenztes Ereignisprotokoll.
-Schlüssel ist Artist und Titel plus ID, weil IDs veralten. Plays stehen nie darin: Die Quelle für
-Wiedergaben bleibt allein der Verlauf.
+**Datenmodell für Status und Verlauf:** siehe Abschnitt 5. Plays stehen nie darin: Die Quelle für
+Wiedergaben bleibt allein der Hörverlauf.
 
 **API-Konzept**
 
 | Endpunkt | Phase | Zustand |
 |---|---|---|
 | `GET …/discovery?days=7\|30\|90` | 2 | umgesetzt, Felder nur ergänzt |
-| `PUT …/discovery/state` (Status je Track) | 3 | geplant |
+| `GET`/`PUT …/discovery/state`, `POST …/discovery/events` | 3 | umgesetzt |
 | `GET …/similar-tracks?track=` | 4 | geplant |
 | `POST …/playlists/save` mit `mode=create\|append\|replace` | 5 | geplant |
 | `GET …/releases` | 6 | geplant, Quelle offen |
@@ -106,13 +104,97 @@ Herzen und Bewertungen). Die Zahl ordnet die Größe ein, sie ist kein Beleg fü
 - Eine geänderte Zuordnung wirkt auf Play-Zahlen in Smart Playlists und Artist-Profilen.
 - `/statistics` zählt weiter nach dem aufgezeichneten Titel.
 - Zeigt eine ID inzwischen auf einen anders benannten Titel, gilt die ID.
-- Dieselben Daten ergeben dieselben Vorschläge; Abwechslung kommt mit Phase 3.
+- Dieselben Daten ergeben dieselben Vorschläge. Abwechslung bringen der Tagesvorschlag und „Nicht interessiert“.
 
-## 5. Offene Entscheidungen
+## 5. Phase 3: Startseite, Merkliste und Verlauf
+
+### Bestand vor Phase 3
+
+| Bereich | Gefunden | Folge |
+|---|---|---|
+| Phasenzuordnung | 3a bis 3c entsprechen Phase 3 des Gesamtauftrags | kein Widerspruch |
+| Technik | FastAPI, Jinja2, Vanilla JS (im Auftrag steht Flask) | bestehende Schichten |
+| `STATUS.md`, `TECHNISCHER_PROJEKTSTATUS.md` | gibt es nicht | Stand steht hier, im Findings-Index und in der Baseline |
+| Speichern | `utils/file_lock.py`, `utils/atomic_file.py` | wiederverwendet |
+| Abspielen | nur auf `/navidrome`, Titelseite `#/song/<id>` | „Anhören“ verlinkt dorthin |
+| Empfehlungen für Alben und Genres | gibt es nicht | kein Bereich, keine Platzhalter |
+| Playlist speichern | `POST …/playlists/save` | vermerkt übernommene Empfehlungen |
+
+### Datenquellen
+
+| Signal | Vorhanden | Quelle |
+|---|---|---|
+| Plays | ja | Hörverlauf je Nutzer, Navidrome-Zähler nur für das eigene Konto |
+| Herzen, Bewertungen | ja | Navidrome, nur für das eigene Konto |
+| Genres, BPM | ja | Track-Tags und `artist_genre.yaml` |
+| Artist, Album | ja | Navidrome |
+| Gemeinsame Hörer, externe Dienste | nicht verwendet | — |
+
+### Funktionen
+
+| Funktion | Status |
+|---|---|
+| Für dich, Noch nicht gehört | ERWEITERT: Menü, Status, Link zum Anhören |
+| Neue Künstler, Künstler nach deinem Geschmack, Wiederentdecken, Ähnliche Künstler | ERWEITERT: kompakte Zeilen, Details im Panel |
+| Banner mit Tagesvorschlag | NEU IMPLEMENTIERT |
+| Künstler für dich entdecken | NEU IMPLEMENTIERT: fasst die beiden Künstlerlisten zusammen |
+| Für später, Nicht interessiert, Bereits entdeckt | NEU IMPLEMENTIERT |
+| In Playlist übernommen | NEU IMPLEMENTIERT, setzt der Server beim Speichern |
+| Merkliste und Verlauf | NEU IMPLEMENTIERT |
+| Player auf Discover, ähnliche Tracks, erweiterte Ähnlichkeit | NICHT FREIGEGEBEN (Phase 4) |
+| Playlist-Workflows aus Discovery | NICHT FREIGEGEBEN (Phase 5) |
+| Neue Veröffentlichungen, externe Dienste | NICHT FREIGEGEBEN (Phase 6) |
+
+### Statusmodell
+
+Eine Datei je Nutzer: `data/discovery_state/<Nutzer-ID>.json`.
+
+| Feld | Inhalt |
+|---|---|
+| `schema_version`, `user_id` | Format 1; ein neueres Format wird nie überschrieben |
+| `recommendations` | aktueller Status je Empfehlung: `later`, `not_interested`, `discovered`, `in_playlist` |
+| `events` | Verlauf: `shown`, `viewed`, jede Statusänderung, `reopened` |
+| `daily` | Tagesvorschläge der letzten 14 Tage samt Gründen |
+
+- Der Schlüssel ist Artist und Titel, denn Navidrome-IDs ändern sich, wenn eine Datei neu angelegt wird.
+- `shown` und `viewed` zählen je Empfehlung und Tag einmal. Es bleiben höchstens 2.000 Anzeigen und
+  getrennt davon 2.000 übrige Ereignisse, damit Anzeigen keine Entscheidungen verdrängen.
+- Geschrieben wird atomar und unter einer Dateisperre. Eine beschädigte Datei bleibt beim Lesen
+  unverändert; vor dem nächsten Schreiben wird sie als `*.corrupt-<Zeit>` beiseitegelegt.
+
+### Wirkung auf Empfehlungen
+
+| Status | Wirkung |
+|---|---|
+| `not_interested` | entfällt überall in Discover; bei Tracks jede Version, bei Artists auch deren Titel. Andere Vorschläge rücken nach |
+| `later`, `discovered` | bleibt in den Vorschlägen und trägt eine Kennzeichnung |
+| `in_playlist` | wie `discovered`; nur für Tracks, die empfohlen wurden, und nie über einen eigenen Status hinweg |
+
+Artist Intelligence und Smart Playlists filtern nicht nach Status: Das eine ist eine Analyse, das andere
+folgt den eingestellten Regeln.
+
+**Tagesvorschlag:** der beste Titel aus „Für dich“, der in den letzten 14 Tagen nicht im Banner war. Er bleibt
+den Tag über gleich, auch bei anderem Zeitraum. Nach „Nicht interessiert“ kommt sofort der nächste.
+
+### Prüfung (2026-12-26)
+
+| Prüfung | Ergebnis |
+|---|---|
+| Bedienung im Browser (Menü, Status, Rückgängig, Panel, Merkliste, Banner) bei 1440 und 390 px | 39 von 39 |
+| Aufbau im Browser bei 1440, 1200, 768, 390 und 360 px | 30 von 30, keine JavaScript-Fehler |
+| Drei Prozesse schreiben gleichzeitig | kein Eintrag verloren |
+| Hörverlauf | unverändert bis auf neue Plays des laufenden Bots |
+
+**Grenzen**
+
+- „Bereits entdeckt“ entsteht nur durch eine Aktion, nicht aus Plays.
+- Eine Merkung ohne Track in der Library bleibt sichtbar, lässt sich aber nicht zurücksetzen.
+- Genre- und Tempofilter unter „Alle anzeigen“ sind nicht enthalten.
+
+## 6. Offene Entscheidungen
 
 | Punkt | Phase |
 |---|---|
-| Speicherort des Discovery-Status (Datei je Nutzer wie der Verlauf, oder SQLite wie der Family Hub) | 3 |
 | Player auf allen Seiten oder nur zusätzlich auf Discover | 4 |
 | Quelle für neue Veröffentlichungen, Last.fm | 6 |
 

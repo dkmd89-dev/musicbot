@@ -323,7 +323,13 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `DiscogsEvidence` | `genres: list[CountedName]`, `styles: list[CountedName]`, `release_count: int` |
 | `DiscoveryPeriod` | `days: int`, `start: Optional[str]`, `end: Optional[str]`, `plays: int` |
 | `TrackSuggestion` | `id: str`, `title: str`, `artist: str`, `year: Optional[int]`, `bpm: Optional[int]`, `genres: list[str]`, `plays: int`, `reasons: list[str]` |
-| `DiscoveryResponse` | `history_available: bool`, `period: DiscoveryPeriod`, `for_you: list[TrackSuggestion]`, `unheard: list[TrackSuggestion]`, `unheard_total: int`, `favorites: list[ArtistSuggestion]`, `new_artists: list[ArtistSuggestion]`, `rediscover: list[ArtistSuggestion]`, `long_unplayed: list[LongUnplayed]`, `artists: list[str]` |
+| `RecommendationState` | `status: Literal['later', 'not_interested', 'discovered', 'in_playlist']`, `updated_at: str` |
+| `RecommendationStateResponse` | `success: bool`, `keys: list[str]`, `state: RecommendationState`? |
+| `DiscoveryEventsResponse` | `recorded: int` |
+| `MarkedItem` | wie `RecommendationState`, dazu `recommendation_id: str`, `content_type: Literal['track', 'artist']`, `content_id: str`? (leer: nicht mehr in der Library), `name: str`, `artist: str` |
+| `DiscoveryEvent` | `event_type: str`, `name: str`, `content_type: str`, `timestamp: str` |
+| `DiscoveryStateResponse` | `items: list[MarkedItem]`, `events: list[DiscoveryEvent]` (neueste 50, ohne Anzeigen), `shown_total: int`, `state_available: bool` |
+| `DiscoveryResponse` | `history_available: bool`, `period: DiscoveryPeriod`, `daily: TrackSuggestion`?, `states: dict[str, RecommendationState]` (Schlüssel `track:<ID>` oder `artist:<Name in Kleinschreibung>`), `state_available: bool`, `for_you: list[TrackSuggestion]`, `unheard: list[TrackSuggestion]`, `unheard_total: int`, `favorites: list[ArtistSuggestion]`, `new_artists: list[ArtistSuggestion]`, `rediscover: list[ArtistSuggestion]`, `long_unplayed: list[LongUnplayed]`, `artists: list[str]` |
 | `LibrarySummaryResponse` | `tracks: int`, `artists: int`, `albums: int`, `genres: list[CountedName]`, `bpm_distribution: list[CountedName]`, `recently_added: list[RecentTrack]` |
 | `LongUnplayed` | `kind: Literal['artist', 'track']`, `name: str`, `artist: str`, `cover_id: str`?, `bpm: int`?, `plays: int`, `last_played: str` |
 | `PlaylistOptionsResponse` | `total_tracks: int`, `history_available: bool`, `genres: list[CountedName]`, `artists: list[CountedName]`, `presets: list[dict]` |

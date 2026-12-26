@@ -1237,7 +1237,27 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 }
 .cc-dc-person:hover, .cc-dc-person:focus-visible { background: rgba(12, 166, 120, 0.10); text-decoration: none; }
 .cc-dc-track { min-width: 0; }
-.cc-dc-track > .avatar { width: 100%; height: auto; aspect-ratio: 1; border-radius: 10px; }
+.cc-dc-cover { position: relative; display: block; }
+.cc-dc-cover > .avatar { width: 100%; height: auto; aspect-ratio: 1; border-radius: 10px; }
+.cc-dc-play {
+  position: absolute; right: 0.5rem; bottom: 0.5rem; display: grid; place-items: center; width: 2.25rem; height: 2.25rem;
+  color: #fff; background: var(--tblr-primary); border-radius: 50%; opacity: 0; transition: opacity 0.15s;
+}
+.cc-dc-cover:hover .cc-dc-play, .cc-dc-cover:focus-visible .cc-dc-play { opacity: 1; }
+/* Beschreibungen enden nach zwei Zeilen, der volle Text steht im Detailpanel. */
+.cc-dc-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cc-dc-main { gap: var(--tblr-gutter-y, 1rem); }
+.cc-dx-badge:empty { display: none; }
+/* Banner: Cover rechts, zum Text hin ausgeblendet. */
+.cc-stats .card.cc-dc-hero {
+  position: relative; overflow: hidden; min-height: 15rem; justify-content: center;
+  background: linear-gradient(110deg, rgba(12, 166, 120, 0.28), rgba(12, 166, 120, 0.06) 70%), var(--tblr-bg-surface);
+}
+.cc-dc-hero > .avatar {
+  position: absolute; inset: 0 0 0 auto; width: auto; height: 100%; aspect-ratio: 1; border-radius: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%);
+}
+.cc-dc-hero-text { position: relative; padding: 1.5rem; max-width: 62%; }
 .cc-dc-track summary { cursor: pointer; }
 .cc-sp-presets { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.75rem; }
 .cc-sp-preset {
@@ -1257,7 +1277,7 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 .cc-discover .card-header:has(+ [hidden]) { border-bottom: 0; }
 @media (min-width: 1200px) {
   .cc-dc-fives { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .cc-dc-tracks { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .cc-dc-tracks { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 @media (max-width: 1199.98px) {
   .cc-sp-presets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -1267,9 +1287,17 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   .cc-dc-gallery { display: flex; gap: 0.5rem; overflow-x: auto; scroll-snap-type: x proximity; }
   .cc-dc-person, .cc-dc-track { flex: 0 0 9.5rem; scroll-snap-align: start; }
   .cc-dc-track summary { min-height: 44px; line-height: 44px; }
-  .cc-dc-days .btn { min-height: 44px; }
+  .cc-dc-days .btn, #dx-marks-open, .cc-dc-row .btn, .cc-dc-track .btn, #dx-panel-actions .btn { min-height: 44px; }
+  .cc-dc-row .btn, .cc-dc-track .btn { min-width: 44px; }
   #sp-playlists .col-md-6 { width: 100%; }
 }
+@media (max-width: 575.98px) {
+  .cc-dc-row .cc-dx-label { display: none; }
+  .cc-dc-hero > .avatar { opacity: 0.18; }
+  .cc-dc-hero-text { max-width: none; padding: 1.25rem; }
+}
+/* In der schmalen Künstlerspalte bleibt der Platz für die Beschreibung. */
+@media (min-width: 1400px) { .cc-dc-aside .cc-dx-label { display: none; } }
 @media (max-width: 767.98px) {
   .cc-sp-presets { display: flex; gap: 0.5rem; overflow-x: auto; scroll-snap-type: x proximity; }
   .cc-sp-preset { flex: 0 0 9.5rem; scroll-snap-align: start; }

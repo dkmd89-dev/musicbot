@@ -128,9 +128,18 @@ class DiscoveryPeriod(BaseModel):
     plays: int = 0
 
 
+class RecommendationState(BaseModel):
+    status: Literal["later", "not_interested", "discovered", "in_playlist"]
+    updated_at: str
+
+
 class DiscoveryResponse(BaseModel):
     history_available: bool
     period: DiscoveryPeriod
+    daily: Optional[TrackSuggestion] = None
+    # Schlüssel: "track:<Navidrome-ID>" oder "artist:<Name in Kleinschreibung>".
+    states: dict[str, RecommendationState] = Field(default_factory=dict)
+    state_available: bool = True
     for_you: list[TrackSuggestion] = Field(default_factory=list)
     unheard: list[TrackSuggestion] = Field(default_factory=list)
     unheard_total: int = 0
@@ -139,6 +148,62 @@ class DiscoveryResponse(BaseModel):
     rediscover: list[ArtistSuggestion]
     long_unplayed: list[LongUnplayed] = Field(default_factory=list)
     artists: list[str]
+
+
+class RecommendationRef(BaseModel):
+    """`content_id`: Navidrome-ID des Tracks oder Name des Artists."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    content_type: Literal["track", "artist"]
+    content_id: str = Field(min_length=1, max_length=300)
+
+
+class RecommendationStateRequest(RecommendationRef):
+    # null öffnet die Empfehlung wieder. "in_playlist" setzt nur der Server.
+    status: Optional[Literal["later", "not_interested", "discovered"]]
+
+
+class RecommendationStateResponse(BaseModel):
+    success: bool
+    # Tracks, die mehrfach vorliegen (Single und Album), teilen sich den Status.
+    keys: list[str]
+    state: Optional[RecommendationState] = None
+
+
+class DiscoveryEventsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    event_type: Literal["shown", "viewed"]
+    items: list[RecommendationRef] = Field(min_length=1, max_length=200)
+
+
+class DiscoveryEventsResponse(BaseModel):
+    recorded: int
+
+
+class MarkedItem(RecommendationState):
+    """`content_id` ist None, wenn der Inhalt nicht mehr in der Library liegt."""
+
+    recommendation_id: str
+    content_type: Literal["track", "artist"]
+    content_id: Optional[str] = None
+    name: str
+    artist: str
+
+
+class DiscoveryEvent(BaseModel):
+    event_type: str
+    name: str
+    content_type: str
+    timestamp: str
+
+
+class DiscoveryStateResponse(BaseModel):
+    items: list[MarkedItem]
+    events: list[DiscoveryEvent]
+    shown_total: int
+    state_available: bool
 
 
 class SimilarArtistsResponse(BaseModel):

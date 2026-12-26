@@ -1,8 +1,10 @@
-{# Discover → Empfehlungen. IDs sind Vertrag mit static/pages/discovery.js. #}
+{# Discover → Empfehlungen. IDs sind Vertrag mit static/pages/discovery.js,
+   Panel und Merkliste mit static/pages/discovery_state.js. #}
 <div id="dc-status"></div>
 
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
   <span class="text-secondary small flex-fill" id="dc-period-note" role="status"></span>
+  <button type="button" class="btn btn-sm" id="dx-marks-open"><svg class="icon me-1"><use href="#i-clock"/></svg>Merkliste</button>
   <div class="btn-group cc-dc-days" role="group" aria-label="Zeitraum, aus dem dein Geschmack abgeleitet wird">
     {% for days in (7, 30, 90) %}
     <a class="btn btn-sm" id="dc-days-{{ days }}" href="{{ base_path }}/discover?tab=recommendations&amp;days={{ days }}">{{ days }} Tage</a>
@@ -10,17 +12,17 @@
   </div>
 </div>
 
-<nav class="cc-st-jump d-xl-none" aria-label="Zu Abschnitt springen">
+<nav class="cc-st-jump d-xxl-none" aria-label="Zu Abschnitt springen">
   <a class="btn btn-sm btn-pill" href="#dc-card-for-you">Für dich</a>
   <a class="btn btn-sm btn-pill" href="#dc-card-unheard">Ungehört</a>
-  <a class="btn btn-sm btn-pill" href="#dc-card-new">Neue Künstler</a>
-  <a class="btn btn-sm btn-pill" href="#dc-card-taste">Nach Geschmack</a>
+  <a class="btn btn-sm btn-pill" href="#dc-card-artists">Künstler</a>
   <a class="btn btn-sm btn-pill" href="#dc-card-long">Wiederentdecken</a>
   <a class="btn btn-sm btn-pill" href="#dc-card-similar">Ähnliche</a>
 </nav>
 
 <div class="row row-cards">
-  <div class="col-12">
+  <div class="col-xxl-8 d-flex flex-column cc-dc-main">
+    <section id="dc-hero" aria-label="Dein Vorschlag für heute" hidden></section>
     <div class="card card-sm" id="dc-card-for-you">
       <div class="card-header">
         <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-heart"/></svg>Für dich</h3>
@@ -28,8 +30,6 @@
       </div>
       <div class="card-body" id="dc-for-you"></div>
     </div>
-  </div>
-  <div class="col-12">
     <div class="card card-sm" id="dc-card-unheard">
       <div class="card-header">
         <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-music"/></svg>Noch nicht gehört</h3>
@@ -38,22 +38,25 @@
       <div class="card-body" id="dc-unheard"></div>
     </div>
   </div>
-  <div class="col-12">
-    <div class="card card-sm" id="dc-card-new">
+  <div class="col-xxl-4">
+    <div class="card card-sm h-100 cc-dc-aside" id="dc-card-artists">
       <div class="card-header">
-        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-microphone"/></svg>Neue Künstler für dich</h3>
-        <span class="cc-st-sub">Bisher vor allem als Gast auf deinen Tracks, mit weniger als drei eigenen Titeln</span>
+        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-microphone"/></svg>Künstler für dich entdecken</h3>
       </div>
-      <div class="card-body" id="dc-new"></div>
-    </div>
-  </div>
-  <div class="col-xl-6">
-    <div class="card card-sm h-100" id="dc-card-taste">
-      <div class="card-header">
-        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-star"/></svg>Künstler nach deinem Geschmack</h3>
-        <span class="cc-st-sub">Ähnlich wie deine Favoriten, kaum gehört</span>
+      <div class="card-body">
+        <div class="row g-4">
+          <section class="col-xl-6 col-xxl-12">
+            <h4 class="mb-0">Künstler nach deinem Geschmack</h4>
+            <div class="text-secondary small mb-1">Ähnlich wie deine Favoriten, kaum gehört</div>
+            <div id="dc-rediscover"></div>
+          </section>
+          <section class="col-xl-6 col-xxl-12">
+            <h4 class="mb-0">Neue Künstler für dich</h4>
+            <div class="text-secondary small mb-1">Bisher vor allem Gast auf deinen Tracks</div>
+            <div id="dc-new"></div>
+          </section>
+        </div>
       </div>
-      <div class="card-body" id="dc-rediscover"></div>
     </div>
   </div>
   <div class="col-xl-6">
@@ -65,8 +68,8 @@
       <div class="card-body" id="dc-long"></div>
     </div>
   </div>
-  <div class="col-12">
-    <div class="card card-sm" id="dc-card-similar">
+  <div class="col-xl-6">
+    <div class="card card-sm h-100" id="dc-card-similar">
       <div class="card-header">
         <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-users"/></svg>Ähnliche Künstler</h3>
         <span class="cc-st-sub" id="dc-similar-sub"></span>
@@ -78,4 +81,21 @@
       <div class="card-footer" id="dc-similar-actions" hidden></div>
     </div>
   </div>
+</div>
+
+<div class="offcanvas offcanvas-end" tabindex="-1" id="dx-panel" role="dialog" aria-modal="true" aria-labelledby="dx-panel-title">
+  <div class="offcanvas-header">
+    <h2 class="offcanvas-title" id="dx-panel-title">Empfehlung</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Schließen"></button>
+  </div>
+  <div class="offcanvas-body" id="dx-panel-body"></div>
+  <div class="border-top p-3" id="dx-panel-actions"></div>
+</div>
+
+<div class="offcanvas offcanvas-end" tabindex="-1" id="dx-marks" role="dialog" aria-modal="true" aria-labelledby="dx-marks-title">
+  <div class="offcanvas-header">
+    <h2 class="offcanvas-title" id="dx-marks-title">Merkliste und Verlauf</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Schließen"></button>
+  </div>
+  <div class="offcanvas-body" id="dx-marks-body"></div>
 </div>

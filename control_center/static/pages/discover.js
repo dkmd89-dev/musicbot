@@ -1,6 +1,6 @@
 // control_center/static/pages/discover.js
 // Rahmen von /discover: Reiter, Adresse und gemeinsame Bausteine der drei
-// Bereiche (discovery.js, smart_playlists.js, artist_intelligence.js). Reiter
+// Bereiche (discovery.js mit discovery_state.js, smart_playlists.js, artist_intelligence.js). Reiter
 // und Künstler stehen in der Adresse, damit Zurück, Vorwärts, Neu laden und
 // kopierte Links funktionieren. Wird zuletzt geladen.
 
@@ -109,6 +109,7 @@ async function initPage() {
   const who = await checkAuth();
   if (!who) return;
   document.addEventListener("click", _dsOnClick);
+  _dxInit();
   window.addEventListener("popstate", _dsRoute);
   _dsRoute();
   _stLoadArtistCovers();

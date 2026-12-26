@@ -1,0 +1,315 @@
+// control_center/static/pages/discovery_state.js
+// Discover → Umgang mit Empfehlungen: Aktionsmenü, Detailpanel, Merkliste und
+// das Festhalten von Anzeigen (GET/PUT …/discovery/state, POST …/discovery/events).
+// Der Status liegt auf dem Server; hier entsteht nur die Anzeige.
+
+const _DX_API = "/api/v1/music-intelligence/discovery";
+const _DX_STATUS = {
+  later: { label: "Vorgemerkt", action: "Für später", undo: "Vormerkung entfernen", icon: "clock", color: "teal" },
+  discovered: { label: "Entdeckt", action: "Bereits entdeckt", undo: "Nicht mehr als entdeckt führen", icon: "check", color: "green" },
+  not_interested: { label: "Nicht interessiert", action: "Nicht interessiert", undo: "Wieder vorschlagen", icon: "x", color: "secondary" },
+  in_playlist: { label: "In Playlist", icon: "playlist", color: "purple" },
+};
+const _DX_CHOICES = ["later", "discovered", "not_interested"];
+const _DX_EVENTS = {
+  viewed: "Angesehen", later: "Vorgemerkt", not_interested: "Nicht interessiert",
+  discovered: "Als entdeckt markiert", in_playlist: "In Playlist übernommen", reopened: "Zurückgesetzt",
+};
+
+// Status je Inhalt, Angaben je Fundstelle: Derselbe Künstler kann in zwei
+// Bereichen stehen, mit jeweils eigenen Gründen.
+let _dxStates = {};         // "artist:nina" -> {status, updated_at}
+const _dxItems = new Map(); // "new|artist:nina" -> Angaben für Menü und Panel
+const _dxLogged = new Set();
+const _dxBusy = new Set();
+let _dxPanelRef = "";
+
+function _dxEl(id) { return document.getElementById(id); }
+
+function _dxContentKey(type, id) { return type === "artist" ? `artist:${_stArtistKey(String(id).trim())}` : `track:${id}`; }
+
+function _dxPrimary(type, id) {
+  return type === "artist"
+    ? { href: _dsUrl("artist-intelligence", { artist: id }), label: "Entdecken", icon: "compass" }
+    : { href: apiUrl(`/navidrome#/song/${encodeURIComponent(id)}`), label: "Anhören", icon: "player-play" };
+}
+
+// item: {type, id, name, artist, reasons, genres, bpm, plays, ownTracks, …}
+function _dxRegister(area, item) {
+  const key = _dxContentKey(item.type, item.id), ref = `${area}|${key}`;
+  _dxItems.set(ref, { ...item, key });
+  return ref;
+}
+
+function _dxStatusOf(ref) { return (_dxStates[_dxItems.get(ref).key] || {}).status || null; }
+
+// "vor 3 Wochen" zum Kalendertag; das genaue Datum steht im title.
+function _dxAgo(iso) {
+  const day = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  const date = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
+  const days = Math.max(0, day(new Date()) - day(date));
+  const [n, unit] = days < 14 ? [days, "day"] : days < 60 ? [Math.round(days / 7), "week"]
+    : days < 700 ? [Math.round(days / 30.4), "month"] : [Math.round(days / 365), "year"];
+  const text = new Intl.RelativeTimeFormat("de", { numeric: "auto" }).format(-n, unit);
+  return `<span title="${date.toLocaleDateString("de-DE")}">${text}</span>`;
+}
+
+// --- Bausteine -------------------------------------------------------------------
+
+function _dxBadgeHtml(ref) {
+  const status = _DX_STATUS[_dxStatusOf(ref)];
+  return status ? `<span class="badge bg-${status.color}-lt">${ccIcon(status.icon, "icon-sm me-1")}${status.label}</span>` : "";
+}
+
+function _dxBadge(ref) {
+  return `<span class="cc-dx-badge" data-dx-badge="${_escapeHtml(ref)}">${_dxBadgeHtml(ref)}</span>`;
+}
+
+function _dxPrimaryLink(ref, cls) {
+  const item = _dxItems.get(ref), primary = _dxPrimary(item.type, item.id);
+  return `<a class="btn btn-sm flex-shrink-0 ${cls || ""}" href="${_escapeHtml(primary.href)}"`
+    + ` title="${primary.label}" aria-label="${primary.label}: ${_escapeHtml(item.name)}">`
+    + `${ccIcon(primary.icon, "m-0")}<span class="cc-dx-label ms-1">${primary.label}</span></a>`;
+}
+
+// Der Inhalt entsteht erst beim Öffnen, dann passt er zum aktuellen Status.
+// "fixed": sonst schneiden die seitlich scrollenden Reihen das Menü ab.
+function _dxMenu(ref) {
+  const name = _escapeHtml(_dxItems.get(ref).name);
+  return '<div class="dropdown flex-shrink-0">'
+    + '<button type="button" class="btn btn-sm btn-icon btn-ghost-secondary" data-bs-toggle="dropdown" aria-expanded="false"'
+    + ` data-bs-popper-config='{"strategy":"fixed"}' data-dx-menu="${_escapeHtml(ref)}"`
+    + ` title="Weitere Aktionen" aria-label="Weitere Aktionen: ${name}">${ccIcon("dots-vertical")}</button>`
+    + '<div class="dropdown-menu dropdown-menu-end"></div></div>';
+}
+
+function _dxMenuItems(ref) {
+  const item = _dxItems.get(ref), current = _dxStatusOf(ref);
+  const button = (attrs, icon, text) =>
+    `<button type="button" class="dropdown-item" data-dx-ref="${_escapeHtml(ref)}" ${attrs}>${ccIcon(icon, "me-2")}${text}</button>`;
+  const choices = _DX_CHOICES.map((status) => {
+    const s = _DX_STATUS[status];
+    return status === current ? button('data-dx-set=""', "refresh", s.undo) : button(`data-dx-set="${status}"`, s.icon, s.action);
+  });
+  return choices.join("") + '<div class="dropdown-divider"></div>'
+    + button("data-dx-open", "info-circle", "Weitere Informationen")
+    + (item.playlist ? `<a class="dropdown-item" href="${_escapeHtml(_dsUrl("smart-playlists", item.playlist.params))}">`
+      + `${ccIcon("playlist", "me-2")}${item.playlist.label}</a>` : "");
+}
+
+// --- Detailpanel -----------------------------------------------------------------
+
+function _dxPanelHtml(ref) {
+  const item = _dxItems.get(ref), state = _dxStates[item.key];
+  const fact = (title, html) => `<div class="datagrid-item"><div class="datagrid-title">${title}</div><div class="datagrid-content">${html}</div></div>`;
+  const facts = [
+    item.genres && item.genres.length ? fact("Genres", ccTags(item.genres)) : "",
+    item.bpm ? fact("BPM", _escapeHtml(String(item.bpm))) : "",
+    typeof item.plays === "number" ? fact("Plays", _stNum(item.plays)) : "",
+    item.lastPlayed ? fact("Zuletzt gehört", _dxAgo(item.lastPlayed)) : "",
+    item.year ? fact("Jahr", _escapeHtml(String(item.year))) : "",
+    typeof item.ownTracks === "number" ? fact("Eigene Tracks", _stNum(item.ownTracks)) : "",
+    item.appearances ? fact("Auftritte in der Library", _stNum(item.appearances)) : "",
+    state ? fact("Status", `${_dxBadgeHtml(ref)} ${_dxAgo(state.updated_at)}`) : "",
+  ].join("");
+  const samples = item.samples || [];
+  const list = (title, values) => (values.length ? `<h3 class="subheader mt-4 mb-2">${title}</h3>`
+    + `<ul class="ps-3 mb-0">${values.map((v) => `<li class="mb-1">${_escapeHtml(v)}</li>`).join("")}</ul>` : "");
+  return '<div class="d-flex align-items-center gap-3">'
+    + (item.type === "artist" ? _dsArtistTile(item.name, "avatar-xl") : _stCoverImg(item.id, "music", "avatar-xl"))
+    + `<div class="min-w-0"><div class="h3 mb-0 text-break">${_escapeHtml(item.name)}</div>`
+    + `<div class="text-secondary">${item.type === "artist" ? "Künstler" : _escapeHtml(item.artist)}</div></div></div>`
+    + list("Warum dieser Vorschlag?", item.reasons || [])
+    + (facts ? `<h3 class="subheader mt-4 mb-2">Angaben</h3><div class="datagrid">${facts}</div>` : "")
+    + (item.genreSource ? `<div class="text-secondary small mt-2">${item.genreSource}</div>` : "")
+    + list("Zum Reinhören", samples);
+}
+
+function _dxPanelActions(ref) {
+  const current = _dxStatusOf(ref);
+  return `<div class="btn-list">${_dxPrimaryLink(ref, "btn-primary")}${_DX_CHOICES.map((status) => {
+    const s = _DX_STATUS[status], on = status === current;
+    return `<button type="button" class="btn btn-sm${on ? " active" : ""}" aria-pressed="${on}" data-dx-ref="${_escapeHtml(ref)}"`
+      + ` data-dx-set="${on ? "" : status}">${ccIcon(s.icon, "me-1")}${s.action}</button>`;
+  }).join("")}</div>`;
+}
+
+function _dxFillPanel(ref) {
+  _dxEl("dx-panel-body").innerHTML = _dxPanelHtml(ref);
+  _dxEl("dx-panel-actions").innerHTML = _dxPanelActions(ref);
+  _stHydrateImages();
+}
+
+// Nach dem Schließen kehrt der Fokus zum Auslöser zurück.
+function _dxShowOffcanvas(id, trigger) {
+  const el = _dxEl(id);
+  el.addEventListener("hidden.bs.offcanvas", () => { if (trigger && trigger.isConnected) trigger.focus(); }, { once: true });
+  window.tabler.Offcanvas.getOrCreateInstance(el).show();
+}
+
+function _dxOpen(ref, trigger) {
+  if (!_dxItems.has(ref)) return;
+  _dxPanelRef = ref;
+  _dxFillPanel(ref);
+  _dxShowOffcanvas("dx-panel", trigger);
+  const item = _dxItems.get(ref);
+  _dxLog("viewed", [{ content_type: item.type, content_id: item.id }]);
+}
+
+// --- Status ändern -----------------------------------------------------------------
+
+function _dxRefresh(keys) {
+  document.querySelectorAll("[data-dx-badge]").forEach((el) => {
+    const item = _dxItems.get(el.dataset.dxBadge);
+    if (item && keys.includes(item.key)) el.innerHTML = _dxBadgeHtml(el.dataset.dxBadge);
+  });
+  if (_dxPanelRef && keys.includes(_dxItems.get(_dxPanelRef).key)) _dxFillPanel(_dxPanelRef);
+}
+
+function _dxPanelOpen() { return ["dx-panel", "dx-marks"].some((id) => _dxEl(id).classList.contains("show")); }
+
+function _dxToast(ref, status, before) {
+  const item = _dxItems.get(ref);
+  const text = !status ? "Status zurückgesetzt." : status === "not_interested"
+    ? (item.type === "artist" ? "Der Künstler und seine Titel werden nicht mehr vorgeschlagen." : "Der Titel wird nicht mehr vorgeschlagen.")
+    : status === "later" ? "Du findest es in der Merkliste." : "Der Status ist gespeichert.";
+  // "In Playlist" vergibt nur der Server, dorthin gibt es kein Zurück.
+  const undo = before === "in_playlist" ? null : { label: "Rückgängig", run: () => { _dxSet(ref, before, true); } };
+  ccToast("ok", status ? `${_DX_STATUS[status].label}: ${item.name}` : item.name, text, undo);
+}
+
+async function _dxSet(ref, status, isUndo) {
+  const item = _dxItems.get(ref);
+  if (!item || _dxBusy.has(item.key)) return;
+  _dxBusy.add(item.key);
+  const before = _dxStatusOf(ref);
+  try {
+    const result = await ccApi("PUT", `${_DX_API}/state`, { content_type: item.type, content_id: item.id, status: status || null });
+    const keys = [...new Set([item.key, ...result.keys])];
+    keys.forEach((k) => { if (result.state) _dxStates[k] = result.state; else delete _dxStates[k]; });
+    _dxRefresh(keys);
+    // Panel und Merkliste zeigen den neuen Status selbst, ein Hinweis läge über ihren Knöpfen.
+    if (!isUndo && !_dxPanelOpen()) _dxToast(ref, status, before);
+    // Abgelehntes verschwindet und macht Platz für den nächsten Vorschlag.
+    await _dcStateChanged(status === "not_interested" || before === "not_interested");
+    if (_dxEl("dx-marks").classList.contains("show")) await _dxLoadMarks();
+  } catch (err) {
+    if (err.status !== 401) ccToast("error", "Nicht gespeichert", err.message);
+  } finally {
+    _dxBusy.delete(item.key);
+  }
+}
+
+// --- Merkliste und Verlauf -----------------------------------------------------------
+
+function _dxMarkRow(item) {
+  const ago = _dxAgo(item.updated_at);
+  const text = (title, sub) => `<div class="flex-fill min-w-0"><div class="fw-semibold text-truncate">${title}</div>`
+    + `<div class="text-secondary small">${sub}</div></div>`;
+  const kind = item.content_type === "artist" ? "Künstler" : _escapeHtml(item.artist);
+  if (item.content_id === null) {
+    return `<div class="d-flex align-items-center gap-2 cc-dc-row">${text(_escapeHtml(item.name), `${kind} · ${ago} · nicht mehr in der Library`)}</div>`;
+  }
+  const ref = _dxRegister("marks", { type: item.content_type, id: item.content_id, name: item.name, artist: item.artist });
+  const image = item.content_type === "artist" ? _stArtistImg(item.name) : _stCoverImg(item.content_id, "music");
+  return `<div class="d-flex align-items-center gap-2 cc-dc-row">${image}${text(_escapeHtml(item.name), `${kind} · ${ago}`)}`
+    + `${_dxPrimaryLink(ref)}<button type="button" class="btn btn-sm btn-icon btn-ghost-secondary" data-dx-ref="${_escapeHtml(ref)}" data-dx-set=""`
+    + ` title="Zurücksetzen" aria-label="Zurücksetzen: ${_escapeHtml(item.name)}">${ccIcon("x")}</button></div>`;
+}
+
+function _dxMarksHtml(data) {
+  const groups = ["later", "discovered", "in_playlist", "not_interested"].map((status) => {
+    const rows = data.items.filter((i) => i.status === status).map(_dxMarkRow);
+    return rows.length ? `<section class="mb-4"><h3 class="subheader mb-1">${_DX_STATUS[status].label} (${rows.length})</h3>${_stMore(rows, 8)}</section>` : "";
+  }).join("");
+  const events = data.events.map((e) => '<div class="d-flex gap-2 small mb-1">'
+    + `<span class="flex-fill min-w-0 text-truncate">${_escapeHtml(_DX_EVENTS[e.event_type] || e.event_type)}: ${_escapeHtml(e.name)}</span>`
+    + `<span class="text-secondary text-nowrap">${_dxAgo(e.timestamp)}</span></div>`);
+  return (data.state_available ? "" : _DX_DAMAGED) + groups
+    + `<section><h3 class="subheader mb-1">Verlauf</h3>${events.length ? _stMore(events, 8) : '<p class="text-secondary mb-1">Noch keine Aktionen.</p>'}`
+    + `<div class="text-secondary small mt-2">${_stNum(data.shown_total)} Anzeigen festgehalten, je Vorschlag und Tag eine. `
+    + "Dein Hörverlauf bleibt davon getrennt.</div></section>";
+}
+
+const _DX_DAMAGED = '<div class="alert alert-warning mb-3">Deine Merkliste ist nicht vollständig lesbar. '
+  + "Die Datei bleibt erhalten, abgelehnte Vorschläge können wieder erscheinen.</div>";
+
+async function _dxLoadMarks() {
+  const el = _dxEl("dx-marks-body");
+  try {
+    const data = await ccApi("GET", `${_DX_API}/state`);
+    if (data.items.length || data.events.length || !data.state_available) el.innerHTML = _dxMarksHtml(data);
+    else ccState.empty(el, "Noch nichts gemerkt", "Über das Menü neben einer Empfehlung merkst du sie für später.");
+    _stHydrateImages();
+  } catch (err) {
+    _dsError(el, err, _dxLoadMarks);
+  }
+}
+
+// --- Ereignisse ------------------------------------------------------------------------
+
+// Beiwerk: Schlägt das Festhalten fehl, bleibt die Seite davon unberührt.
+async function _dxLog(eventType, items) {
+  const fresh = items.filter((i) => !_dxLogged.has(`${eventType}|${_dxContentKey(i.content_type, i.content_id)}`)).slice(0, 200);
+  if (!fresh.length) return;
+  fresh.forEach((i) => _dxLogged.add(`${eventType}|${_dxContentKey(i.content_type, i.content_id)}`));
+  try {
+    await ccApi("POST", `${_DX_API}/events`, { event_type: eventType, items: fresh });
+  } catch (err) {
+    ccDebug(`Discovery-Ereignis nicht gespeichert: ${err.message}`, null, "WARN");
+  }
+}
+
+// Nur was wirklich sichtbar ist: eingeklappte Vorschläge zählen erst nach "Alle anzeigen".
+function _dxLogShown() {
+  const refs = new Set([...document.querySelectorAll("[data-dx-item]")]
+    .filter((el) => !el.closest("[hidden]")).map((el) => el.dataset.dxItem));
+  _dxLog("shown", [...refs].map((ref) => _dxItems.get(ref)).filter(Boolean).map((i) => ({ content_type: i.type, content_id: i.id })));
+}
+
+// --- Bedienung -------------------------------------------------------------------------
+
+// Der angeklickte Eintrag kann verschwinden; der Fokus bleibt dann in seinem Bereich.
+async function _dxSetFrom(target) {
+  const menu = target.closest(".dropdown"), area = target.closest("[id^='dc-card-'], #dc-hero, .offcanvas");
+  const next = menu ? menu.querySelector("[data-dx-menu]") : null;
+  const actions = target.closest("#dx-panel-actions");
+  const position = actions ? [...actions.querySelectorAll("[data-dx-ref]")].indexOf(target) : -1;
+  await _dxSet(target.dataset.dxRef, target.dataset.dxSet);
+  if (actions) {
+    actions.querySelectorAll("[data-dx-ref]")[position].focus();
+    return;
+  }
+  if (document.activeElement !== document.body && !(next && next.isConnected)) return;
+  const focus = next && next.isConnected ? next : area && !area.hidden ? area : _dxEl("dx-marks-open");
+  if (focus === area) area.tabIndex = -1;
+  focus.focus({ preventScroll: true });
+}
+
+function _dxOnClick(event) {
+  const target = event.target.closest && event.target.closest("[data-dx-set], [data-dx-open], #dx-marks-open, [data-st-more], .offcanvas a[href]");
+  if (!target) return;
+  if (target.id === "dx-marks-open") {
+    ccState.loading(_dxEl("dx-marks-body"));
+    _dxShowOffcanvas("dx-marks", target);
+    _dxLoadMarks();
+  } else if (target.dataset.dxRef && "dxOpen" in target.dataset) {
+    const menu = target.closest(".dropdown");
+    _dxOpen(target.dataset.dxRef, menu ? menu.querySelector("[data-dx-menu]") : target);
+  } else if (target.dataset.dxRef) {
+    _dxSetFrom(target);
+  } else if (target.dataset.stMore) {
+    _dxLogShown();
+  } else if (target.href) {
+    const panel = window.tabler && window.tabler.Offcanvas.getInstance(target.closest(".offcanvas"));
+    if (panel) panel.hide();
+  }
+}
+
+function _dxInit() {
+  document.addEventListener("click", _dxOnClick);
+  document.addEventListener("show.bs.dropdown", (event) => {
+    const ref = event.target.dataset && event.target.dataset.dxMenu;
+    if (ref) event.target.nextElementSibling.innerHTML = _dxMenuItems(ref);
+  });
+}

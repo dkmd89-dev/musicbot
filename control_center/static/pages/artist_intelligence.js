@@ -105,6 +105,7 @@ async function _aiLoad(artist) {
   try {
     const profile = await ccApi("GET", `/api/v1/music-intelligence/artist-profile?artist=${encodeURIComponent(artist)}`);
     if (request === _aiRequest) _aiRender(el, profile);
+    _dxLog("viewed", [{ content_type: "artist", content_id: profile.name }]);
   } catch (err) {
     if (request !== _aiRequest) return;
     if (err.status === 404) ccState.empty(box, "Künstler nicht gefunden", `„${artist}“ kommt in deiner Navidrome-Library nicht vor.`);
