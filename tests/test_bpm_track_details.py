@@ -19,7 +19,7 @@ from tests.test_control_center_bpm_reference_page import row as ref_row
 
 STATIC = Path(__file__).resolve().parent.parent / "control_center" / "static"
 SCRIPTS = [STATIC / "common.js"] + [STATIC / "pages" / f"{n}.js" for n in (
-    "bpm_release", "bpm_preview_filters", "bpm_overview", "bpm_analyzer", "bpm_history", "bpm_reference", "bpm_tag_audit", "bpm_segment_start", "bpm_tag_correct",
+    "bpm_release", "bpm_preview_filters", "bpm_overview", "bpm_collect", "bpm_analyzer", "bpm_history", "bpm_reference", "bpm_tag_audit", "bpm_segment_start", "bpm_tag_correct",
     "bpm_track_details")]
 _NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(_NODE is None, reason="node nicht installiert")
@@ -37,7 +37,8 @@ const mk = (id) => { const L = {};
     querySelector: () => null, addEventListener: (t, f) => { (L[t] = L[t] || []).push(f); }, appendChild() {}, append() {}, remove() {},
     focus() {}, _l: L }; };
 const el = (id) => (els[id] = els[id] || mk(id));
-global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+const store = sc.store || {};
+global.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
 global.document = { activeElement: null, querySelector: (s) => (s === ".offcanvas.show" ? Object.values(els).find((e) => e._oc && e._oc.open) || null : null), querySelectorAll: () => [], getElementById: el, createElement: () => mk("c"),
   addEventListener: (t, f) => { (docL[t] = docL[t] || []).push(f); }, dispatchEvent: (e) => (docL[e.type] || []).forEach((f) => f(e)),
   documentElement: { getAttribute: () => "dark", setAttribute() {} }, body: { appendChild() {}, classList: { toggle() {}, remove() {}, contains: () => false } } };
@@ -56,7 +57,7 @@ global.fetch = async (url, opts) => {
 };
 const src = sc.scripts.map((p) => fs.readFileSync(p, "utf-8")).join("\n").replace(/\ninitBpmPage\(\);\s*\n/, "\n")
   + "\nccToast = (k, t) => { toasts.push(k + '|' + t); }; ccConfirm = async (o) => { confirms.push(o); return sc.confirm !== false; };"
-  + "\nreturn { history: _bpmLoadHistory, audit: _baudLoad, seg: _bsegLoad, guide: _brefLoad, load: async () => { _bpmBind(); await _bpmLoadAll(); }, state: () => ({ details: _bdet.id, release: Boolean(_brel.current) }) };";
+  + "\nreturn { load_only: _bpmLoadAll, history: _bpmLoadHistory, audit: _baudLoad, seg: _bsegLoad, guide: _brefLoad, load: async () => { _bpmBind(); await _bpmLoadAll(); }, state: () => ({ details: _bdet.id, release: Boolean(_brel.current) }) };";
 const api = new Function("toasts", "confirms", "sc", src)(toasts, confirms, sc);
 const tick = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r)); };
 const button = (cls, dataset) => ({ disabled: false, dataset, classList: { contains: (c) => c === cls } });
@@ -81,6 +82,8 @@ const button = (cls, dataset) => ({ disabled: false, dataset, classList: { conta
     if (op.op === "pill") fire("bpm-preview-pills", "click", { target: { closest: () => ({ dataset: { group: op.group } }) } });
     if (op.op === "list") { const b = { id: op.id, disabled: false, dataset: op.data || {}, classList: { contains: (c) => c === op.cls } }; fire("bpm-preview-content", "click", { target: { closest: () => b } }); }
     if (op.op === "sel") fire("bpm-preview-content", "change", { target: { checked: true, dataset: { id: op.id }, classList: { contains: (c) => c === "bpm-sel-ready" } } });
+    if (op.op === "mark") fire("bpm-details-body", "click", { target: { closest: () => button("bpm-review-pick", { id: op.id, bpm: String(op.bpm) }) } });
+    if (op.op === "reload") { sc.responses["GET /api/v1/music-intelligence/bpm/preview"].body.rows = op.rows; await api.load_only(); }
     if (op.op === "act") fire("bpm-details-body", "click", { target: { closest: () => button("bdet-act", { act: op.act, bpm: String(op.bpm) }) } });
     if (op.op === "choose") fire("bpm-details-body", "click", { target: { closest: () => button("bref-choose", { act: op.act, id: op.id, ref: op.ref }) } });
     if (op.op === "check") { el("bpm-apply-check").checked = true; fire("bpm-apply-body", "change", { target: { dataset: {}, classList: { contains: () => false } } }); }
@@ -90,7 +93,7 @@ const button = (cls, dataset) => ({ disabled: false, dataset, classList: { conta
     steps.push({ ...api.state(), details_open: Boolean(el("bpm-details-panel")._oc?.open), release_open: Boolean(el("bpm-apply-panel")._oc?.open),
       disabled: el("bpm-apply-confirm").disabled, position: el("bpm-details-position").textContent, next_off: el("bpm-details-next").disabled });
   }
-  console.log(JSON.stringify({ steps, calls, toasts, confirms, shown, details: el("bpm-details-body").innerHTML, release: el("bpm-apply-body").innerHTML,
+  console.log(JSON.stringify({ store, collected: el("bpm-collect-count").textContent, steps, calls, toasts, confirms, shown, details: el("bpm-details-body").innerHTML, release: el("bpm-apply-body").innerHTML,
     overview: el("bpm-overview-content").innerHTML, counts: [el("bpm-count-preview").innerHTML, el("bpm-count-audit").innerHTML], stale: el("bpm-stale-content").innerHTML,
     audit: el("bpm-audit-content").innerHTML, audit_pills: el("bpm-audit-pills").innerHTML, audit_bulk: el("bpm-audit-bulk").innerHTML, segments: [el("bpm-segment-start").innerHTML, el("bpm-segment-open").innerHTML],
     guide: el("bpm-ref-guide").innerHTML, run: el("bpm-run-body").innerHTML, undo: el("bpm-run-undo").textContent, run_open: Boolean(el("bpm-run-panel")._oc?.open), history: el("bpm-history-content").innerHTML, list: el("bpm-preview-content").innerHTML, pills: el("bpm-preview-pills").innerHTML, reasons: el("bpm-preview-reason").innerHTML }));

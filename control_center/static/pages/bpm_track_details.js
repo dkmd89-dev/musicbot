@@ -124,7 +124,10 @@ function _bdetDecision(d) {
     : parts.length ? "Jeder Wert öffnet zuerst die Vorschau und wird danach eigens bestätigt."
     : d.analysis && d.analysis.failed ? "Es gibt keinen verwertbaren Wert. Hier ist nichts freizugeben."
       : !d.analysis ? "Erst nach einer Analyse gibt es etwas zu entscheiden." : "Es ist keine Änderung nötig oder möglich.";
-  return `<p class="text-secondary">${intro}</p><div class="btn-list">${parts.join("")}</div>${d.audit && d.audit.reviewed ? `<div class="mt-2">${ccStatusBadge("ok", "Geprüft")}</div>` : ""}`;
+  const collect = p && p.action === "REVIEW_REQUIRED" && p.candidates.length
+    ? `<div class="mb-3"><div class="subheader mb-1">Vormerken und später gemeinsam schreiben</div><div class="btn-list">${p.candidates.map((c) => _bcolButton(p, c)).join("")}</div></div>
+       <div class="subheader mb-1">Sofort schreiben</div>` : "";
+  return `${collect}<p class="text-secondary">${intro}</p><div class="btn-list">${parts.join("")}</div>${d.audit && d.audit.reviewed ? `<div class="mt-2">${ccStatusBadge("ok", "Geprüft")}</div>` : ""}`;
 }
 
 function _bdetRender() {
@@ -284,6 +287,7 @@ function _bdetBind() {
     const b = ev.target.closest("button");
     if (!b || b.disabled) return;
     if (b.classList.contains("bdet-act")) { await _bdetAct(b.dataset.act, Number(b.dataset.bpm)); return; }
+    if (b.classList.contains("bpm-review-pick")) { _bcolToggle(b.dataset.id, Number(b.dataset.bpm)); return; }
     if (b.classList.contains("bdet-retry")) { _bdet.errors = {}; _bdetRender(); await _bdetEnsure(); return; }
     if (!b.classList.contains("bref-choose")) return;
     const id = _bdet.id;
