@@ -1,6 +1,6 @@
 # Music Intelligence — Smart Playlists, Discovery, Artist-Profil, Rückblick
 
-**Status:** CURRENT (2026-12-24). Herleitung: `docs/audits/MUSIC_INTELLIGENCE_AUDIT_2026-12-21.md`.
+**Status:** CURRENT (2026-12-26). Herleitung: `docs/audits/MUSIC_INTELLIGENCE_AUDIT_2026-12-21.md`.
 
 ## Datenbasis
 
@@ -9,7 +9,12 @@ Katalog: Songs aus Navidrome (`search3`, seitenweise), kanonische Artist-Genres
 aus `mapping/artist_genre.yaml`, Verlauf aus `history/user_histories/`. Nichts
 davon wird zusätzlich gespeichert; der Katalog liegt 120 s im Speicher.
 
-- Verlauf und Katalog werden über (Artist, Titel) verknüpft, nicht über IDs.
+- Plays werden den Tracks in dieser Reihenfolge zugeordnet (`play_matching.py`): gleiche
+  Navidrome-ID; gleicher Artist und Titel; gleicher Hauptartist, Basistitel und gleiche
+  Version. Passen in der letzten Stufe mehrere Tracks, entscheiden Album und Dauer
+  gemeinsam, sonst bleibt der Play offen. Nicht zuordenbare Plays bleiben erhalten, der
+  Verlauf wird nie verändert. Die Zuordnung gilt auch für Smart Playlists und Artist-Profile,
+  nicht für `/statistics`.
 - Navidromes `playCount` zählt nur für den konfigurierten Account.
 - Favoriten und Bewertungen gehören immer dem konfigurierten Account.
 
@@ -18,7 +23,7 @@ davon wird zusätzlich gespeichert; der Katalog liegt 120 s im Speicher.
 | Seite | API | Rechte |
 |---|---|---|
 | `/discover?tab=smart-playlists` | `GET /api/v1/music-intelligence/playlists/options`, `POST …/playlists/preview`, `POST …/playlists/save` | ab USER |
-| `/discover?tab=recommendations` | `GET …/discovery`, `GET …/similar-artists?artist=` | ab USER |
+| `/discover?tab=recommendations` | `GET …/discovery?days=7\|30\|90`, `GET …/similar-artists?artist=` | ab USER |
 | `/discover?tab=artist-intelligence&artist=` | `GET …/artist-profile?artist=`, `GET …/discovery` (Auswahl) | ab USER |
 | `/` (Block „Bibliothek“) | `GET …/library-summary` | ab USER |
 | `/statistics` (Reiter „Rückblick“) | `GET /api/v1/statistics/me/recap?year=&month=` | ab USER, eigener Verlauf |
@@ -56,14 +61,30 @@ ausschließlich in Library und Maintenance gepflegt.
 
 ## Empfehlungen
 
+- **Zeitraum:** 7, 30 (Vorgabe) oder 90 Tage bis zum letzten aufgezeichneten Play, als
+  `&days=` in der Adresse. Er bestimmt die Plays hinter „Für dich“ und „Noch nicht gehört“
+  und den Mindestabstand bei „Wiederentdecken“.
+- **Für dich** (`for_you`, `track_picks.py`): Tracks der Library, die im Zeitraum nicht
+  liefen, höchstens zwei je Artist. Die Reihenfolge ergibt sich aus 45 % Artist (eigene Plays
+  im Zeitraum oder Ähnlichkeit zu einem der zehn meistgehörten Artists), 25 % Genres,
+  20 % Herzen und Bewertungen, 10 % Tempo. Tracks mit ein oder zwei Sternen entfallen.
+- **Noch nicht gehört** (`unheard`): dieselbe Reihenfolge, nur nie abgespielte Tracks, die
+  nicht schon unter „Für dich“ stehen. `unheard_total` zählt alle ungehörten Tracks.
+- **Schon gehörte Versionen** gelten nicht als ungehört: gleicher Hauptartist und Basistitel,
+  und entweder nennt ein Titel die Version („(Instrumental)“, „(Live)“) oder beide Aufnahmen
+  sind gleich lang (±5 s). Mehrdeutige Fälle und Titel wie „Intro“ werden nicht ausgeschlossen.
+- **Gründe** nennen nur Signale, die in die Reihenfolge eingehen, mit Zahlen aus den Daten.
+  Genres, die mehr als ein Drittel der Artists hat („Hip Hop“, „Deutschrap“), zählen hier nicht.
+- **Herzen und Bewertungen** zählen nur für das konfigurierte Konto, andere Nutzer bekommen
+  Empfehlungen allein aus ihrem Verlauf.
 - **Ähnlich:** 70 % gemeinsame Genres (seltene zählen mehr), 15 % Tempo-Nähe,
   15 % gemeinsame Tracks. Ohne Genre- oder Track-Verbindung keine Empfehlung.
 - **Neue Artists:** weniger als 3 eigene Tracks, aber als Gast auf
   Library-Tracks (mindestens zwei Auftritte oder einmal gehört).
-- **Passt zu deinem Geschmack** (API-Feld `rediscover`): mindestens 3 eigene Tracks,
+- **Künstler nach deinem Geschmack** (API-Feld `rediscover`): mindestens 3 eigene Tracks,
   mindestens die Hälfte ungehört, ähnlich zu einem der 10 meistgehörten Artists.
 - **Wiederentdecken** (API-Feld `long_unplayed`): Artists ab 10 und Tracks ab 5
-  datierten Plays, seit 30 Tagen nicht gehört und noch in der Library. Gemessen ab
+  datierten Plays, im gewählten Zeitraum nicht gehört und noch in der Library. Gemessen ab
   dem letzten aufgezeichneten Play, damit ein Ausfall der Aufzeichnung nicht alles
   als vergessen erscheinen lässt. Navidromes Zähler zählt hier nicht, er kennt kein
   Datum je Play.
@@ -105,6 +126,7 @@ kommen gesammelt über `GET /api/v1/music-intelligence/artist-covers` (ab USER).
 
 | Dokumentation | Inhalt |
 |---|---|
+| [Discovery 2.0](music-intelligence/DISCOVERY_2_0.md) | Zielarchitektur, Fahrplan der sechs Phasen, offene Entscheidungen |
 | [BPM Analyzer](music-intelligence/BPM_ANALYZER.md) | BPM messen, Werte empfehlen, nach Bestätigung schreiben, vorhandene Tags prüfen und korrigieren |
 | [BPM-Konsistenztest](music-intelligence/BPM_CONSISTENCY_CHECK.md) | unabhängige Stichprobe |
 | [Control Center](CONTROL_CENTER.md) | Web-Oberfläche |

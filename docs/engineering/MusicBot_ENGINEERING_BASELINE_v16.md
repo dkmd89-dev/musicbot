@@ -14,7 +14,7 @@
 |---|---|
 | Baseline | v16 (DRAFT, angelegt 2026-12-24, Stand 2026-12-26) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | 9987 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-26, Stand BPM-Verlauf und Rückgängig, in drei gleichzeitigen Teilen) |
+| Letzte Full-Suite-Zahl | 10191 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-26, Stand Discovery 2.0 Phase 1 und 2, in drei gleichzeitigen Teilen) |
 
 ---
 
@@ -50,6 +50,7 @@
 | Artist/Metadaten | PR #494, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Eigene Einträge und Library-Ordner bestimmen auch den Zielordner; ein Album landet nicht mehr in zwei Ordnern |
 | Artist/Metadaten | PR #496, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Gast-Artists kommen auch aus der Artist-Liste von YouTube Music, aus MusicBrainz und aus Titeln ohne Artist; „Stay With Me“ wird nicht mehr zu „Stay“ mit Gast „Me“ |
 | Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Hinweise auf die Tonqualität („BEST QUALITY“, „(HQ Audio)“) fallen aus Titel und MusicBrainz-Suche weg |
+| Music Intelligence | [Discovery 2.0](../music-intelligence/DISCOVERY_2_0.md) Phase 1 und 2 | Plays über ID, Titel und Version zugeordnet; „Für dich“ und „Noch nicht gehört“ mit Gründen, Zeitraum 7/30/90 Tage; mobiles Menü bricht auf niedrigen Bildschirmen nicht mehr um (alle Seiten) |
 | Library | PR #516, [BPM Analyzer](../music-intelligence/BPM_ANALYZER.md) 7.7 | BPM: Suche im ganzen Tempobereich, wenn sich die Schätzer widersprechen; nur für Tracks ohne gültigen Tag |
 | Library/Control Center | PR #515, [BPM Analyzer](../music-intelligence/BPM_ANALYZER.md) 13.4 | BPM: ungenaue vorhandene Tags anhand der Feinmessung gesammelt korrigieren, nach Bestätigung, Tempoebene bleibt |
 | Library/Control Center | PR #514, [BPM Analyzer](../music-intelligence/BPM_ANALYZER.md) 7.7 | BPM: Feinmessung für offene Tracks und Vorbereitung mit einem Klick; Schreiben weiter nur nach Bestätigung |

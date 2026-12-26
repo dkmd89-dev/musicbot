@@ -321,7 +321,9 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `ArtistSuggestion` | `name: str`, `score: float`, `reasons: list[str]`, `own_tracks: int`, `appearances: int`, `plays: int`, `genres: list[str]`, `genre_source: Literal['mapping', 'tracks', 'shared_tracks']`, `bpm: int`?, `sample_tracks: list[str]` |
 | `CountedName` | `name: str`, `count: int` |
 | `DiscogsEvidence` | `genres: list[CountedName]`, `styles: list[CountedName]`, `release_count: int` |
-| `DiscoveryResponse` | `history_available: bool`, `favorites: list[ArtistSuggestion]`, `new_artists: list[ArtistSuggestion]`, `rediscover: list[ArtistSuggestion]`, `long_unplayed: list[LongUnplayed]`, `artists: list[str]` |
+| `DiscoveryPeriod` | `days: int`, `start: Optional[str]`, `end: Optional[str]`, `plays: int` |
+| `TrackSuggestion` | `id: str`, `title: str`, `artist: str`, `year: Optional[int]`, `bpm: Optional[int]`, `genres: list[str]`, `plays: int`, `reasons: list[str]` |
+| `DiscoveryResponse` | `history_available: bool`, `period: DiscoveryPeriod`, `for_you: list[TrackSuggestion]`, `unheard: list[TrackSuggestion]`, `unheard_total: int`, `favorites: list[ArtistSuggestion]`, `new_artists: list[ArtistSuggestion]`, `rediscover: list[ArtistSuggestion]`, `long_unplayed: list[LongUnplayed]`, `artists: list[str]` |
 | `LibrarySummaryResponse` | `tracks: int`, `artists: int`, `albums: int`, `genres: list[CountedName]`, `bpm_distribution: list[CountedName]`, `recently_added: list[RecentTrack]` |
 | `LongUnplayed` | `kind: Literal['artist', 'track']`, `name: str`, `artist: str`, `cover_id: str`?, `bpm: int`?, `plays: int`, `last_played: str` |
 | `PlaylistOptionsResponse` | `total_tracks: int`, `history_available: bool`, `genres: list[CountedName]`, `artists: list[CountedName]`, `presets: list[dict]` |

@@ -18,6 +18,7 @@ Baseline-Tabellen sind eingefrorene Schnappschüsse (aktuell
 
 | ID | Status | Priorität | Bereich | Kurzbeschreibung | Quelle |
 |---|---|---|---|---|---|
+| — (Discovery 2.0, Phase 3 bis 6: Startseite, Merken und Ausblenden, Player, Playlists, neue Veröffentlichungen) | OPEN (DEFER, 2026-12-26) | P3 | Music Intelligence | Geplant, jede Phase braucht eine eigene Freigabe; Phase 1 und 2 sind umgesetzt. Bekannt: `/statistics` nutzt die verbesserte Play-Zuordnung noch nicht. | [Discovery 2.0](music-intelligence/DISCOVERY_2_0.md) |
 | — (Befund-Bestätigung gilt unabhängig vom Genre) | OPEN (2026-12-25) | P3 | Mapping | Die Whitelist kennt nur Prüfbereich und Artist. Ändert sich nach „Manuelles Mapping behalten“ ein Genre erneut, bleibt der Befund bestätigt. | [Mappings](control-center/MAPPINGS.md) 3.9 |
 | — (CONFIRMED-Einträge sind nicht änderbar) | OPEN, teilweise erledigt (2026-12-26) | P3 | Mapping | Ein falsch bestätigter Wert (Namensgleichheit in externen Quellen) lässt sich mit Begründung löschen oder durch ein manuelles Mapping übersteuern, aber nicht direkt ändern. | [Mappings](control-center/MAPPINGS.md) 3.9 |
 | — (Entscheidungsdialog: Hinweise ohne Dialog) | OPEN (2026-12-26) | P3 | Control Center | Reine Hinweise ohne Konsistenzbefund behalten ihre bisherigen Wege: Alias-Schreibweise, fehlende Beschreibung und fehlendes Mapping in Artist-Genres, Status im Reiter Discogs Artist, Hinweise in Artist Aliases. | [Mappings](control-center/MAPPINGS.md) 2.4 |

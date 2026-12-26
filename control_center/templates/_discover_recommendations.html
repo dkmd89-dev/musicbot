@@ -1,18 +1,47 @@
 {# Discover → Empfehlungen. IDs sind Vertrag mit static/pages/discovery.js. #}
 <div id="dc-status"></div>
 
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <span class="text-secondary small flex-fill" id="dc-period-note" role="status"></span>
+  <div class="btn-group cc-dc-days" role="group" aria-label="Zeitraum, aus dem dein Geschmack abgeleitet wird">
+    {% for days in (7, 30, 90) %}
+    <a class="btn btn-sm" id="dc-days-{{ days }}" href="{{ base_path }}/discover?tab=recommendations&amp;days={{ days }}">{{ days }} Tage</a>
+    {% endfor %}
+  </div>
+</div>
+
 <nav class="cc-st-jump d-xl-none" aria-label="Zu Abschnitt springen">
-  <a class="btn btn-sm btn-pill" href="#dc-card-new">Neu</a>
-  <a class="btn btn-sm btn-pill" href="#dc-card-taste">Dein Geschmack</a>
+  <a class="btn btn-sm btn-pill" href="#dc-card-for-you">Für dich</a>
+  <a class="btn btn-sm btn-pill" href="#dc-card-unheard">Ungehört</a>
+  <a class="btn btn-sm btn-pill" href="#dc-card-new">Neue Künstler</a>
+  <a class="btn btn-sm btn-pill" href="#dc-card-taste">Nach Geschmack</a>
   <a class="btn btn-sm btn-pill" href="#dc-card-long">Wiederentdecken</a>
   <a class="btn btn-sm btn-pill" href="#dc-card-similar">Ähnliche</a>
 </nav>
 
 <div class="row row-cards">
   <div class="col-12">
+    <div class="card card-sm" id="dc-card-for-you">
+      <div class="card-header">
+        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-heart"/></svg>Für dich</h3>
+        <span class="cc-st-sub">Passt zu dem, was du im Zeitraum gehört hast, lief dort aber nicht</span>
+      </div>
+      <div class="card-body" id="dc-for-you"></div>
+    </div>
+  </div>
+  <div class="col-12">
+    <div class="card card-sm" id="dc-card-unheard">
+      <div class="card-header">
+        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-music"/></svg>Noch nicht gehört</h3>
+        <span class="cc-st-sub" id="dc-unheard-sub"></span>
+      </div>
+      <div class="card-body" id="dc-unheard"></div>
+    </div>
+  </div>
+  <div class="col-12">
     <div class="card card-sm" id="dc-card-new">
       <div class="card-header">
-        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-star"/></svg>Neue Künstler für dich</h3>
+        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-microphone"/></svg>Neue Künstler für dich</h3>
         <span class="cc-st-sub">Bisher vor allem als Gast auf deinen Tracks, mit weniger als drei eigenen Titeln</span>
       </div>
       <div class="card-body" id="dc-new"></div>
@@ -21,7 +50,7 @@
   <div class="col-xl-6">
     <div class="card card-sm h-100" id="dc-card-taste">
       <div class="card-header">
-        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-heart"/></svg>Passt zu deinem Geschmack</h3>
+        <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-star"/></svg>Künstler nach deinem Geschmack</h3>
         <span class="cc-st-sub">Ähnlich wie deine Favoriten, kaum gehört</span>
       </div>
       <div class="card-body" id="dc-rediscover"></div>
@@ -31,7 +60,7 @@
     <div class="card card-sm h-100" id="dc-card-long">
       <div class="card-header">
         <h3 class="card-title"><svg class="icon me-2 text-teal"><use href="#i-history"/></svg>Wiederentdecken</h3>
-        <span class="cc-st-sub">Früher oft gehört, seit 30 Tagen nicht</span>
+        <span class="cc-st-sub" id="dc-long-sub"></span>
       </div>
       <div class="card-body" id="dc-long"></div>
     </div>
