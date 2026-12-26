@@ -12,7 +12,7 @@
 
 | Feld | Wert |
 |---|---|
-| Baseline | v16 (DRAFT, angelegt 2026-12-24, Stand 2026-12-25) |
+| Baseline | v16 (DRAFT, angelegt 2026-12-24, Stand 2026-12-26) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
 | Letzte Full-Suite-Zahl | 9802 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-26, Stand PR #505, in drei Teilen nacheinander) |
 
