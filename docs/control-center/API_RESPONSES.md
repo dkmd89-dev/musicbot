@@ -275,7 +275,7 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 
 | Modell | Felder |
 |---|---|
-| `MappingRuntimeStatusSchema` | `mapping_id: str`, `filename: str`, `state: Literal['applied', 'pending_restart', 'unknown', 'unavailable']`, `message: str`, `saved_sha256: str`?, `loaded_sha256: str`?, `note: str`? |
+| `MappingRuntimeStatusSchema` | `mapping_id: str`, `filename: str`, `state: Literal['applied', 'pending_restart', 'changed_outside', 'unknown', 'unavailable']`, `message: str`, `saved_sha256: str`?, `loaded_sha256: str`?, `note: str`? |
 | `MappingStatusResponse` | `snapshot_status: str`, `bot_running: bool`, `bot_started_at: str`?, `age_seconds: float`?, `statuses: List[MappingRuntimeStatusSchema]` |
 
 ### `control_center/schemas/mapping_yaml.py`

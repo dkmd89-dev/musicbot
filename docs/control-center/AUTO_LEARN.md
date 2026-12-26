@@ -100,7 +100,8 @@ Der Bot trägt einen Alias erst ein, wenn zwei verschiedene Songs ihn belegen. B
 `mapping/learning_candidates.json`; diese Kandidaten zeigt die Oberfläche nicht an.
 
 **Wichtig:** Aliase wirken zur Laufzeit auf die Artist-Erkennung (Resolver, Tier 3). Sie werden beim
-Bot-Start geladen, Änderungen gelten also erst **nach einem Bot-Neustart**. Die Oberfläche weist darauf hin.
+Bot-Start geladen, Änderungen gelten also erst **nach einem Bot-Neustart**. Die Oberfläche weist darauf hin
+(Neustart-Banner, siehe [Mappings](MAPPINGS.md)).
 
 ## 4a. Discogs Artist
 
