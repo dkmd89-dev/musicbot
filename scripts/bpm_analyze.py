@@ -44,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from services.bpm import cache as bcache  # noqa: E402
 from services.bpm import engine  # noqa: E402
+from services.bpm.fine_tempo import FINE_REVISION  # noqa: E402
 from services.library_repair import bpm_repairs as bpm  # noqa: E402
 from services.library_repair.executor import safety_check  # noqa: E402
 from services.library_repair.run_tracking import write_json_atomic  # noqa: E402
@@ -101,6 +102,19 @@ def _wants_segment_quality(existing_state, verdict_status: str, requested: bool 
     return False
 
 
+def _wants_fine_tempo(existing_state) -> bool:
+    """Nur offene Tracks: Ein vorhandener gueltiger Tag wird dadurch nie in Frage gestellt."""
+    return existing_state in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID)
+
+
+def _fine_tempo(path: Path, raw: engine.RawAnalysis) -> dict:
+    """Ein Fehler hier verwirft die Analyse nicht; ohne Feinwert gilt der gerundete Schaetzwert."""
+    try:
+        return engine.measure_fine_tempo(path, raw.primary, raw.secondary)
+    except Exception as e:  # noqa: BLE001
+        return {"revision": FINE_REVISION, "bpm": None, "error": f"Feinmessung fehlgeschlagen: {str(e)[:160]}"}
+
+
 def _analyze_task(root: str, track: dict) -> dict:
     """Laeuft im Worker-Prozess. Wirft nie: jeder Fehler wird ein Cache-Eintrag."""
     rel = track["rel"]
@@ -121,9 +135,14 @@ def _analyze_task(root: str, track: dict) -> dict:
         else:
             raw = engine.analyze_file(path)
 
-        segment_quality = None
+        fine = (cached or {}).get("fine") if reused else None
+        if _wants_fine_tempo(track.get("existing_state")) and (fine or {}).get("revision") != FINE_REVISION:
+            fine = _fine_tempo(path, raw)
+
+        segment_quality = _kept_segment_quality(cached) if reused else None
         verdict = bpm.classify_analysis(raw.primary, raw.confidence, raw.secondary, raw.beat_cv)
-        if _wants_segment_quality(track.get("existing_state"), verdict.status, bool(track.get("segment_check"))):
+        if segment_quality is None and _wants_segment_quality(
+                track.get("existing_state"), verdict.status, bool(track.get("segment_check"))):
             try:
                 segment_quality = engine.analyze_segments(path)
             except Exception as e:
@@ -142,11 +161,22 @@ def _analyze_task(root: str, track: dict) -> dict:
                 "engine": engine.engine_id(), "revision": engine.ANALYSIS_REVISION,
                 "analysed_at": cached["analysed_at"] if reused and cached.get("analysed_at") else _now(),
                 "ok": True, "raw": raw.to_dict(),
-                "segment_quality": segment_quality, "error": None}
+                "segment_quality": segment_quality, "fine": fine, "error": None}
     except engine.AnalysisError as e:
         return _failed_entry(track, str(e))
     except Exception as e:  # noqa: BLE001
         return _failed_entry(track, f"Unerwarteter Fehler: {e!r}"[:300])
+
+
+def _kept_segment_quality(cached: dict):
+    """Bereits gemessene Segmente bleiben, wenn nur die Feinmessung nachgeholt wird."""
+    q = cached.get("segment_quality") or {}
+    usable = q.get("revision") == engine.SEGMENT_ANALYSIS_REVISION and q.get("status") != "FAILED" and "segments" in q
+    return q if usable else None
+
+
+def _needs_fine_tempo(entry: dict, track: dict) -> bool:
+    return _wants_fine_tempo(track.get("existing_state")) and (entry.get("fine") or {}).get("revision") != FINE_REVISION
 
 
 def _needs_segment_quality(entry: dict, track: dict) -> bool:
@@ -179,11 +209,11 @@ class _Run:
                     engine_id=engine.engine_id(), revision=engine.ANALYSIS_REVISION,
                 ) and bcache.entry_hash_matches(e, self.root / t["rel"])
             )
-            if current and not _needs_segment_quality(e, t):
+            if current and not _needs_segment_quality(e, t) and not _needs_fine_tempo(e, t):
                 self.state["cached"] += 1
                 self.state["done"] += 1
             elif current:
-                # Carry the validated cache entry into the worker for segment-only retry.
+                # Carry the validated cache entry into the worker: only the missing part is measured.
                 self.pending_tracks.append({**t, "_cached_entry": e})
             else:
                 self.pending_tracks.append(t)

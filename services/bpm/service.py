@@ -10,11 +10,12 @@ Hier wird nichts geschrieben und nichts analysiert.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Optional
 
 from services.bpm import cache as bcache
-from services.bpm import engine
+from services.bpm import engine, fine_tempo
 from services.bpm.scanner import STATE_UNREADABLE
 from services.library_repair import bpm_repairs as bpm
 from services.library_repair.run_tracking import data_dir
@@ -77,8 +78,24 @@ def _analysis_block(entry: dict, verdict: Optional[bpm.AnalysisVerdict]) -> dict
             "candidates": list(verdict.candidates), "reason": verdict.reason,
             "analysed_at": entry.get("analysed_at"), "sha256": entry.get("sha256"), "error": None,
             "segment_quality": entry.get("segment_quality"),
+            "exact_bpm": fine_tempo.exact_bpm(entry.get("fine")),
             **bpm.explain_analysis(raw.get("primary"), raw.get("confidence"), raw.get("secondary"),
                                    raw.get("beat_cv"))}
+
+
+def _with_exact_values(p: bpm.BpmProposal, exact: Optional[float]) -> bpm.BpmProposal:
+    """Ersetzt gerundete Schaetzwerte durch den fein gemessenen Wert auf derselben Tempoebene.
+
+    Aktion und Freigaberegeln bleiben gleich. Wo beide Ebenen ueblich sind (ab 120 BPM), stehen
+    beide zur Wahl, auch wenn die Schaetzer nur eine genannt haben."""
+    if exact is None or p.action not in (bpm.ACTION_SET, bpm.ACTION_REVIEW):
+        return p
+    values = {fine_tempo.on_level_of(exact, c) or c for c in p.candidates}
+    if p.action == bpm.ACTION_SET:
+        value = fine_tempo.on_level_of(exact, p.proposed_bpm) or p.proposed_bpm
+        return replace(p, proposed_bpm=value, candidates=[value])
+    values |= set(fine_tempo.usual_levels(exact))
+    return replace(p, candidates=sorted(values))
 
 
 def build_row(track: dict, entry: Optional[dict], library_root: Optional[Path] = None) -> dict:
@@ -99,6 +116,8 @@ def build_row(track: dict, entry: Optional[dict], library_root: Optional[Path] =
                 "candidates": [], "bulk_eligible": False, "requires_single_confirmation": False,
                 "reason": track.get("read_error") or "Datei nicht lesbar"}
     p = bpm.plan_bpm_action(existing, verdict, analysis_failed=failed)
+    if existing.state in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID):
+        p = _with_exact_values(p, fine_tempo.exact_bpm((current or {}).get("fine")))
     # Nur offene Tags, die sonst sicher waeren, erhalten die Segment-Sammelfreigabe.
     if p.action == bpm.ACTION_SET and existing.state in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID):
         q = (current or {}).get("segment_quality") or {}

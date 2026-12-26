@@ -133,6 +133,24 @@ def analyze_file(path: Path) -> RawAnalysis:
         beat_cv=None if cv is None else float(cv), duration=len(audio) / SAMPLE_RATE,
     )
 
+
+def measure_fine_tempo(path: Path, primary: float, secondary: Optional[float]) -> dict:
+    """Rohwerte der Feinmessung (services/bpm/fine_tempo.py) fuer EINE Datei, rein lesend."""
+    from services.bpm import fine_tempo
+
+    try:
+        essentia, es = _import_essentia()
+    except Exception as e:  # noqa: BLE001
+        raise EngineUnavailableError(f"Essentia nicht verfuegbar: {e!r}") from e
+    essentia.log.infoActive = False
+    essentia.log.warningActive = False
+    try:
+        audio = es.MonoLoader(filename=str(path), sampleRate=SAMPLE_RATE)()
+    except Exception as e:  # noqa: BLE001
+        raise AnalysisError(f"{Path(path).name}: nicht dekodierbar ({str(e)[:120]})") from e
+    return fine_tempo.measure(audio[: SAMPLE_RATE * MAX_ANALYSIS_SECONDS], SAMPLE_RATE, primary, secondary)
+
+
 # Separate Segmentrevision: Full-Track-Analyse-Revision bleibt unveraendert.
 SEGMENT_ANALYSIS_REVISION = 1
 SEGMENT_WINDOW_SECONDS = 60

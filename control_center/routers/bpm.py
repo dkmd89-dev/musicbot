@@ -34,7 +34,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from config import Config
 from logger import get_module_logger
 from services.access_control import AccessLevel
-from services.bpm import engine, next_steps, runner, scanner
+from services.bpm import engine, next_steps, recommendation, runner, scanner
+from services.bpm import reference_store as rstore
 from services.bpm import cache as bcache
 from services.bpm import service as bsvc
 from services.bpm import tag_audit, tag_reviews
@@ -121,7 +122,9 @@ def get_preview() -> BpmPreviewResponse:
         return BpmPreviewResponse(
             scanned=False, rows=[], groups={"ready": 0, "review": 0, "disagreement": 0, "failed": 0},
         )
-    return BpmPreviewResponse(scanned=True, **bsvc.build_preview(scan, bcache.load_cache(bsvc.cache_path())))
+    cache = bcache.load_cache(bsvc.cache_path())
+    return BpmPreviewResponse(scanned=True, **recommendation.with_recommendations(
+        bsvc.build_preview(scan, cache), scan, cache, rstore.load_store()))
 
 
 @router.get("/history", response_model=BpmHistoryResponse)

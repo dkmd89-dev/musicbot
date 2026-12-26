@@ -6,6 +6,7 @@
 // Die Auswahl liegt nur in diesem Browser und übersteht ein Neuladen der Seite.
 
 const _BCOL_KEY = "cc-bpm-collected";
+const _BCOL_ACTIONS = ["REVIEW_REQUIRED", "SET_BPM"];
 const _bcol = { picks: _bcolRead() };
 
 function _bcolRead() {
@@ -21,9 +22,10 @@ function _bcolStore() {
 
 function _bcolButton(row, bpm) {
   const on = _bcol.picks.get(row.track_id) === bpm;
-  return `<button type="button" class="btn btn-sm bpm-review-pick${on ? " btn-primary" : ""}" aria-pressed="${on}"
+  const tip = Boolean(row.recommendation && row.recommendation.bpm === bpm);
+  return `<button type="button" class="btn btn-sm bpm-review-pick${on ? " btn-primary" : tip ? " btn-outline-primary" : ""}" aria-pressed="${on}" data-tip="${tip}"
     data-id="${_escapeHtml(row.track_id)}" data-bpm="${_escapeHtml(String(bpm))}"
-    aria-label="${_escapeHtml(`${row.artist || "–"} – ${row.title || "–"}: ${bpm} BPM vormerken`)}">${_escapeHtml(String(bpm))} BPM</button>`;
+    aria-label="${_escapeHtml(`${row.artist || "–"} – ${row.title || "–"}: ${bpm} BPM vormerken${tip ? ", empfohlen" : ""}`)}">${_escapeHtml(String(bpm))} BPM</button>`;
 }
 
 // Derselbe Wert noch einmal hebt die Vormerkung auf, ein anderer Wert ersetzt sie.
@@ -38,6 +40,7 @@ function _bcolRender() {
   document.querySelectorAll(".bpm-review-pick").forEach((b) => {
     const on = _bcol.picks.get(b.dataset.id) === Number(b.dataset.bpm);
     b.classList.toggle("btn-primary", on);
+    b.classList.toggle("btn-outline-primary", !on && b.dataset.tip === "true");
     b.setAttribute("aria-pressed", String(on));
   });
   const n = _bcol.picks.size;
@@ -52,13 +55,29 @@ function _bcolSync() {
   let lost = 0;
   [..._bcol.picks].forEach(([id, bpm]) => {
     const row = _bpmRowById(id);
-    if (row && row.action === "REVIEW_REQUIRED" && row.candidates.includes(bpm)) return;
+    if (row && _BCOL_ACTIONS.includes(row.action) && row.candidates.includes(bpm)) return;
     _bcol.picks.delete(id);
     if (!row || row.existing_state !== "VALID") lost += 1;
   });
   _bcolStore();
   _bcolRender();
   if (lost) ccToast("warning", `${lost} ${lost === 1 ? "Vormerkung" : "Vormerkungen"} entfallen`, "Der Stand dieser Tracks hat sich geändert. Bitte neu wählen.");
+}
+
+// Merkt Empfehlungen vor, ohne eine eigene Wahl zu ändern. Ergebnis: Anzahl der neuen Werte.
+function _bcolAddRecommended(onlyCertain) {
+  let added = 0;
+  _bpm.preview.rows.forEach((row) => {
+    const tip = row.recommendation;
+    const bpm = row.action === "SET_BPM" && row.bulk_eligible ? row.proposed_bpm
+      : row.action === "REVIEW_REQUIRED" && tip && (tip.certainty === "HIGH" || !onlyCertain) ? tip.bpm : null;
+    if (bpm == null || _bcol.picks.has(row.track_id)) return;
+    _bcol.picks.set(row.track_id, bpm);
+    added += 1;
+  });
+  _bcolStore();
+  _bcolRender();
+  return added;
 }
 
 function _bcolReview() {

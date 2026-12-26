@@ -47,6 +47,7 @@ function _bdetMetrics(d) {
   const grid = `<div class="datagrid">
     ${_bdetItem("Vorhandener Tag", _escapeHtml(_bpmNum(d.tag)), tagState)}
     ${_bdetItem("Vorschlag", _escapeHtml(_bpmNum(proposal)), proposal == null ? "kein eindeutiger Vorschlag" : "aus der Analyse")}
+    ${_bdetItem("Feinmessung", _escapeHtml(_bpmNum(a && a.exact_bpm)), a && a.exact_bpm != null ? "über den ganzen Track eindeutig, Halb/Doppelt offen" : "kein eindeutiger Wert")}
     ${_bdetItem("Confidence", _escapeHtml(_bpmNum(a && a.confidence, 2)), verdict(q.confidence))}
     ${_bdetItem("Beat-CV", _escapeHtml(_bpmNum(a && a.beat_cv, 3)), verdict(q.beat_cv) + (q.beat_cv ? `, höchstens ${_escapeHtml(_bpmNum(q.beat_cv.limit, 2))}` : ""))}</div>`;
   if (!a || a.confidence == null || !q.confidence) return grid;
@@ -127,7 +128,7 @@ function _bdetDecision(d) {
   const collect = p && p.action === "REVIEW_REQUIRED" && p.candidates.length
     ? `<div class="mb-3"><div class="subheader mb-1">Vormerken und später gemeinsam schreiben</div><div class="btn-list">${p.candidates.map((c) => _bcolButton(p, c)).join("")}</div></div>
        <div class="subheader mb-1">Sofort schreiben</div>` : "";
-  return `${collect}<p class="text-secondary">${intro}</p><div class="btn-list">${parts.join("")}</div>${d.audit && d.audit.reviewed ? `<div class="mt-2">${ccStatusBadge("ok", "Geprüft")}</div>` : ""}`;
+  return `${_brecDetails(p, d.reference)}${collect}<p class="text-secondary">${intro}</p><div class="btn-list">${parts.join("")}</div>${d.audit && d.audit.reviewed ? `<div class="mt-2">${ccStatusBadge("ok", "Geprüft")}</div>` : ""}`;
 }
 
 function _bdetRender() {

@@ -284,6 +284,52 @@ einmal hebt die Vormerkung auf, ein anderer ersetzt sie. Die Leiste am unteren R
   Abgewählte und nicht geschriebene Tracks bleiben vorgemerkt.
 - Vorhandene gültige Werte („Abweichung“) lassen sich nicht vormerken; Überschreiben bleibt einzeln.
 
+### 7.6 Empfehlung bei mehreren möglichen Werten
+
+`services/bpm/recommendation.py` ergänzt `GET /preview` je offenem unsicheren Track um `recommendation`. Sie ist eine reine
+Entscheidungshilfe: Kandidaten, Verdikt, Sammelfreigabe und Schreibprüfung bleiben unverändert, nichts wird vorausgewählt.
+
+| Reihenfolge | Bedingung | Empfehlung | Anzeige | Gemessen |
+|---|---|---|---|---|
+| 1 | eindeutige oder bestätigte Referenz, höchstens 4 % neben genau einem Kandidaten | dieser Kandidat | Empfohlen | – |
+| 1 | Referenz passt nicht eindeutig zu einem Kandidaten | keine, mit Warnung | Keine Empfehlung | – |
+| 2 | Feinmessung eindeutig, unter 120 BPM | gemessener Wert | Empfohlen | 75 von 78 |
+| 2 | Verhältnis 1:2, langsamer Wert ab 84 | langsamer | Empfohlen | 21 von 21 |
+| 2 | Verhältnis 1:2, langsamer Wert 83 | langsamer | Eher | 13 von 15 |
+| 2 | Verhältnis 1:2, darunter, Segmente für den schnellen | schneller | Empfohlen | 92 von 107 |
+| 2 | Verhältnis 1:2, 80–82, Segmente für den langsamen | keine | Keine Empfehlung | 5 von 9 |
+| 2 | Verhältnis 1:2, sonst | schneller | Eher | 80 von 110 |
+| 3 | Schätzer uneinig, Segmente für den höheren Wert | höherer | Eher | 7 von 7 (kleine Zahl) |
+| 3 | Schätzer uneinig, sonst | keine | Keine Empfehlung | 19 von 33 |
+
+„Segmente für einen Wert“: mindestens 5 Messungen höchstens 3 % daneben und mindestens doppelt so viele wie für den anderen.
+
+**Herkunft:** Vergleich mit den importierten Referenzwerten am 2026-12-26 (171 Tracks mit Verhältnis 1:2, 40 mit uneinigen
+Schätzern). Die Grenze bei 83 ergab sich in fünffacher Kreuzprüfung mit getrennten Künstlern jedes Mal gleich, 138 von 168 richtig.
+Die Quoten der einzelnen Stufen stammen aus denselben Daten und sind daher eher optimistisch. Die Regeln bilden die Zählweise
+dieser Referenzquelle ab, keine musikalische Wahrheit. Bei deutlich mehr Referenzen neu messen.
+
+Bei nur einem Kandidaten gibt es eine Empfehlung oder Warnung nur aus einer Referenz. `reference_step` nennt den nächsten
+Schritt: `CONFIRM` zeigt in den Track-Details unter „Entscheidung“ den Knopf „Referenz … bestätigen“, `WRITE` heißt, dass der
+bestätigte Referenzwert geschrieben werden kann (12.8).
+
+### 7.7 Feinmessung und automatische Vorbereitung
+
+`services/bpm/fine_tempo.py` sucht im Umkreis von 4 % um beide Schätzwerte das Tempo, dessen Raster über den ganzen Track am
+besten zu den Anschlägen passt. Die Analyse misst es nur für offene Tracks und legt die Rohwerte im Cache unter `fine` ab; fehlen
+sie, holt eine normale Analyse nur diesen Teil nach. `exact_bpm` gilt nur, wenn alle vier Belege stimmen: deutliche Spitze, ganze
+Zahl (±0,06), beide Trackhälften gleich, beide Schätzer gleich (bis auf Halb/Doppelt).
+
+- `build_row` ersetzt damit die gerundeten Schätzwerte durch den genauen Wert auf derselben Tempoebene; ab 120 BPM stehen beide
+  Ebenen zur Wahl. Aktion, Sammelfreigabe und Schreibprüfung bleiben gleich, gültige Tags bleiben unberührt.
+- Eine Referenz wählt dann nur noch die Tempoebene; geschrieben wird der gemessene Wert.
+- Blindtest gegen 388 Referenzen (2026-12-26, höchstens 2 BPM Abstand): sichere Empfehlungen 190 statt 52, davon 172 richtig
+  (91 %), auf die ganze Zahl genau 146 (77 %, vorher 62 %). Deshalb wird weiterhin nichts ohne Bestätigung geschrieben.
+
+**Automatisch vorbereiten** (Übersicht, `bpm_autopilot.js`) führt Scan, Analyse und Segmentprüfung nacheinander aus, merkt alle
+sicheren Werte vor (7.5) und öffnet das Freigabe-Panel. Eigene Vormerkungen bleiben. Scheitert ein Schritt oder wird die Seite
+geschlossen, endet der Ablauf ohne Schreiben. In der Vorschau merken zwei Knöpfe nur die sicheren oder alle Empfehlungen vor.
+
 CLI (intern vom Control Center genutzt): `scripts/library_repair.py --bpm-only --bpm-snapshot <datei> --library <wurzel> --apply|--dry-run`.
 
 ## 8. Kalibrierung (read-only, 12 Scratchpad-Kopien echter Tracks)
@@ -313,7 +359,7 @@ automatisiert getestet und wird nicht behauptet. Manuell:
 ## 11. Tests
 
 `tests/test_bpm_repairs.py`, `test_bpm_executor.py` (echte M4A), `test_bpm_analysis.py`, `test_bpm_runner.py`
-(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_collect.py` (Vormerken, gemeinsamer Auftrag), `test_bpm_next_steps.py` (Aufgabenreihenfolge, Sammelvermerk, offene Segmente, Arbeitsliste), `test_bpm_undo.py` (Verlauf und Rückgängig, echte M4A und echte CLI), `test_bpm_track_details.py` (Track-Details, Blättern, Tastenkürzel, Filter, Freigabe in zwei Schritten), `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
+(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_recommendation.py` (Empfehlungsregeln), `test_bpm_fine_tempo.py` (Feinmessung, automatische Vorbereitung), `test_bpm_collect.py` (Vormerken, gemeinsamer Auftrag), `test_bpm_next_steps.py` (Aufgabenreihenfolge, Sammelvermerk, offene Segmente, Arbeitsliste), `test_bpm_undo.py` (Verlauf und Rückgängig, echte M4A und echte CLI), `test_bpm_track_details.py` (Track-Details, Blättern, Tastenkürzel, Filter, Freigabe in zwei Schritten), `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
 `test_bpm_consistency_check.py` (zweites Verfahren, siehe `BPM_CONSISTENCY_CHECK.md`). Referenz-Abgleich:
 `test_bpm_reference_text_csv.py`, `test_bpm_reference_matching.py`, `test_bpm_reference_service.py`,
 `test_control_center_bpm_reference_api.py`, `test_control_center_bpm_reference_page.py`.

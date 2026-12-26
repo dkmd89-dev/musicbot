@@ -164,6 +164,7 @@ function _bpmApplyBusy() {
   _bpmEl("bpm-analyze-selected-btn").disabled = _bpm.busy || noScan || noEngine || _bpm.selPending.size === 0;
   const stale = _bpmEl("bpm-analyze-stale-btn");
   if (stale) stale.disabled = _bpm.busy || noEngine;
+  _bautoSync();
   document.querySelectorAll(".bpm-act").forEach((b) => { b.disabled = _bpm.busy; });
 }
 
@@ -250,7 +251,7 @@ function _bpmReviewSection(rows) {
     const a = r.analysis || {};
     const buttons = (r.candidates || []).map((c) => _bcolButton(r, c)).join(" ");
     return `<tr><td>${_bpmTrackCell(r)}</td>
-      <td class="text-nowrap"><div class="btn-list">${buttons}</div></td>
+      <td class="text-nowrap"><div class="btn-list">${buttons}</div>${_brecCell(r)}</td>
       <td>${_bpmStatusBadge(r.analysis)}</td>
       <td class="d-none d-md-table-cell">${_escapeHtml(_bpmNum(a.raw_bpm, 1))} / ${_escapeHtml(_bpmNum(a.secondary_bpm, 1))}</td>
       <td class="d-none d-md-table-cell">${_bpmConfidenceCell(a)}</td>
@@ -345,7 +346,7 @@ function _bpmOpenApply(kind, entries) {
       notice: warn("warning", _escapeHtml(a.reason || "Das Ergebnis ist unsicher."), _bpmDetails(a)),
       check: "Ich habe den Wert geprüft und übernehme ihn für diesen Track." },
     collect: { title: "Vorgemerkte Werte prüfen", pick: true,
-      notice: warn("warning", "Die Analyse dieser Tracks ist unsicher. Abgewählte Tracks bleiben vorgemerkt."),
+      notice: warn("warning", "Bitte die Liste durchsehen, denn nicht jede Analyse ist sicher. Abgewählte Tracks bleiben vorgemerkt."),
       check: entries.length === 1 ? "Ich habe den Wert geprüft." : "Ich habe die Werte geprüft." },
     overwrite: { title: "Vorhandenen Wert überschreiben",
       notice: warn("danger", `Der Track hat bereits einen gültigen BPM-Wert. Begründung: ${_escapeHtml(row.reason || "")}`),
@@ -362,7 +363,8 @@ function _bpmOpenApply(kind, entries) {
 // Nennt bei unsicheren Tracks, welcher Wert ebenfalls zur Wahl stand.
 function _bpmAlternatives({ row, bpm }) {
   const others = (row.candidates || []).filter((c) => c !== bpm);
-  return others.length ? `; Alternative ${others.join(", ")} BPM` : "";
+  const tip = row.recommendation && row.recommendation.bpm;
+  return (others.length ? `; Alternative ${others.join(", ")} BPM` : "") + (tip && tip !== bpm ? `; empfohlen war ${tip} BPM` : "");
 }
 
 async function _bpmSendApply(p) {
@@ -429,6 +431,7 @@ function _bpmJobDone(job) {
 
 function _bpmTrackJob(jobId) {
   _bpm.jobId = jobId;
+  _bpm.lastJob = null;
   _bpm.busy = true;
   _bpmApplyBusy();
   _bpmAnnounce("bpm:job-state");
@@ -442,6 +445,7 @@ function _bpmTrackJob(jobId) {
         clearInterval(_bpm.jobTimer);
         _bpm.jobTimer = null;
         _bpm.busy = false;
+        _bpm.lastJob = job;
         if (job.status === "SUCCEEDED") _bpmJobDone(job);
         else if (job.status === "FAILED") ccToast("error", `${_BPM_JOB_LABEL[job.kind] || "Job"} fehlgeschlagen`, job.error || "");
         await _bpmLoadAll();

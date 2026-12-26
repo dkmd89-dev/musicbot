@@ -129,7 +129,7 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | Modell | Felder |
 |---|---|
 | `BpmAgreementSchema` | `state: str`, `ratio: float`?, `difference_bpm: float`?, `difference_pct: float`?, `tolerance_pct: float`? |
-| `BpmAnalysisSchema` | `status: str`, `failed: bool`, `bpm: int`?, `raw_bpm: float`?, `secondary_bpm: float`?, `confidence: float`?, `beat_cv: float`?, `candidates: list[int]`, `reason: str`, `error: str`?, `analysed_at: str`?, `reasons: list[BpmReasonSchema]`, `agreement: BpmAgreementSchema`?, `quality: BpmQualitySchema`?, `levels: BpmLevelsSchema`?, `segment_quality: dict`? |
+| `BpmAnalysisSchema` | `status: str`, `failed: bool`, `bpm: int`?, `raw_bpm: float`?, `secondary_bpm: float`?, `confidence: float`?, `beat_cv: float`?, `candidates: list[int]`, `reason: str`, `error: str`?, `analysed_at: str`?, `reasons: list[BpmReasonSchema]`, `agreement: BpmAgreementSchema`?, `quality: BpmQualitySchema`?, `levels: BpmLevelsSchema`?, `segment_quality: dict`?, `exact_bpm: float`? |
 | `BpmGroupsSchema` | `ready: int`, `review: int`, `disagreement: int`, `failed: int` |
 | `BpmHistoryEntry` | `repair_id: str`, `started_at: str`?, `finished_at: str`?, `triggered_by: str`?, `status: str`, `status_counts: dict`, `issue_codes: list[str]`, `changed_files: list[str]`, `rejected: int`, `dry_run: bool`, `undo_of: str`? |
 | `BpmHistoryResponse` | `runs: list[BpmHistoryEntry]` |
@@ -144,7 +144,8 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `BpmQualitySchema` | `confidence: BpmQualityValueSchema`, `beat_cv: BpmQualityValueSchema` |
 | `BpmQualityValueSchema` | `value: float`?, `limit: float`, `ok: bool`? |
 | `BpmReasonSchema` | `code: str`, `value: float`?, `limit: float`? |
-| `BpmRowSchema` | `track_id: str`, `rel: str`, `artist: str`?, `title: str`?, `album: str`?, `existing_bpm: int`?, `existing_state: str`, `cache_state: str`, `analysis: BpmAnalysisSchema`?, `issue_code: str`?, `action: str`, `proposed_bpm: int`?, `candidates: list[int]`, `bulk_eligible: bool`, `requires_single_confirmation: bool`, `reason: str` |
+| `BpmRecommendationSchema` | `bpm: int`?, `certainty: HIGH\|MEDIUM`?, `basis: str`, `reference_bpm: float`?, `reference_step: CONFIRM\|WRITE`? |
+| `BpmRowSchema` | `track_id: str`, `rel: str`, `artist: str`?, `title: str`?, `album: str`?, `existing_bpm: int`?, `existing_state: str`, `cache_state: str`, `analysis: BpmAnalysisSchema`?, `issue_code: str`?, `action: str`, `proposed_bpm: int`?, `candidates: list[int]`, `bulk_eligible: bool`, `requires_single_confirmation: bool`, `reason: str`, `recommendation: BpmRecommendationSchema`? |
 | `BpmSegmentCheckResponse` | `scanned: bool`, `scan_id: str`?, `selected: int`, `startable: bool`, `by_status: dict[str, int]`, `excluded: dict[str, int]`, `segments: dict[str, int]` |
 | `BpmTagReviewBulkResponse` | `reviewed: int`, `skipped: list[str]` |
 

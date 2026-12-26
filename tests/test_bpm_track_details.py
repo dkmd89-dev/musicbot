@@ -19,7 +19,7 @@ from tests.test_control_center_bpm_reference_page import row as ref_row
 
 STATIC = Path(__file__).resolve().parent.parent / "control_center" / "static"
 SCRIPTS = [STATIC / "common.js"] + [STATIC / "pages" / f"{n}.js" for n in (
-    "bpm_release", "bpm_preview_filters", "bpm_overview", "bpm_collect", "bpm_analyzer", "bpm_history", "bpm_reference", "bpm_tag_audit", "bpm_segment_start", "bpm_tag_correct",
+    "bpm_release", "bpm_preview_filters", "bpm_overview", "bpm_recommend", "bpm_collect", "bpm_autopilot", "bpm_analyzer", "bpm_history", "bpm_reference", "bpm_tag_audit", "bpm_segment_start", "bpm_tag_correct",
     "bpm_track_details")]
 _NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(_NODE is None, reason="node nicht installiert")
@@ -40,7 +40,7 @@ const el = (id) => (els[id] = els[id] || mk(id));
 const store = sc.store || {};
 global.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
 global.document = { activeElement: null, querySelector: (s) => (s === ".offcanvas.show" ? Object.values(els).find((e) => e._oc && e._oc.open) || null : null), querySelectorAll: () => [], getElementById: el, createElement: () => mk("c"),
-  addEventListener: (t, f) => { (docL[t] = docL[t] || []).push(f); }, dispatchEvent: (e) => (docL[e.type] || []).forEach((f) => f(e)),
+  addEventListener: (t, f) => { (docL[t] = docL[t] || []).push(f); }, removeEventListener: (t, f) => { docL[t] = (docL[t] || []).filter((x) => x !== f); }, dispatchEvent: (e) => (docL[e.type] || []).forEach((f) => f(e)),
   documentElement: { getAttribute: () => "dark", setAttribute() {} }, body: { appendChild() {}, classList: { toggle() {}, remove() {}, contains: () => false } } };
 const fire = (id, type, ev) => (el(id)._l[type] || []).map((f) => f(ev || {}));
 class Offcanvas { constructor(e) { this.e = e; this.open = false; }
@@ -69,6 +69,7 @@ const button = (cls, dataset) => ({ disabled: false, dataset, classList: { conta
     if (op.op === "run") { await api.history(); fire("bpm-history-content", "click", { target: { closest: () => ({ dataset: { key: op.id } }) } }); }
     if (op.op === "dom") (docL.DOMContentLoaded || []).forEach((f) => f());
     if (op.op === "go") fire("bpm-overview-content", "click", { target: { closest: (s) => (s === ".bov-go" ? { dataset: { tab: op.tab, filter: op.filter } } : null) } });
+    if (op.op === "auto") { fire("bpm-overview-content", "click", { target: { closest: (s) => (s === ".bauto-start" ? {} : null) } }); for (let i = 0; i < 12; i++) await tick(); }
     if (op.op === "stale") fire("bpm-stale-content", "click", { target: { closest: () => ({}) } });
     if (op.op === "audit") await api.audit();
     if (op.op === "supported") fire("bpm-audit-bulk", "click", { target: { closest: (s) => (s === ".bcor-supported" ? {} : null) } });
