@@ -678,3 +678,29 @@ async def test_consistency_findings_carry_severity_and_link_to_the_entry(client_
         "genre_alias_target": ("warning", "/mappings?type=genre-aliases&q=r+%26+b"),
         "case_preserve_solo_group_mapping": ("warning", "/artist-identity/case-preserve?q=duo"),
     }
+
+
+@pytest.mark.asyncio
+async def test_broken_files_name_the_ways_to_repair_them(client_factory):
+    mapping = Config.GENRE_MAPPING_DIR
+    broken = "a: [\n"
+    for name in ("genre_aliases.yaml", "genre_hierarchy.yaml", "artist_genre.yaml"):
+        (mapping / name).write_text(broken, encoding="utf-8")
+    (mapping / "genre_filters.yaml").write_text("IGNORE_SECONDARY: []\n", encoding="utf-8")
+    (mapping / "artist_overrides.json").write_text("{", encoding="utf-8")
+    client = await client_factory(AccessLevel.ADMIN)
+
+    yaml_items = {i["filename"]: i for i in (await client.get(f"{_BASE}/yaml")).json()["results"]}
+    line = yaml_items["genre_aliases.yaml"]["line"]
+    assert yaml_items["genre_aliases.yaml"]["repair"] == [
+        {"kind": "yaml", "link": f"/mappings?type=genre-aliases&open=yaml&line={line}"},
+        {"kind": "versions", "link": "/mappings?type=genre-aliases&open=versions"},
+    ]
+    assert [w["kind"] for w in yaml_items["genre_hierarchy.yaml"]["repair"]] == ["versions"]
+    assert yaml_items["artist_genre.yaml"]["repair"] == []
+    assert "repair" not in yaml_items["genre_filters.yaml"]
+
+    json_items = (await client.get(f"{_BASE}/json")).json()["results"]
+    assert [i["repair"] for i in json_items] == [[]]
+    everything = (await client.get(f"{_BASE}/all")).json()
+    assert all("repair" in i for i in everything["yaml"]["results"] if not i["ok"])

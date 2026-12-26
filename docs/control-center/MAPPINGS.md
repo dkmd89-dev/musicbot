@@ -104,6 +104,20 @@ Angezeigt werden:
 
 Auch hier gilt: Die Prüfung verändert keine Quelldateien.
 
+### Von der Fehlerstelle zur Korrektur (YAML und JSON)
+
+Jede fehlerhafte Datei nennt ihre Wege zur Korrektur (`repair` im Prüfergebnis, `control_center/routers/mapping_checks.py`):
+
+| Datei | Wege |
+|---|---|
+| `channel_genre.yaml`, `genre_aliases.yaml`, `genre_filters.yaml`, `special_channel.yaml` | „Im Editor korrigieren“ (YAML-Editor, Cursor auf der Fehlerzeile) und „Version wiederherstellen“ |
+| `genre_hierarchy.yaml` | nur „Version wiederherstellen“ (kein Rohtext-Editor) |
+| alle übrigen YAML- und JSON-Dateien | Hinweis: auf dem Server korrigieren |
+
+Die Links führen auf `/mappings?type=…&open=yaml&line=…` bzw. `&open=versions`; sie öffnen nur das Panel und schreiben nichts.
+
+**Wiederherstellen bei fehlerhafter Datei:** Lässt sich die aktuelle Datei nicht auswerten, entfällt der fachliche Vergleich (`current_unreadable`), und der ETag hängt an den Bytes der Datei. Sperre, Sicherung des fehlerhaften Stands und atomares Schreiben bleiben unverändert. Eine Datei, die nicht als UTF-8 lesbar ist, wird nicht überschrieben (`MappingUnavailableError`), weil sie sich nicht sichern lässt.
+
 ## 2.4 Konsistenzprüfung
 
 Die Konsistenzprüfung untersucht Beziehungen und mögliche Widersprüche zwischen unterschiedlichen Mapping-Dateien.

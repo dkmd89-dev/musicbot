@@ -40,6 +40,7 @@ class RestorePreviewResponse(BaseModel):
     changed: List[str]
     etag: str
     warnings: List[str] = Field(default_factory=list)
+    current_unreadable: bool = False
 
 
 class RestoreResponse(RestorePreviewResponse):
@@ -81,6 +82,7 @@ def plan_to_preview(plan: RestorePlan) -> RestorePreviewResponse:
         change=plan.change, added=list(plan.added), removed=list(plan.removed),
         changed=list(plan.changed), etag=plan.etag,
         warnings=[RESTORE_COMMENT_NOTE] if plan.change != "unchanged" else [],
+        current_unreadable=plan.current_unreadable,
     )
 
 

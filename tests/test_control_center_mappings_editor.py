@@ -61,6 +61,7 @@ global.document = {
 const confirms = [];
 global.window = { addEventListener() {}, confirm: (t) => { confirms.push(t); const c = sc.confirms; return Array.isArray(c) ? (c.length > 1 ? c.shift() : c[0]) : c !== false; } };
 global.console = { ...console, error: () => {} };
+if (sc.search) global.window.location = { search: sc.search, pathname: "/mappings", href: "" };
 const realSetTimeout = setTimeout;
 global.setTimeout = (fn, ms) => realSetTimeout(fn, 1);
 const calls = [];
@@ -131,8 +132,8 @@ def _base(**over):
     return r
 
 
-def _run(tmp_path, responses=None, ops=None, confirms=True):
-    scenario = {"responses": _base(**(responses or {})), "ops": ops or [], "confirms": confirms}
+def _run(tmp_path, responses=None, ops=None, confirms=True, search=None):
+    scenario = {"responses": _base(**(responses or {})), "ops": ops or [], "confirms": confirms, "search": search}
     script = tmp_path / "editor_harness.js"
     script.write_text(_HARNESS, encoding="utf-8")
     out = subprocess.run([_NODE, str(script), str(COMMON_JS), str(PAGE_JS), ",".join(map(str, [FILTERS_JS, *EDITOR_FILES])), json.dumps(scenario)],
@@ -897,3 +898,43 @@ def test_preview_shows_no_raw_change_value(tmp_path):
     preview = _el(_run(tmp_path, ops=[_edit()]), "mappings-editor-preview")["html"]
 
     assert "Änderung" in preview and "change:" not in preview
+
+
+# ── Sprung aus der YAML-Prüfung ────────────────────────────────────────
+
+@needs_node
+def test_check_link_opens_the_yaml_editor_without_writing(tmp_path):
+    raw = {"status": 200, "body": {"mapping_id": "genre-aliases", "filename": "genre_aliases.yaml",
+                                   "text": "GENRE_ALIASES:\n  kaputt: [\n", "etag": "E", "size": 30, "max_bytes": 524288}}
+    broken = {"status": 422, "body": {"error": {"message": "Der Text ist kein gültiges YAML (Zeile 3, Spalte 1)."}}}
+    out = _run(tmp_path, search="?type=genre-aliases&open=yaml&line=2", responses={
+        "GET /api/v1/admin/mappings/genre-aliases/yaml": raw,
+        "POST /api/v1/admin/mappings/genre-aliases/yaml/preview": broken},
+        ops=[{"op": "wait", "ms": 60}])
+
+    assert "kaputt: [" in _el(out, "mappings-editor-body")["html"]
+    assert "Zeile 3, Spalte 1" in _el(out, "mappings-editor-preview")["html"]
+    assert not any(c.startswith("PUT ") for c in _calls(out))
+
+
+@needs_node
+def test_check_link_opens_versions_and_names_an_unreadable_file(tmp_path):
+    vid = "20260930T101500_000001Z"
+    preview = {"status": 200, "body": {**_RESTORE_PREVIEW["body"], "added": [], "removed": [], "changed": [],
+                                       "current_unreadable": True}}
+    out = _run(tmp_path, search="?type=genre-aliases&open=versions", responses={
+        "GET /api/v1/admin/mappings/genre-aliases/backups": _VERSIONS,
+        f"POST /api/v1/admin/mappings/genre-aliases/backups/{vid}/preview": preview},
+        ops=[_ev("mappings-editor", "click", {"action": "ver-preview", "version": vid})])
+    html = _el(out, "mappings-editor-preview")["html"]
+
+    assert "aktuelle Datei ist fehlerhaft" in html and "Kein fachlicher Unterschied" not in html
+    assert 'data-action="ver-restore"' in html
+    assert not any(c.endswith("/restore") for c in _calls(out))
+
+
+@needs_node
+def test_unknown_type_in_the_link_opens_nothing(tmp_path):
+    out = _run(tmp_path, search="?type=nope&open=versions")
+
+    assert not any("/nope" in c for c in _calls(out))

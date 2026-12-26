@@ -21,12 +21,26 @@
     const label = `${kind.toUpperCase()}-Prüfung`;
     const esc = (value) => _escapeHtml(value == null ? "" : String(value));
 
+    const REPAIR = { yaml: ["edit", "Im Editor korrigieren", "btn-primary"], versions: ["history", "Version wiederherstellen", ""] };
+
+    // Die Wege zur Korrektur liefert das Backend; ohne Weg bleibt nur der Server.
+    function repairHtml(item) {
+      if (!item.repair?.length) {
+        return '<div class="text-secondary small mt-1">Im Control Center nicht bearbeitbar: Datei auf dem Server korrigieren, dann die Prüfung erneut starten.</div>';
+      }
+      return `<div class="btn-list mt-2">${item.repair.map(({ kind, link }) => {
+        const [icon, label, tone] = REPAIR[kind];
+        return `<a class="btn btn-sm ${tone}" href="${esc(apiUrl(link))}">${ccIcon(icon, "me-1")}${label}</a>`;
+      }).join("")}</div>`;
+    }
+
     function row(item) {
       const where = item.line ? `Zeile ${esc(item.line)}, Spalte ${esc(item.column || 1)}` : "";
       const detail = item.ok
         ? `<span class="text-secondary">${esc(item.summary || "Syntax gültig")}</span>`
         : `<div class="text-danger">${esc(item.error || "Unbekannter Fehler")}</div>${where ? `<div class="text-secondary small">${where}</div>` : ""}
-           ${item.source_line ? `<pre class="small text-wrap mb-0 mt-1">${esc(item.source_line)}</pre>` : ""}`;
+           ${item.source_line ? `<pre class="small text-wrap mb-0 mt-1">${esc(item.source_line)}</pre>` : ""}
+           ${repairHtml(item)}`;
       return `<tr><td class="text-break"><strong>${esc(item.filename)}</strong><div class="d-lg-none small">${detail}</div></td>
         <td class="text-nowrap">${ccStatusBadge(item.ok ? "ok" : "error", item.ok ? "Gültig" : "Fehler")}</td>
         <td class="d-none d-lg-table-cell text-break">${detail}</td></tr>`;

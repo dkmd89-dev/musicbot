@@ -8,10 +8,15 @@ per plan_restore() den Diff samt aktuellem Etag und bestaetigt mit
 apply_restore(). Geschrieben wird der Text der Version unveraendert
 (Kommentare bleiben erhalten). Vorher wird der aktuelle Stand selbst als
 Version abgelegt, ein Restore ist damit wieder umkehrbar.
+
+Ist die aktuelle Datei nicht auswertbar (z. B. Syntaxfehler), ist der
+Restore gerade der Reparaturweg: Ein fachlicher Vergleich entfaellt dann, und
+der Etag haengt an den Bytes der Datei.
 """
 
 from __future__ import annotations
 
+import hashlib
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -31,6 +36,7 @@ class RestorePlan:
     removed: List[str] = field(default_factory=list)
     changed: List[str] = field(default_factory=list)
     etag: str = ""
+    current_unreadable: bool = False
 
 
 @dataclass
@@ -83,16 +89,30 @@ def _plan(mapping_id: str, version_id: str, mapping_dir: Path, backup_dir: Path)
     path = ma.mapping_file_path(descriptor, mapping_dir)
     if not path.is_file():
         raise ma.MappingUnavailableError(f"{path} existiert nicht.")
-    current_text = path.read_text(encoding="utf-8")
+    current_bytes = path.read_bytes()
+    try:
+        current_bytes.decode("utf-8")
+    except UnicodeDecodeError as e:
+        # Die Sicherung vor dem Schreiben braucht lesbaren Text.
+        raise ma.MappingUnavailableError(
+            f"{descriptor.filename} ist nicht als UTF-8 lesbar; bitte auf dem Server korrigieren."
+        ) from e
+    try:
+        current = ma.describe_mapping(mapping_id, mapping_dir)
+        etag = ma.get_current_etag(mapping_id, mapping_dir)
+        unreadable = False
+    except ma.MappingUnavailableError:
+        current, unreadable = {}, True
+        etag = f"unreadable:{hashlib.sha256(current_bytes).hexdigest()}"
     created = next(
         (v.created_at.isoformat() for v in mb.list_versions(backup_dir, mapping_id) if v.version_id == version_id), "",
     )
-    added, removed, changed = diff_items(ma.describe_mapping(mapping_id, mapping_dir), target)
+    added, removed, changed = ([], [], []) if unreadable else diff_items(current, target)
     plan = RestorePlan(
         mapping_id=mapping_id, version_id=version_id, created_at=created,
-        change="unchanged" if text == current_text else "update",
+        change="unchanged" if text.encode("utf-8") == current_bytes.replace(b"\r\n", b"\n") else "update",
         added=added, removed=removed, changed=changed,
-        etag=ma.get_current_etag(mapping_id, mapping_dir),
+        etag=etag, current_unreadable=unreadable,
     )
     return plan, text
 

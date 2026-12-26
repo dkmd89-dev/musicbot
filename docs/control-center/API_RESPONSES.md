@@ -44,8 +44,8 @@ statisch nicht erkennbar sind. Die Listen können unvollständig sein.
 | `GET /api/v1/admin/mappings/{mapping_id}/entry` | Modell je Mapping-Typ: `GenreAliasGetResponse`, `ChannelGenreGetResponse` | Modelle in `control_center/schemas/mapping_*.py` |
 | `POST /api/v1/admin/mappings/{mapping_id}/preview` | je Mapping-Typ erzeugt von: `genre_filter_plan_to_preview`, `plan_to_preview`, `special_channel_plan_to_preview`, `genre_alias_plan_to_preview` | Modelle in `control_center/schemas/mapping_*.py` |
 | `PUT /api/v1/admin/mappings/{mapping_id}` | je Mapping-Typ erzeugt von: `genre_filter_save_to_response`, `save_to_response`, `special_channel_save_to_response`, `genre_alias_save_to_response` | Modelle in `control_center/schemas/mapping_*.py` |
-| `GET /api/v1/admin/mapping-checks/yaml` | `check_yaml()` | `kind`, `total`, `valid`, `invalid`, `results` |
-| `GET /api/v1/admin/mapping-checks/json` | `check_json()` | `kind`, `total`, `valid`, `invalid`, `results` |
+| `GET /api/v1/admin/mapping-checks/yaml` | `check_yaml()` | `kind`, `total`, `valid`, `invalid`, `results` (fehlerhafte Einträge mit `repair`: Liste aus `kind` = `yaml`/`versions` und `link`) |
+| `GET /api/v1/admin/mapping-checks/json` | `check_json()` | `kind`, `total`, `valid`, `invalid`, `results` (fehlerhafte Einträge mit `repair`: Liste aus `kind` = `yaml`/`versions` und `link`) |
 | `GET /api/v1/admin/mapping-checks/consistency` | `check_consistency()` | `kind`, `findings` (je Befund u. a. `check`, `key`, `message`, `filename`, `whitelisted`, `severity`, `subject`, `link`), `errors`, `summary` |
 | `GET /api/v1/admin/mapping-checks/all` | `check_all()` | `yaml`, `json`, `consistency` |
 | `GET /api/v1/admin/mapping-checks/learn-genre` | `get_learn_genre()` | `kind`, `total`, `counts` (je Status), `observed`, `results`, `error` |
@@ -268,7 +268,7 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 |---|---|
 | `BackupListResponse` | `mapping_id: str`, `versions: List[BackupVersionSchema]`, `count: int`, `max_versions: int` |
 | `BackupVersionSchema` | `version_id: str`, `created_at: str`, `size: int`, `sha256: str` |
-| `RestorePreviewResponse` | `mapping_id: str`, `version_id: str`, `created_at: str`, `change: str`, `added: List[str]`, `removed: List[str]`, `changed: List[str]`, `etag: str`, `warnings: List[str]` |
+| `RestorePreviewResponse` | `mapping_id: str`, `version_id: str`, `created_at: str`, `change: str`, `added: List[str]`, `removed: List[str]`, `changed: List[str]`, `etag: str`, `warnings: List[str]`, `current_unreadable: bool` |
 | `RestoreResponse` | erbt von `RestorePreviewResponse`, `written: bool`, `unchanged: bool`, `new_etag: str`, `bot_reload_required: bool`, `message: str` |
 
 ### `control_center/schemas/mapping_status.py`
