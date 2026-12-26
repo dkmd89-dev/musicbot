@@ -5,7 +5,7 @@
 //   Analyse  POST /analyze   Subprozess, schreibt nichts
 //   Vorschau GET  /preview   read-only
 //   Apply    POST /apply     EINZIGE schreibende Aktion - nur nach ausdrücklicher
-//                            Bestätigung im Freigabe-Panel, serverseitig validiert
+//                            Bestätigung (bpm_release.js), serverseitig validiert
 // Das Frontend bearbeitet nie selbst Dateien oder Metadaten. Jobs laufen über die
 // gemeinsame Job-API (/api/v1/jobs/{id}); Abbrechen einer Analyse löst nie ein
 // Schreiben aus.
@@ -23,7 +23,6 @@ const _bpm = {
   jobTimer: null,
   jobId: null,
   busy: false,
-  pendingApply: null,
 };
 
 const _BPM_STATUS = {
@@ -98,8 +97,9 @@ function _bpmDetails(a) {
 }
 
 function _bpmTrackCell(row) {
-  return `<div>${_escapeHtml(row.artist || "–")} – ${_escapeHtml(row.title || "–")}</div>`
-    + `<div class="text-secondary small text-truncate" title="${_escapeHtml(row.rel)}">${_escapeHtml(row.album || "–")} · ${_escapeHtml(row.rel)}</div>`;
+  return `<button type="button" class="btn btn-link p-0 text-start text-wrap bpm-details-open" data-list-action="bpm-details"
+      data-key="${_escapeHtml(row.track_id)}" title="Track-Details öffnen">${_escapeHtml(row.artist || "–")} – ${_escapeHtml(row.title || "–")}</button>`
+    + `<div class="text-secondary small text-break">${_escapeHtml(row.album || "–")} · ${_escapeHtml(row.rel)}</div>`;
 }
 
 // ── Laden ────────────────────────────────────────────────────────────
@@ -283,7 +283,7 @@ function _bpmReviewSection(rows) {
       <td>${_bpmStatusBadge(r.analysis)}</td>
       <td class="d-none d-md-table-cell">${_escapeHtml(_bpmNum(a.raw_bpm, 1))} / ${_escapeHtml(_bpmNum(a.secondary_bpm, 1))}</td>
       <td class="d-none d-md-table-cell">${_escapeHtml(_bpmNum(a.confidence, 2))}</td>
-      <td class="text-secondary small">${_escapeHtml(r.reason || "")}${_bpmDetails(a)}</td>
+      <td class="text-secondary small">${_escapeHtml(r.reason || "")}</td>
       <td class="text-nowrap"><div class="btn-list">${buttons}</div></td></tr>`;
   }).join("");
   const head = '<th>Track</th><th>Status</th><th class="d-none d-md-table-cell">Schätzer A / B</th><th class="d-none d-md-table-cell">Confidence</th><th>Hinweis</th><th>Wert wählen</th>';
@@ -354,82 +354,49 @@ function _bpmRenderPreview() {
   el.innerHTML = parts.join("");
 }
 
-// ── Freigabe-Panel (vollständige Vorschau vor jedem Schreiben) ────────
-
-function _bpmOffcanvas() {
-  const Offcanvas = window.tabler && window.tabler.Offcanvas;
-  return Offcanvas ? Offcanvas.getOrCreateInstance(_bpmEl("bpm-apply-panel")) : null;
-}
+// ── Freigabe (Vorschau und Bestätigung: bpm_release.js) ───────────────
 
 function _bpmOpenApply(kind, entries) {
-  const o = _bpm.overview;
-  _bpm.pendingApply = { kind, entries, scanId: o.scan_id };
-  const title = { bulk: "Sammelfreigabe prüfen", review: "Unsicheres Ergebnis freigeben", overwrite: "Vorhandenen Wert überschreiben" }[kind];
-  _bpmEl("bpm-apply-title").textContent = title;
-  const rows = entries.map(({ row, bpm }) => `<tr>
-      <td>${_bpmTrackCell(row)}</td>
-      <td>${row.existing_bpm == null ? "–" : _escapeHtml(String(row.existing_bpm))}</td>
-      <td><strong>${_escapeHtml(String(bpm))}</strong></td>
-      <td class="d-none d-sm-table-cell">${_escapeHtml(_bpmNum(row.analysis && row.analysis.confidence, 2))}</td></tr>`).join("");
-  let notice = '<p class="text-secondary">Vor jeder Änderung wird ein Backup außerhalb der Bibliothek angelegt. Es wird nur das Tempo-Atom geschrieben, das Audio wird nicht verändert.</p>';
-  let confirmBox = "";
-  if (kind === "review") {
-    const a = entries[0].row.analysis || {};
-    notice += `<div class="alert alert-warning" role="alert">${ccIcon("alert", "me-1")}${_escapeHtml(a.reason || "Das Ergebnis ist unsicher.")}${_bpmDetails(a)}</div>`;
-    confirmBox = '<label class="form-check"><input type="checkbox" id="bpm-apply-check" class="form-check-input"><span class="form-check-label">Ich habe den Wert geprüft und übernehme ihn für diesen Track.</span></label>';
-  } else if (kind === "overwrite") {
-    const r = entries[0].row;
-    notice += `<div class="alert alert-danger" role="alert">${ccIcon("alert", "me-1")}Der Track hat bereits einen gültigen BPM-Wert (<strong>${_escapeHtml(String(r.existing_bpm))}</strong>).
-      Die Analyse ergibt <strong>${_escapeHtml(String(entries[0].bpm))}</strong>. Begründung: ${_escapeHtml(r.reason || "")}</div>`;
-    confirmBox = `<label class="form-check"><input type="checkbox" id="bpm-apply-check" class="form-check-input"><span class="form-check-label">Ja, ${_escapeHtml(String(r.existing_bpm))} durch ${_escapeHtml(String(entries[0].bpm))} ersetzen.</span></label>`;
-  } else {
-    notice += `<p>${entries.length} Track${entries.length === 1 ? "" : "s"} ohne gültigen BPM-Wert erhalten den vorgeschlagenen Wert.</p>`;
-  }
-  _bpmEl("bpm-apply-body").innerHTML = notice
-    + `<div class="table-responsive"><table class="table table-vcenter"><thead><tr><th>Track</th><th>Bisher</th><th>Neu</th><th class="d-none d-sm-table-cell">Confidence</th></tr></thead><tbody>${rows}</tbody></table></div>`
-    + confirmBox;
-  const btn = _bpmEl("bpm-apply-confirm");
-  btn.className = "btn w-100 " + (kind === "overwrite" ? "btn-danger" : "btn-primary");
-  btn.textContent = kind === "overwrite" ? "Weiter zur Bestätigung" : "BPM schreiben";
-  btn.disabled = kind !== "bulk";
-  _bpmEl("bpm-apply-check")?.addEventListener("change", (ev) => { btn.disabled = !ev.target.checked; });
-  const oc = _bpmOffcanvas();
-  if (oc) oc.show();
-}
-
-async function _bpmConfirmApply() {
-  const p = _bpm.pendingApply;
-  if (!p || _bpm.busy) return;
+  const p = { kind, entries, scanId: _bpm.overview.scan_id };
   // Sammelfreigabe darf nie einen vorhandenen gültigen Wert ersetzen; der Server
-  // lehnt das ebenfalls ab, hier wird gar nicht erst gesendet.
+  // lehnt das ebenfalls ab, hier wird gar nicht erst eine Vorschau geöffnet.
   if (p.kind === "bulk" && p.entries.some(({ row }) => row.existing_state === "VALID")) {
     ccToast("error", "Sammelfreigabe nicht möglich", "Vorhandene gültige BPM-Werte werden nie gesammelt überschrieben.");
     return;
   }
-  // Überschreiben: zweite, unabhängige Bestätigung (Dialog) unmittelbar vor dem
-  // Start des Jobs. Die erste ist die Checkbox im Freigabe-Panel.
-  if (p.kind === "overwrite") {
-    const { row, bpm } = p.entries[0];
-    const sure = await ccConfirm({
-      title: "Vorhandenen BPM-Wert wirklich überschreiben?",
-      text: `${row.artist || "–"} – ${row.title || "–"}: ${row.existing_bpm} BPM wird durch ${bpm} BPM ersetzt. Ein Backup wird angelegt.`,
-      confirmLabel: `${bpm} BPM schreiben`, danger: true,
-    });
-    if (!sure || _bpm.busy) return;
-  }
+  const [{ row, bpm }] = entries;
+  const a = row.analysis || {};
+  const warn = (tone, text, details) => `<div class="alert alert-${tone}" role="alert">${ccIcon("alert", "alert-icon")}<div>${text}${details || ""}</div></div>`;
+  const view = {
+    bulk: { title: entries.length === 1 ? "Freigabe prüfen" : "Sammelfreigabe prüfen",
+      notice: `<p>${entries.length} Track${entries.length === 1 ? "" : "s"} ohne gültigen BPM-Wert ${entries.length === 1 ? "erhält" : "erhalten"} den vorgeschlagenen Wert.</p>` },
+    review: { title: "Unsicheres Ergebnis freigeben",
+      notice: warn("warning", _escapeHtml(a.reason || "Das Ergebnis ist unsicher."), _bpmDetails(a)),
+      check: "Ich habe den Wert geprüft und übernehme ihn für diesen Track." },
+    overwrite: { title: "Vorhandenen Wert überschreiben",
+      notice: warn("danger", `Der Track hat bereits einen gültigen BPM-Wert. Begründung: ${_escapeHtml(row.reason || "")}`),
+      check: `Ja, ${row.existing_bpm} durch ${bpm} ersetzen.` },
+  }[kind];
+  _brelOpen({
+    ...view,
+    items: entries.map((e) => ({ row: e.row, before: e.row.existing_bpm, after: e.bpm,
+      info: `Analyse, Confidence ${_bpmNum(e.row.analysis && e.row.analysis.confidence, 2)}` })),
+    send: () => _bpmSendApply(p),
+  });
+}
+
+async function _bpmSendApply(p) {
   const items = p.entries.map(({ row, bpm }) => ({
     track_id: row.track_id, new_bpm: bpm,
     individually_confirmed: p.kind !== "bulk",
     overwrite_confirmed: p.kind === "overwrite",
   }));
-  _bpmOffcanvas()?.hide();
-  _bpm.pendingApply = null;
   try {
     const job = await ccApi("POST", `${_BPM_API}/apply`, { scan_id: p.scanId, confirmed: true, items });
     _bpmTrackJob(job.job_id);
   } catch (e) {
     ccToast("error", "Schreiben nicht gestartet", e.message);
-    if (e.status === 409) _bpmLoadAll();
+    if (e.status === 409) await _bpmLoadAll();
   }
 }
 
@@ -573,7 +540,6 @@ function _bpmBind() {
     Object.keys(_bpm.pages).forEach((k) => { _bpm.pages[k] = 0; });
     if (_bpm.preview) _bpmRenderPreview();
   });
-  _bpmEl("bpm-apply-confirm").addEventListener("click", _bpmConfirmApply);
 
   const host = _bpmEl("bpm-preview-content");
   host.addEventListener("change", (ev) => {

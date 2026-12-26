@@ -26,6 +26,7 @@ from tests.test_bpm_tag_audit import _HARNESS, COMMON_JS, JS, payload, requires_
 
 _NODE = shutil.which("node")
 CORRECT_JS = JS.parent / "bpm_tag_correct.js"
+RELEASE_JS = JS.parent / "bpm_release.js"
 API = "/api/v1/music-intelligence/bpm"
 ORIGIN = {"origin": "http://testserver"}
 
@@ -187,6 +188,11 @@ class TestReviewApi:
 
 _EXTRA = r"""
     if (op.op === "review-filter") fire("bpm-audit-review-filter", "change", { target: { value: op.value } });
+    if (op.op === "confirm") fire("bpm-apply-confirm", "click");
+    if (op.op === "check") {
+      document.getElementById("bpm-apply-check").checked = true;
+      fire("bpm-apply-body", "change", { target: { classList: { contains: () => false } } });
+    }
     if (op.op === "click") fire("bpm-audit-content", "click", { target: { closest: (s) => (s === op.sel ? { dataset: op.data } : null) } });
     await tick(); await tick();
 """
@@ -203,10 +209,11 @@ def run_ui(tmp_path, audit_rows, ops=(), confirm=True):
         " return { status: 200, ok: true, text: async () => JSON.stringify({ job_id: 'j1' }) }; } return realFetch(u, o); };\n"
         "const api = new Function('const _bpm = { busy: false }; const _bpmTrackJob = (i) => __jobs.push(i);\\n' + src + "
     ).replace('fs.readFileSync(jsPath, "utf-8");',
-              'fs.readFileSync(jsPath, "utf-8").replace("ccConfirm", "ccConfirm") + "\\n" + fs.readFileSync('
-              + json.dumps(str(CORRECT_JS)) + ', "utf-8");')
+              'fs.readFileSync(jsPath, "utf-8") + "\\n" + fs.readFileSync(' + json.dumps(str(RELEASE_JS))
+              + ', "utf-8") + "\\n" + fs.readFileSync(' + json.dumps(str(CORRECT_JS)) + ', "utf-8");')
     harness = harness.replace("JSON.stringify({ calls,",
-                              "JSON.stringify({ bulk: (els['bpm-audit-bulk'] || {}).innerHTML, posts, jobs, calls,")
+                              "JSON.stringify({ bulk: (els['bpm-audit-bulk'] || {}).innerHTML,"
+                              " panel: (els['bpm-apply-body'] || {}).innerHTML, posts, jobs, calls,")
     # common.js bringt ein eigenes ccConfirm mit: nach dem Laden durch die Attrappe ersetzen
     harness = harness.replace("return { _baud, _baudLoad, _baudRenderRows };",
                               "ccConfirm = global.ccConfirm; return { _baud, _baudLoad, _baudRenderRows };")
@@ -227,6 +234,7 @@ def audit_rows():
 @requires_node
 class TestUi:
     CLICK = {"op": "click", "sel": ".baud-apply", "data": {"id": "id001", "bpm": "86"}}
+    WRITE = [CLICK, {"op": "check"}, {"op": "confirm"}]
 
     def test_buttons_and_default_hides_reviewed(self, tmp_path):
         out = run_ui(tmp_path, audit_rows())
@@ -235,14 +243,19 @@ class TestUi:
         assert "Beta" in run_ui(tmp_path, audit_rows(), [{"op": "review-filter", "value": "reviewed"}])["content"]
 
     def test_confirmed_click_sends_exactly_one_item_and_tracks_the_job(self, tmp_path):
-        out = run_ui(tmp_path, audit_rows(), [self.CLICK])
+        out = run_ui(tmp_path, audit_rows(), self.WRITE)
         url, body = out["posts"][0]
         assert url.endswith("/apply") and len(out["posts"]) == 1 and out["jobs"] == ["j1"]
         assert body["items"] == [{"track_id": "id001", "new_bpm": 86, "individually_confirmed": True,
                                   "overwrite_confirmed": True, "source": "tag_audit"}]
 
     def test_declined_dialog_sends_nothing(self, tmp_path):
-        assert run_ui(tmp_path, audit_rows(), [self.CLICK], confirm=False)["posts"] == []
+        assert run_ui(tmp_path, audit_rows(), self.WRITE, confirm=False)["posts"] == []
+
+    def test_preview_needs_the_checkbox_before_the_confirmation(self, tmp_path):
+        out = run_ui(tmp_path, audit_rows(), [self.CLICK, {"op": "confirm"}])
+        assert "172 BPM" in out["panel"] and "86 BPM" in out["panel"] and "Ja, 172 durch 86 ersetzen." in out["panel"]
+        assert out["posts"] == []
 
     def test_marking_hides_the_row(self, tmp_path):
         out = run_ui(tmp_path, audit_rows(), [{"op": "click", "sel": ".baud-review",
@@ -251,7 +264,7 @@ class TestUi:
 
     def test_script_follows_ui_standard(self):
         js = CORRECT_JS.read_text(encoding="utf-8")
-        assert "ccConfirm(" in js and "fetch(" not in js and "style=" not in js and "onclick" not in js
+        assert "_brelOpen({" in js and "fetch(" not in js and "style=" not in js and "onclick" not in js
 
 
 # ── Sammeluebernahme der klaren Faelle ────────────────────────────────
@@ -321,7 +334,7 @@ class TestBulk:
 class TestBulkUi:
     HOOK = r"""
     if (op.op === "bulk") fire("bpm-audit-bulk", "click", { target: { closest: (s) => (s === op.sel ? { dataset: {} } : null) } });
-    if (op.op === "unpick") fire("bpm-audit-bulk", "change", { target: { closest: () => ({ checked: false, dataset: { id: op.id } }) } });
+    if (op.op === "unpick") fire("bpm-apply-body", "change", { target: { checked: false, dataset: { id: op.id }, classList: { contains: (c) => c === "brel-pick" } } });
     await tick(); await tick();
 """
 
@@ -338,14 +351,15 @@ class TestBulkUi:
         return harness_out
 
     def test_list_excludes_reviewed_and_nothing_is_sent_without_confirmation(self, tmp_path):
-        ops = [{"op": "bulk", "sel": ".bcor-toggle"}]
+        ops = [{"op": "bulk", "sel": ".bcor-review"}]
         out = self.run(tmp_path, ops)
-        assert "2 BPM-Werte schreiben" in out["bulk"] and "Gamma" not in out["bulk"] and out["posts"] == []
-        assert self.run(tmp_path, ops + [{"op": "bulk", "sel": ".bcor-write"}], confirm=False)["posts"] == []
+        assert "<strong>2</strong> klare Fälle" in out["bulk"] and out["posts"] == []
+        assert "Alpha" in out["panel"] and "Beta" in out["panel"] and "Gamma" not in out["panel"] and "Delta" not in out["panel"]
+        assert self.run(tmp_path, ops + [{"op": "confirm"}], confirm=False)["posts"] == []
 
     def test_unpicked_tracks_are_not_sent(self, tmp_path):
-        out = self.run(tmp_path, [{"op": "bulk", "sel": ".bcor-toggle"}, {"op": "unpick", "id": "id002"},
-                                  {"op": "bulk", "sel": ".bcor-write"}])
+        out = self.run(tmp_path, [{"op": "bulk", "sel": ".bcor-review"}, {"op": "unpick", "id": "id002"},
+                                  {"op": "confirm"}])
         (url, body), = out["posts"]
         assert url.endswith("/apply") and body["items"] == [
             {"track_id": "id001", "new_bpm": 86, "individually_confirmed": False,
