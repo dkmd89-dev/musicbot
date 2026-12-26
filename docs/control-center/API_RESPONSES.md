@@ -329,12 +329,13 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `MarkedItem` | wie `RecommendationState`, dazu `recommendation_id: str`, `content_type: Literal['track', 'artist']`, `content_id: str`? (leer: nicht mehr in der Library), `name: str`, `artist: str` |
 | `DiscoveryEvent` | `event_type: str`, `name: str`, `content_type: str`, `timestamp: str` |
 | `DiscoveryStateResponse` | `items: list[MarkedItem]`, `events: list[DiscoveryEvent]` (neueste 50, ohne Anzeigen), `shown_total: int`, `state_available: bool` |
-| `DiscoveryResponse` | `history_available: bool`, `period: DiscoveryPeriod`, `daily: TrackSuggestion`?, `states: dict[str, RecommendationState]` (Schlüssel `track:<ID>` oder `artist:<Name in Kleinschreibung>`), `state_available: bool`, `for_you: list[TrackSuggestion]`, `unheard: list[TrackSuggestion]`, `unheard_total: int`, `favorites: list[ArtistSuggestion]`, `new_artists: list[ArtistSuggestion]`, `rediscover: list[ArtistSuggestion]`, `long_unplayed: list[LongUnplayed]`, `artists: list[str]` |
+| `DiscoveryResponse` | `history_available: bool`, `period: DiscoveryPeriod`, `daily: TrackSuggestion`?, `states: dict[str, RecommendationState]` (Schlüssel `track:<ID>` oder `artist:<Name in Kleinschreibung>`), `state_available: bool`, `for_you: list[TrackSuggestion]`, `unheard: list[TrackSuggestion]`, `unheard_total: int`, `genres: list[CountedName]` (Anzahl = nie abgespielte Titel), `favorites: list[ArtistSuggestion]`, `new_artists: list[ArtistSuggestion]`, `rediscover: list[ArtistSuggestion]`, `long_unplayed: list[LongUnplayed]`, `artists: list[str]` |
 | `LibrarySummaryResponse` | `tracks: int`, `artists: int`, `albums: int`, `genres: list[CountedName]`, `bpm_distribution: list[CountedName]`, `recently_added: list[RecentTrack]` |
 | `LongUnplayed` | `kind: Literal['artist', 'track']`, `name: str`, `artist: str`, `cover_id: str`?, `bpm: int`?, `plays: int`, `last_played: str` |
 | `PlaylistOptionsResponse` | `total_tracks: int`, `history_available: bool`, `genres: list[CountedName]`, `artists: list[CountedName]`, `presets: list[dict]` |
 | `PlaylistPreviewResponse` | `tracks: list[PreviewTrack]`, `matched: int`, `duplicates_removed: int`, `duration: int`, `history_available: bool` |
-| `PlaylistSaveResponse` | `success: bool`, `playlist_id: str`, `song_count: int` |
+| `PlaylistPlanResponse` | `name: str`, `song_count: int`, `changed: str`, `readonly: bool`, `new_tracks: int`, `already_in: list[str]` |
+| `PlaylistSaveResponse` | `success: bool`, `playlist_id: str`, `song_count: int` (geschriebene Songs) |
 | `PreviewTrack` | `id: str`, `title: str`, `artist: str`, `album: str`, `year: int`?, `bpm: int`?, `genres: list[str]`, `plays: int`, `duration: int` |
 | `RecentTrack` | `title: str`, `artist: str`, `added: str` |
 | `SimilarTracksResponse` | `track: TrackSuggestion`, `tracks: list[TrackSuggestion]` |
@@ -359,7 +360,7 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `NewestAlbumsResponse` | `items: List[AlbumItem]`, `page: int`, `page_size: int`, `has_next: bool` |
 | `PlaylistAddSongsResponse` | `success: bool`, `playlist_id: str`, `added: int` |
 | `PlaylistDetailResponse` | `id: str`, `name: str`, `owner: str`?, `song_count: int`, `duration: int`?, `songs: List[SongItem]` |
-| `PlaylistItem` | `id: str`, `name: str`, `song_count: int`, `owner: str`?, `duration: int`?, `public: bool`? |
+| `PlaylistItem` | `id: str`, `name: str`, `song_count: int`, `owner: str`?, `duration: int`?, `public: bool`?, `readonly: bool` (von Navidrome erzeugt) |
 | `PlaylistListResponse` | `items: List[PlaylistItem]`, `page: int`, `page_size: int`, `total: int`, `has_next: bool` |
 | `PlaylistMutationResponse` | `success: bool`, `playlist_id: str`?, `name: str`? |
 | `RandomSongsResponse` | `songs: List[SongItem]` |

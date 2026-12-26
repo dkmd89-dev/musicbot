@@ -107,7 +107,17 @@ def test_broad_genre_alone_is_no_reason():
 def test_without_dated_plays_nothing_is_invented():
     catalog = _catalog()
     result = tp.recommend_tracks(catalog, Counter(), cat.link_history(catalog, []), None, 30, use_likes=True)
-    assert result == {"for_you": [], "unheard": [], "unheard_total": len(catalog.tracks)}
+    assert result == {"for_you": [], "unheard": [], "unheard_total": len(catalog.tracks), "genres": []}
+
+
+def test_genres_come_from_the_period_and_count_titles_never_played():
+    catalog = _catalog()
+    result = _run(catalog, _heard("Alpha", "a0", 5, 3), _heard("Gamma", "g0", 9, 200))
+    # "Hip Hop" trägt fast jeder Artist, "Schlager" lief zuletzt außerhalb des Zeitraums.
+    assert {g["name"]: g["count"] for g in result["genres"]} == {"Cloud Rap": 7}
+    # Alles gehört: nichts mehr zu entdecken.
+    everything = [p for t in catalog.tracks for p in _heard(t.artist, t.title, 1, 3)]
+    assert _run(catalog, everything)["genres"] == []
 
 
 def test_forgotten_tracks_are_part_of_for_you():

@@ -29,6 +29,7 @@ from services.music_intelligence.play_matching import HeardSongs, LinkedHistory,
 FOR_YOU_LIMIT, FOR_YOU_PER_ARTIST = 18, 2
 UNHEARD_LIMIT, UNHEARD_PER_ARTIST = 18, 2
 SIMILAR_LIMIT, SIMILAR_PER_ARTIST = 12, 2
+GENRE_LIMIT = 7
 
 _ARTIST_WEIGHT, _GENRE_WEIGHT, _LIKED_WEIGHT, _BPM_WEIGHT = 0.45, 0.25, 0.2, 0.1
 # Ähnlich zu einem gern gehörten Artist zählt weniger als der Artist selbst.
@@ -108,6 +109,10 @@ class Taste:
         """Genres des Tracks, die im Zeitraum oft liefen; prägende zuerst."""
         return sorted((g for g in set(track.genres) if g in self._genre_share),
                       key=lambda g: (-self._genre_share[g] * self._weights[g], g))
+
+    def genres(self) -> List[str]:
+        """Prägende Genres des Zeitraums, die stärksten zuerst."""
+        return sorted(self._genre_share, key=lambda g: (-self._genre_share[g] * self._weights[g], g))
 
     def rate(self, track: Track) -> Tuple[float, List[str]]:
         """(Wert, Gründe); 0 ohne Bezug zum Artist und ohne Herz oder Bewertung."""
@@ -194,11 +199,14 @@ def recommend_tracks(
         unique.setdefault(track.key, track)
     heard = HeardSongs([t for t in unique.values() if plays[t.key]], linked.missing)
     unheard = {key for key, t in unique.items() if not plays[key] and not heard.includes(t)}
-    result = {"for_you": [], "unheard": [], "unheard_total": len(unheard)}
+    result = {"for_you": [], "unheard": [], "unheard_total": len(unheard), "genres": []}
     if not recent:
         return result
 
     taste = Taste(catalog, recent, days, use_likes=use_likes)
+    # Gezählt wie der Filter "höchstens 0 Plays" der Playlists, zu denen die Genres führen.
+    never = Counter(g for key, t in unique.items() if not plays[key] for g in set(t.genres))
+    result["genres"] = [{"name": g, "count": never[g]} for g in taste.genres() if never[g]][:GENRE_LIMIT]
     last = _last_plays(linked)
     rated = []
     for key, track in unique.items():

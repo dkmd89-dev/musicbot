@@ -356,7 +356,8 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 |---|---|---|---|---|---|---|
 | `GET /api/v1/music-intelligence/playlists/options` | `playlist_options()` | USER | — | — | `PlaylistOptionsResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
 | `POST /api/v1/music-intelligence/playlists/preview` | `playlist_preview()` | USER | ja | body `body: PlaylistRulesRequest` | `PlaylistPreviewResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
-| `POST /api/v1/music-intelligence/playlists/save` | `playlist_save()` | USER | ja | body `body: PlaylistSaveRequest` | `PlaylistSaveResponse` | dynamisch<br>422 INVALID_PLAYLIST<br>502 NAVIDROME_REQUEST_FAILED |
+| `POST /api/v1/music-intelligence/playlists/plan` | `playlist_plan()` | USER | ja | body `body: PlaylistPlanRequest` (vergleicht, schreibt nichts) | `PlaylistPlanResponse` | dynamisch<br>422 INVALID_PLAYLIST<br>502 NAVIDROME_REQUEST_FAILED |
+| `POST /api/v1/music-intelligence/playlists/save` | `playlist_save()` | USER | ja | body `body: PlaylistSaveRequest` (`mode`: `create`, `append`, `replace`) | `PlaylistSaveResponse` | dynamisch<br>409 PLAYLIST_CHANGED<br>422 INVALID_PLAYLIST<br>502 NAVIDROME_REQUEST_FAILED |
 | `GET /api/v1/music-intelligence/discovery` | `discovery()` | USER | — | — | `DiscoveryResponse`; `days` = 7, 30 (Vorgabe) oder 90 | dynamisch<br>422 INVALID_PERIOD<br>502 NAVIDROME_REQUEST_FAILED |
 | `GET /api/v1/music-intelligence/discovery/state` | Merkliste und Verlauf des angemeldeten Nutzers — `discovery_marks()` | USER | — | — | `DiscoveryStateResponse` | dynamisch<br>502 NAVIDROME_REQUEST_FAILED |
 | `PUT /api/v1/music-intelligence/discovery/state` | Status setzen oder mit `null` zurücksetzen — `discovery_mark()` | USER | ja | body `body: RecommendationStateRequest` | `RecommendationStateResponse` | dynamisch<br>404 CONTENT_NOT_FOUND<br>500 DISCOVERY_STATE_FAILED<br>502 NAVIDROME_REQUEST_FAILED |

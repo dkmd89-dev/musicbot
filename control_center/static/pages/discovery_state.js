@@ -99,7 +99,9 @@ function _dxMenuItems(ref) {
   const add = (where, icon, text) =>
     `<button type="button" class="dropdown-item" data-dp-add="${where}" data-dp-ref="${_escapeHtml(ref)}">${ccIcon(icon, "me-2")}${text}</button>`;
   const play = item.type === "track"
-    ? add("next", "skip-forward", "Als Nächstes spielen") + add("end", "plus", "Zur Warteschlange") + '<div class="dropdown-divider"></div>' : "";
+    ? add("next", "skip-forward", "Als Nächstes spielen") + add("end", "plus", "Zur Warteschlange")
+      + `<button type="button" class="dropdown-item" data-dl-toggle="${_escapeHtml(ref)}">${ccIcon("playlist", "me-2")}`
+      + `${_dlHas(item.id) ? "Aus Playlist-Auswahl entfernen" : "Für Playlist auswählen"}</button>` + '<div class="dropdown-divider"></div>' : "";
   const page = _dxPrimary(item.type, item.id);
   return play + choices.join("") + '<div class="dropdown-divider"></div>'
     + button("data-dx-open", "info-circle", item.type === "track" ? "Details und ähnliche Titel" : "Weitere Informationen")
@@ -135,7 +137,9 @@ function _dxPanelHtml(ref) {
     + (facts ? `<h3 class="subheader mt-4 mb-2">Angaben</h3><div class="datagrid">${facts}</div>` : "")
     + (item.genreSource ? `<div class="text-secondary small mt-2">${item.genreSource}</div>` : "")
     + list("Zum Reinhören", samples)
-    + (item.type === "track" ? '<h3 class="subheader mt-4 mb-2">Ähnliche Titel</h3><div id="dp-similar" data-dp-queue></div>' : "");
+    + (item.type === "track" ? '<div class="d-flex align-items-center mt-4 mb-2"><h3 class="subheader m-0">Ähnliche Titel</h3>'
+      + `<button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" data-dl-row="dp-similar" data-dl-name="${_escapeHtml(`Ähnlich wie ${item.name}`)}">`
+      + `${ccIcon("playlist", "me-1")}Als Playlist</button></div><div id="dp-similar" data-dp-queue></div>` : "");
 }
 
 function _dxPanelActions(ref) {

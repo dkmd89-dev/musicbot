@@ -23,7 +23,8 @@
       {% endfor %}
     </nav>
     {{ info("dc-period-note", "") }}
-    <button type="button" class="btn ms-auto" id="dx-marks-open"><svg class="icon me-1"><use href="#i-clock"/></svg>Merkliste</button>
+    <button type="button" class="btn ms-auto" id="dl-open" title="Auswahl als Playlist" hidden><svg class="icon me-1"><use href="#i-playlist"/></svg><span class="cc-dl-word me-1">Auswahl</span><span id="dl-count">0</span></button>
+    <button type="button" class="btn" id="dx-marks-open" title="Merkliste"><svg class="icon"><use href="#i-clock"/></svg><span class="ms-1">Merkliste</span></button>
   </div>
 </div>
 
@@ -31,11 +32,11 @@
   <div class="col-xxl-8">
     <section id="dc-hero" aria-label="Dein Vorschlag für heute" hidden></section>
     <section class="cc-dc-section" id="dc-card-for-you" aria-labelledby="dc-title-for-you">
-      <div class="cc-dc-head"><h3 id="dc-title-for-you">Für dich</h3>{{ info("dc-for-you-sub", "Passt zu dem, was du im Zeitraum gehört hast, lief dort aber nicht") }}</div>
+      <div class="cc-dc-head"><h3 id="dc-title-for-you">Für dich</h3>{{ info("dc-for-you-sub", "Passt zu dem, was du im Zeitraum gehört hast, lief dort aber nicht") }}<button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" data-dl-row="dc-for-you" data-dl-name="Für dich"><svg class="icon me-1"><use href="#i-playlist"/></svg>Als Playlist</button></div>
       <div class="cc-dc-shelf-body" id="dc-for-you" data-dp-queue></div>
     </section>
     <section class="cc-dc-section" id="dc-card-unheard" aria-labelledby="dc-title-unheard">
-      <div class="cc-dc-head"><h3 id="dc-title-unheard">Noch nicht gehört</h3>{{ info("dc-unheard-sub", "") }}</div>
+      <div class="cc-dc-head"><h3 id="dc-title-unheard">Noch nicht gehört</h3>{{ info("dc-unheard-sub", "") }}<button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" data-dl-row="dc-unheard" data-dl-name="Noch nicht gehört"><svg class="icon me-1"><use href="#i-playlist"/></svg>Als Playlist</button></div>
       <div class="cc-dc-shelf-body" id="dc-unheard" data-dp-queue></div>
     </section>
   </div>
@@ -69,6 +70,12 @@
       <div class="cc-dc-chosen" id="dc-chosen" role="group" aria-label="Gewählte Künstler"></div>
       <div id="dc-similar"></div>
       <div class="mt-3" id="dc-similar-actions" hidden></div>
+    </section>
+  </div>
+  <div class="col-12">
+    <section class="cc-dc-section" id="dc-card-genres" aria-labelledby="dc-title-genres" hidden>
+      <div class="cc-dc-head"><h3 id="dc-title-genres">Genre entdecken</h3>{{ info("dc-genres-sub", "Genres, die du im Zeitraum oft gehört hast. Ein Klick stellt daraus nie abgespielte Titel zusammen") }}</div>
+      <div class="cc-sp-presets" id="dc-genres"></div>
     </section>
   </div>
 </div>

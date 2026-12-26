@@ -52,6 +52,8 @@ from ..schemas.music_intelligence import (
     LibrarySummaryResponse,
     MarkedItem,
     PlaylistOptionsResponse,
+    PlaylistPlanRequest,
+    PlaylistPlanResponse,
     PlaylistPreviewResponse,
     PlaylistRulesRequest,
     PlaylistSaveRequest,
@@ -176,6 +178,26 @@ def playlist_preview(
 
 
 @router.post(
+    "/playlists/plan",
+    response_model=PlaylistPlanResponse,
+    dependencies=[Depends(verify_same_origin)],
+)
+def playlist_plan(body: PlaylistPlanRequest) -> PlaylistPlanResponse:
+    """Zeigt vor dem Speichern, was neu wäre und was schon enthalten ist."""
+    try:
+        plan = playlist_service.plan_playlist(
+            NavidromeAPI(), _catalog(), track_ids=body.track_ids, playlist_id=body.playlist_id)
+    except ValueError as err:
+        raise _error(422, "INVALID_PLAYLIST", str(err)) from err
+    except playlist_service.PlaylistError as err:
+        raise _error(502, "NAVIDROME_REQUEST_FAILED", str(err)) from err
+    return PlaylistPlanResponse(
+        name=plan.name, song_count=plan.song_count, changed=plan.changed, readonly=plan.readonly,
+        new_tracks=len(plan.new_ids), already_in=[f"{t.artist} – {t.title}" for t in plan.already_in],
+    )
+
+
+@router.post(
     "/playlists/save",
     response_model=PlaylistSaveResponse,
     dependencies=[Depends(verify_same_origin)],
@@ -183,25 +205,37 @@ def playlist_preview(
 def playlist_save(
     body: PlaylistSaveRequest, user_id: int = Depends(get_current_user_id),
 ) -> PlaylistSaveResponse:
+    if body.mode and (body.mode == "create") == bool(body.playlist_id):
+        raise _error(422, "INVALID_PLAYLIST", "Ziel und Art des Speicherns passen nicht zusammen")
     catalog = _catalog()
     _logger.info(f"📋 Smart Playlist speichern von User {user_id}: {len(body.track_ids)} Songs")
     try:
-        playlist_id = playlist_service.save_playlist(
-            NavidromeAPI(), catalog,
-            track_ids=body.track_ids, name=body.name, playlist_id=body.playlist_id,
-        )
+        if body.mode == "append":
+            playlist_id = body.playlist_id
+            saved = playlist_service.append_to_playlist(
+                NavidromeAPI(), catalog, track_ids=body.track_ids, playlist_id=playlist_id,
+                allow_duplicates=body.allow_duplicates, expected_changed=body.expected_changed,
+            )
+        else:
+            saved = list(dict.fromkeys(body.track_ids))
+            playlist_id = playlist_service.save_playlist(
+                NavidromeAPI(), catalog, track_ids=saved, name=body.name, playlist_id=body.playlist_id,
+                expected_changed=body.expected_changed,
+            )
+    except playlist_service.PlaylistConflict as err:
+        raise _error(409, "PLAYLIST_CHANGED", str(err)) from err
     except ValueError as err:
         raise _error(422, "INVALID_PLAYLIST", str(err)) from err
     except playlist_service.PlaylistError as err:
         raise _error(502, "NAVIDROME_REQUEST_FAILED", str(err)) from err
     index = discovery_state.ContentIndex(catalog)
-    contents = [c for c in (index.resolve("track", i) for i in body.track_ids) if c]
+    contents = [c for c in (index.resolve("track", i) for i in saved) if c]
     try:
         _state_store(user_id).update(lambda s: discovery_state.record_playlist(s, contents, datetime.now()))
     except discovery_state.DiscoveryStateError:
         _logger.warning("⚠️ Playlist gespeichert, aber nicht in der Merkliste vermerkt")
     return PlaylistSaveResponse(
-        success=True, playlist_id=playlist_id, song_count=len(set(body.track_ids)),
+        success=True, playlist_id=playlist_id, song_count=len(saved),
     )
 
 

@@ -24,7 +24,7 @@ CC_DIR = Path(__file__).resolve().parent.parent / "control_center"
 PAGES = CC_DIR / "static" / "pages"
 SCRIPTS = [CC_DIR / "static" / "common.js"] + [
     PAGES / f"{name}.js"
-    for name in ("statistics_widgets", "navidrome_player", "discover_player", "discovery_state", "discovery", "smart_playlists", "artist_intelligence", "discover")
+    for name in ("statistics_widgets", "navidrome_player", "discover_player", "discover_selection", "discovery_state", "discovery", "smart_playlists", "artist_intelligence", "discover")
 ]
 _API = "/api/v1/music-intelligence"
 _PREFIX = {"X-Forwarded-Prefix": "/controlcenter"}
@@ -109,7 +109,9 @@ def test_discover_is_read_only_for_mappings_and_metadata():
         assert not re.search(r'"(POST|PUT|PATCH|DELETE)"', js), name
     writes = re.findall(r'ccApi\("(?:POST|PUT|PATCH|DELETE)", ([`"][^,)]+)',
                         (PAGES / "smart_playlists.js").read_text(encoding="utf-8"))
-    assert len(writes) == 4
+    assert len(writes) == 5
+    # Die Auswahl schreibt nie selbst, sie geht durch Vorschau und Rückfrage von Smart Playlists.
+    assert "ccApi" not in (PAGES / "discover_selection.js").read_text(encoding="utf-8")
     state = (PAGES / "discovery_state.js").read_text(encoding="utf-8")
     assert sorted(re.findall(r'ccApi\("(POST|PUT|PATCH|DELETE)", ([^,)]+)', state)) == [
         ("POST", "`${_DX_API}/events`"), ("PUT", "`${_DX_API}/state`")]
@@ -129,7 +131,7 @@ const mkEl = (id) => {
     id, hidden: false, disabled: false, checked: false, textContent: "", innerHTML: "", dataset: {},
     className: "", style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     setAttribute() {}, removeAttribute() {}, querySelector: () => mkEl("inner"), querySelectorAll: () => [],
-    addEventListener: (t, f) => { (listeners[t] = listeners[t] || []).push(f); }, reset() {}, appendChild() {}, remove() {} };
+    addEventListener: (t, f) => { (listeners[t] = listeners[t] || []).push(f); }, reset() {}, appendChild() {}, remove() {}, focus() {}, scrollIntoView() {} };
 };
 const windowEvents = {};
 global.window = { location: { pathname: "/cc/discover", search: scenario.search || "", origin: "http://x" },
@@ -446,11 +448,11 @@ def test_without_history_the_track_areas_explain_what_is_missing():
 async def test_sections_have_no_card_frames_and_explanations_are_buttons(client):
     html = (await client.get("/discover")).text
     part = html[html.index('id="discover-recommendations"'):html.index('id="dx-panel"')]
-    assert not re.search(r'class="card\b', part) and part.count('class="cc-dc-section') == 5
+    assert not re.search(r'class="card\b', part) and part.count('class="cc-dc-section') == 6
     # Sprungmarken und Zeitraum sind getrennte Bedienelemente.
     chips = part[part.index('id="dc-chips"'):part.index("</nav>")]
     assert chips.count("btn-pill") == 5 and "days=" not in chips
-    assert part.count("data-dc-info") == part.count('class="visually-hidden" id="dc-') == 7
+    assert part.count("data-dc-info") == part.count('class="visually-hidden" id="dc-') == 8
     for target in re.findall(r'href="#([^"]+)"', chips):
         assert f'id="{target}"' in part
 
@@ -498,6 +500,9 @@ def test_unknown_artist_is_an_empty_state_and_server_errors_offer_retry():
 @pytest.mark.parametrize("search, rule, name", [
     ("?tab=smart-playlists&similar_to=A", {"similar_to": "A"}, "Ähnlich wie A"),
     ("?tab=smart-playlists&artist=A", {"artists": ["A"]}, "Mit A"),
+    ("?tab=smart-playlists&artist=A&artist=Fremd&per_artist=4&name=Gruppe", {"artists": ["A"], "max_per_artist": 4}, "Gruppe"),
+    ("?tab=smart-playlists&genre=Rap&max_plays=0", {"genres": ["Rap"], "max_plays": 0}, "Rap"),
+    ("?tab=smart-playlists&genre=Rap&max_plays=1e9", {"genres": ["Rap"]}, "Rap"),
 ])
 def test_deep_link_builds_the_preview(search, rule, name):
     out = _run(search)
@@ -531,7 +536,7 @@ def test_saved_playlists_are_listed_and_escaped():
     assert "&lt;i&gt;Mix&lt;/i&gt;" in html["sp-playlists"] and "<i>" not in html["sp-playlists"]
     assert "3 Tracks · 2 h 0 min" in html["sp-playlists"]
     assert 'href="/cc/navidrome#/playlist/p1"' in html["sp-playlists"] and 'data-st-cover="p1"' in html["sp-playlists"]
-    assert 'value="p1"' in html["sp-target"]
+    assert 'value="append:p1"' in html["sp-target"] and 'value="replace:p1"' in html["sp-target"]
 
 
 @needs_node
@@ -638,7 +643,11 @@ def test_group_card_says_how_many_of_the_chosen_match():
     answer = {"artist": "B", "artists": ["B", "C", "D"], "similar": [_entry("X", matched_artists=2)]}
     out = _run(then='await _dcChoose(["B", "C", "D"]); return document.getElementById("dc-similar").innerHTML;',
                **{f"{_API}/similar-artists": {"body": answer}})
-    assert "passt zu 2 von 3" in out["probe"] and out["hidden"]["dc-similar-actions"] is True
+    assert "passt zu 2 von 3" in out["probe"] and out["hidden"]["dc-similar-actions"] is False
+    # Ein Link mit den gewählten Künstlern und ihren gemeinsamen Treffern, sonst keine Ziele.
+    actions = out["html"]["dc-similar-actions"]
+    assert "artist=B&amp;artist=C&amp;artist=D&amp;artist=X&amp;per_artist=4" in actions
+    assert "Playlist mit diesen 4 Künstlern" in actions and actions.count('href="/') == 1
 
 
 @pytest.mark.asyncio
@@ -651,3 +660,130 @@ async def test_discover_uses_the_existing_player(client):
     for name in ("discover_player", "discovery", "discovery_state"):
         js = (PAGES / f"{name}.js").read_text(encoding="utf-8")
         assert "new Audio" not in js and "/stream/" not in js, name
+
+
+# --- Empfehlungen als Playlist ---------------------------------------------------------
+
+_PLAN = f"{_API}/playlists/plan"
+_SAVE = f"{_API}/playlists/save"
+_PICK = """ccToast = (...a) => toasts.push(a.slice(0, 3)); const toasts = [], asked = [];
+  ccConfirm = async (q) => { asked.push(q); return answer; }; let answer = true;
+  const track = (id) => _dxItems.get(`tracks|track:${id}`);
+"""
+# Empfehlungen sind geladen, geöffnet ist Smart Playlists.
+_BUILDER = _PICK + '_dsGo("/cc/discover?tab=smart-playlists"); await tick();\n'
+
+
+def _plan(**extra):
+    return {_PLAN: {"body": {"name": "Mix", "song_count": 3, "changed": "c1", "readonly": False,
+                             "new_tracks": 1, "already_in": ["A – <b>u0</b>"], **extra}},
+            _SAVE: {"body": {"success": True, "playlist_id": "p1", "song_count": 1}}}
+
+
+def _saves(out):
+    return [body for method, url, body in out["calls"] if url.endswith("/playlists/save")]
+
+
+@needs_node
+def test_row_goes_to_the_preview_with_folded_titles_and_without_saving():
+    flow = _PICK + """const row = document.getElementById("dc-unheard");
+      row.querySelectorAll = () => ["u0", "u1", "u1", "u2"].map((id) => ({ dataset: { dpPlay: `tracks|track:${id}` } }));
+      _dlTakeRow({ dataset: { dlRow: "dc-unheard", dlName: "Noch nicht gehört" } }); await tick();
+      return [_spState.tracks.map((t) => t.id), window.location.search, asked.length];"""
+    out = _run(then=flow)
+    assert out["probe"] == [["u0", "u1", "u2"], "?tab=smart-playlists", 0]
+    assert out["html"]["sp-name"] == "Noch nicht gehört" and out["html"]["sp-summary"] == "Deine Auswahl aus Discover"
+    assert out["hidden"]["sp-save"] is False and out["html"]["dl-count"] == "3"
+    assert "<b>T" not in out["html"]["sp-preview"] and not _saves(out)
+
+
+@needs_node
+def test_single_titles_are_collected_and_removed_again():
+    flow = _PICK + """const n = () => [_spState.tracks.map((t) => t.id), document.getElementById("dl-open").hidden];
+      const seen = []; _dlSync(); seen.push(n());
+      for (const id of ["u0", "f0", "u0"]) { _dlToggle(track(id)); seen.push(n()); }
+      return [seen, _dxMenuItems("tracks|track:f0").includes("Aus Playlist-Auswahl entfernen"),
+        _dxMenuItems("tracks|track:u0").includes("Für Playlist auswählen")];"""
+    seen, chosen, free = _run(then=flow)["probe"]
+    assert seen == [[[], True], [["u0"], False], [["u0", "f0"], False], [["f0"], False]]
+    assert chosen and free
+
+
+@needs_node
+def test_collected_titles_are_not_replaced_without_asking():
+    flow = _PICK + """_dlToggle(track("u0")); answer = false;
+      _dsGo("/cc/discover?tab=smart-playlists&genre=Rap"); await tick(); await tick();
+      const kept = _spState.tracks.length; answer = true;
+      _spState.link = ""; await _spApplyDeepLink(new URLSearchParams("genre=Rap")); await tick();
+      return [kept, asked.length, asked[0].title, _spState.tracks.length, _dlSelected().length];"""
+    assert _run(then=flow)["probe"] == [1, 2, "Auswahl verwerfen?", 3, 0]
+
+
+@needs_node
+@pytest.mark.parametrize("target, title, danger, words, sent", [
+    ("", "Neue Playlist anlegen?", None, "„Neu“ mit 2 Songs", {"mode": "create", "name": "Neu", "playlist_id": "", "expected_changed": ""}),
+    ("append:p1", "Playlist ergänzen?", None, "1 Songs kommen ans Ende von „Mix“. Die vorhandenen 3 bleiben",
+     {"mode": "append", "name": "", "playlist_id": "p1", "expected_changed": "c1", "allow_duplicates": False}),
+    ("replace:p1", "Playlist ersetzen?", True, "Alle 3 Songs in „Mix“ werden durch 2 andere ersetzt",
+     {"mode": "replace", "name": "", "playlist_id": "p1", "expected_changed": "c1"}),
+])
+def test_each_way_of_saving_says_what_it_does(target, title, danger, words, sent):
+    flow = _BUILDER + f"""_dlAdd([track("u0"), track("u1")]); _spEl("sp-name").value = "Neu"; _spEl("sp-target").value = "{target}";
+      answer = false; await _spSave(); const before = calls(); answer = true; await _spSave(); return [asked, before, toasts];"""
+    flow = flow.replace("calls()", "_spState.tracks.length")
+    out = _run(then=flow, **_plan())
+    asked, kept, _ = out["probe"]
+    assert asked[0]["title"] == title and words in asked[0]["text"] and asked[0].get("danger") == danger and kept == 2
+    # Nur die bestätigte Rückfrage schreibt.
+    saved = _saves(out)
+    assert len(saved) == 1 and saved[0]["track_ids"] == ["u0", "u1"] and sent.items() <= saved[0].items()
+
+
+@needs_node
+def test_plan_names_duplicates_before_saving_and_stops_when_nothing_is_new():
+    flow = _BUILDER + """_dlAdd([track("u0")]); _spEl("sp-target").value = "append:p1"; await _spShowPlan();
+      const plan = _spEl("sp-plan").innerHTML; await _spSave(); return [plan, asked.length, toasts.at(-1)[1]];"""
+    out = _run(then=flow, **_plan(new_tracks=0))
+    plan, asked, toast = out["probe"]
+    assert "0 neu für „Mix“ (3 Titel), 1 schon enthalten: A – &lt;b&gt;u0" in plan and 'id="sp-duplicates"' in plan
+    assert (asked, toast) == (0, "Nichts zu ergänzen") and not _saves(out)
+
+
+@needs_node
+def test_new_content_never_inherits_the_last_target():
+    flow = _BUILDER + """const seen = [], use = async (run) => { _spEl("sp-target").value = "replace:p1"; await run(); await tick();
+        seen.push(_spEl("sp-target").value); };
+      const row = document.getElementById("dc-unheard"); row.querySelectorAll = () => [{ dataset: { dpPlay: "tracks|track:u1" } }];
+      await use(() => _dlTakeRow({ dataset: { dlRow: "dc-unheard", dlName: "x" } }));
+      await use(() => _spApplyDeepLink(new URLSearchParams("genre=Rap")));
+      await use(() => _dlToggle(track("u0")));
+      return seen;"""
+    assert _run(then=flow, **_plan())["probe"] == ["", "", ""]
+
+
+@needs_node
+def test_changed_playlist_is_reported_and_the_selection_kept():
+    refused = {_SAVE: {"status": 409, "body": {"error": {"code": "PLAYLIST_CHANGED", "message": "geändert"}}}}
+    flow = _BUILDER + """_dlAdd([track("u0")]); _spEl("sp-target").value = "replace:p1"; await _spSave();
+      return [toasts.at(-1), _spState.tracks.length];"""
+    toast, kept = _run(then=flow, **{**_plan(), **refused})["probe"]
+    assert toast[0] == "error" and "inzwischen geändert" in toast[1] and kept == 1
+
+
+@needs_node
+def test_generated_playlists_are_listed_but_no_target():
+    items = [{"id": "auto", "name": "Auto", "song_count": 3, "readonly": True}, {"id": "own", "name": "Eigen", "song_count": 1}]
+    html = _run("?tab=smart-playlists", **{"/api/v1/navidrome/playlists": {"body": {"items": items, "has_next": False}}})["html"]
+    assert "automatisch erzeugt" in html["sp-playlists"] and "Auto" in html["sp-playlists"]
+    assert ":own" in html["sp-target"] and ":auto" not in html["sp-target"]
+
+
+@needs_node
+def test_genre_tiles_lead_to_unheard_titles_or_disappear():
+    data = _responses()[f"{_API}/discovery"]["body"]
+    genres = [{"name": "R&B <i>", "count": 1}, {"name": "Rap", "count": 12}]
+    out = _run(**{f"{_API}/discovery": {"body": {**data, "genres": genres}}})
+    html = out["html"]["dc-genres"]
+    assert "genre=R%26B+%3Ci%3E&amp;max_plays=0" in html and "<i>" not in html
+    assert "1 ungehörter Titel<" in html and "12 ungehörte Titel<" in html and out["hidden"]["dc-card-genres"] is False
+    assert _run()["hidden"]["dc-card-genres"] is True

@@ -11,6 +11,7 @@ from datetime import datetime
 import pytest
 
 from config import Config
+from services.music_intelligence import playlists as pl
 from services.music_intelligence import catalog as cat
 from services.music_intelligence.playlists import (
     PRESETS, PlaylistError, PlaylistRules, build_playlist, save_playlist,
@@ -155,3 +156,66 @@ def test_save_rejects_invalid_input_without_request(kwargs):
 def test_save_reports_navidrome_failure():
     with pytest.raises(PlaylistError):
         save_playlist(_FakeApi(status="failed"), _catalog(_track("1")), track_ids=["1"], name="x")
+
+
+class _PlaylistApi:
+    """Eine Playlist wie Navidrome sie liefert; merkt sich alle schreibenden Aufrufe."""
+
+    def __init__(self, *entries, **extra):
+        self.playlist = {"id": "p", "name": "Mix", "changed": "c1", "entry": list(entries), **extra}
+        self.writes = []
+
+    def make_request(self, endpoint, params=None):
+        if endpoint != "getPlaylist":
+            self.writes.append((endpoint, params))
+        return {"subsonic-response": {"status": "ok", "playlist": self.playlist}}
+
+
+def _three():
+    return _catalog(_track("1", title="Eins"), _track("2", title="Zwei"), _track("3", title="Drei"))
+
+
+def test_plan_finds_the_same_song_in_another_file_and_changes_nothing():
+    api = _PlaylistApi({"id": "1", "title": "Eins", "artist": "A"}, {"id": "alt", "title": "zwei", "artist": "a"})
+    plan = pl.plan_playlist(api, _three(), track_ids=["3", "2", "1", "3"], playlist_id="p")
+    assert plan.new_ids == ("3",) and [t.id for t in plan.already_in] == ["2", "1"]
+    assert (plan.name, plan.song_count, plan.changed, plan.readonly) == ("Mix", 2, "c1", False)
+    assert api.writes == []
+
+
+def test_append_only_adds_and_repeats_songs_only_on_request():
+    api = _PlaylistApi({"id": "1", "title": "Eins", "artist": "A"})
+    assert pl.append_to_playlist(api, _three(), track_ids=["2", "1", "3"], playlist_id="p", expected_changed="c1") == ["2", "3"]
+    assert pl.append_to_playlist(api, _three(), track_ids=["2", "1"], playlist_id="p", allow_duplicates=True) == ["2", "1"]
+    assert api.writes == [("updatePlaylist", {"playlistId": "p", "songIdToAdd": ["2", "3"]}),
+                          ("updatePlaylist", {"playlistId": "p", "songIdToAdd": ["2", "1"]})]
+
+
+@pytest.mark.parametrize("extra, options, error", [
+    ({"readonly": True}, {}, ValueError),
+    ({}, {"expected_changed": "älter"}, pl.PlaylistConflict),
+])
+def test_generated_or_changed_playlists_are_never_written(extra, options, error):
+    api = _PlaylistApi(**extra)
+    with pytest.raises(error):
+        pl.append_to_playlist(api, _three(), track_ids=["1"], playlist_id="p", **options)
+    with pytest.raises(error):
+        save_playlist(api, _three(), track_ids=["1"], playlist_id="p", **options)
+    assert api.writes == []
+
+
+def test_append_without_new_songs_writes_nothing():
+    api = _PlaylistApi({"id": "1", "title": "Eins", "artist": "A"})
+    with pytest.raises(ValueError):
+        pl.append_to_playlist(api, _three(), track_ids=["1"], playlist_id="p")
+    assert api.writes == []
+
+
+def test_unreadable_playlist_is_not_replaced():
+    with pytest.raises(PlaylistError):
+        save_playlist(_FakeApi(status="failed"), _three(), track_ids=["1"], playlist_id="p")
+    api = _PlaylistApi()
+    api.playlist = {}
+    with pytest.raises(PlaylistError):
+        save_playlist(api, _three(), track_ids=["1"], playlist_id="p")
+    assert api.writes == []

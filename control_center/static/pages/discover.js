@@ -1,6 +1,6 @@
 // control_center/static/pages/discover.js
 // Rahmen von /discover: Reiter, Adresse und gemeinsame Bausteine der drei
-// Bereiche (discovery.js mit discovery_state.js und discover_player.js, smart_playlists.js, artist_intelligence.js). Reiter
+// Bereiche (discovery.js mit discovery_state.js , discover_player.js und discover_selection.js, smart_playlists.js, artist_intelligence.js). Reiter
 // und Künstler stehen in der Adresse, damit Zurück, Vorwärts, Neu laden und
 // kopierte Links funktionieren. Wird zuletzt geladen.
 
@@ -14,7 +14,8 @@ const _DS_TABS = {
 const _dsLast = {};
 
 function _dsUrl(tab, params) {
-  return apiUrl(`/discover?${new URLSearchParams({ tab, ...(params || {}) })}`);
+  const pairs = Object.entries(params || {}).flatMap(([key, value]) => [value].flat().map((v) => [key, v]));
+  return apiUrl(`/discover?${new URLSearchParams([["tab", tab], ...pairs])}`);
 }
 
 function _dsRoute() {
@@ -116,6 +117,7 @@ async function initPage() {
   document.addEventListener("click", _dsOnClick);
   _dxInit();
   _dpInit();
+  document.addEventListener("click", _dlOnClick);
   window.addEventListener("popstate", _dsRoute);
   _dsRoute();
   _stLoadArtistCovers();
