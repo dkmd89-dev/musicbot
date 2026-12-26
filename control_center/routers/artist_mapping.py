@@ -60,6 +60,11 @@ class UpdateBody(BaseModel):
     expected_etag: str = _ETAG
 
 
+def _audit_area(area: str) -> str:
+    """Bereichsname im Änderungsprotokoll: die Seiten filtern nach "artist-overrides"."""
+    return "artist-overrides" if area == "overrides" else area
+
+
 def _target(value: str | None) -> str:
     return f": Zielwert „{value}“" if value else ""
 
@@ -102,7 +107,7 @@ def post_entry(
 ):
     result = _run(create_entry, area, _mapping_dir(), body.name, body.value, body.expected_etag, backup_dir=_backup_dir())
     _logger.info("[control_center] Artist-Mapping angelegt: area=%s name=%r user_id=%s", area, body.name, user_id)
-    audit.record(area, "saved", genre=result["name"], detail=f"Angelegt{_target(body.value)}")
+    audit.record(_audit_area(area), "saved", genre=result["name"], detail=f"Angelegt{_target(body.value)}")
     return result
 
 
@@ -117,7 +122,7 @@ def put_entry(
     if result["changed"]:
         _logger.info("[control_center] Artist-Mapping geändert: area=%s name=%r user_id=%s", area, name, user_id)
         renamed = f" (vorher „{result['previous_name']}“)" if result["previous_name"] != result["name"] else ""
-        audit.record(area, "saved", genre=result["name"], detail=f"Geändert{renamed}{_target(body.value)}")
+        audit.record(_audit_area(area), "saved", genre=result["name"], detail=f"Geändert{renamed}{_target(body.value)}")
     return result
 
 
@@ -128,5 +133,5 @@ def delete_one(
 ):
     result = _run(delete_entry, area, _mapping_dir(), name, expected_etag, backup_dir=_backup_dir())
     _logger.info("[control_center] Artist-Mapping gelöscht: area=%s name=%r user_id=%s", area, name, user_id)
-    audit.record(area, "removed", genre=result["name"], reason=body.reason)
+    audit.record(_audit_area(area), "removed", genre=result["name"], reason=body.reason)
     return result

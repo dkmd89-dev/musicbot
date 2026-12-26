@@ -104,18 +104,20 @@ async def _etag(client, path: str) -> str:
 async def test_artist_identity_writes(client, area, name, value):
     url, logged = f"{_AM}/{area}", "artist-overrides" if area == "overrides" else area
     body = {"name": name, "expected_etag": await _etag(client, url), **({"value": value} if value else {})}
-    await _one_more(client, area, "saved", name, "POST", url, json=body)
+    await _one_more(client, logged, "saved", name, "POST", url, json=body)
 
     change = {"value": "Anders"} if value else {"new_name": "Anders"}
     renamed = name if value else "Anders"
-    await _one_more(client, area, "saved", renamed, "PUT", f"{url}?name={name}",
+    await _one_more(client, logged, "saved", renamed, "PUT", f"{url}?name={name}",
                     json={**change, "expected_etag": await _etag(client, url)})
 
     gone = f"{url}?name={renamed}&expected_etag={await _etag(client, url)}"
     for body in (None, {}, {"reason": "   "}):
         assert (await client.request("DELETE", gone, json=body)).status_code == 422, logged
-    entry = await _one_more(client, area, "removed", renamed, "DELETE", gone, json=_REASON)
+    entry = await _one_more(client, logged, "removed", renamed, "DELETE", gone, json=_REASON)
     assert entry["reason"] == "Doppelt angelegt" and entry["role"] == "ADMIN"
+    # Alle drei Einträge erscheinen unter dem Filter des "Protokoll"-Knopfs der Seite.
+    assert len(await _entries(client, "artist-overrides", "known-artists", "case-preserve")) == 3
 
 
 @pytest.mark.asyncio
