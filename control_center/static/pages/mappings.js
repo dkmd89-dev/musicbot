@@ -436,6 +436,7 @@
     renderHead();
     renderRuntimeStatus();
     renderBody();
+    window.ccMappingsSearch?.refresh();
   }
 
   // ── Laden ──────────────────────────────────────────────────────────────
@@ -509,6 +510,18 @@
     reloadType(id) { const type = typeById(id); return type ? Promise.all([loadType(type), loadStatus()]) : Promise.resolve(); },
     typeInfo(id) { const type = typeById(id); return type ? { id: type.id, title: type.title, unit: type.unit, editable: !!type.editable, listEditable: !!type.listEditable, treeEditable: !!type.treeEditable } : null; },
     treeHtml,
+    // Lesender Bestand für die Suche über alle Typen (mappings_search.js).
+    bodyOf(id) { return state.byId[id]?.body || null; },
+    stateOf(id) { const st = state.byId[id]; return !st || st.loading ? "loading" : st.error ? "error" : "ready"; },
+    show(id, query) {
+      const type = typeById(id);
+      if (!type) return;
+      state.active = id;
+      state.byId[id].query = query;
+      state.byId[id].page = 1;
+      if (type.kind === "tree") { state.focus = String(query).toLowerCase(); focusPending = true; }
+      renderAll();
+    },
   };
 
   function initPage() {
