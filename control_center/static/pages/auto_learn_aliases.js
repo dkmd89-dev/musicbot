@@ -29,6 +29,15 @@
       options: (data) => (data.results.some((item) => item.warnings.length) ? [["warning", "Mit Hinweis", "yellow"]] : []),
       test: (item) => item.warnings.length > 0,
     },
+    groups: {
+      options: [["warning", "Mit Hinweis – bitte prüfen", "yellow"], ["ok", "Ohne Hinweis", "secondary"]],
+      of: (item) => (item.warnings.length ? "warning" : "ok"),
+    },
+    sorts: [["raw", "Alias", ccList.byText((item) => item.raw)], ["canonical", "Ziel", ccList.byText((item) => item.canonical)]],
+    pageSizes: [25, 50, 100],
+    slashSearch: true,
+    searchHint: "Aliase durchsuchen (/)",
+    notice: nextStep,
     head: ["<th>Alias</th>", wideHead("Kanonischer Artist")],
     row: (item) => [
       `<td class="text-break"><strong>${esc(item.raw)}</strong>${mobileLine(`→ ${esc(item.canonical)}`)}
@@ -41,14 +50,24 @@
     emptyText: "Es wurden noch keine Aliase erlernt oder angelegt.",
   });
 
+  function nextStep(data) {
+    const item = data.results.find((entry) => entry.warnings.length);
+    if (!item) return "";
+    return ccList.nextStep({
+      title: `${item.raw} → ${item.canonical}`, text: WARNINGS[item.warnings[0]] || item.warnings[0],
+      action: "edit", label: "Alias prüfen", key: item.raw,
+    });
+  }
+
   function openEditor(item, notice) {
     panel.open({
       sub: "Artist Aliases", title: item ? item.raw : "Neuer Alias", notice,
       html: field({ id: "alias-raw", label: "Alias (Rohname)", value: item?.raw, readonly: !!item })
-        + field({ id: "alias-canonical", label: "Kanonischer Artist", value: item?.canonical }),
+        + field({ id: "alias-canonical", label: "Kanonischer Artist", value: item?.canonical }) + (item ? "<div data-usage></div>" : ""),
       save: () => save(item),
       remove: item && { label: "Löschen", run: () => removeAlias(item) },
     });
+    if (item) window.ccArtistDetail?.showUsage(item.canonical);
   }
 
   function save(item) {

@@ -175,6 +175,19 @@
       .map(([term, text]) => `<div class="col-12 col-md-6"><dt>${term}</dt><dd class="text-break mb-0">${esc(text)}</dd></div>`).join("")}</dl>`;
   }
 
+  // Vergleich für `sorts`: deutsch sortiert nach dem gelieferten Text.
+  const byText = (get) => (a, b) => String(get(a)).localeCompare(String(get(b)), "de");
+
+  // Hinweis über der Liste: der dringlichste offene Eintrag mit dem Weg, ihn zu klären.
+  // Zahlen stehen nur an den Filterknöpfen. Der Knopf läuft über `onAction` der Liste.
+  function nextStep({ tone = "warning", title, text, action, label, key }) {
+    return `<div class="alert alert-${tone} d-flex flex-column flex-md-row align-items-md-center gap-2" role="status">
+      <div class="me-md-auto min-w-0"><strong>Nächster Schritt: ${esc(title)}</strong><div class="text-break">${esc(text)}</div></div>
+      ${action ? `<button type="button" class="btn flex-shrink-0" data-list-action="${action}" data-key="${esc(key)}">${esc(label)}</button>` : ""}</div>`;
+  }
+
+  const allClear = (text) => `<div class="alert alert-success" role="status">${ccIcon("check", "me-2")}${esc(text)}</div>`;
+
   // ── Liste ──────────────────────────────────────────────────────────────
 
   // cfg: { content, refresh, title, api, items(data), key(item), search(item), note,
@@ -584,7 +597,8 @@
         if (toggleRow(button)) expanded.add(button.dataset.key); else expanded.delete(button.dataset.key);
         return;
       }
-      if (button.dataset.listAction === "details") { toggleDetails(button.dataset.key); return; }
+      // Ohne Zusatzzeile ist "details" eine gewöhnliche Aktion der Seite.
+      if (button.dataset.listAction === "details" && cfg.detail) { toggleDetails(button.dataset.key); return; }
       const item = find(button.dataset.key);
       if (item) cfg.onAction(button.dataset.listAction, item, button);
     }
@@ -601,7 +615,7 @@
   bindChips();
 
   window.ccList = {
-    create, panel, chipField, genreChangeText, guidanceHtml, esc, fmt,
+    create, panel, chipField, genreChangeText, guidanceHtml, nextStep, allClear, byText, esc, fmt,
     // Zweite Zeile unter dem Namen: ersetzt auf schmalen Bildschirmen die ausgeblendeten Spalten.
     mobileLine: (html) => (html ? `<div class="d-lg-none text-secondary small text-break">${html}</div>` : ""),
     wide: (html, cls = "text-break") => `<td class="d-none d-lg-table-cell ${cls}">${html || '<span class="text-secondary">–</span>'}</td>`,

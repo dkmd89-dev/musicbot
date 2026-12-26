@@ -14,7 +14,7 @@
 |---|---|
 | Baseline | v16 (DRAFT, angelegt 2026-12-24, Stand 2026-12-25) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | 9686 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-25, Stand nach PR #495 samt Gast-Artists, in drei Teilen parallel) |
+| Letzte Full-Suite-Zahl | 9765 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-26, Stand PR #502, in drei Teilen nacheinander) |
 
 ---
 
@@ -51,6 +51,7 @@
 | Artist/Metadaten | PR #496, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Gast-Artists kommen auch aus der Artist-Liste von YouTube Music, aus MusicBrainz und aus Titeln ohne Artist; „Stay With Me“ wird nicht mehr zu „Stay“ mit Gast „Me“ |
 | Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Hinweise auf die Tonqualität („BEST QUALITY“, „(HQ Audio)“) fallen aus Titel und MusicBrainz-Suche weg |
 | Mapping/Control Center | [Mappings](../control-center/MAPPINGS.md) 3.9/3.10 | Mapping Management 2.0, erster Teil: Auto-Learn-Einträge löschen (ETag, Sperre, Backup, Begründung), gemeinsame Artist-Details, Handlungsempfehlung je Konsistenzbefund, Auto-Learn-Übersicht |
+| Control Center | [Ausbauplan](../control-center/MAPPING_UI_PLAN.md) Phase 4 | Auto Learn als Prüfliste (Gruppen, Sortierung, „nächster Schritt“, „/“), „Verwendung“ im Panel; Fix: das Discogs-Panel ließ sich seit #461 nicht öffnen |
 | Control Center | [Ausbauplan](../control-center/MAPPING_UI_PLAN.md) Phase 3 | Gemeinsames Änderungsprotokoll für alle Mapping-Schreibwege, Pflicht-Begründung beim Löschen, „Protokoll“ auf jeder Mapping-Seite; CONFIRMED-Einträge löschbar |
 | Control Center | [Ausbauplan](../control-center/MAPPING_UI_PLAN.md) Phase 2 | Genre-Mappings: Suche über alle Mapping-Typen mit „Verwendet in“ (nur lesend, kein neuer Endpunkt) |
 | Control Center | [Ausbauplan](../control-center/MAPPING_UI_PLAN.md) Phase 1 | Konsistenzprüfung als Pilot der Prüfliste: nächster Schritt, zwei Filterebenen, Gruppen nach Schweregrad, Sortierung, „/“ (reine Darstellung). Vollsuite vor Phase 1 (2026-12-25, Stand PR #498): 9733 passed, 1 skipped, 11 subtests passed |

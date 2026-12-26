@@ -141,13 +141,13 @@ def test_list_shows_status_counts_and_escapes_names():
 def test_entries_to_review_come_first_and_are_marked():
     data = _learn()
     data["body"]["results"].reverse()
-    body = _genre({f"GET {_LG}": data})["body"]
+    body = _genre({f"GET {_LG}": data}, 'await pill("");')["body"]
     assert body.index("Anna") < body.index("Bela") and body.count("cc-list-todo") == 1
     assert "Als gelernt" in body and "Bestätigen" not in body
 
 
 def test_only_observed_entries_offer_promotion():
-    body = _genre({f"GET {_LG}": _learn()})["body"]
+    body = _genre({f"GET {_LG}": _learn()}, 'await pill("");')["body"]
     anna, bela = body.split("<strong>Bela</strong>")
     assert 'data-list-action="promote"' in anna and 'data-list-action="promote"' not in bela
     for row in (anna, bela):
@@ -188,6 +188,67 @@ def test_long_lists_are_paged():
                'await content.fire("click", target({ listPage: "3" }));')
     assert out["body"].count("<tr>") == 11 and "name 59" in out["body"]  # Kopfzeile + 10
     assert "51–60 von 60" in out["foot"]
+
+
+# ── Auto Learn als Prüfliste ─────────────────────────────────────────────
+
+_PROFILE = "/api/v1/admin/mapping-checks/artist-profile"
+_LEARNED_SOURCE = {"filename": "auto_learned_genre.json", "name": "Anna", "detail": "OBSERVED: Pop"}
+
+
+def _featured(name, status, observations=1):
+    return {"artist": name, "canonical": name, "status": status, "observations": observations, "primary_artists": ["P"],
+            "sources": [], "last_observed_track": "", "manual_floor": None}
+
+
+def _featured_page(items, steps=""):
+    return _run(["auto_learn_featured.js"], "auto-learn-content",
+                {f"GET {_AL}/featured-artists": ok({"total": len(items), "etag": "e", "results": items})}, steps)
+
+
+def test_learn_genre_opens_on_entries_to_review_and_names_the_next_step():
+    out = _genre({f"GET {_LG}": _learn()})
+    assert "Anna" in out["body"] and "Bela" not in out["body"]
+    assert "Nächster Schritt: Anna &lt;b&gt;" in out["notice"] and 'data-list-action="edit"' in out["notice"]
+
+
+def test_nothing_to_review_offers_the_full_list():
+    out = _featured_page([_featured("Alt", "LEARNED")])
+    assert "Nichts zu prüfen" in out["notice"] and "Alle anzeigen" in out["body"]
+
+
+def test_completed_entries_are_collapsed_until_narrowed():
+    items = [_featured("Neu", "OBSERVED"), _featured("Alt", "LEARNED"), _featured("Fix", "CONFIRMED")]
+    body = _featured_page(items, 'await pill("");')["body"]
+    assert body.index("Zu prüfen") < body.index("Gelernt") < body.index("Abgeschlossen")
+    assert "<strong>Fix</strong>" not in body
+    assert "<strong>Fix</strong>" in _featured_page(items, 'await pill("CONFIRMED");')["body"]
+
+
+def test_overview_puts_open_conflicts_first():
+    data = _learn()
+    data["body"]["results"][1]["conflict"] = {"effective": True, "state": "open"}
+    out = _run(["auto_learn_overview.js"], "auto-learn-content", {f"GET {_LG}": data})
+    assert out["body"].index("Konflikt offen – zuerst klären") < out["body"].index("<strong>Bela</strong>") < out["body"].index("Anna")
+    assert "Nächster Schritt: Bela" in out["notice"]
+
+
+def test_editor_panel_shows_where_the_artist_is_used():
+    profile = ok({"source_errors": [], "sources": [_LEARNED_SOURCE], "effective": {"source": "none", "primary": "", "secondary": []}})
+    out = _run(["artist_detail.js", "auto_learn_aliases.js"], "auto-learn-content", {
+        f"GET {_AL}/artist-aliases": ok({"total": 1, "etag": "e", "results": [{"raw": "an na", "canonical": "Anna", "warnings": []}]}),
+        f"GET {_PROFILE}": profile,
+    }, 'await act("edit", "an na"); toasts.push(els["list-panel-body"].querySelector("[data-usage]").innerHTML);')
+    assert "Verwendung" in out["toasts"][-1] and "auto-learn/learn-genre?q=Anna" in out["toasts"][-1]
+    assert any(c["call"] == f"GET {_PROFILE}?artist=Anna" for c in out["calls"]) and not _writes(out)
+
+
+def test_discogs_row_button_opens_the_panel():
+    item = {"key": "main:anna", "artist": "Anna", "role": "main", "status": "unresolved", "reason": "api_error"}
+    out = _run(["auto_learn_discogs.js"], "auto-learn-content",
+               {f"GET {_AL}/discogs-artists": ok({"total": 1, "etag": "e", "results": [item]})},
+               'await act("details", "main:anna");')
+    assert "Genre-Evidenz" in out["panel"]
 
 
 def test_artist_overrides_and_artist_genres_show_all_entries_without_paging():

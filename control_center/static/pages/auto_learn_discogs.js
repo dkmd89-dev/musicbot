@@ -93,6 +93,15 @@
       options: () => Object.entries(STATUS_LABEL).map(([id, [kind, label]]) => [id, label, kind === "warn" ? "yellow" : ""]),
       test: (item, value) => item.status === value,
     },
+    groups: {
+      options: [["ambiguous", "Mehrdeutig", "yellow"], ["unresolved", "Ungeklärt", "secondary"], ["confirmed", "Bestätigt", "green", true]],
+      of: (item) => (STATUS_LABEL[item.status] ? item.status : "unresolved"),
+    },
+    sorts: [["artist", "Artist", ccList.byText((item) => item.artist)],
+      ["checked", "Zuletzt geprüft", (a, b) => String(b.last_checked || "").localeCompare(String(a.last_checked || ""))]],
+    pageSizes: [25, 50, 100],
+    slashSearch: true,
+    searchHint: "Artists durchsuchen (/)",
     filters: [
       { id: "role", label: "Rolle", options: () => [["main", "Main"], ["featured", "Featured"]], test: (item, value) => item.role === value },
     ],
@@ -118,11 +127,12 @@
     const choice = { items: selected, addPending: () => true, html: () => "" };
     panel.open({
       sub: `Discogs Artist · ${roleLabel(item)}`, title: item.artist, notice,
-      html: `<div id="disc-details">${detailsHtml(item)}</div>`, fields: [choice],
+      html: `<div id="disc-details">${detailsHtml(item)}</div><div data-usage></div>`, fields: [choice],
       saveLabel: "Als Secondary übernehmen",
       remove: { label: "Verwerfen", run: () => discard(item) },
       save: item.manual?.exists ? () => applySecondary(item) : undefined,
     });
+    window.ccArtistDetail?.showUsage(item.artist);
     document.getElementById("disc-details").onclick = (event) => {
       const chip = event.target.closest("[data-disc-genre]");
       if (!chip || list.busy) return;

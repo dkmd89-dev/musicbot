@@ -88,21 +88,19 @@
     const isArtist = (item) => ARTIST_CHECK.test(item.check) && !!item.subject;
     const keyOf = (item) => `${item.check} ${item.key}`;
     const byUrgency = (a, b) => Number(a.whitelisted) - Number(b.whitelisted) || RANK[severity(a)] - RANK[severity(b)];
-    const byText = (field) => (a, b) => String(a[field]).localeCompare(String(b[field]), "de");
 
-    // Der dringlichste offene Befund mit dem Weg, ihn zu klären. Zahlen stehen nur an den Filterknöpfen.
+    // Der dringlichste offene Befund mit dem Weg, ihn zu klären.
     function nextStep(data) {
       const item = data.findings.filter((f) => !f.whitelisted).sort(byUrgency)[0];
       if (!item) {
-        return data.findings.length
-          ? `<div class="alert alert-success" role="status">${ccIcon("check", "me-2")}Keine offenen Befunde.</div>` : "";
+        return data.findings.length ? ccList.allClear("Keine offenen Befunde.") : "";
       }
       const [action, label] = isArtist(item) ? ["artist", "Artist-Details öffnen"]
         : item.link ? ["open", "Eintrag öffnen"] : item.guidance ? ["details", "Empfehlung anzeigen"] : [];
-      const tone = { error: "danger", warning: "warning", info: "info" }[severity(item)];
-      return `<div class="alert alert-${tone} d-flex flex-column flex-md-row align-items-md-center gap-2" role="status">
-        <div class="me-md-auto min-w-0"><strong>Nächster Schritt: ${esc(item.label)}</strong><div class="text-break">${esc(item.message)}</div></div>
-        ${action ? `<button type="button" class="btn flex-shrink-0" data-list-action="${action}" data-key="${esc(keyOf(item))}">${esc(label)}</button>` : ""}</div>`;
+      return ccList.nextStep({
+        tone: { error: "danger", warning: "warning", info: "info" }[severity(item)],
+        title: item.label, text: item.message, action, label, key: keyOf(item),
+      });
     }
 
     const list = ccList.create({
@@ -126,7 +124,7 @@
           ["info", "Hinweise", "secondary"]],
         of: severity,
       },
-      sorts: [["status", "Status", byUrgency], ["check", "Prüfbereich", byText("label")], ["entry", "Eintrag", byText("key")]],
+      sorts: [["status", "Status", byUrgency], ["check", "Prüfbereich", ccList.byText((item) => item.label)], ["entry", "Eintrag", ccList.byText((item) => item.key)]],
       pageSizes: [25, 50, 100],
       slashSearch: true,
       searchHint: "Befunde durchsuchen (/)",
