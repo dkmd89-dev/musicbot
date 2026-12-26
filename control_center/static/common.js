@@ -475,6 +475,8 @@ async function ccApi(method, path, body) {
     const msg = (data && data.error && data.error.message) || `HTTP ${res.status}`;
     throw new CcApiError(msg, res.status, data);
   }
+  // Anzeigen, die vom gespeicherten Stand abhängen (Neustart-Hinweis), laden danach neu.
+  if (options.method !== "GET" && typeof CustomEvent === "function") document.dispatchEvent?.(new CustomEvent("cc:written"));
   return data;
 }
 

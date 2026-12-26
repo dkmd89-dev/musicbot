@@ -154,7 +154,7 @@ def test_written_snapshot_roundtrips_into_runtime_state(tmp_path):
 
     mdir = tmp_path / "mapping"
     mdir.mkdir()
-    for filename in ma.mapping_file_names().values():
+    for filename in mrs.tracked_files().values():
         (mdir / filename).write_text("KEY: 1\n", encoding="utf-8")
     b = _make_bot(tmp_path)
     b.config.GENRE_MAPPING_DIR = mdir

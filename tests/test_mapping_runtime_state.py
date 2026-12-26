@@ -24,6 +24,16 @@ _FILES = {
 }
 
 
+# Zusätzlich beim Bot-Start geladen (Artist-Genres, Artist-Identität, Auto Learn).
+_STARTUP = {
+    "artist-genre": "artist_genre.yaml", "artist-overrides": "artist_overrides.json",
+    "known-artists": "known_artists.yaml", "case-preserve": "case_preserve.yaml",
+    "learn-genre": "auto_learned_genre.json", "artist-aliases": "auto_learned_artist_aliases.json",
+}
+_ALL = {**_FILES, **_STARTUP}
+_BOT_WRITTEN = ["known-artists", "case-preserve", "learn-genre", "artist-aliases"]
+
+
 def _sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -32,7 +42,7 @@ def _sha(text: str) -> str:
 def mdir(tmp_path):
     d = tmp_path / "mapping"
     d.mkdir()
-    for mapping_id, filename in _FILES.items():
+    for mapping_id, filename in _ALL.items():
         (d / filename).write_text(f"# {mapping_id}\nKEY: 1\n", encoding="utf-8")
     return d
 
@@ -59,7 +69,7 @@ def test_hash_mapping_files_hashes_raw_bytes_and_marks_missing_files(mdir):
 
     hashes = mrs.hash_mapping_files(mdir)
 
-    assert set(hashes) == set(_FILES.values())
+    assert set(hashes) == set(_ALL.values())
     assert hashes["genre_aliases.yaml"] == _sha("# genre-aliases\nKEY: 1\n")
     assert hashes["genre_filters.yaml"] is None
 
@@ -159,3 +169,68 @@ def test_evaluation_never_exposes_paths_or_full_hashes(mdir):
     for s in result.statuses:
         assert len(s.saved_sha256) == 12 and len(s.loaded_sha256) == 12
         assert str(mdir) not in repr(s)
+
+
+# ── Dateien, die der Bot selbst schreibt ─────────────────────────────────
+
+
+def _changed(mdir, mapping_id, *, changes=(), started="2026-09-30T08:00:00+00:00"):
+    loaded = mrs.hash_mapping_files(mdir)
+    (mdir / _ALL[mapping_id]).write_text("neu\n", encoding="utf-8")
+    result = mrs.evaluate(mdir, _snapshot(loaded, started=started), changes)
+    return _by_id(result.statuses)[mapping_id]
+
+
+def _entry(area, action="saved", ts="2026-09-30T09:00:00+00:00"):
+    return {"area": area, "action": action, "ts": ts}
+
+
+@pytest.mark.parametrize("mapping_id", _BOT_WRITTEN)
+def test_bot_written_file_without_own_change_is_not_a_restart_request(mdir, mapping_id):
+    status = _changed(mdir, mapping_id)
+
+    assert status.state == "changed_outside" and "Auto Learn" in status.message
+
+
+@pytest.mark.parametrize("mapping_id", _BOT_WRITTEN)
+def test_bot_written_file_with_own_change_since_start_is_pending(mdir, mapping_id):
+    assert _changed(mdir, mapping_id, changes=[_entry(mapping_id)]).state == "pending_restart"
+
+
+@pytest.mark.parametrize("mapping_id", ["artist-genre", "artist-overrides"])
+def test_manual_files_are_pending_on_any_difference(mdir, mapping_id):
+    assert _changed(mdir, mapping_id).state == "pending_restart"
+
+
+@pytest.mark.parametrize("entry", [
+    _entry("known-artists", ts="2026-09-30T07:59:59+00:00"),   # vor dem Bot-Start: bereits geladen
+    _entry("case-preserve"),                                    # andere Datei
+])
+def test_unrelated_log_entries_do_not_request_a_restart(mdir, entry):
+    assert _changed(mdir, "known-artists", changes=[entry]).state == "changed_outside"
+
+
+@pytest.mark.parametrize("action,state", [("saved", "pending_restart"), ("removed", "changed_outside")])
+def test_only_discogs_genre_takeover_counts_for_learned_genres(mdir, action, state):
+    assert _changed(mdir, "learn-genre", changes=[_entry("discogs-artists", action)]).state == state
+
+
+def test_unreadable_timestamps_warn_instead_of_hiding_a_change(mdir):
+    assert _changed(mdir, "known-artists", changes=[_entry("known-artists", ts="kaputt")]).state == "pending_restart"
+
+
+def test_file_an_older_bot_does_not_report_is_unknown_not_pending(mdir):
+    hashes = mrs.hash_mapping_files(mdir)
+    for filename in _STARTUP.values():
+        del hashes[filename]
+
+    statuses = _by_id(mrs.evaluate(mdir, _snapshot(hashes)).statuses)
+
+    assert {statuses[k].state for k in _STARTUP} == {"unknown"}
+    assert {statuses[k].state for k in _FILES} == {"applied"}
+
+
+def test_per_use_files_are_not_tracked():
+    tracked = set(mrs.tracked_files().values())
+
+    assert "auto_learned_featured_artists.json" not in tracked and "discogs_artist_ids.json" not in tracked

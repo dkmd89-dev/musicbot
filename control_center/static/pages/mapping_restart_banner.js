@@ -3,7 +3,8 @@
 // (GET …/mappings/status): gespeicherter Dateistand gegen den Stand, den der Bot beim Start geladen hat.
 // Der Neustart läuft über den Endpunkt der Administration. Dessen Antwort heißt nur „angefordert“;
 // erfolgt ist er erst, wenn der Bot eine neue Startzeit meldet.
-// Seiten mit Schreibaktionen rufen danach window.ccMappingRestart.refresh() auf.
+// Nach jedem schreibenden ccApi-Aufruf („cc:written“) wird neu geladen; Seiten mit eigenem fetch rufen
+// window.ccMappingRestart.refresh() auf. data-files am Element nennt die Dateien der Seite.
 (function () {
   "use strict";
 
@@ -16,7 +17,10 @@
   const LABELS = {
     "channel-genre": "Channel-Genre", "genre-aliases": "Genre-Aliase", "genre-filters": "Genre-Filter",
     "special-channels": "Spezialkanäle", "genre-hierarchy": "Genre-Hierarchie",
+    "artist-genre": "Artist-Genres", "artist-overrides": "Artist Overrides", "known-artists": "Known Artists",
+    "case-preserve": "Case Preserve", "learn-genre": "Learn Genre", "artist-aliases": "Artist Aliases",
   };
+  const own = (el.dataset?.files || "").split(",").filter(Boolean);
 
   const esc = _escapeHtml;
   const adminLink = () => `<a class="btn" href="${esc(apiUrl("/admin"))}">Zur Administration</a>`;
@@ -25,6 +29,8 @@
   let seq = 0;
 
   const pendingOf = (body) => (body?.statuses || []).filter((s) => s.state === "pending_restart");
+  const nameOf = (s) => LABELS[s.mapping_id] || s.filename;
+  const note = (text) => `<div class="text-secondary small mb-2">${ccIcon("info", "icon-sm me-1")}${esc(text)}</div>`;
 
   function show(tone, icon, title, text, buttons = "") {
     el.innerHTML = `<div class="alert alert-${tone} d-flex flex-column flex-md-row align-items-md-center gap-2">
@@ -37,11 +43,15 @@
     const pending = pendingOf(status);
     if (!pending.length) {
       // Ohne Meldung des Bots ist nicht bekannt, ob etwas aussteht: sagen statt schweigen.
-      const unknown = (status?.statuses || []).find((s) => s.state === "unknown");
-      el.innerHTML = unknown ? `<div class="text-secondary small mb-2">${ccIcon("info", "icon-sm me-1")}${esc(unknown.message)}</div>` : "";
+      const mine = (status?.statuses || []).filter((s) => !own.length || own.includes(s.mapping_id));
+      const unknown = mine.find((s) => s.state === "unknown");
+      const outside = own.length ? mine.filter((s) => s.state === "changed_outside") : [];
+      el.innerHTML = (unknown ? note(unknown.message) : "") + (outside.length
+        ? note(`Ohne Änderung im Control Center anders als beim Bot-Start (z. B. durch Auto Learn): ${outside.map(nameOf).join(", ")}. Gilt ab dem nächsten Neustart.`)
+        : "");
       return;
     }
-    const names = pending.map((s) => LABELS[s.mapping_id] || s.filename).join(", ");
+    const names = pending.map(nameOf).join(", ");
     if (!status.bot_running) {
       show("info", "info", "Der Bot läuft nicht", `Gespeicherte Änderungen gelten ab dem nächsten Bot-Start: ${names}.`, adminLink());
       return;
@@ -63,7 +73,7 @@
       status = null;
       // Ohne Berechtigung meldet das bereits die Liste.
       el.innerHTML = err.status === 403 ? ""
-        : `<div class="text-secondary small mb-2">${ccIcon("info", "icon-sm me-1")}Ob ein Neustart aussteht, ist gerade nicht abrufbar.</div>`;
+        : note("Ob ein Neustart aussteht, ist gerade nicht abrufbar.");
     }
   }
 
@@ -118,7 +128,8 @@
     if (event.target.closest("[data-restart-bot]")) restartBot();
     else if (event.target.closest("[data-restart-check]")) refresh();
   });
-  document.getElementById("mapping-checks-refresh")?.addEventListener("click", refresh);
+  document.getElementById(el.dataset?.refresh || "mapping-checks-refresh")?.addEventListener("click", refresh);
+  document.addEventListener?.("cc:written", refresh);
 
   window.ccMappingRestart = { refresh };
   refresh();

@@ -312,6 +312,7 @@
             </div>
             <div id="genre-mapping-preview-content" class="mt-3"></div>
             <div id="genre-mapping-result-content" class="mt-2"></div>
+            <div class="mt-2"><div id="mapping-restart-banner" data-files="artist-genre" aria-live="polite"></div></div>
           </div>
         </div>
 
@@ -402,6 +403,7 @@
   </div>
 {% endblock %}
 {% block scripts %}
+<script src="{{ base_path }}/static/pages/mapping_restart_banner.js"></script>
 <script src="{{ base_path }}/static/pages/library_artist.js"></script>
 <script src="{{ base_path }}/static/pages/library_artist_overview.js?v=2"></script>
 <script src="{{ base_path }}/static/pages/library_artist_lyrics.js"></script>

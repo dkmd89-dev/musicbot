@@ -26,7 +26,7 @@ function mkEl(id) {
   const kids = {}, listeners = {};
   const el = {
     id, hidden: false, disabled: false, textContent: "", innerHTML: "", value: "", className: "", style: {},
-    dataset: id === "mapping-checks-content" ? { checkTab: sc.tab || "consistency" } : id === "mapping-audit-open" ? { areas: sc.areas || "" } : {},
+    dataset: id === "mapping-checks-content" ? { checkTab: sc.tab || "consistency" } : id === "mapping-audit-open" ? { areas: sc.areas || "" } : id === "mapping-restart-banner" ? { files: sc.files || "" } : {},
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, getAttribute() {}, focus() { focused.push(id); }, remove() {},
     // Ein Teil existiert genau so lange, wie sein Attribut im gezeichneten HTML steht.
     querySelector(sel) {

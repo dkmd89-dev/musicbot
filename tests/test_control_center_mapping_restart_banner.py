@@ -104,7 +104,7 @@ def test_applying_a_recommendation_updates_the_banner():
 
 
 @pytest.mark.asyncio
-async def test_banner_belongs_to_the_genre_analysis_only(monkeypatch):
+async def test_genre_analysis_page_loads_the_banner_before_its_script(monkeypatch):
     monkeypatch.setattr(Config, "CONTROL_CENTER_DEV_AUTH_BYPASS", property(lambda self: True))
     transport = httpx.ASGITransport(app=create_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
@@ -113,3 +113,53 @@ async def test_banner_belongs_to_the_genre_analysis_only(monkeypatch):
         # Der Banner stellt refresh() bereit, bevor die Seite ihn aufrufen kann.
         assert page.index("mapping_restart_banner.js") < page.index("genre_analysis.js")
         assert "mapping-restart-banner" not in (await client.get("/mapping-checks?tab=consistency")).text
+
+
+def _outside(files):
+    status = ok({"bot_running": True, "bot_started_at": "alt", "statuses": [
+        {"mapping_id": "known-artists", "filename": "known_artists.yaml", "state": "changed_outside", "message": "m"}]})
+    return _banner(status, files=files)[0]
+
+
+def test_bot_learned_changes_are_only_noted_on_the_page_that_owns_the_file():
+    html = _outside("known-artists,case-preserve")
+    assert "Known Artists" in html and "Auto Learn" in html and "data-restart-bot" not in html
+    assert _outside("artist-genre") == ""
+    assert _outside("") == ""   # Genre-Analyse (ohne Dateiliste) bleibt unverändert
+
+
+def test_only_writing_requests_announce_a_change():
+    steps = """
+    const seen = [];
+    global.document.dispatchEvent = (event) => { seen.push(event.type); };
+    """ + _CLICK + """
+    els["mapping-restart-banner"].innerHTML = seen.join(",");
+    """
+    html, out = _banner([_status(), _status("applied", started="neu")], steps)
+    assert len([c for c in out["calls"] if c["call"] == _STATUS]) >= 2   # Lesen meldet nichts
+    assert html == "cc:written"
+
+
+def test_banner_reloads_when_a_change_is_announced():
+    steps = """
+    for (const listener of docListeners["cc:written"]) listener({});
+    for (let i = 0; i < 20; i += 1) await tick();
+    """
+    html, out = _banner([_status("applied"), _status()], steps)
+    assert "Neustart nötig" in html
+
+
+@pytest.mark.asyncio
+async def test_writing_pages_carry_the_banner(monkeypatch):
+    monkeypatch.setattr(Config, "CONTROL_CENTER_DEV_AUTH_BYPASS", True)
+    transport = httpx.ASGITransport(app=create_app())
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        for url, files in (
+            ("/artist-genres", "artist-genre"),
+            ("/artist-identity/known-artists", "artist-overrides,known-artists,case-preserve"),
+            ("/auto-learn/learn-genre", "learn-genre,artist-aliases"),
+            ("/library/Beispiel", "artist-genre"),
+        ):
+            page = (await client.get(url)).text
+            assert f'id="mapping-restart-banner" data-files="{files}"' in page, url
+            assert "mapping_restart_banner.js" in page, url

@@ -1754,6 +1754,7 @@ async function saveGenreMapping() {
       saveBtn.disabled = false;
       return;
     }
+    window.ccMappingRestart?.refresh();
     await loadGenreMapping();
     document.getElementById("genre-mapping-result-content").innerHTML =
       `<div class="alert alert-${body.written ? "success" : "info"} mb-0">${_escapeHtml(body.message)}</div>`;

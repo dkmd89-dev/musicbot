@@ -14,7 +14,7 @@ from services.mapping_runtime_state import RuntimeEvaluation
 class MappingRuntimeStatusSchema(BaseModel):
     mapping_id: str
     filename: str
-    state: Literal["applied", "pending_restart", "unknown", "unavailable"]
+    state: Literal["applied", "pending_restart", "changed_outside", "unknown", "unavailable"]
     message: str
     saved_sha256: Optional[str] = None
     loaded_sha256: Optional[str] = None

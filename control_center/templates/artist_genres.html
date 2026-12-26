@@ -16,6 +16,7 @@
 </button>
 {% endset %}
 {% include "_area_header.html" %}
+<div id="mapping-restart-banner" data-files="artist-genre" data-refresh="artist-genres-refresh" aria-live="polite"></div>
 
 <div id="artist-genres-content" class="cc-stats">
   <div class="card"><div class="card-body placeholder-glow" aria-busy="true">
@@ -56,4 +57,5 @@
 <script src="{{ base_path }}/static/pages/artist_genres_bulk.js"></script>
 <script src="{{ base_path }}/static/pages/artist_genres.js"></script>
 <script src="{{ base_path }}/static/pages/mapping_audit.js"></script>
+<script src="{{ base_path }}/static/pages/mapping_restart_banner.js"></script>
 {% endblock %}

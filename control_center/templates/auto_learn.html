@@ -19,6 +19,7 @@
 </button>
 {% endset %}
 {% include "_area_header.html" %}
+<div id="mapping-restart-banner" data-files="learn-genre,artist-aliases" data-refresh="auto-learn-refresh" aria-live="polite"></div>
 
 <div id="auto-learn-content" class="cc-stats">
   <div class="card"><div class="card-body placeholder-glow" aria-busy="true">
@@ -33,4 +34,5 @@
 <script src="{{ base_path }}/static/pages/artist_detail.js"></script>
 <script src="{{ base_path }}/static/pages/{{ page_script }}"></script>
 <script src="{{ base_path }}/static/pages/mapping_audit.js"></script>
+<script src="{{ base_path }}/static/pages/mapping_restart_banner.js"></script>
 {% endblock %}

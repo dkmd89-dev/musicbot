@@ -36,7 +36,7 @@ def data_dir(tmp_path, monkeypatch):
 def mapping_dir(tmp_path, monkeypatch, data_dir):
     mdir = tmp_path / "mapping"
     mdir.mkdir()
-    for filename in ma.mapping_file_names().values():
+    for filename in mrs.tracked_files().values():
         (mdir / filename).write_text("# Kommentar\nX: 1\n", encoding="utf-8")
     (mdir / "genre_aliases.yaml").write_text("# Aliase\nGENRE_ALIASES:\n  rnb: R&B\n", encoding="utf-8")
     monkeypatch.setattr(Config, "GENRE_MAPPING_DIR", mdir)
@@ -71,7 +71,7 @@ async def test_without_snapshot_everything_is_unknown(client, mapping_dir):
     body = r.json()
     assert body["snapshot_status"] == "missing" and body["bot_running"] is False
     assert set(_states(body).values()) == {"unknown"}
-    assert len(body["statuses"]) == 5
+    assert len(body["statuses"]) == 11
 
 
 @pytest.mark.asyncio
@@ -141,3 +141,23 @@ async def test_special_channels_carry_the_partial_live_note(client, mapping_dir,
 
     assert "je Aufruf" in statuses["special-channels"]["note"]
     assert statuses["genre-aliases"]["note"] is None
+
+
+@pytest.mark.asyncio
+async def test_bot_learning_alone_does_not_request_a_restart(client, mapping_dir, data_dir):
+    _bot_started(mapping_dir)
+    (mapping_dir / "known_artists.yaml").write_text("known_artists:\n- Gelernt\n", encoding="utf-8")
+
+    assert _states((await client.get(_URL)).json())["known-artists"] == "changed_outside"
+
+
+@pytest.mark.asyncio
+async def test_change_made_in_the_control_center_requests_a_restart(client, mapping_dir, data_dir):
+    (mapping_dir / "known_artists.yaml").write_text("known_artists:\n- Alt\n", encoding="utf-8")
+    _bot_started(mapping_dir)
+    area = "/api/v1/admin/artist-mapping/known-artists"
+    etag = (await client.get(area)).json()["etag"]
+    post = await client.post(area, json={"name": "Neu", "expected_etag": etag}, headers=_SAME_ORIGIN)
+    assert post.status_code == 200, post.text
+
+    assert _states((await client.get(_URL)).json())["known-artists"] == "pending_restart"
