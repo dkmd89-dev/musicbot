@@ -9,12 +9,15 @@ Schreibwege selbst sind die vorhandenen Services mit Sperre, Backup und atomarem
 
 from __future__ import annotations
 
+from dataclasses import replace
 from functools import cached_property
 from pathlib import Path
-from typing import Any, Dict, List, NamedTuple, Optional
+from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from services import decision_contract as dc
+from services import mapping_admin as ma
 from services import mapping_check_actions as actions
+from services.genre_candidates import Suggestion, suggest
 from services.learn_genre_actions import (
     LearnGenreActionError, LearnGenreConflictError, delete_learned_genre, get_learn_genre_etag,
 )
@@ -22,7 +25,7 @@ from services.library_repair.genre import (
     GenreDomainError, GenreMappingConflictError, apply_manual_genre_mapping, get_genre_mapping,
 )
 from services.mapping_check_consistency import _auto_genre_map, _manual_map, analyze
-from services.mapping_check_genres import DUPLICATE, UNKNOWN
+from services.mapping_check_genres import DUPLICATE, UNKNOWN, alias_targets, load_genres
 from services.mapping_check_guidance import MANUAL_PRIORITY_CHECKS, describe_finding
 
 LEARNED_ORPHAN = "learned_genre_orphan"
@@ -191,35 +194,115 @@ class DecisionBuilder:
         return {"recommended": recommended, "confidence": confidence, "reason": reason, "trace": trace,
                 "options": [*delete, *self._edit_learned(artist, entry), _defer()]}
 
+    @cached_property
+    def _hierarchy(self) -> List[str]:
+        return list(load_genres(self.mapping_dir))
+
+    @cached_property
+    def _aliases(self) -> Dict[str, str]:
+        return alias_targets(self.mapping_dir)
+
+    @cached_property
+    def _filters(self) -> Optional[set]:
+        """Kleingeschriebene Einträge des Genre-Filters; None, wenn die Datei nicht lesbar ist."""
+        if not (self.mapping_dir / ma.MAPPING_FILENAME_GENRE_FILTERS).is_file():
+            return set()
+        try:
+            return {str(value).lower().strip() for value in ma.list_genre_filters(self.mapping_dir)}
+        except (ma.MappingDomainError, OSError, ValueError):
+            return None  # meldet die YAML-Prüfung; die Entscheidung bleibt ohne diesen Schritt möglich
+
+    def _replace_reference(self, entry: dict, name: str, target: str) -> dc.Option:
+        return dc.Option(
+            f"replace:{target}", f"„{name}“ durch „{target}“ ersetzen", dc.MUTATE_MANUAL,
+            f"Ersetzt nur diesen Verweis in artist_genre.yaml. Vorher entsteht ein Backup. {_RESTART}",
+            dc.Diff(_genres(entry), _genres(_replaced(entry, name, target))),
+            {**_execute("replace_reference"), "target": target})
+
     def _reference(self, finding: dict) -> dict:
         artist = finding["subject"]
         problem, _, name = finding["key"][len(artist) + 1:].partition(":")
         entry = self._manual.get(artist.lower())
-        secondary = entry.get("secondary") if isinstance(entry, dict) else None
-        secondary = secondary if isinstance(secondary, list) else []
-        options = [self._edit_manual(artist, "Verweis korrigieren")]
-        if problem in (UNKNOWN, DUPLICATE) and entry.get("primary") and name in secondary:
+        entry = entry if isinstance(entry, dict) else {"primary": entry}
+        secondary = entry["secondary"] if isinstance(entry.get("secondary"), list) else []
+        present = {str(value).casefold() for value in (entry.get("primary"), *secondary) if value}
+        filtered = problem == UNKNOWN and self._filters is not None and name.lower().strip() in self._filters
+        found = suggest(name, self._hierarchy) if problem == UNKNOWN else Suggestion(None, [], None)
+        # Steht der Artist in zwei Schreibweisen in der Datei, kann der Verweis im anderen Eintrag liegen.
+        targets = ([target for target in found.names if target.casefold() not in present]
+                   if name in (entry.get("primary"), *secondary) else [])
+        trace = [finding["message"], f"Eintrag in artist_genre.yaml: {_genres(entry)}"]
+        if problem == UNKNOWN:
+            trace += [
+                f"Schreibvariante eines Genres: {found.variant or 'nein'}",
+                "Genre-Filter: " + ("nicht lesbar" if self._filters is None else "enthalten" if filtered else "nicht enthalten"),
+                f"Ähnlich benannte Genres: {', '.join(found.names) or 'keine'}",
+            ]
+
+        options = [self._replace_reference(entry, name, target) for target in targets]
+        removable = problem in (UNKNOWN, DUPLICATE) and bool(entry.get("primary")) and name in secondary
+        if removable:
             after = {**entry, "secondary": _without(entry["primary"], secondary, name, problem)}
             options.append(dc.Option(
-                "remove_reference", f"Secondary-Genre „{name}“ entfernen", dc.MUTATE_MANUAL,
+                "remove_reference", f"{'Doppeltes ' if problem == DUPLICATE else ''}Secondary-Genre „{name}“ entfernen", dc.MUTATE_MANUAL,
                 f"Entfernt nur diesen Verweis aus artist_genre.yaml. Vorher entsteht ein Backup. {_RESTART}",
-                dc.Diff(_genres(entry), _genres(after)), _execute("remove_reference"), destructive=True))
-        return {
-            "recommended": "edit_manual", "confidence": dc.RULE, "reason": "Ein manueller Eintrag muss auf ein bekanntes Genre verweisen.",
-            "trace": [finding["message"], f"Eintrag in artist_genre.yaml: {_genres(entry)}"],
-            "options": [*options, _defer(), _keep("Als gewollt bestätigen", "Keine Mapping-Datei ändert sich.")],
-        }
+                dc.Diff(_genres(entry), _genres(after)), _execute("remove_reference"),
+                destructive=problem == UNKNOWN))  # eine Dopplung zu entfernen verliert keine Angabe
+        options.append(self._edit_manual(artist, "Verweis korrigieren"))
+
+        recommended, confidence, reason = self._recommend_reference(name, problem, found, targets, removable, filtered)
+        options.sort(key=lambda option: option.id != recommended)
+        # Der Verweis bleibt ungültig, auch wenn das Ersatz-Genre nur ein Anhaltspunkt ist.
+        keep = replace(_keep("Als gewollt bestätigen", "Keine Mapping-Datei ändert sich."), requires_reason=True)
+        return {"recommended": recommended, "confidence": confidence, "reason": reason, "trace": trace,
+                "options": [*options, _defer(), keep]}
+
+    @staticmethod
+    def _recommend_reference(
+        name: str, problem: str, found: Suggestion, targets: List[str], removable: bool, filtered: bool,
+    ) -> Tuple[str, str, str]:
+        """(Option, Sicherheit, Begründung); die erste zutreffende Regel gilt."""
+        if problem == DUPLICATE and removable:
+            return "remove_reference", dc.RULE, "Das Genre ist bereits eingetragen; die Dopplung ist überflüssig."
+        if found.variant in targets:
+            return f"replace:{found.variant}", dc.RULE, f"„{name}“ und „{found.variant}“ unterscheiden sich nur in der Schreibweise."
+        if found.variant and removable:
+            return "remove_reference", dc.RULE, f"„{found.variant}“ ist bereits eingetragen; „{name}“ ist nur eine andere Schreibweise davon."
+        if filtered and removable:
+            hint = f" Ist {' oder '.join(f'„{target}“' for target in targets)} gemeint, wähle den Ersatz." if targets else ""
+            return "remove_reference", dc.RULE, f"Dein Genre-Filter führt „{name}“ als unbrauchbares Secondary-Genre.{hint}"
+        if len(found.similar) == 1 and found.similar[0] in targets:
+            return f"replace:{found.similar[0]}", dc.HEURISTIC, (
+                f"„{found.similar[0]}“ ist das einzige Genre der Hierarchie, das „{name}“ enthält. "
+                "Ob es gemeint ist, ist nicht belegt; bitte prüfen.")
+        hint = f" Mögliche Genres: {', '.join(targets)}; welches gemeint ist, ist nicht belegt." if targets else ""
+        return "edit_manual", dc.RULE, f"Ein manueller Eintrag muss auf ein bekanntes Genre verweisen.{hint}"
+
+    def _suggested_targets(self, finding: dict) -> List[str]:
+        """Mögliche Genres für einen ungültigen Verweis eines Kanals oder Alias."""
+        aliases = self._aliases
+        if finding["check"] == "channel_genre_unknown":
+            name = finding["key"][len(finding["subject"]) + 1:]
+        elif finding["check"] == "genre_alias_target":
+            name = aliases.get(finding["key"].strip().lower(), "")
+        else:
+            return []
+        resolved = aliases.get(name.strip().lower())
+        return [resolved] if resolved in self._hierarchy and resolved != name else suggest(name, self._hierarchy).names
 
     def _generic(self, finding: dict) -> dict:
         fix = _FIXES[finding["check"]]
+        targets = ", ".join(self._suggested_targets(finding))
         edit = dc.Option(
             "edit", fix.label, fix.kind, "Öffnet den Eintrag in der zuständigen Verwaltung. Geschrieben wird erst dort nach deiner Bestätigung.",
-            dc.Diff(finding["message"], "wird in der Verwaltung festgelegt"),
+            dc.Diff(finding["message"], f"Vorschlag: {targets}" if targets else "wird in der Verwaltung festgelegt"),
             {"via": "link", "filename": finding["filename"], "line": finding.get("line"), "subject": finding.get("subject"),
              "raw": finding["check"] == "mapping_duplicate_keys"})
         noise = [_ignore()] if finding["check"] == "featured_artists_bad_names" else []
         return {
-            "recommended": fix.recommended, "confidence": fix.confidence, "reason": fix.reason, "trace": [finding["message"]],
+            "recommended": fix.recommended, "confidence": fix.confidence,
+            "reason": f"{fix.reason} Mögliche Genres: {targets}." if targets else fix.reason,
+            "trace": [finding["message"], *([f"Mögliche Genres: {targets}"] if targets else [])],
             "options": [edit, _defer(), _keep("Als gewollt bestätigen", "Keine Mapping-Datei ändert sich."), *noise]}
 
     def consistency(self, finding: Dict[str, Any]) -> dc.Decision:
@@ -284,6 +367,26 @@ def _without(primary: str, secondary: List[str], name: str, problem: str) -> Lis
     return result
 
 
+def _replaced(entry: dict, name: str, target: str) -> dict:
+    """Eintrag mit `target` an der Stelle von `name`, als Primary oder Secondary."""
+    swap = lambda value: target if value == name else value  # noqa: E731
+    secondary = entry.get("secondary")
+    return {**entry, "primary": swap(entry.get("primary")),
+            "secondary": [swap(value) for value in secondary] if isinstance(secondary, list) else []}
+
+
+def _replace_reference(mapping_dir: Path, finding: dict, target: str, backup_dir: Path) -> None:
+    artist = finding["subject"]
+    name = finding["key"][len(artist) + 1:].partition(":")[2]
+    entry, etag = get_genre_mapping(artist, mapping_dir)
+    if entry is None or name not in (entry.primary, *entry.secondary):
+        raise dc.DecisionConflictError("Der Verweis ist nicht mehr vorhanden. Bitte neu laden.")
+    after = _replaced({"primary": entry.primary, "secondary": entry.secondary}, name, target)
+    apply_manual_genre_mapping(
+        artist, after["primary"], after["secondary"], mapping_dir, expected_etag=etag,
+        default_description="Manuell gesetzt via Control Center", backup_dir=backup_dir, description=entry.description)
+
+
 def _remove_reference(mapping_dir: Path, finding: dict, backup_dir: Path) -> None:
     artist = finding["subject"]
     problem, _, name = finding["key"][len(artist) + 1:].partition(":")
@@ -326,6 +429,10 @@ def execute_decision(
         elif action == "remove_reference":
             _remove_reference(mapping_dir, finding, Path(backup_dir))
             result = {"changed": True, "message": "Verweis entfernt; ein Backup wurde angelegt."}
+        elif action == "replace_reference":
+            target = option.run["target"]
+            _replace_reference(mapping_dir, finding, target, Path(backup_dir))
+            result = {"changed": True, "message": f"Verweis durch „{target}“ ersetzt; ein Backup wurde angelegt."}
         else:
             stored = {"defer": "deferred", "ignore": "ignored"}.get(action)
             result = actions.add_confirmation(mapping_dir, whitelist_path, check, key, reason=stored)
@@ -334,7 +441,7 @@ def execute_decision(
     except (LearnGenreActionError, GenreDomainError, actions.WhitelistActionError) as exc:
         raise dc.DecisionError(str(exc)) from exc
     return {**result, "action": action, "reason": text, "subject": decision.subject, "label": option.label,
-            "restart_required": action in ("delete_auto", "remove_reference")}
+            "restart_required": action in ("delete_auto", "remove_reference", "replace_reference")}
 
 
 def confirm_finding(mapping_dir: Path, whitelist_path: Path, check: str, key: str, reason: object) -> Dict[str, Any]:

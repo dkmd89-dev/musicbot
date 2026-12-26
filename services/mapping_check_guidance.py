@@ -127,9 +127,9 @@ _GUIDANCE: dict[str, tuple[str, tuple[str, ...], str, str, str]] = {
     ),
     "artist_genre_reference": (
         "Eine manuelle Zuordnung verweist auf kein gültiges Genre oder nennt es doppelt.",
-        ("artist_genre.yaml", "genre_hierarchy.yaml", "genre_aliases.yaml"),
+        ("artist_genre.yaml", "genre_hierarchy.yaml", "genre_aliases.yaml", "genre_filters.yaml"),
         "Der Bot übernimmt manuelle Genres wörtlich; Tracks bekommen ein nicht eingeordnetes Genre.",
-        "Den Verweis korrigieren oder entfernen.",
+        "Den Verweis ersetzen, korrigieren oder entfernen.",
         "Manuelles Mapping bearbeiten oder " + _CONFIRM,
     ),
     "artist_genre_duplicate": (

@@ -172,18 +172,25 @@ Empfehlung, Optionen, Vorher/Nachher und Begründungspflicht berechnet das Backe
 | Befund | Empfehlung | Sicherheit |
 |---|---|---|
 | Auto Learn weicht vom manuellen Mapping ab | Manuelles Mapping behalten (Whitelist) | Regel |
-| Ungültiger Genre-Verweis (Artist, Alias, Kanal) | Verweis korrigieren | Regel |
+| Artist-Genre: doppelt eingetragen | Dopplung entfernen | Regel |
+| Artist-Genre: Schreibvariante eines Genres | ersetzen; steht das Genre schon im Eintrag, entfernen | Regel |
+| Artist-Genre: Secondary steht im Genre-Filter | entfernen; ähnlich benannte Genres als Alternative | Regel |
+| Artist-Genre: genau ein Genre enthält den Namen (`Garage` → `UK Garage`) | ersetzen | Anhaltspunkt |
+| Artist-Genre: mehrere oder keine Kandidaten | im Editor korrigieren; Kandidaten als Alternative | Regel |
+| Ungültiger Genre-Verweis (Alias, Kanal) | Verweis korrigieren, mögliche Genres werden genannt | Regel |
 | Verwaister gelernter Eintrag | löschen und neu lernen lassen (Backup) | Regel; ist der Datensatz nicht sicher löschbar: Zurückstellen |
 | Hierarchie-Fehler (Zyklus, ungültiger Parent) | Parent-Zuordnung korrigieren oder entfernen | Regel |
 | Widersprüchliche oder doppelte Artist-Einträge | manuell entscheiden, nichts zusammenführen | keine |
 | Genre mit Regeltreffer | Als Alias zuordnen bzw. einordnen | Regel ab Konfidenz 0,9, sonst Anhaltspunkt |
+| Genre-Tag steht im Genre-Filter und ist nirgends zugeordnet | Ignorieren | Regel |
+| Genre-Tag steht im Genre-Filter, ist aber direkt zugeordnet | Zurückstellen, zuerst die Zuordnung klären | Anhaltspunkt |
 | Genre ohne Regeltreffer | Zurückstellen; ähnlich benannte Genres nur als Alternative | Fallback |
 | Ungenutztes Genre | Zurückstellen; Löschen nur, wenn nichts darauf verweist | Fallback |
 | Syntaxfehler | YAML-Editor, sonst Version wiederherstellen, sonst Hinweis auf den Server | Regel / keine |
 
 - **Begründung Pflicht** bei destruktiven Optionen, bei „Ignorieren“ und wenn ein Befund entgegen einer Regel ohne Korrektur geschlossen wird. „Zurückstellen“ bleibt frei. Der Service prüft das selbst (422), auch für `consistency/confirm` und `genre-analysis/decision`.
 - **Änderungsschutz:** Vor dem Schreiben entsteht der Befund neu aus den Dateien. Weicht der ETag der Quelldateien ab oder besteht der Befund nicht mehr, wird nichts geschrieben (409). Der Dialog zeigt den aktuellen Stand, behält die Eingabe und verlangt eine neue Bestätigung.
-- **Getrennte Schreibwege:** Behalten, Zurückstellen und Ignorieren ändern nur die Whitelist. „Löschen“ ändert nur `auto_learned_genre.json`, „Secondary-Genre entfernen“ nur `artist_genre.yaml`. Alle übrigen Korrekturen öffnen den vorhandenen Editor oder die Vorschau der Genre-Analyse.
+- **Getrennte Schreibwege:** Behalten, Zurückstellen und Ignorieren ändern nur die Whitelist. „Löschen“ ändert nur `auto_learned_genre.json`, „Secondary-Genre entfernen“ und „… durch … ersetzen“ nur den einen Verweis in `artist_genre.yaml`. Alle übrigen Korrekturen öffnen den vorhandenen Editor oder die Vorschau der Genre-Analyse.
 
 ### Bestätigen und Zurücknehmen
 

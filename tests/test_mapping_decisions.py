@@ -79,7 +79,7 @@ def test_every_check_has_a_decision():
 @pytest.mark.parametrize("check,key,option,confidence", [
     ("auto_learned_vs_manual", "Ellice", "keep", dc.RULE),
     (ARTIST_REFERENCE, "ellice:unbekannt:Contemporary", "edit_manual", dc.RULE),
-    (ARTIST_REFERENCE, "dopp:doppelt:indie pop", "edit_manual", dc.RULE),
+    (ARTIST_REFERENCE, "dopp:doppelt:indie pop", "remove_reference", dc.RULE),
     (LEARNED_ORPHAN, "Waise", "delete_auto", dc.RULE),
     (LEARNED_ORPHAN, "Leer", "delete_auto", dc.RULE),
     (LEARNED_ORPHAN, "Kaputt", "defer", dc.NONE),
@@ -190,6 +190,101 @@ def test_a_change_since_display_blocks_the_decision(env):
 def test_a_vanished_finding_cannot_be_decided(env):
     with pytest.raises(dc.DecisionConflictError):
         _execute(env, "auto_learned_vs_manual", "Niemand", "keep", etag=None)
+
+
+# ── Ungültige Genre-Verweise: Ersatz und Genre-Filter ─────────────────────
+
+
+def _reference_env(env, primary, secondary, filters=("contemporary",)):
+    mapping = env / "mapping"
+    (mapping / "genre_hierarchy.yaml").write_text(
+        "GENRE_HIERARCHY:\n  Pop: null\n  Indie Pop: Pop\n  Hip Hop: null\n  Electronic: null\n  UK Garage: Electronic\n"
+        "  Contemporary R&B: Pop\n  Contemporary Hip Hop: Hip Hop\n", encoding="utf-8")
+    (mapping / "genre_filters.yaml").write_text(yaml.safe_dump({"IGNORE_SECONDARY": list(filters)}), encoding="utf-8")
+    entries = {"x": {"primary": primary, "secondary": secondary, "description": "Text"}, "y": {"primary": "Pop", "secondary": ["Garage"]}}
+    (mapping / "artist_genre.yaml").write_text(yaml.safe_dump({"ARTIST_GENRE_MAP": entries}, allow_unicode=True), encoding="utf-8")
+    return entries
+
+
+@pytest.mark.parametrize("primary,secondary,name,option,confidence", [
+    ("Pop", ["Garage"], "Garage", "replace:UK Garage", dc.HEURISTIC),  # einziges Genre mit diesem Wort
+    ("Garage", ["Pop"], "Garage", "replace:UK Garage", dc.HEURISTIC),  # ebenso als Primary
+    ("Pop", ["Hip-Hop"], "Hip-Hop", "replace:Hip Hop", dc.RULE),  # nur andere Schreibweise
+    ("Hip Hop", ["Hip-Hop"], "Hip-Hop", "remove_reference", dc.RULE),  # Variante steht schon da
+    ("Pop", ["Contemporary"], "Contemporary", "remove_reference", dc.RULE),  # Genre-Filter
+    ("Contemporary", ["Pop"], "Contemporary", "edit_manual", dc.RULE),  # Filter gilt nicht für Primary
+    ("Pop", ["Dark Indie Pop"], "Dark Indie Pop", "edit_manual", dc.RULE),  # Oberbegriff nur als Alternative
+    ("Pop", ["Quatsch"], "Quatsch", "edit_manual", dc.RULE),
+])
+def test_reference_recommendation(env, primary, secondary, name, option, confidence):
+    _reference_env(env, primary, secondary)
+    decision = _decision(env, ARTIST_REFERENCE, f"x:unbekannt:{name}")
+    assert (decision.recommended_option_id, decision.confidence) == (option, confidence)
+    assert decision.options[0].id == option and decision.option("keep").requires_reason
+    assert "genre_filters.yaml" in decision.sources and any(step.startswith("Genre-Filter: ") for step in decision.rule_trace)
+
+
+def test_a_filtered_genre_still_offers_the_similar_names(env):
+    _reference_env(env, "Pop", ["Contemporary"])
+    decision = _decision(env, ARTIST_REFERENCE, "x:unbekannt:Contemporary")
+    assert [o.id for o in decision.options][:3] == ["remove_reference", "replace:Contemporary Hip Hop", "replace:Contemporary R&B"]
+    assert "Genre-Filter" in decision.reason and decision.option("remove_reference").requires_reason
+    # Ohne Filtertreffer und mit mehreren Kandidaten wird keiner davon empfohlen.
+    _reference_env(env, "Pop", ["Contemporary"], filters=())
+    decision = _decision(env, ARTIST_REFERENCE, "x:unbekannt:Contemporary")
+    assert decision.recommended_option_id == "edit_manual" and "nicht belegt" in decision.reason
+
+
+@pytest.mark.parametrize("primary,secondary,expected", [
+    ("Pop", ["Hip Hop", "Garage", "Indie Pop"], ("Pop", ["Hip Hop", "UK Garage", "Indie Pop"])),
+    ("Garage", ["Pop"], ("UK Garage", ["Pop"]))])
+def test_replacing_a_reference_changes_only_that_genre(env, primary, secondary, expected):
+    entries = _reference_env(env, primary, secondary)
+    before = _files(env)
+    result = _execute(env, ARTIST_REFERENCE, "x:unbekannt:Garage", "replace:UK Garage")
+    assert _changed(env, before) == {"artist_genre.yaml"} and list((env / "backups").iterdir()) and result["restart_required"]
+    saved = yaml.safe_load((env / "mapping" / "artist_genre.yaml").read_text(encoding="utf-8"))["ARTIST_GENRE_MAP"]
+    assert saved == {**entries, "x": {"primary": expected[0], "secondary": expected[1], "description": "Text"}}
+    assert set(_findings(env, ARTIST_REFERENCE)) == {"y:unbekannt:Garage"}
+
+
+def test_only_offered_genres_can_be_written(env):
+    _reference_env(env, "Pop", ["Garage"])
+    before = _files(env)
+    with pytest.raises(dc.DecisionError):
+        _execute(env, ARTIST_REFERENCE, "x:unbekannt:Garage", "replace:Hip Hop")
+    assert _changed(env, before) == set()
+
+
+def test_a_changed_filter_blocks_the_shown_decision(env):
+    _reference_env(env, "Pop", ["Garage"])
+    etag = _decision(env, ARTIST_REFERENCE, "x:unbekannt:Garage").etag
+    (env / "mapping" / "genre_filters.yaml").write_text("IGNORE_SECONDARY: [garage]\n", encoding="utf-8")
+    before = _files(env)
+    with pytest.raises(dc.DecisionConflictError):
+        _execute(env, ARTIST_REFERENCE, "x:unbekannt:Garage", "replace:UK Garage", etag=etag)
+    assert _changed(env, before) == set()
+
+
+def test_a_broken_filter_file_does_not_block_the_decision(env):
+    _reference_env(env, "Pop", ["Garage"])
+    (env / "mapping" / "genre_filters.yaml").write_text("IGNORE_SECONDARY: [\n", encoding="utf-8")
+    decision = _decision(env, ARTIST_REFERENCE, "x:unbekannt:Garage")
+    assert "Genre-Filter: nicht lesbar" in decision.rule_trace and decision.recommended_option_id == "replace:UK Garage"
+
+
+def test_flat_entries_have_a_decision(env):
+    _reference_env(env, "Pop", [])
+    (env / "mapping" / "artist_genre.yaml").write_text("ARTIST_GENRE_MAP:\n  x: Garage\n", encoding="utf-8")
+    assert _decision(env, ARTIST_REFERENCE, "x:unbekannt:Garage").recommended_option_id == "replace:UK Garage"
+
+
+def test_channel_and_alias_findings_name_possible_genres(env):
+    _reference_env(env, "Pop", [])
+    (env / "mapping" / "channel_genre.yaml").write_text("CHANNEL_GENRE_MAP:\n  k: {primary: rapmusik}\n", encoding="utf-8")
+    (env / "mapping" / "genre_aliases.yaml").write_text("GENRE_ALIASES:\n  rapmusik: Hip Hop\n  2step: Garage\n", encoding="utf-8")
+    assert _decision(env, "channel_genre_unknown", "k:rapmusik").option("edit").diff.after == "Vorschlag: Hip Hop"
+    assert _decision(env, "genre_alias_target", "2step").option("edit").diff.after == "Vorschlag: UK Garage"
 
 
 # ── Neue Prüfregeln ──────────────────────────────────────────────────────

@@ -19,6 +19,7 @@ from typing import Any, Iterable, List, Optional, Sequence, Set, Tuple
 
 from services import mapping_check_actions as actions
 from services.decision_contract import Decision, DecisionConflictError, check_reason, files_etag
+from services.genre_candidates import squash
 from services.genre_decisions import build_genre_decision
 from services.genre_resolution import SOURCE_FILES, GenreRefs, GenreResolver, GenreSourceError
 from services.genre_solutions import Guidance, build_guidance
@@ -91,10 +92,6 @@ class GenreReport:
     available: bool
     message: str
     rows: Tuple[GenreRow, ...] = ()
-
-
-def _squash(name: str) -> str:
-    return "".join(c for c in name.casefold() if c.isalnum())
 
 
 def _depth(resolver: GenreResolver, genre: str) -> int:
@@ -183,7 +180,7 @@ def _classify(
             ["genre_aliases.yaml", "Navidrome"], target=alias,
             side_effects=["Ein weiterer Alias ändert nichts; die Tags selbst werden hier nicht geschrieben."])
 
-    matches = squashed.get(_squash(name), [])
+    matches = squashed.get(squash(name), [])
     if len(matches) == 1:
         target = matches[0]
         return "POSSIBLE_DUPLICATE", [], _recommend(
@@ -309,16 +306,16 @@ def analyze_genres(
     usage = list(usage)
     squashed: dict[str, List[str]] = {}
     for genre in resolver.hierarchy:
-        squashed.setdefault(_squash(genre), []).append(genre)
+        squashed.setdefault(squash(genre), []).append(genre)
     spellings: dict[str, set] = {}
     for item in usage:
-        spellings.setdefault(_squash(item.name), set()).add(item.name)
+        spellings.setdefault(squash(item.name), set()).add(item.name)
 
     rows = []
     for item in usage:
         refs = resolver.refs(item.name)
         status, flags, recommendation = _classify(resolver, item.name, refs, squashed)
-        if len(spellings[_squash(item.name)]) > 1 and "VARIANT" not in flags:
+        if len(spellings[squash(item.name)]) > 1 and "VARIANT" not in flags:
             flags = [*flags, "VARIANT"]
         rows.append(_row(resolver, item.name, status, flags, recommendation, refs, item))
     used = {item.name.lower() for item in usage}

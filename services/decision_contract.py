@@ -90,11 +90,12 @@ def _finish(option: Option, recommended: str, confidence: str) -> Option:
 
     Eine Begründung verlangen destruktive Optionen und „Ignorieren“. Wer gegen eine
     regelbasierte Empfehlung einen Befund ohne Korrektur schließt, muss das ebenfalls
-    begründen. Zurückstellen schließt nichts ab und bleibt frei.
+    begründen. Zurückstellen schließt nichts ab und bleibt frei. Eine Option kann die
+    Begründung auch selbst verlangen, wenn ihre Regel unabhängig von der Empfehlung gilt.
     """
     is_recommended = option.id == recommended
     closes_unfixed = option.kind == NOOP and option.id != DEFER and option.run["via"] != "none"
-    required = (option.destructive or option.kind == IGNORE
+    required = (option.requires_reason or option.destructive or option.kind == IGNORE
                 or (closes_unfixed and confidence == RULE and not is_recommended))
     if is_recommended:
         badge = "★ Empfohlen"

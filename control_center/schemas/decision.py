@@ -51,7 +51,7 @@ class DecisionBody(BaseModel):
 
     check: str = Field(min_length=1, max_length=128)
     key: str = Field(min_length=1, max_length=500)
-    option_id: str = Field(min_length=1, max_length=64)
+    option_id: str = Field(min_length=1, max_length=200)  # kann einen Genre-Namen enthalten
     etag: str = Field(min_length=64, max_length=64)
     # Leer erlaubt das Modell; ob eine Begründung Pflicht ist, entscheidet der Service.
     reason: str = Field(default="", max_length=1000)

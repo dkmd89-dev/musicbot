@@ -11,13 +11,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, List, Optional, Tuple
 
 from services import decision_contract as dc
+from services.genre_candidates import MAX_CANDIDATES, containing
 from services.genre_resolution import GenreResolver
 from services.genre_solutions import direct_assignments
 
 if TYPE_CHECKING:
     from services.genre_analysis import GenreRow
 
-_MAX_CANDIDATES = 3
 # Ab hier beruht ein Vorschlag auf einem eindeutigen Namensvergleich, darunter auf einem Teiltreffer.
 _RULE_CONFIDENCE = 0.9
 _TITLES = {
@@ -26,18 +26,6 @@ _TITLES = {
     "UNMAPPED": "Ohne Zuordnung", "UNUSED": "Unbenutztes Genre",
 }
 _LABELS = {"alias": "Als Alias zuordnen", "subgenre": "Als Subgenre einordnen", "remove": "Aus der Hierarchie löschen"}
-
-
-def _alias_candidates(row: GenreRow, resolver: GenreResolver) -> List[str]:
-    """Genres der Hierarchie, die den Namen als ganzes Wort enthalten. Nur Kandidaten, keine Empfehlung."""
-    words = row.genre.casefold().split()
-    size = len(words)
-
-    def contains(genre: str) -> bool:
-        parts = genre.casefold().split()
-        return len(parts) > size and any(parts[i:i + size] == words for i in range(len(parts) - size + 1))
-
-    return sorted(filter(contains, resolver.hierarchy), key=str.casefold)[:_MAX_CANDIDATES] if words else []
 
 
 def _solutions(row: GenreRow) -> List[dc.Option]:
@@ -85,7 +73,17 @@ def _recommend(row: GenreRow, options: List[dc.Option], candidates: List[str]) -
     if direct:
         confidence = dc.RULE if rec.confidence >= _RULE_CONFIDENCE else dc.HEURISTIC
         return direct.id, confidence, f"{' '.join(rec.reasons)} {rec.confidence_reason}"
-    hint = (f" Ähnlich heißen {', '.join(candidates)}; welches gemeint ist, ist nicht belegt." if candidates else "")
+    if row.filtered:
+        owners = [*row.manual_artists, *row.learned_artists, *row.channels]
+        if owners:
+            return dc.DEFER, dc.HEURISTIC, (
+                f"Der Genre-Filter führt „{row.genre}“ als unbrauchbar, aber {', '.join(owners[:3])}"
+                f"{' und weitere' if len(owners) > 3 else ''} ordnet es direkt zu. Zuerst dort entfernen oder ersetzen; "
+                "sonst entsteht der Tag bei neuen Downloads wieder.")
+        return "ignore", dc.RULE, (
+            f"Der Genre-Filter führt „{row.genre}“ als unbrauchbar, und nichts ordnet es zu. Vorhanden sind nur alte Tags.")
+    hint = (f" Ähnlich {'heißt' if len(candidates) == 1 else 'heißen'} {', '.join(candidates)}; "
+            "was gemeint ist, ist nicht belegt." if candidates else "")
     return dc.DEFER, dc.FALLBACK, f"Keine Regel trifft zu, und die Datenbasis ist {data}.{hint}"
 
 
@@ -111,7 +109,7 @@ def build_genre_decision(row: GenreRow, resolver: GenreResolver, etag: str) -> O
     """
     if not row.open or row.guidance is None:
         return None
-    candidates = _alias_candidates(row, resolver) if row.status == "UNMAPPED" else []
+    candidates = containing(row.genre, resolver.hierarchy)[:MAX_CANDIDATES] if row.status == "UNMAPPED" else []
     options = _solutions(row) + [dc.Option(
         f"alias:{target}", f"Als Alias zu „{target}“ zuordnen", dc.MUTATE_GENRE,
         " ".join([f"Neue Downloads mit „{row.genre}“ bekommen „{target}“. Vorhandene Tags bleiben unverändert.",
