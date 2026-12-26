@@ -559,11 +559,34 @@ def _checks(findings, steps="", errors=()):
         f"POST {path}/confirm": ok({"message": "ok"})}, steps)
 
 
-def test_findings_are_sorted_open_first_then_by_severity_with_text_labels():
-    body = _checks([_finding("alt", "error", True), _finding("info", "info"), _finding("schlimm", "error")])["body"]
-    assert body.index("Befund schlimm") < body.index("Befund info") < body.index("Befund alt")
-    for label in ("Fehler", "Hinweis", "Offen", "Bestätigt", "genre_aliases.yaml"):
-        assert label in body
+def _rows(body):
+    return body[body.index("<tbody>"):] if "<tbody>" in body else ""
+
+
+_MIXED = [_finding("alt", "error", True), _finding("info", "info"), _finding("schlimm", "error")]
+
+
+def test_findings_start_with_open_ones_grouped_by_severity():
+    body = _checks(_MIXED)["body"]
+    assert "Befund alt" not in _rows(body)
+    assert body.index("Fehler – zuerst klären") < body.index("Befund schlimm", body.index("<tbody>")) < body.index("Befund info")
+    assert "genre_aliases.yaml" in body
+
+
+def test_confirmed_findings_stay_reachable():
+    body = _checks(_MIXED, 'await pill("confirmed");')["body"]
+    assert "Befund alt" in _rows(body) and "Befund info" not in _rows(body)
+
+
+def test_next_step_names_the_most_urgent_open_finding():
+    step = _checks(_MIXED)["notice"]
+    assert "Nächster Schritt" in step and "Befund schlimm" in step
+    assert "Befund info" not in step and "Befund alt" not in step
+
+
+def test_nothing_open_is_reported_instead_of_a_next_step():
+    out = _checks([_finding("alt", "error", True)])
+    assert "Keine offenen Befunde" in out["notice"] and "Nächster Schritt" not in out["notice"]
 
 
 def test_confirming_a_finding_sends_check_and_key():
@@ -801,6 +824,6 @@ def test_consistency_list_marks_manual_priority_and_links_artist_details():
     findings = ok({"findings": [_drift_finding(True)], "errors": [],
                    "summary": {"total": 1, "open": 0, "confirmed": 1, "whitelist_entries": 1, "check_errors": 0}})
     out = _run(["mapping_checks.js"], "mapping-checks-content", {f"GET {_CONSISTENCY}": findings},
-               'await act("details", "auto_learned_vs_manual Ellice");')
+               'await pill("confirmed"); await act("details", "auto_learned_vs_manual Ellice");')
     assert "Durch manuelle Priorität übersteuert" in out["body"]
     assert 'data-list-action="artist"' in out["body"] and "Warum-Text" in out["body"]

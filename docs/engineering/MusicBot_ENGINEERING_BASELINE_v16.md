@@ -51,6 +51,7 @@
 | Artist/Metadaten | PR #496, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Gast-Artists kommen auch aus der Artist-Liste von YouTube Music, aus MusicBrainz und aus Titeln ohne Artist; „Stay With Me“ wird nicht mehr zu „Stay“ mit Gast „Me“ |
 | Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Hinweise auf die Tonqualität („BEST QUALITY“, „(HQ Audio)“) fallen aus Titel und MusicBrainz-Suche weg |
 | Mapping/Control Center | [Mappings](../control-center/MAPPINGS.md) 3.9/3.10 | Mapping Management 2.0, erster Teil: Auto-Learn-Einträge löschen (ETag, Sperre, Backup, Begründung), gemeinsame Artist-Details, Handlungsempfehlung je Konsistenzbefund, Auto-Learn-Übersicht |
+| Control Center | [Ausbauplan](../control-center/MAPPING_UI_PLAN.md) Phase 1 | Konsistenzprüfung als Pilot der Prüfliste: nächster Schritt, zwei Filterebenen, Gruppen nach Schweregrad, Sortierung, „/“ (reine Darstellung). Vollsuite vor Phase 1 (2026-12-25, Stand PR #498): 9733 passed, 1 skipped, 11 subtests passed |
 
 ## Zugehörige Dokumentationen
 

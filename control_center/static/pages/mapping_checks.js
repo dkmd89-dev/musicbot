@@ -85,23 +85,59 @@
     const guidance = (item) => (item.guidance ? `<div class="px-2">${ccList.guidanceHtml(item)}</div>` : "");
     const position = (item) => `${item.filename || "–"}${item.line ? `, Zeile ${item.line}` : ""}`;
 
+    const isArtist = (item) => ARTIST_CHECK.test(item.check) && !!item.subject;
+    const keyOf = (item) => `${item.check} ${item.key}`;
+    const byUrgency = (a, b) => Number(a.whitelisted) - Number(b.whitelisted) || RANK[severity(a)] - RANK[severity(b)];
+    const byText = (field) => (a, b) => String(a[field]).localeCompare(String(b[field]), "de");
+
+    // Der dringlichste offene Befund mit dem Weg, ihn zu klären. Zahlen stehen nur an den Filterknöpfen.
+    function nextStep(data) {
+      const item = data.findings.filter((f) => !f.whitelisted).sort(byUrgency)[0];
+      if (!item) {
+        return data.findings.length
+          ? `<div class="alert alert-success" role="status">${ccIcon("check", "me-2")}Keine offenen Befunde.</div>` : "";
+      }
+      const [action, label] = isArtist(item) ? ["artist", "Artist-Details öffnen"]
+        : item.link ? ["open", "Eintrag öffnen"] : item.guidance ? ["details", "Empfehlung anzeigen"] : [];
+      const tone = { error: "danger", warning: "warning", info: "info" }[severity(item)];
+      return `<div class="alert alert-${tone} d-flex flex-column flex-md-row align-items-md-center gap-2" role="status">
+        <div class="me-md-auto min-w-0"><strong>Nächster Schritt: ${esc(item.label)}</strong><div class="text-break">${esc(item.message)}</div></div>
+        ${action ? `<button type="button" class="btn flex-shrink-0" data-list-action="${action}" data-key="${esc(keyOf(item))}">${esc(label)}</button>` : ""}</div>`;
+    }
+
     const list = ccList.create({
       content: "mapping-checks-content", refresh: "mapping-checks-refresh", title: "Befunde", api: `${API}/consistency`,
       note: "Bestätigte Befunde bleiben sichtbar, zählen aber nicht als offen.",
-      // Offene zuerst, darin nach Schweregrad.
-      items: (data) => (data.sorted ||= [...data.findings].sort((a, b) =>
-        Number(a.whitelisted) - Number(b.whitelisted) || RANK[severity(a)] - RANK[severity(b)])),
-      key: (item) => `${item.check} ${item.key}`,
+      items: (data) => (data.sorted ||= [...data.findings].sort(byUrgency)),
+      key: keyOf,
       search: (item) => `${item.label} ${item.key} ${item.message} ${item.filename || ""}`,
-      // Ein Knopf je Aufgabe: die ersten vier zeigen nur offene Befunde.
+      // Erste Ebene: was noch zu tun ist. Zweite Ebene: wie schwer es wiegt.
       pills: {
-        options: () => [["open", "Offen"], ["error", "Fehler", "red"], ["warning", "Warnungen", "yellow"], ["info", "Hinweise"], ["confirmed", "Bestätigt"]],
-        test: (item, value) => (value === "confirmed" ? item.whitelisted : !item.whitelisted && (value === "open" || severity(item) === value)),
+        initial: "open",
+        options: () => [["open", "Offen"], ["confirmed", "Bestätigt"]],
+        test: (item, value) => (value === "confirmed" ? item.whitelisted : !item.whitelisted),
       },
+      chips: {
+        options: () => [["error", "Fehler", "red"], ["warning", "Warnungen", "yellow"], ["info", "Hinweise"]],
+        test: (item, value) => severity(item) === value,
+      },
+      groups: {
+        options: [["error", "Fehler – zuerst klären", "red"], ["warning", "Warnungen – bitte prüfen", "yellow"],
+          ["info", "Hinweise", "secondary"]],
+        of: severity,
+      },
+      sorts: [["status", "Status", byUrgency], ["check", "Prüfbereich", byText("label")], ["entry", "Eintrag", byText("key")]],
+      pageSizes: [25, 50, 100],
+      slashSearch: true,
+      searchHint: "Befunde durchsuchen (/)",
+      empty: (data, narrowed) => (!narrowed && data.findings.length
+        ? ["Keine offenen Befunde", "Alle Befunde sind bestätigt.",
+          '<button type="button" class="btn" data-list-pill="">Alle anzeigen</button>'] : null),
       info: (data) => `${ccList.fmt(data.summary.whitelist_entries)} Whitelist-Einträge`,
       notice: (data) => (data.errors.length
         ? `<div class="alert alert-danger" role="alert">${ccIcon("alert", "me-2")}<strong>Nicht prüfbar:</strong>
-          ${data.errors.map((e) => `<div class="mt-1 text-break">${esc(e.check)}: ${esc(e.message)}</div>`).join("")}</div>` : ""),
+          ${data.errors.map((e) => `<div class="mt-1 text-break">${esc(e.check)}: ${esc(e.message)}</div>`).join("")}</div>` : "")
+        + nextStep(data),
       filters: [
         { id: "check", label: "Prüfbereich",
           options: (data) => [...new Map(data.findings.map((f) => [f.check, f.label]))],
@@ -118,7 +154,7 @@
       detail: guidance,
       actions: (item) => [
         ...(item.guidance ? [{ id: "details", icon: "info", label: "Handlungsempfehlung" }] : []),
-        ...(ARTIST_CHECK.test(item.check) && item.subject ? [{ id: "artist", icon: "users", label: "Artist-Details" }] : []),
+        ...(isArtist(item) ? [{ id: "artist", icon: "users", label: "Artist-Details" }] : []),
         ...(item.link ? [{ id: "open", icon: "arrow-right", label: "Eintrag öffnen", tone: "primary" }] : []),
         item.whitelisted
           ? { id: "unconfirm", icon: "x", label: "Bestätigung zurücknehmen" }
