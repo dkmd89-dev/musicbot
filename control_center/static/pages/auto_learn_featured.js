@@ -13,6 +13,8 @@
   const editable = (item) => ["OBSERVED", "LEARNED"].includes(item.status);
   const badge = (item) => learnBadge(item.status) + (item.manual_floor ? ' <span class="text-secondary small">manuell</span>' : "");
 
+  const findings = window.ccDecisionDialog?.watch({ checks: /^featured_artists_/, list: () => list });
+
   const list = ccList.create({
     content: "auto-learn-content", refresh: "auto-learn-refresh", title: "Featured Artists", api: API,
     note: "Verworfene Namen beginnen bei erneutem Auftreten wieder bei OBSERVED. CONFIRMED-Einträge sind nur lesbar.",
@@ -45,11 +47,11 @@
       wide(`${esc(fmt(item.observations))}×`, "text-nowrap"),
       wide(item.last_observed_track ? `<span class="text-secondary small">${esc(item.last_observed_track)}</span>` : ""),
     ],
-    actions: (item) => (editable(item) ? [
+    actions: (item) => [...(findings?.actions([item.artist]) || []), ...(editable(item) ? [
       ...(item.status === "OBSERVED" ? [{ id: "promote", icon: "check", label: "OBSERVED → LEARNED", tone: "primary", text: "Als gelernt" }] : []),
       { id: "edit", icon: "edit", label: "Bearbeiten" },
-    ] : [{ id: "edit", icon: "eye", label: "Details" }]),
-    onAction: (action, item) => ({ edit: openEditor, promote })[action](item),
+    ] : [{ id: "edit", icon: "eye", label: "Details" }])],
+    onAction: (action, item) => ({ edit: openEditor, promote, decide: () => findings.open([item.artist]) })[action](item),
     emptyText: "Es wurden noch keine Gast-Artists beobachtet.",
   });
 

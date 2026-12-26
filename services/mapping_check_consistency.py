@@ -55,6 +55,8 @@ class Finding:
     severity: str = "warning"
     # Eintrag, nach dem die Verwaltungsseite suchen kann.
     subject: str | None = None
+    # Vermerk zur Bestätigung: "deferred", "ignored" oder None (als gewollt bestätigt).
+    decision: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -128,11 +130,10 @@ def _whitelist_entries(path: Path | None) -> list[dict]:
     return [entry for entry in entries if isinstance(entry, dict)]
 
 
-def _is_confirmed(entries: list[dict], check: str, key: str) -> bool:
-    return any(
-        item.get("check") == check and item.get("key") == key
-        for item in entries
-    )
+def _mark(finding: Finding, entries: list[dict]) -> Finding:
+    """Übernimmt Bestätigung und Vermerk aus der Whitelist."""
+    entry = next((e for e in entries if e.get("check") == finding.check and e.get("key") == finding.key), None)
+    return finding if entry is None else replace(finding, whitelisted=True, decision=entry.get("reason"))
 
 
 def _finding(check: str, key: str, message: str, filename: str | None = None) -> Finding:
@@ -401,10 +402,7 @@ def analyze(
         except Exception as exc:
             errors.append(CheckError(check=check_name, message=str(exc)))
 
-    marked = tuple(
-        replace(item, whitelisted=_is_confirmed(entries, item.check, item.key))
-        for item in findings
-    )
+    marked = tuple(_mark(item, entries) for item in findings)
 
     confirmed = sum(item.whitelisted for item in marked)
     return AnalysisResult(

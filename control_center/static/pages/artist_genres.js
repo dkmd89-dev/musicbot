@@ -86,6 +86,8 @@
       || muted("–");
   }
 
+  const findings = window.ccDecisionDialog?.watch({ checks: /^(auto_learned_|artist_genre_)/, list: () => list });
+
   const list = ccList.create({
     content: "artist-genres-content", refresh: "artist-genres-refresh", title: "Artist-Genres", api: API, showAll: true,
     note: "Änderungen wirken nach einem Bot-Neustart auf neue Downloads. Bereits getaggte Dateien bleiben unverändert.",
@@ -134,12 +136,13 @@
       `<td class="cc-ag-status">${statusCell(item)}</td>`,
     ],
     actions: (item) => [
+      ...(findings?.actions([item.key]) || []),
       { id: "artist", icon: "users", label: "Artist-Details" },
       item.manual ? { id: "edit", icon: "edit", label: "Bearbeiten" } : { id: "edit", icon: "plus", label: "Zuordnung anlegen" },
     ],
     create: { label: "Artist hinzufügen", run: () => openEditor(null) },
     // `openEditor` nimmt als zweiten Wert einen Hinweistext, deshalb ohne den Knopf.
-    onAction: (action, item, button) => ({ edit: (entry) => openEditor(entry), artist: openArtist, recheck, apply })[action](item, button),
+    onAction: (action, item, button) => ({ edit: (entry) => openEditor(entry), artist: openArtist, recheck, apply, decide: (entry) => findings.open([entry.key]) })[action](item, button),
     emptyText: "Du kannst einen neuen Artist hinzufügen.",
   });
 

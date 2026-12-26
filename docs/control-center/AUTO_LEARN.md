@@ -52,6 +52,10 @@ der Filter „Konflikt offen“ sammelt die unentschiedenen Fälle. Bearbeiten u
 Artist-Details ([Mappings](MAPPINGS.md), 3.10). Einen Learn-Genre-Eintrag löschen: auch im
 Bearbeiten-Panel von Learn Genre, mit Pflicht-Begründung ([Mappings](MAPPINGS.md), 3.9).
 
+Hat ein Artist einen offenen Befund (Konflikt, verwaister Eintrag, auffälliger Featured Artist), bietet die Zeile in
+Übersicht, Learn Genre und Featured Artists „Entscheiden“ mit dem gemeinsamen Entscheidungsdialog
+([Mappings](MAPPINGS.md), 2.4).
+
 ## 2. Dateien und Zuständigkeiten
 
 | Unterseite | Datei | Service | API |

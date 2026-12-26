@@ -125,6 +125,27 @@ _GUIDANCE: dict[str, tuple[str, tuple[str, ...], str, str, str]] = {
         "Den Kanal nur einer Zuordnung zuweisen.",
         "Spezialkanäle bearbeiten oder " + _CONFIRM,
     ),
+    "artist_genre_reference": (
+        "Eine manuelle Zuordnung verweist auf kein gültiges Genre oder nennt es doppelt.",
+        ("artist_genre.yaml", "genre_hierarchy.yaml", "genre_aliases.yaml"),
+        "Der Bot übernimmt manuelle Genres wörtlich; Tracks bekommen ein nicht eingeordnetes Genre.",
+        "Den Verweis korrigieren oder entfernen.",
+        "Manuelles Mapping bearbeiten oder " + _CONFIRM,
+    ),
+    "artist_genre_duplicate": (
+        "Ein Artist steht in unterschiedlicher Schreibung mehrfach in den manuellen Zuordnungen.",
+        ("artist_genre.yaml",),
+        "Welcher Eintrag gilt, hängt von der Reihenfolge in der Datei ab.",
+        "Entscheiden, welcher Eintrag bleibt.",
+        "Artist-Genres bearbeiten oder " + _CONFIRM,
+    ),
+    "learned_genre_orphan": (
+        "Ein gelernter Eintrag verweist auf kein verwertbares Genre.",
+        ("auto_learned_genre.json", "genre_hierarchy.yaml", "genre_aliases.yaml"),
+        "Ein LEARNED- oder CONFIRMED-Eintrag kann ein nicht eingeordnetes Genre liefern.",
+        "Den Eintrag löschen oder sein Genre korrigieren.",
+        "Auto-Learn-Eintrag löschen oder bearbeiten",
+    ),
 }
 
 
@@ -136,6 +157,8 @@ def describe_finding(finding: dict[str, Any]) -> dict[str, Any]:
     check = finding.get("check")
     if not finding.get("whitelisted"):
         state = "open"
+    elif finding.get("decision") in ("deferred", "ignored"):
+        state = finding["decision"]
     else:
         state = "manual_priority" if check in MANUAL_PRIORITY_CHECKS else "confirmed"
     entry = _GUIDANCE.get(check)

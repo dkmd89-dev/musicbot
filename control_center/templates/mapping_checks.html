@@ -22,22 +22,23 @@
 {% endset %}
 {% include "_area_header.html" %}
 
-{% if check_tab == "genres" %}<div id="mapping-restart-banner" aria-live="polite"></div>
-{% endif %}<div id="mapping-checks-content" class="cc-stats" data-check-tab="{{ check_tab }}">
+<div id="mapping-restart-banner" aria-live="polite"></div>
+<div id="mapping-checks-content" class="cc-stats" data-check-tab="{{ check_tab }}">
   <div class="card"><div class="card-body placeholder-glow" aria-busy="true">
     <div class="placeholder col-9 mb-2"></div><div class="placeholder col-7 mb-2"></div><div class="placeholder col-5"></div>
   </div></div>
 </div>
-{% if check_tab in ("consistency", "genres") %}{% include "_list_panel.html" %}{% endif %}
+{% include "_list_panel.html" %}
 {% if check_tab == "consistency" %}{% include "_audit_panel.html" %}{% endif %}
 {% endblock %}
 {% block scripts %}
-{% if check_tab in ("consistency", "genres") %}<script src="{{ base_path }}/static/pages/mapping_list.js"></script>
-{% endif %}<script src="{{ base_path }}/static/pages/mapping_checks.js"></script>
-{% if check_tab == "consistency" %}<script src="{{ base_path }}/static/pages/artist_detail.js"></script>
-<script src="{{ base_path }}/static/pages/mapping_audit.js"></script>
-{% endif %}{% if check_tab == "genres" %}<script src="{{ base_path }}/static/pages/mapping_restart_banner.js"></script>
-<script src="{{ base_path }}/static/pages/genre_solutions.js"></script>
+<script src="{{ base_path }}/static/pages/mapping_list.js"></script>
+<script src="{{ base_path }}/static/pages/decision_dialog.js"></script>
+<script src="{{ base_path }}/static/pages/mapping_restart_banner.js"></script>
+<script src="{{ base_path }}/static/pages/mapping_checks.js"></script>
+{% if check_tab != "genres" %}<script src="{{ base_path }}/static/pages/artist_detail.js"></script>
+{% endif %}{% if check_tab == "consistency" %}<script src="{{ base_path }}/static/pages/mapping_audit.js"></script>
+{% endif %}{% if check_tab == "genres" %}<script src="{{ base_path }}/static/pages/genre_solutions.js"></script>
 <script src="{{ base_path }}/static/pages/genre_analysis.js"></script>
 <script src="{{ base_path }}/static/pages/genre_analysis_audit.js"></script>
 {% endif %}{% endblock %}

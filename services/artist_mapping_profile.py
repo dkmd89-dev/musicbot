@@ -19,6 +19,7 @@ from services.learn_genre_actions import LearnGenreActionError, get_learn_genre_
 from services.library_repair.genre import GenreDomainError, get_genre_mapping
 from services.mapping_check_consistency import analyze
 from services.mapping_check_guidance import describe_finding
+from services.mapping_decisions import DecisionBuilder
 from services.mapping_checks import get_learn_genre
 from utils.file_lock import cross_process_lock
 
@@ -32,6 +33,9 @@ ARTIST_CHECKS = (
     "featured_artists_bad_names",
     "featured_artists_status",
     "featured_artists_self_reference",
+    "artist_genre_reference",
+    "learned_genre_orphan",
+    "artist_genre_duplicate",
 )
 
 # Stufen, die der Bot verwendet (utils/genre_map.py lädt OBSERVED nicht).
@@ -101,11 +105,13 @@ def build_artist_profile(artist: str, mapping_dir: Path, whitelist_path: Path | 
     names = {wanted, *(ama.norm_key(item) for item in spellings)}
     analysis = analyze(mapping_dir, whitelist_path, checks=ARTIST_CHECKS)
     findings = []
+    decisions = DecisionBuilder(mapping_dir)
     for finding in analysis.findings:
         if ama.norm_key(finding.subject or finding.key) not in names:
             continue
         data = finding.to_dict()
         data.update(describe_finding(data))
+        data["decision_dialog"] = asdict(decisions.consistency(data))
         findings.append(data)
 
     errors = list(overview.source_errors) + [error.check for error in analysis.errors]

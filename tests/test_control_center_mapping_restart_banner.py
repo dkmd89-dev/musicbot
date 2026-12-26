@@ -112,7 +112,7 @@ async def test_genre_analysis_page_loads_the_banner_before_its_script(monkeypatc
         assert 'id="mapping-restart-banner"' in page
         # Der Banner stellt refresh() bereit, bevor die Seite ihn aufrufen kann.
         assert page.index("mapping_restart_banner.js") < page.index("genre_analysis.js")
-        assert "mapping-restart-banner" not in (await client.get("/mapping-checks?tab=consistency")).text
+        assert "mapping-restart-banner" in (await client.get("/mapping-checks?tab=consistency")).text
 
 
 def _outside(files):

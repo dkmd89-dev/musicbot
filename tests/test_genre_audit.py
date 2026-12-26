@@ -183,6 +183,6 @@ async def test_other_mappings_stay_out_of_the_log(env):  # noqa: F811
 async def test_failing_log_does_not_undo_a_saved_decision(env):  # noqa: F811
     client = env[0](AccessLevel.ADMIN)
     ga.audit_path(Config.DATA_DIR).mkdir(parents=True)
-    r = await client.post(f"{_A}/decision", json={**_FINDING, "reason": "ignored"}, headers=_SAME_ORIGIN)
+    r = await client.post(f"{_A}/decision", json={**_FINDING, "reason": "ignored", "note": "Fehl-Tag"}, headers=_SAME_ORIGIN)
     assert r.status_code == 200 and r.json()["changed"]
     assert json.loads((Config.DATA_DIR / "consistency_whitelist.json").read_text(encoding="utf-8"))["confirmed"]

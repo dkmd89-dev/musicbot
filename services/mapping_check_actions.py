@@ -145,8 +145,13 @@ def add_confirmation(
     whitelist_path: Path,
     check: object,
     key: object,
+    *,
+    reason: str | None = None,
 ) -> dict[str, Any]:
+    """Vermerkt einen bestehenden Befund: bestätigt, oder mit `reason` zurückgestellt bzw. ignoriert."""
     check, key = _validate_identity(check, key)
+    if reason is not None and reason not in DECISION_REASONS:
+        raise WhitelistActionError("Unbekannte Begründung.")
     mapping_dir = Path(mapping_dir)
     whitelist_path = Path(whitelist_path)
 
@@ -181,6 +186,7 @@ def add_confirmation(
             {
                 "check": check,
                 "key": key,
+                **({"reason": reason} if reason else {}),
                 "at": datetime.now().isoformat(timespec="seconds"),
             }
         )
@@ -192,7 +198,7 @@ def add_confirmation(
             "changed": True,
             "check": check,
             "key": key,
-            "message": "Befund als korrekt bestätigt.",
+            "message": "Entscheidung gespeichert." if reason else "Befund als korrekt bestätigt.",
             "count": len(data["confirmed"]),
             "backup": backup_name,
         }

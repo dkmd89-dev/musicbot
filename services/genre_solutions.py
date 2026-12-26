@@ -135,7 +135,7 @@ def _untouched(row: GenreRow) -> List[str]:
     return result
 
 
-def _direct_assignments(row: GenreRow) -> List[str]:
+def direct_assignments(row: GenreRow) -> List[str]:
     """Artist-Zuordnungen übernimmt die Laufzeit wörtlich, ohne den Alias anzuwenden."""
     artists = [*row.manual_artists, *row.learned_artists]
     if not artists:
@@ -175,7 +175,7 @@ def _runtime(row: GenreRow, resolver: GenreResolver, tracks: Mapping[str, int]) 
         "Zwei Regeln widersprechen sich",
         f"Der Alias macht aus {_q(row.genre)} das Genre {_q(target)}, in der Hierarchie ist {_q(row.genre)} aber {place}.",
         [f"Kommt {_q(row.genre)} von MusicBrainz oder Last.fm, gewinnt der Alias: Der Track bekommt {_q(target)}.",
-         *_direct_assignments(row)],
+         *direct_assignments(row)],
         [merge, separate],
         f"Entscheiden: {_q(target)} oder {_q(row.genre)}?")
 
@@ -208,7 +208,7 @@ def _proposal(row: GenreRow) -> Guidance:
         return Guidance(
             "Dieses Genre ist noch nicht zugeordnet", f"{_q(row.genre)} hat keinen eigenen Eintrag. Vermutlich ist {_q(target)} gemeint.",
             [f"Neue Downloads werden schon jetzt zu {_q(target)}, aber nur, weil ein anderer Alias auf einen Teil des Namens passt."
-             if indirect else f"Für {_q(row.genre)} gibt es noch keine Regel.", *_direct_assignments(row)],
+             if indirect else f"Für {_q(row.genre)} gibt es noch keine Regel.", *direct_assignments(row)],
             [Solution("alias", f"{_q(row.genre)} ist {_q(target)}", [f"Alias {_q(row.genre)} → {_q(target)} anlegen"],
                       f"Neue Downloads bekommen fest {_q(target)}.{_old_tags(row)}", basis, target, recommended=True,
                       changes=_changes(row, alias=f"{row.genre} → {target}"), genres=[row.genre, str(target)])],
@@ -242,7 +242,7 @@ def _settled(row: GenreRow) -> Guidance:
         return Guidance(
             "Nichts zu tun", f"Neue Downloads mit diesem Tag bekommen {_q(target)}; vorhandene Tags sind nur alt.",
             [f"{_tracks(row.tracks)} {'trägt' if row.tracks == 1 else 'tragen'} noch den alten Tag. Das ist kein Fehler.",
-             *_direct_assignments(row)])
+             *direct_assignments(row)])
     if action == "keep":
         return Guidance("Nichts zu tun", f"Kein Track nutzt {_q(row.genre)}, aber andere Regeln brauchen es.", list(row.recommendation.reasons))
     return Guidance("Nichts zu tun", f"{_q(row.genre)} steht in der Genre-Hierarchie.", [])
@@ -257,5 +257,5 @@ def build_guidance(row: GenreRow, resolver: GenreResolver, tracks: Dict[str, int
     if row.recommendation.action in ("alias", "subgenre", "remove"):
         return _proposal(row)
     return Guidance("Für dieses Genre gibt es keine Regel", f"Für {_q(row.genre)} passt keine Regel, und einen Vorschlag gibt es nicht.",
-                    ["Der Tag wird keinem Genre der Hierarchie zugeordnet.", *_direct_assignments(row)],
+                    ["Der Tag wird keinem Genre der Hierarchie zugeordnet.", *direct_assignments(row)],
                     todo="Selbst einordnen, behalten oder zurückstellen")

@@ -40,6 +40,8 @@
     });
   }
 
+  const findings = window.ccDecisionDialog?.watch({ checks: /^(auto_learned_|learned_genre_)/, list: () => list });
+
   const list = ccList.create({
     content: "auto-learn-content", refresh: "auto-learn-refresh", title: "Gelernte Genres",
     api: "/api/v1/admin/mapping-checks/learn-genre?include_confirmed=true",
@@ -70,8 +72,9 @@
       wide(`${esc(fmt(item.observations))}×`, "text-nowrap"),
       wide(conflictBadge(item), "text-nowrap"),
     ],
-    actions: () => [{ id: "artist", icon: "users", label: "Artist-Details" }],
-    onAction: (_action, item) => window.ccArtistDetail?.open(item.artist, { onChange: list.load }),
+    actions: (item) => [...(findings?.actions([item.artist]) || []), { id: "artist", icon: "users", label: "Artist-Details" }],
+    onAction: (action, item) => (action === "decide" ? findings.open([item.artist])
+      : window.ccArtistDetail?.open(item.artist, { onChange: list.load })),
     emptyTitle: "Noch nichts gelernt", emptyText: "Auto Learn hat noch kein Genre beobachtet.",
     extra: settings,
   });

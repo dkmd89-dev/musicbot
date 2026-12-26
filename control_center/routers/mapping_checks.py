@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import asdict
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -20,13 +21,15 @@ from services.mapping_checks import (
 )
 from services.mapping_check_actions import (
     WhitelistActionError,
-    add_confirmation,
     remove_confirmation,
 )
 from services.artist_mapping_profile import ArtistProfileError, build_artist_profile
 from services.mapping_check_consistency import analyze
 from services.mapping_check_guidance import MANUAL_PRIORITY_CHECKS, describe_finding
 from services.mapping_admin import mapping_file_names
+from services.mapping_backups import default_backup_dir
+from services.mapping_decisions import DecisionBuilder, confirm_finding, execute_decision
+from services.decision_contract import DecisionError
 from services.learn_genre_actions import (
     delete_learned_genre,
     ArtistAlreadyExistsError,
@@ -39,6 +42,8 @@ from services.learn_genre_actions import (
 )
 
 from ..genre_audit import GenreAudit, get_genre_audit
+from ..schemas.decision import DecisionBody
+from .decision_errors import decision_http_error
 from ..dependencies import (
     get_current_user_id,
     require_min_access_level,
@@ -60,6 +65,10 @@ router = APIRouter(
 class FindingActionBody(BaseModel):
     check: str = Field(min_length=1, max_length=128)
     key: str = Field(min_length=1, max_length=500)
+
+
+class FindingConfirmBody(FindingActionBody):
+    reason: str = Field(default="", max_length=1000)
 
 
 class LearnGenreUpdateBody(BaseModel):
@@ -119,10 +128,25 @@ def _finding_link(finding: dict) -> str | None:
     return f"{page}{'&' if '?' in page else '?'}{urlencode({'q': finding['subject']})}"
 
 
+def _resolve_links(dialog: dict, repair: list[dict] | None = None) -> dict:
+    """Ersetzt Ziele der Optionen durch Pfade im Control Center; die Services kennen keine Seiten."""
+    for option in dialog["options"]:
+        run = option["run"]
+        if run["via"] == "link":
+            raw = _repair_links(run["filename"], run["line"]) if run["raw"] else []
+            yaml_editor = next((way["link"] for way in raw if way["kind"] == "yaml"), None)
+            option["run"] = {"via": "link", "link": yaml_editor or _finding_link(run)}
+        elif run["via"] == "repair":
+            option["run"] = {"via": "link", "link": next(way["link"] for way in repair or [] if way["kind"] == run["kind"])}
+    return dialog
+
+
 def _with_links(consistency: dict) -> dict:
+    decisions = DecisionBuilder(_mapping_dir())
     for finding in consistency["findings"]:
         finding["link"] = _finding_link(finding)
         finding.update(describe_finding(finding))
+        finding["decision_dialog"] = _resolve_links(asdict(decisions.consistency(finding)))
     return consistency
 
 
@@ -144,20 +168,32 @@ def _repair_links(filename: str, line: int | None) -> list[dict]:
 
 
 def _with_repair(result: dict) -> dict:
+    decisions = DecisionBuilder(_mapping_dir())
     for item in result["results"]:
         if not item["ok"]:
             item["repair"] = _repair_links(item["filename"], item.get("line"))
+            dialog = decisions.syntax(item, [way["kind"] for way in item["repair"]])
+            item["decision_dialog"] = _resolve_links(asdict(dialog), item["repair"])
+    return result
+
+
+def _with_findings(result: dict) -> dict:
+    """Ergänzt die inhaltlichen Befunde zu den Dateien dieses Formats, wie in der Konsistenzprüfung."""
+    consistency = _with_links(check_consistency(_mapping_dir(), _whitelist_path()))
+    suffix = f".{result['kind']}"
+    result["findings"] = [f for f in consistency["findings"] if (f["filename"] or "").endswith(suffix)]
+    result["finding_errors"] = consistency["errors"]
     return result
 
 
 @router.get("/yaml")
 def get_yaml_checks():
-    return _with_repair(check_yaml(_mapping_dir()))
+    return _with_findings(_with_repair(check_yaml(_mapping_dir())))
 
 
 @router.get("/json")
 def get_json_checks():
-    return _with_repair(check_json(_mapping_dir()))
+    return _with_findings(_with_repair(check_json(_mapping_dir())))
 
 
 @router.get("/consistency")
@@ -200,6 +236,7 @@ def get_artist_mapping_profile(artist: str = Query(min_length=1, max_length=200)
         ) from exc
     for finding in profile["findings"]:
         finding["link"] = _finding_link(finding)
+        _resolve_links(finding["decision_dialog"])
     return profile
 
 
@@ -418,22 +455,53 @@ def post_promote_learn_genre(
     return result
 
 
+# Aktion einer Entscheidung -> (Bereich, Vorgang) im Protokoll
+_DECISION_AUDIT = {
+    "confirm": ("mapping-checks", "confirmed"), "defer": ("mapping-checks", "deferred"), "ignore": ("mapping-checks", "ignored"),
+    "delete_auto": ("learn-genre", "removed"), "remove_reference": ("artist-genre", "removed"),
+}
+
+
+@router.post("/decision", dependencies=[Depends(verify_same_origin)])
+def post_decision(
+    body: DecisionBody, user_id: int = Depends(get_current_user_id), audit: GenreAudit = Depends(get_genre_audit),
+):
+    """Führt eine Option aus dem Entscheidungsdialog aus; Befund, ETag und Begründung prüft der Service."""
+    try:
+        result = execute_decision(
+            _mapping_dir(), _whitelist_path(), check=body.check, key=body.key, option_id=body.option_id,
+            etag=body.etag, reason=body.reason, backup_dir=default_backup_dir(Config))
+    except DecisionError as exc:
+        raise decision_http_error(exc) from exc
+    except LearnGenreActionError as exc:
+        raise decision_http_error(DecisionError(str(exc))) from exc
+    except OSError as exc:
+        _logger.error("[control_center] Entscheidung nicht schreibbar: %s", type(exc).__name__)
+        raise HTTPException(status_code=500, detail={
+            "code": "DECISION_WRITE_FAILED", "message": "Speichern fehlgeschlagen; die Datei blieb unverändert."}) from exc
+    if result["changed"]:
+        _logger.info("[control_center] Mapping-Entscheidung: check=%s key=%r option=%s user_id=%s",
+                     body.check, body.key, body.option_id, user_id)
+        area, action = _DECISION_AUDIT[result["action"]]
+        audit.record(area, action, genre=result["subject"], detail=f"{result['label']} · Befund: {body.check}", reason=result["reason"])
+    return {key: result.get(key) for key in ("changed", "message", "backup", "restart_required")}
+
+
 @router.post(
     "/consistency/confirm",
     dependencies=[Depends(verify_same_origin)],
 )
 def post_confirm_finding(
-    body: FindingActionBody,
+    body: FindingConfirmBody,
     user_id: int = Depends(get_current_user_id),
     audit: GenreAudit = Depends(get_genre_audit),
 ):
+    # Bereits bestätigt oder unbekannt: Das meldet die Whitelist selbst. Sonst gilt dieselbe
+    # Begründungspflicht wie im Entscheidungsdialog.
     try:
-        result = add_confirmation(
-            _mapping_dir(),
-            _whitelist_path(),
-            body.check,
-            body.key,
-        )
+        result = confirm_finding(_mapping_dir(), _whitelist_path(), body.check, body.key, body.reason)
+    except DecisionError as exc:
+        raise decision_http_error(exc) from exc
     except WhitelistActionError as exc:
         raise _action_error(exc) from exc
 
@@ -445,7 +513,7 @@ def post_confirm_finding(
             body.key,
             user_id,
         )
-        audit.record("mapping-checks", "confirmed", genre=body.key, detail=f"Befund: {body.check}")
+        audit.record("mapping-checks", "confirmed", genre=body.key, detail=f"Befund: {body.check}", reason=body.reason.strip())
 
     return result
 
