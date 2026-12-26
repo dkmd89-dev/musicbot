@@ -78,7 +78,7 @@ def _analysis_block(entry: dict, verdict: Optional[bpm.AnalysisVerdict]) -> dict
             "candidates": list(verdict.candidates), "reason": verdict.reason,
             "analysed_at": entry.get("analysed_at"), "sha256": entry.get("sha256"), "error": None,
             "segment_quality": entry.get("segment_quality"),
-            "exact_bpm": fine_tempo.exact_bpm(entry.get("fine")),
+            "exact_bpm": fine_tempo.exact_bpm(entry.get("fine")) or fine_tempo.wide_bpm(entry.get("fine")),
             **bpm.explain_analysis(raw.get("primary"), raw.get("confidence"), raw.get("secondary"),
                                    raw.get("beat_cv"))}
 
@@ -117,7 +117,10 @@ def build_row(track: dict, entry: Optional[dict], library_root: Optional[Path] =
                 "reason": track.get("read_error") or "Datei nicht lesbar"}
     p = bpm.plan_bpm_action(existing, verdict, analysis_failed=failed)
     if existing.state in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID):
-        p = _with_exact_values(p, fine_tempo.exact_bpm((current or {}).get("fine")))
+        fine = (current or {}).get("fine")
+        exact = fine_tempo.exact_bpm(fine)
+        # Die weite Suche hilft nur bei offener Entscheidung, nie bei einem sicheren Vorschlag.
+        p = _with_exact_values(p, exact or (fine_tempo.wide_bpm(fine) if p.action == bpm.ACTION_REVIEW else None))
     # Nur offene Tags, die sonst sicher waeren, erhalten die Segment-Sammelfreigabe.
     if p.action == bpm.ACTION_SET and existing.state in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID):
         q = (current or {}).get("segment_quality") or {}

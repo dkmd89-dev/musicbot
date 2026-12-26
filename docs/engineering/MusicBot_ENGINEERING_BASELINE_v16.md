@@ -50,6 +50,7 @@
 | Artist/Metadaten | PR #494, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Eigene Einträge und Library-Ordner bestimmen auch den Zielordner; ein Album landet nicht mehr in zwei Ordnern |
 | Artist/Metadaten | PR #496, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Gast-Artists kommen auch aus der Artist-Liste von YouTube Music, aus MusicBrainz und aus Titeln ohne Artist; „Stay With Me“ wird nicht mehr zu „Stay“ mit Gast „Me“ |
 | Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Hinweise auf die Tonqualität („BEST QUALITY“, „(HQ Audio)“) fallen aus Titel und MusicBrainz-Suche weg |
+| Library | [BPM Analyzer](../music-intelligence/BPM_ANALYZER.md) 7.7 | BPM: Suche im ganzen Tempobereich, wenn sich die Schätzer widersprechen; nur für Tracks ohne gültigen Tag |
 | Library/Control Center | [BPM Analyzer](../music-intelligence/BPM_ANALYZER.md) 13.4 | BPM: ungenaue vorhandene Tags anhand der Feinmessung gesammelt korrigieren, nach Bestätigung, Tempoebene bleibt |
 | Library/Control Center | [BPM Analyzer](../music-intelligence/BPM_ANALYZER.md) 7.7 | BPM: Feinmessung für offene Tracks und Vorbereitung mit einem Klick; Schreiben weiter nur nach Bestätigung |
 | Library/Control Center | [BPM Analyzer](../music-intelligence/BPM_ANALYZER.md) 7.6 | BPM: Empfehlung bei mehreren möglichen Werten, an importierten Referenzen gemessen; reine Anzeige, Schreibprüfung unverändert |

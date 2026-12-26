@@ -10,6 +10,11 @@ Drittelschlag, falsche Werte heben sich dadurch selbst auf.
 
 Gemessen an 388 Tracks mit Referenz (2026-12-26, Halb/Doppelt ausgeklammert): auf die ganze Zahl
 genau 57 % beim Hauptschaetzer, 81 % bei der Feinmessung, 86 % bei `exact_bpm`.
+
+Widersprechen sich die Schaetzer, hilft `measure_wide`: Es sucht ohne Schaetzwert im ganzen Bereich.
+Geprueft an denselben Tracks: gleiches Ergebnis in allen 311 Faellen mit `exact_bpm`; bei den uebrigen
+77 liefert `wide_bpm` 44 Werte, davon 42 richtig (hoechstens 2 BPM, Halb/Doppelt ausgeklammert).
+
 Ob der langsame oder schnelle Wert gemeint ist, entscheidet die Feinmessung nicht.
 """
 
@@ -27,6 +32,12 @@ MAX_HALF_DIFFERENCE = 0.15  # erste gegen zweite Trackhaelfte
 MAX_ESTIMATOR_DIFFERENCE = 0.1
 UNAMBIGUOUS_FROM, UNAMBIGUOUS_TO = 83.5, 167.0  # eine Tempoebene, jeder Wert kommt genau einmal vor
 BOTH_LEVELS_FROM = 120   # darunter wich die Referenz in keinem von 84 Faellen auf Halb/Doppelt aus
+
+WIDE_REVISION = 1
+MIN_LEAD = 1.5             # Vorsprung vor dem staerksten anderen Puls
+MAX_WIDE_HALF_DIFFERENCE = 0.3
+_WIDE_RANGE = (60.0, 180.0, 0.02)
+_WIDE_FFT = 1 << 20        # Aufloesung rund 0,005 BPM
 
 _HOP, _FRAME, _CHUNK = 256, 1024, 4000
 _BANDS_HZ = (0, 150, 400, 1000, 2500, 6000, 11026)
@@ -84,6 +95,39 @@ def measure(audio, sample_rate: int, primary: float, secondary: Optional[float])
             "second_bpm": None if second is None else round(second, 3), "halves": [round(h, 3) for h in halves]}
 
 
+def _wide_fit(env, fps: float, bpms):
+    spectrum = np.abs(np.fft.rfft(env - env.mean(), _WIDE_FFT))
+    grid = np.arange(len(spectrum)) * fps / _WIDE_FFT * 60
+    return sum(np.interp(bpms * h, grid, spectrum) for h in (1, 2, 4))
+
+
+def measure_wide(audio, sample_rate: int) -> dict:
+    """Staerkster Puls im ganzen Bereich, unabhaengig von den Schaetzern; bewertet von `wide_bpm`."""
+    env, fps = onset_envelope(audio, sample_rate)
+    out = {"revision": WIDE_REVISION, "bpm": None, "sharpness": None, "lead": None, "halves": None}
+    if len(env) < fps * 30 or not np.any(env):
+        return out
+    bpms = np.arange(*_WIDE_RANGE)
+    levels = np.array([unambiguous(b) for b in bpms])
+    fit = _wide_fit(env, fps, bpms)
+    value = levels[fit.argmax()]
+    rival = fit[np.abs(levels - value) > 0.02 * value].max()
+    half = len(env) // 2
+    halves = [float(levels[_wide_fit(part, fps, bpms).argmax()]) for part in (env[:half], env[half:])]
+    return {**out, "bpm": round(float(value), 3), "sharpness": round(float(fit.max() / (np.median(fit) + 1e-9)), 2),
+            "lead": round(float(fit.max() / (rival + 1e-9)), 2), "halves": [round(h, 3) for h in halves]}
+
+
+def wide_bpm(fine: Optional[dict]) -> Optional[float]:
+    """Ergebnis der weiten Suche, wenn es eindeutig ist, sonst None. Muss keine ganze Zahl sein."""
+    wide = (fine or {}).get("wide") or {}
+    if wide.get("revision") != WIDE_REVISION or not wide.get("bpm"):
+        return None
+    clear = (wide["sharpness"] >= MIN_SHARPNESS and wide["lead"] >= MIN_LEAD
+             and all(abs(h - wide["bpm"]) <= MAX_WIDE_HALF_DIFFERENCE for h in wide["halves"]))
+    return wide["bpm"] if clear else None
+
+
 def exact_bpm(fine: Optional[dict]) -> Optional[float]:
     """Gemessenes Tempo, wenn alle vier Belege stimmen, sonst None: deutliche Spitze, ganze Zahl,
     beide Trackhaelften gleich, zweiter Schaetzer gleich (bis auf Halb/Doppelt)."""
@@ -110,7 +154,7 @@ def unambiguous(value: float) -> float:
 
 def usual_levels(exact: float) -> list:
     """[Wert] oder [halber, ganzer Wert], wo beide Zaehlweisen vorkommen."""
-    return [int(exact)] if exact < BOTH_LEVELS_FROM else [int(exact / 2 + 0.5), int(exact)]
+    return [int(exact + 0.5)] if exact < BOTH_LEVELS_FROM else [int(exact / 2 + 0.5), int(exact + 0.5)]
 
 
 def on_level_of(exact: float, value: float) -> Optional[int]:

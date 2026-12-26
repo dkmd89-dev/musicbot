@@ -35,8 +35,9 @@ def precise_value(track: dict, entry: Optional[dict], review: Optional[dict]) ->
     tag = track.get("existing_bpm")
     if track["existing_state"] != bpm.EXISTING_VALID or not tag or (review or {}).get("bpm") == tag:
         return None
+    # Bewusst nur die strenge Feinmessung: Ein gueltiger Tag wird nie wegen der weiten Suche geaendert.
     row = bsvc.build_row(track, entry)
-    exact = row["analysis"].get("exact_bpm") if row["analysis"] else None
+    exact = fine_tempo.exact_bpm(entry.get("fine")) if row["analysis"] else None
     if exact is None:
         return None
     value = fine_tempo.on_level_of(exact, tag)
