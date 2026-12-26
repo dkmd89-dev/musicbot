@@ -348,3 +348,43 @@ async def test_damaged_state_file_does_not_break_the_page(client, taste):
     assert path.read_text(encoding="utf-8") == "{kaputt"
     await _put(client, "track", "a2", "later")
     assert [p.read_text(encoding="utf-8") for p in path.parent.glob("*.corrupt-*")] == ["{kaputt"]
+
+
+# --- Phase 4: ähnliche Tracks und mehrere Artists ------------------------------------
+
+@pytest.mark.asyncio
+async def test_similar_tracks_endpoint(client, taste):
+    body = (await client.get(f"{_BASE}/similar-tracks?track=a0")).json()
+    assert body["track"]["id"] == "a0" and body["track"]["plays"] == 3
+    assert len(body["tracks"]) == 2 and all(t["shared_genres"] == 1 and t["reasons"] for t in body["tracks"])
+    assert {"album", "duration", "starred"} <= body["track"].keys()
+    await _put(client, "track", "a1", "not_interested")
+    assert {t["id"] for t in (await client.get(f"{_BASE}/similar-tracks?track=a0")).json()["tracks"]} == {"a2", "a3"}
+    missing = await client.get(f"{_BASE}/similar-tracks?track=fehlt")
+    assert (missing.status_code, missing.json()["error"]["code"]) == (404, "TRACK_NOT_FOUND")
+    assert (await client.get(f"{_BASE}/similar-tracks")).status_code == 422
+    assert (await client.get(f"{_BASE}/similar-tracks?track=a0&limit=99")).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_similar_artists_accept_several_names(client):
+    one = (await client.get(f"{_BASE}/similar-artists?artist=A")).json()
+    assert (one["artist"], one["artists"]) == ("A", ["A"])
+    # Derselbe Name in anderer Schreibweise zählt einmal.
+    assert (await client.get(f"{_BASE}/similar-artists?artist=A&artist=a")).json()["artists"] == ["A"]
+    two = (await client.get(f"{_BASE}/similar-artists?artist=A&artist=B")).json()
+    assert two["artists"] == ["A", "B"] and two["similar"] == []
+    assert (await client.get(f"{_BASE}/similar-artists?artist=A&artist=fehlt")).status_code == 404
+    assert (await client.get(f"{_BASE}/similar-artists?" + "&".join(["artist=A"] * 6))).status_code == 422
+    assert (await client.get(f"{_BASE}/similar-artists?artist=")).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_daily_suggestion_shows_the_current_heart(client, taste, monkeypatch):
+    first = (await client.get(f"{_BASE}/discovery")).json()["daily"]
+    assert first["starred"] is False
+    songs = [{"id": f"a{i}", "title": f"A{i}", "artist": "A", "genres": [{"name": "Rap"}], "starred": "2026-12-26"} for i in range(4)]
+    monkeypatch.setattr(cat, "fetch_tracks", lambda api: [cat._to_track(s) for s in songs])
+    cat.clear_cache()
+    again = (await client.get(f"{_BASE}/discovery")).json()["daily"]
+    assert again["id"] == first["id"] and again["starred"] is True

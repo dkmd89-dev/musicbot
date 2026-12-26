@@ -89,6 +89,9 @@ class ContentIndex:
         track = self._tracks.get(content_id)
         return self._by_key[_track_id(track)] if track else None
 
+    def track(self, track_id: str) -> Optional[Track]:
+        return self._tracks.get(track_id)
+
     def by_key(self, recommendation_id: str) -> Optional[Content]:
         return self._by_key.get(recommendation_id)
 

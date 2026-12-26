@@ -110,10 +110,55 @@ def test_without_dated_plays_nothing_is_invented():
     assert result == {"for_you": [], "unheard": [], "unheard_total": len(catalog.tracks)}
 
 
-def test_excluded_tracks_do_not_appear_in_for_you():
-    history = _heard("Alpha", "a0", 7, 1), _heard("Alpha", "a1", 6, 40)
-    assert "a1" in _ids(_run(_catalog(), *history)["for_you"])
-    assert "a1" not in _all(_run(_catalog(), *history, exclude=frozenset({"a1"})))
+def test_forgotten_tracks_are_part_of_for_you():
+    """Früher oft gehört, im Zeitraum nicht: steht in keinem anderen Bereich, also hier."""
+    found = _all(_run(_catalog(), _heard("Alpha", "a0", 7, 1), _heard("Alpha", "a1", 6, 40)))
+    assert found["a1"]["reasons"][-1] == "6-mal gehört, zuletzt am 14.11.2026"
+
+
+# --- Ähnliche Tracks ------------------------------------------------------------------
+
+def _similar(catalog, track_id, *parts, **options):
+    history = sorted((p for part in parts for p in part), key=lambda p: p[0])
+    linked = cat.link_history(catalog, history)
+    return tp.similar_tracks(catalog, cat.play_counts(catalog, history, "other", linked=linked), linked, track_id, **options)
+
+
+def _wide(*extra):
+    """Zwölf Artists mit "Hip Hop": Das Genre ist hier zu verbreitet für eine Ähnlichkeit."""
+    return cat.Catalog((*[_track(f"x{i}", f"Xeno{i}", ("Hip Hop",)) for i in range(12)], *extra), {})
+
+
+def test_similar_tracks_name_only_true_reasons():
+    catalog = _wide(_track("s", "Alpha", ("Hip Hop", "Cloud Rap", "Trap")), _track("n", "Beta", ("Cloud Rap", "Trap"), bpm=104),
+                    _track("w", "Gamma", ("Trap", "Pop"), bpm=170))
+    found = _similar(catalog, "s", _heard("Beta", "n", 2, 3))
+    assert found["track"]["id"] == "s" and _ids(found["tracks"]) == ["n", "w"]
+    near, far = found["tracks"]
+    assert near["reasons"] == ["2 gemeinsame Genres: Cloud Rap, Trap", "Ähnliches Tempo (104 zu 100 BPM)",
+                               "Beta ist ähnlich wie Alpha", "2-mal gehört, zuletzt am 21.12.2026"]
+    assert (near["shared_genres"], far["shared_genres"]) == (2, 1)
+    assert not any("Tempo" in r for r in far["reasons"])
+
+
+def test_same_tempo_or_a_common_genre_everyone_has_is_not_similar():
+    assert _similar(_wide(), "x0")["tracks"] == []
+
+
+def test_similar_tracks_skip_other_versions_refused_ones_and_repeat_artists_rarely():
+    genres = ("Trap",)
+    catalog = _wide(_track("s", "Alpha", genres, "Lied"), _track("v", "Alpha", genres, "Lied (Live)"),
+                    *[_track(f"b{i}", "Beta", genres) for i in range(5)], _track("g", "Gamma", genres), _track("bad", "Rho", genres, rating=1))
+    assert sorted(_ids(_similar(catalog, "s")["tracks"])) == ["b0", "b1", "bad", "g"]
+    refused = dc.Dismissed(artists=frozenset({"gamma"}))
+    assert sorted(_ids(_similar(catalog, "s", dismissed=refused, use_likes=True)["tracks"])) == ["b0", "b1"]
+    assert len(_similar(catalog, "s", limit=1)["tracks"]) == 1
+
+
+def test_similar_tracks_cope_with_missing_data():
+    assert _similar(_catalog(), "fehlt") is None
+    catalog = cat.Catalog((cat.Track("1", "A", "", ()), cat.Track("2", "B", "", ())), {})
+    assert _similar(catalog, "1")["tracks"] == []
 
 
 @pytest.mark.parametrize("days, expected", [(7, ["c0", "b0"]), (30, ["b0"]), (90, [])])

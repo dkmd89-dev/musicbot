@@ -6,6 +6,7 @@
 const _DC_ROWS_VISIBLE = 4;
 const _DC_TRACKS_VISIBLE = 5;
 const _DC_ARTISTS_VISIBLE = 6;
+const _DC_CHOSEN_MAX = 5;
 const _DC_PERIODS = [7, 30, 90];
 const _DC_GENRE_SOURCES = {
   mapping: "Genres laut Artist-Mapping",
@@ -16,6 +17,8 @@ const _DC_GENRE_SOURCES = {
 let _dcDays = 0; // geladener Zeitraum, 0 = noch nichts
 let _dcRequest = 0; // verwirft überholte Antworten der Künstlerauswahl
 let _dcArtistsReady = false; // der Zeitraum ändert die Künstlerauswahl nicht
+let _dcChosen = []; // Künstler, zu denen ähnliche gesucht werden
+let _dcPreset = false; // vorgegeben statt gewählt: die erste eigene Wahl ersetzt ihn
 
 function _dcEl(id) { return document.getElementById(id); }
 
@@ -45,13 +48,17 @@ function _dcRegisterTrack(area, track) {
   return _dxRegister(area, {
     type: "track", id: track.id, name: track.title, artist: track.artist, reasons: track.reasons,
     genres: track.genres, bpm: track.bpm, plays: track.plays, year: track.year,
+    album: track.album, duration: track.duration, starred: track.starred,
     playlist: { params: { artist: track.artist }, label: "Playlist mit diesem Künstler" },
   });
 }
 
-// Bild mit Link und Status. Der Status liegt auf dem Bild, damit er keine Textzeile kostet.
+// Bild mit Hauptaktion und Status: Künstler öffnen, Titel abspielen. Der Status liegt auf dem Bild, damit er keine Textzeile kostet.
 function _dcMedia(ref, image, cls) {
   const item = _dxItems.get(ref), primary = _dxPrimary(item.type, item.id);
+  if (item.type === "track") {
+    return `<div class="cc-dc-media ${cls || ""}">${_dpButton(ref, "cc-dc-cover", image + _dpIcon("cc-dc-play"))}${_dxBadge(ref)}</div>`;
+  }
   return `<div class="cc-dc-media ${cls || ""}"><a class="cc-dc-cover" href="${_escapeHtml(primary.href)}" title="${primary.label}"`
     + ` aria-label="${primary.label}: ${_escapeHtml(item.name)}">${image}<span class="cc-dc-play">${ccIcon(primary.icon)}</span></a>${_dxBadge(ref)}</div>`;
 }
@@ -70,6 +77,7 @@ function _dcNewCard(entry) {
 }
 
 function _dcSimilarCard(entry) {
+  if (entry.matched_artists) return _dcArtistCard("similar", entry, `passt zu ${entry.matched_artists} von ${_dcChosen.length}`);
   return _dcArtistCard("similar", entry, entry.shared_genres
     ? _dcCount(entry.shared_genres, "gemeinsames Genre", "gemeinsame Genres") : _dcFacts(entry));
 }
@@ -149,8 +157,7 @@ function _dcHero(track) {
     + '<div class="cc-dc-hero-text"><div class="subheader">Dein Vorschlag für heute</div>'
     + `<h3 class="h1 mb-1 cc-dc-clamp">${_escapeHtml(track.title)}</h3>`
     + `<div class="d-flex flex-wrap align-items-center gap-2 mb-3">${_dcArtistLink(track.artist)}${_dcReason(track)}${_dxBadge(ref)}</div>`
-    + `<div class="d-flex align-items-center gap-2"><a class="btn btn-primary btn-pill" href="${_escapeHtml(_dxPrimary("track", track.id).href)}">`
-    + `${ccIcon("player-play", "me-1")}Jetzt entdecken</a>`
+    + `<div class="d-flex align-items-center gap-2">${_dpButton(ref, "btn btn-primary btn-pill", `${_dpIcon("me-1")}<span data-dp-label>Abspielen</span>`)}`
     + `<button type="button" class="btn btn-ghost-secondary btn-pill" data-dx-open data-dx-ref="${_escapeHtml(ref)}">Warum?</button>${_dxMenu(ref)}</div></div></div>`;
 }
 
@@ -159,7 +166,43 @@ function _dcRender(id, entries, renderFn, emptyText) {
   else _dcEl(id).innerHTML = renderFn(entries);
 }
 
-async function _dcLoadSimilar(artist) {
+function _dcRenderChosen() {
+  _dcEl("dc-chosen").innerHTML = _dcChosen.map((name) => `<button type="button" class="btn btn-sm btn-pill" data-dc-remove="${_escapeHtml(name)}"`
+    + ` title="Entfernen" aria-label="${_escapeHtml(name)} entfernen"><span class="text-truncate">${_escapeHtml(name)}</span>${ccIcon("x", "ms-1 me-0")}</button>`).join("");
+  const select = _dcEl("dc-artist"), full = _dcChosen.length >= _DC_CHOSEN_MAX;
+  select.value = "";
+  select.disabled = !_dcArtistsReady || full;
+  select.title = full ? `Höchstens ${_DC_CHOSEN_MAX} Künstler` : "";
+}
+
+function _dcChoose(names, preset) {
+  _dcChosen = [...new Set(names)].slice(0, _DC_CHOSEN_MAX);
+  _dcPreset = !!preset;
+  _dcRenderChosen();
+  return _dcLoadSimilar();
+}
+
+function _dcAddArtist(name) {
+  return name ? _dcChoose([...(_dcPreset ? [] : _dcChosen), name]) : null;
+}
+
+function _dcOnSimilarClick(event) {
+  const target = event.target.closest && event.target.closest("[data-dc-remove], [data-dc-similar]");
+  if (!target) return;
+  if (target.dataset.dcRemove) {
+    _dcChoose(_dcChosen.filter((name) => name !== target.dataset.dcRemove));
+    _dcEl("dc-artist").focus({ preventScroll: true });
+    return;
+  }
+  const card = _dcEl("dc-card-similar");
+  _dcChoose([target.dataset.dcSimilar]);
+  card.tabIndex = -1;
+  card.focus({ preventScroll: true });
+  card.scrollIntoView();
+}
+
+async function _dcLoadSimilar() {
+  const names = _dcChosen, artist = names[0];
   const el = _dcEl("dc-similar"), actions = _dcEl("dc-similar-actions"), request = ++_dcRequest;
   actions.hidden = true;
   if (!artist) {
@@ -168,17 +211,18 @@ async function _dcLoadSimilar(artist) {
   }
   ccState.loading(el);
   try {
-    const data = await ccApi("GET", `/api/v1/music-intelligence/similar-artists?artist=${encodeURIComponent(artist)}`);
+    const query = names.map((name) => `artist=${encodeURIComponent(name)}`).join("&");
+    const data = await ccApi("GET", `/api/v1/music-intelligence/similar-artists?${query}`);
     if (request !== _dcRequest) return;
     _dcRender("dc-similar", data.similar, (list) => _dcArtists(list, _dcSimilarCard),
-      "Kein Künstler teilt genug Genres oder Tracks.");
+      names.length > 1 ? "Kein Künstler passt zu mindestens zwei der gewählten." : "Kein Künstler teilt genug Genres oder Tracks.");
     actions.innerHTML = `<div class="btn-list">${_dsPlaylistLink(artist, 1)}`
       + `<a class="btn btn-sm" href="${_escapeHtml(_dsUrl("artist-intelligence", { artist }))}">${ccIcon("trending-up", "me-1")}Artist Intelligence</a></div>`;
-    actions.hidden = false;
+    actions.hidden = names.length > 1; // beide Ziele gelten für genau einen Künstler
     _stHydrateImages();
     _dxLogShown();
   } catch (err) {
-    if (request === _dcRequest) _dsError(el, err, () => _dcLoadSimilar(artist));
+    if (request === _dcRequest) _dsError(el, err, () => _dcLoadSimilar());
   }
 }
 
@@ -227,6 +271,7 @@ async function _dcLoad(quiet) {
     // Hier geht es um Künstler; vergessene Einzeltitel liefert der Server mit, sie bleiben außen vor.
     _dcRender("dc-long", data.long_unplayed.filter((e) => e.kind === "artist"), (list) => _stMore(list.map(_dcLongRow), _DC_ROWS_VISIBLE),
       `Jeder Künstler, den du oft gehört hast, lief in den letzten ${days} Tagen.`);
+    _dpSync();
     opened.forEach((id) => { const more = _dcEl(id).querySelector("[data-st-more]"); if (more) more.click(); });
     _dxLogShown();
     if (_dcArtistsReady) {
@@ -236,10 +281,9 @@ async function _dcLoad(quiet) {
     _dcArtistsReady = true;
     // Einstieg: der meistgehörte Künstler, sonst freie Wahl.
     const first = data.favorites.length ? data.favorites[0].name : "";
-    select.innerHTML = _dsOptions(data.artists, first);
-    select.disabled = false;
+    select.innerHTML = _dsOptions(data.artists, "").replace("Künstler wählen", "Künstler hinzufügen");
     _stHydrateImages();
-    _dcLoadSimilar(first);
+    _dcChoose(first ? [first] : [], true);
   } catch (err) {
     if (days !== _dcDays) return;
     // Beim stillen Nachladen bleibt stehen, was schon da ist.
@@ -255,8 +299,9 @@ async function _dcLoad(quiet) {
 // Die Auswahl selbst hat sich geändert, also Listen auffüllen.
 function _dcStateChanged(reload) {
   Object.keys(_dsDiscoveryRequests).forEach((days) => { delete _dsDiscoveryRequests[days]; });
+  if (reload) _dpForget();
   if (!reload || !_dcDays) return null;
-  return Promise.all([_dcLoad(true), _dcLoadSimilar(_dcEl("dc-artist").value)]);
+  return Promise.all([_dcLoad(true), _dcLoadSimilar()]);
 }
 
 // --- Sprungmarken und Erklärungen ---------------------------------------------------
@@ -323,8 +368,9 @@ function showRecommendations(params) {
     else link.removeAttribute("aria-current");
   });
   if (first) {
-    _dcEl("dc-artist").addEventListener("change", (e) => _dcLoadSimilar(e.target.value));
-    _dcLoadSimilar("");
+    _dcEl("dc-artist").addEventListener("change", (e) => _dcAddArtist(e.target.value));
+    document.addEventListener("click", _dcOnSimilarClick);
+    _dcLoadSimilar();
     _dcInitChips();
     _dcInitInfo();
   }

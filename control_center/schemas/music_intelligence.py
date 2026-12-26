@@ -95,6 +95,8 @@ class ArtistSuggestion(BaseModel):
     # Nur, wo die Zahl ermittelt wird; None heißt "nicht bekannt", nicht 0.
     shared_genres: Optional[int] = None
     unheard_tracks: Optional[int] = None
+    # Nur bei mehreren gewählten Artists: zu wie vielen davon er passt.
+    matched_artists: Optional[int] = None
 
 
 class LongUnplayed(BaseModel):
@@ -122,6 +124,12 @@ class TrackSuggestion(BaseModel):
     reasons: list[str]
     # Genres des Tracks, die im Zeitraum oft liefen.
     matching_genres: int = 0
+    # Nur bei ähnlichen Tracks: gemeinsame Genres mit dem Ausgangstrack.
+    shared_genres: Optional[int] = None
+    # Für den Player.
+    album: str = ""
+    duration: int = 0
+    starred: bool = False
 
 
 class DiscoveryPeriod(BaseModel):
@@ -211,8 +219,16 @@ class DiscoveryStateResponse(BaseModel):
     state_available: bool
 
 
+class SimilarTracksResponse(BaseModel):
+    track: TrackSuggestion
+    tracks: list[TrackSuggestion]
+
+
 class SimilarArtistsResponse(BaseModel):
+    """`artist`: der erste gewählte, `artists`: alle."""
+
     artist: str
+    artists: list[str]
     similar: list[ArtistSuggestion]
 
 
