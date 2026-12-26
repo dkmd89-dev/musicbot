@@ -167,7 +167,6 @@ async def test_scenario_4_editing_manual_mapping_reevaluates_conflict(make_clien
     ({"reason": "x" * 501}, "Ellice", 400),
     ({"etag": "0" * 64}, "Ellice", 409),
     ({}, "Unbekannt", 400),
-    ({}, "Fertig", 400),  # CONFIRMED ist abgeschlossen
     ({"headers": {"Origin": "http://evil.example"}}, "Ellice", 403),
 ])
 async def test_delete_rejections_leave_file_untouched(make_client, dirs, kwargs, artist, status):
@@ -179,6 +178,17 @@ async def test_delete_rejections_leave_file_untouched(make_client, dirs, kwargs,
 
     assert response.status_code == status, response.text
     assert _digest(dirs / "mapping" / "auto_learned_genre.json") == before
+
+
+@pytest.mark.asyncio
+async def test_confirmed_entry_is_deletable_with_a_reason(make_client, dirs):
+    client = make_client()
+    etag = (await _profile(client))["learned_etag"]
+
+    response = await _delete(client, etag, artist="Fertig")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["artist"] == "Fertig" and response.json()["backup"]
 
 
 @pytest.mark.asyncio

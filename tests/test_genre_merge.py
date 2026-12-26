@@ -223,5 +223,6 @@ async def test_alias_and_filter_answers_name_the_version_before(client):
     assert restored.status_code == 200
     filters = "/api/v1/admin/mappings/genre-filters"
     state = (await client.get(filters)).json()
-    r = await client.put(filters, json={"values": ["rock"], "etag": state["etag"]}, headers=_SAME_ORIGIN)
+    r = await client.put(filters, 
+                         json={"values": ["rock"], "etag": state["etag"], "reason": "Aufgeräumt"}, headers=_SAME_ORIGIN)
     assert r.status_code == 200 and r.json()["backup_version_id"], r.text

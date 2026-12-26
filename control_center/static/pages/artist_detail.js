@@ -143,17 +143,42 @@
       decided ? "" : confirmButton(finding, index, finding.check.startsWith("auto_learned_") && profile.manual));
   }
 
-  function identity() {
-    const sources = profile.sources.map((source) => {
+  // Fundstellen eines Artists in den Mapping-Dateien, mit Link zum Eintrag.
+  function sourceList(entries, emptyText = "Keine Quelle") {
+    const items = entries.map((source) => {
       const [label, page] = SOURCES[source.filename] || [source.filename, ""];
       return `<div class="list-group-item px-0 py-2"><div class="d-flex gap-2"><strong>${esc(label)}</strong>
           ${page ? `<a class="ms-auto small" href="${esc(apiUrl(`${page}?q=${encodeURIComponent(source.name)}`))}">Eintrag öffnen</a>` : ""}</div>
         <div class="small text-break">${esc(source.name)} <span class="text-secondary">${esc(source.detail)}</span></div></div>`;
     }).join("");
+    return `<div class="list-group list-group-flush">${items || `<span class="text-secondary small">${emptyText}</span>`}</div>`;
+  }
+
+  // Abschnitt „Verwendung“ in den Panels der Auto-Learn-Listen: Er füllt das Element
+  // [data-usage] des offenen Panels. Wurde das Panel inzwischen neu gezeichnet, hängt
+  // das Element nicht mehr im Dokument und die späte Antwort bleibt unsichtbar.
+  async function showUsage(name) {
+    const slot = document.getElementById("list-panel-body")?.querySelector("[data-usage]");
+    if (!slot) return;
+    const heading = '<hr class="my-3"><h4>Verwendung</h4>';
+    slot.innerHTML = `${heading}<p class="text-secondary small mb-0">Wird geladen …</p>`;
+    try {
+      const data = await ccApi("GET", `${PROFILE_API}?artist=${encodeURIComponent(name)}`);
+      slot.innerHTML = `${heading}
+        ${data.source_errors.length ? `<div class="alert alert-warning" role="alert">Nicht auswertbar: ${esc(data.source_errors.join(", "))}</div>` : ""}
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">${ccStatusBadge(...EFFECTIVE[data.effective.source])}
+          ${data.effective.source === "none" ? "" : `<span class="text-break">${genreLine(data.effective)}</span>`}</div>
+        ${sourceList(data.sources, "Kein Eintrag in den Artist-Mappings.")}`;
+    } catch (err) {
+      if (err.status !== 401) slot.innerHTML = `${heading}<p class="text-secondary small mb-0">Verwendung nicht ladbar: ${esc(err.message)}</p>`;
+    }
+  }
+
+  function identity() {
     return card("Identität und Herkunft", "",
       `<div class="cc-list-chips mb-2">${profile.spellings.map((name) => `<span class="badge bg-secondary-lt">${esc(name)}</span>`).join("")
         || '<span class="text-secondary small">Keine weiteren Schreibweisen</span>'}</div>
-       <div class="list-group list-group-flush">${sources || '<span class="text-secondary small">Keine Quelle</span>'}</div>`, "");
+       ${sourceList(profile.sources)}`, "");
   }
 
   function overviewHtml() {
@@ -369,6 +394,7 @@
 
   window.ccArtistDetail = {
     open,
+    showUsage,
     // Löschen aus der Learn-Genre-Liste: dieselbe Vorschau und Begründung wie in der Übersicht.
     async remove(name, list) {
       artist = name;

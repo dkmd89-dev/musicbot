@@ -26,9 +26,24 @@ Maintenance
 
 `/auto-learn` leitet auf Learn Genre weiter. Eine Template-Datei (`auto_learn.html`) rendert alle
 Unterseiten; jede lädt ihr eigenes Modul. Die Sidebar zeigt je Bereich einen Eintrag,
-die Unterseiten sind Reiter im Seitenkopf. Die Auto-Learn-Listen sind durchsuchbar, über Knöpfe mit Anzahl filterbar und in
-Seiten zu 25 geteilt. Zu prüfende Einträge (OBSERVED) stehen oben und haben den Knopf „Als gelernt“; bearbeitet, verworfen
-und gelöscht wird im Seitenpanel (`mapping_list.js`).
+die Unterseiten sind Reiter im Seitenkopf.
+
+Alle fünf Listen (`mapping_list.js`) sind Prüflisten wie die Konsistenzprüfung: Suche („/“ springt hinein),
+Filterknöpfe mit Anzahl, einklappbare Gruppen nach Dringlichkeit, Sortierung und wählbare Seitengröße (25/50/100).
+
+| Unterseite | Gruppen (oben zuerst) | Sortierung | Nächster Schritt |
+|---|---|---|---|
+| Übersicht | Konflikt offen, Zu prüfen, Gelernt, Abgeschlossen (eingeklappt) | Artist, Beobachtungen | offener Konflikt, sonst meistbeobachteter OBSERVED-Eintrag |
+| Learn Genre | Zu prüfen, Gelernt | Artist, Beobachtungen | meistbeobachteter OBSERVED-Eintrag |
+| Featured Artists | Zu prüfen, Gelernt, Abgeschlossen (eingeklappt) | Artist, Beobachtungen | meistbeobachteter OBSERVED-Eintrag |
+| Artist Aliases | Mit Hinweis, Ohne Hinweis | Alias, Ziel | erster Alias mit Hinweis |
+| Discogs Artist | Mehrdeutig, Ungeklärt, Bestätigt (eingeklappt) | Artist, Zuletzt geprüft | – (nichts zu entscheiden) |
+
+Learn Genre und Featured Artists öffnen mit dem Filter „Zu prüfen“; „Alle“ zeigt den ganzen Bestand. Eingeklappte
+Gruppen öffnen sich bei Suche und Filter. Bearbeitet, verworfen und gelöscht wird im Seitenpanel. Die Panels von
+Learn Genre, Featured Artists, Artist Aliases und Discogs Artist zeigen unter „Verwendung“ die wirksame
+Artist-Zuordnung und die Fundstellen in den Artist-Mappings (`GET …/mapping-checks/artist-profile`, nur lesend).
+Die Featured-Artist- und die Discogs-Datei gehören nicht zu diesen Fundstellen.
 
 **Übersicht** (`auto_learn_overview.js`, nur lesend): alle gelernten Genres einschließlich CONFIRMED,
 Filter nach Lernstufe und die festen Schwellenwerte. Die Spalte „Manuell“ zeigt Abweichungen vom

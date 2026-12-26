@@ -19,14 +19,25 @@
   const list = ccList.create({
     content: "auto-learn-content", refresh: "auto-learn-refresh", title: "Learn Genre", api: ENDPOINT,
     note: "Hier stehen OBSERVED- und LEARNED-Einträge. CONFIRMED gilt als abgeschlossen und wird nur gezählt.",
-    // Zu prüfende Einträge zuerst, sonst bleibt die Reihenfolge des Backends.
-    items: (data) => (data.sorted ||= [...data.results].sort((a, b) => (status(b) === "OBSERVED") - (status(a) === "OBSERVED"))),
+    items: (data) => data.results,
     key: (item) => item.artist,
     search: (item) => `${item.artist} ${genres(item).join(" ")}`,
     pills: {
+      initial: "OBSERVED",
       options: () => [["OBSERVED", "Zu prüfen", "yellow"], ["LEARNED", "Gelernt"]],
       test: (item, value) => status(item) === value,
     },
+    groups: {
+      options: [["OBSERVED", "Zu prüfen", "yellow"], ["LEARNED", "Gelernt", "teal"]],
+      of: (item) => (status(item) === "OBSERVED" ? "OBSERVED" : "LEARNED"),
+    },
+    sorts: [["artist", "Artist", ccList.byText((item) => item.artist)], ["observations", "Beobachtungen", (a, b) => b.observations - a.observations]],
+    pageSizes: [25, 50, 100],
+    slashSearch: true,
+    searchHint: "Artists durchsuchen (/)",
+    notice: nextStep,
+    empty: (data, narrowed) => (!narrowed && data.results.length && list.pill === "OBSERVED"
+      ? ["Nichts zu prüfen", "Kein Eintrag steht auf OBSERVED.", '<button type="button" class="btn" data-list-pill="">Alle anzeigen</button>'] : null),
     info: (data) => `${fmt(data.counts?.CONFIRMED)} CONFIRMED abgeschlossen`,
     rowClass: (item) => (status(item) === "OBSERVED" ? "cc-list-todo" : ""),
     head: ["<th>Artist</th>", wideHead("Status"), wideHead("Genres"), wideHead("Beobachtet"), wideHead("Quelle")],
@@ -49,6 +60,16 @@
     emptyText: "Aktuell gibt es keine Artists mit dem Status OBSERVED oder LEARNED.",
   });
 
+  // Der am häufigsten beobachtete offene Eintrag steht am nächsten an der Verwendung.
+  function nextStep(data) {
+    const item = data.results.filter((entry) => status(entry) === "OBSERVED").sort((a, b) => b.observations - a.observations)[0];
+    if (!item) return data.results.length ? ccList.allClear("Nichts zu prüfen.") : "";
+    return ccList.nextStep({
+      title: item.artist, text: `Beobachtet, aber noch nicht verwendet: ${genres(item).join(" · ")}`,
+      action: "edit", label: "Eintrag prüfen", key: item.artist,
+    });
+  }
+
   const openArtist = (item) => window.ccArtistDetail?.open(item.artist, { onChange: list.load });
 
   function history(item) {
@@ -66,10 +87,11 @@
     });
     panel.open({
       sub: `Learn Genre · ${status(item)}`, title: item.artist, notice, fields: [secondary], saveLabel: "Genres speichern",
-      html: field({ id: "learn-primary", label: "Primary-Genre", value: item.primary }) + secondary.html() + history(item),
+      html: field({ id: "learn-primary", label: "Primary-Genre", value: item.primary }) + secondary.html() + history(item) + "<div data-usage></div>",
       save: () => save(item, secondary.items),
       remove: { label: "Löschen", run: () => window.ccArtistDetail?.remove(item.artist, list) },
     });
+    window.ccArtistDetail?.showUsage(item.artist);
   }
 
   function save(item, secondary) {
