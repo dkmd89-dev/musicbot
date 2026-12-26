@@ -6,10 +6,8 @@
 // und bewertet nichts selbst. Schreiben läuft über die vorhandenen Wege der Reiter und
 // damit immer über das Freigabe-Panel (bpm_release.js).
 
-// Obergrenze der Confidence-Skala von Essentia (RhythmExtractor2013). Keine Prozentangabe.
-const _BDET_CONFIDENCE_MAX = 5.3;
-
-const _bdet = { id: null, back: null, next: null, errors: {} };
+// list: Tracks der Liste, aus der das Panel geöffnet wurde, in deren Reihenfolge.
+const _bdet = { id: null, back: null, next: null, list: [], errors: {} };
 
 function _bdetEl(id) { return document.getElementById(id); }
 function _bdetPanel() {
@@ -52,12 +50,9 @@ function _bdetMetrics(d) {
     ${_bdetItem("Confidence", _escapeHtml(_bpmNum(a && a.confidence, 2)), verdict(q.confidence))}
     ${_bdetItem("Beat-CV", _escapeHtml(_bpmNum(a && a.beat_cv, 3)), verdict(q.beat_cv) + (q.beat_cv ? `, höchstens ${_escapeHtml(_bpmNum(q.beat_cv.limit, 2))}` : ""))}</div>`;
   if (!a || a.confidence == null || !q.confidence) return grid;
-  const pct = (v) => Math.max(0, Math.min(100, (v / _BDET_CONFIDENCE_MAX) * 100)).toFixed(1);
-  // Die Schwelle ist der rechte Rand eines darübergelegten Balkens, darum genügt eine dynamische Breite.
-  return `${grid}<div class="mt-3" role="img" aria-label="Confidence ${_escapeHtml(_bpmNum(a.confidence, 2))} auf der Skala 0 bis ${_BDET_CONFIDENCE_MAX}, Schwelle ${_escapeHtml(_bpmNum(q.confidence.limit, 1))}">
-      <div class="progress progress-sm cc-bpm-scale"><div class="progress-bar ${q.confidence.ok ? "bg-teal" : "bg-yellow"}" style="width: ${pct(a.confidence)}%"></div>
-        <span class="cc-bpm-scale-limit" style="width: ${pct(q.confidence.limit)}%"></span></div>
-      <div class="d-flex small text-secondary mt-1"><span style="width: ${pct(q.confidence.limit)}%">0</span><span class="flex-fill">Schwelle ${_escapeHtml(_bpmNum(q.confidence.limit, 1))}</span><span>${_BDET_CONFIDENCE_MAX}</span></div></div>`;
+  return `${grid}<div class="mt-3" role="img" aria-label="Confidence ${_escapeHtml(_bpmNum(a.confidence, 2))} auf der Skala 0 bis ${_BPM_CONFIDENCE_MAX}, Schwelle ${_escapeHtml(_bpmNum(q.confidence.limit, 1))}">
+      ${_bpmConfidenceBar(q.confidence)}
+      <div class="d-flex small text-secondary mt-1"><span style="width: ${_bpmConfidencePct(q.confidence.limit)}%">0</span><span class="flex-fill">Schwelle ${_escapeHtml(_bpmNum(q.confidence.limit, 1))}</span><span>${_BPM_CONFIDENCE_MAX}</span></div></div>`;
 }
 
 const _bdetEstimator = (source) => (source === "primary" ? "Essentia" : "Percival");
@@ -114,8 +109,9 @@ function _bdetSegments(d) {
 // 6. Entscheidung: dieselben Aktionen und Bedingungen wie in den Reitern.
 function _bdetDecision(d) {
   const p = d.preview;
-  const button = (act, bpm, label, extra) => `<button type="button" class="btn btn-outline-primary bpm-act bdet-act" data-act="${act}" data-bpm="${_escapeHtml(String(bpm))}">${_escapeHtml(label)}${extra ? `<span class="text-secondary ms-1">(${_escapeHtml(extra)})</span>` : ""}</button>`;
   const parts = [];
+  const button = (act, bpm, label, extra) => `<button type="button" class="btn btn-outline-primary bpm-act bdet-act" data-act="${act}" data-bpm="${_escapeHtml(String(bpm))}"
+      ${parts.length < 9 ? `aria-keyshortcuts="${parts.length + 1}"` : ""}>${_escapeHtml(label)}${extra ? `<span class="text-secondary ms-1">(${_escapeHtml(extra)})</span>` : ""}</button>`;
   if (p && p.bulk_eligible) parts.push(button("ready", p.proposed_bpm, `${p.proposed_bpm} BPM prüfen …`, "Vorschlag"));
   else if (p && p.action === "REVIEW_REQUIRED") p.candidates.forEach((c) => parts.push(button("review", c, `${c} BPM prüfen …`, "Kandidat")));
   else if (p && p.issue_code === "BPM_DISAGREEMENT") parts.push(button("overwrite", p.proposed_bpm, `${p.proposed_bpm} BPM prüfen …`, "ersetzt den Tag"));
@@ -124,7 +120,8 @@ function _bdetDecision(d) {
     (d.audit.options || []).forEach((o) => parts.push(button("audit", o.bpm, `${o.bpm} BPM prüfen …`, o.kinds.map((k) => _BAUD_KIND[k] || k).join(", "))));
     parts.push(`<button type="button" class="btn bdet-act" data-act="note">${d.audit.reviewed ? "Markierung entfernen" : "Tag ist richtig"}</button>`);
   }
-  const intro = parts.length ? "Jeder Wert öffnet zuerst die Vorschau und wird danach eigens bestätigt."
+  const intro = parts.length && _bpm.busy ? "Ein Auftrag läuft. Danach lässt sich hier ein Wert wählen."
+    : parts.length ? "Jeder Wert öffnet zuerst die Vorschau und wird danach eigens bestätigt."
     : d.analysis && d.analysis.failed ? "Es gibt keinen verwertbaren Wert. Hier ist nichts freizugeben."
       : !d.analysis ? "Erst nach einer Analyse gibt es etwas zu entscheiden." : "Es ist keine Änderung nötig oder möglich.";
   return `<p class="text-secondary">${intro}</p><div class="btn-list">${parts.join("")}</div>${d.audit && d.audit.reviewed ? `<div class="mt-2">${ccStatusBadge("ok", "Geprüft")}</div>` : ""}`;
@@ -144,7 +141,47 @@ function _bdetRender() {
     + _bdetSection(4, "Referenz", "Hinweis, keine Ground Truth", _bdetReference(d))
     + _bdetSection(5, "Segmentanalyse", "", _bdetSegments(d))
     + _bdetSection(6, "Entscheidung", "", _bdetDecision(d));
+  _bdetRenderNav();
   _bpmApplyBusy();
+}
+
+// Nächster Track der Liste in einer Richtung (1 oder -1); inzwischen verschwundene werden übersprungen.
+function _bdetNeighbour(dir) {
+  const known = new Set([_bpm.preview, _bref.data, _baud.data].flatMap((s) => ((s && s.rows) || []).map((r) => r.track_id)));
+  const at = _bdet.list.indexOf(_bdet.id);
+  if (at < 0) return null;
+  for (let i = at + dir; i >= 0 && i < _bdet.list.length; i += dir) if (known.has(_bdet.list[i])) return _bdet.list[i];
+  return null;
+}
+
+function _bdetRenderNav() {
+  const at = _bdet.list.indexOf(_bdet.id);
+  _bdetEl("bpm-details-prev").disabled = !_bdetNeighbour(-1);
+  _bdetEl("bpm-details-next").disabled = !_bdetNeighbour(1);
+  _bdetEl("bpm-details-position").textContent = at < 0 ? "" : `Track ${at + 1} von ${_bdet.list.length}`;
+}
+
+function _bdetGo(dir) {
+  const id = _bdetNeighbour(dir);
+  if (!id || _bdet.next) return;
+  _bdetOpen(id, _bdet.back, _bdet.list);
+  _bdetKeepFocus(dir);
+}
+
+// Ein neu gezeichneter oder gesperrter Knopf gibt den Fokus an die Seite ab; er bleibt im Panel.
+function _bdetKeepFocus(dir) {
+  const active = document.activeElement;
+  if (active && active !== document.body && !active.disabled) return;
+  const [first, second] = [_bdetEl("bpm-details-next"), _bdetEl("bpm-details-prev")];
+  const target = dir < 0 ? [second, first] : [first, second];
+  (target.find((b) => !b.disabled) || _bdetEl("bpm-details-panel")).focus();
+}
+
+// Die gefilterte und sortierte Liste des Reiters, in dem der Titel angeklickt wurde.
+function _bdetListOf(button) {
+  const rows = button.closest("#bpm-ref-content") ? _brefFiltered()
+    : button.closest("#bpm-audit-content") ? _baudFiltered() : _bpmVisibleRows(_bpmSections());
+  return rows.map((r) => r.track_id);
 }
 
 // Lädt nur die Quelle nach, die für diesen Track zuständig ist und noch fehlt.
@@ -160,8 +197,9 @@ async function _bdetEnsure() {
   if (_bdet.id === id) _bdetRender();
 }
 
-function _bdetOpen(id, back) {
+function _bdetOpen(id, back, list) {
   _bdet.id = id;
+  _bdet.list = list || [];
   _bdet.back = back || ccRememberFocus();
   _bdet.errors = {};
   _bdetRender();
@@ -173,10 +211,11 @@ function _bdetOpen(id, back) {
 // Zwei offene Seitenpanels würden sich den Fokus streitig machen: Details erst schließen, dann die
 // Freigabe öffnen. „Zurück“ in der Freigabe führt wieder hierher.
 function _bdetHandOver(open) {
-  const { id, back } = _bdet;
+  const { id, back, list } = _bdet;
+  const following = _bdetNeighbour(1);
   _bdet.next = () => {
-    const reopen = () => _bdetOpen(id, back);
-    _brelReturnTo(reopen, back);
+    const reopen = () => _bdetOpen(id, back, list);
+    _brelReturnTo(reopen, back, following && (() => _bdetOpen(following, back, list)));
     open();
     if (!_brel.current) { _brelReturnTo(null); reopen(); }
   };
@@ -185,15 +224,37 @@ function _bdetHandOver(open) {
 }
 
 function _bdetHidden() {
-  const { next, back } = _bdet;
+  const { id, next, back } = _bdet;
   _bdet.next = null;
   _bdet.id = null;
-  if (next) next(); else back?.();
+  if (next) { next(); return; }
+  // Nach dem Blättern gehört der Fokus zum zuletzt gezeigten Track, sofern er auf der Listenseite steht.
+  const shown = [...document.querySelectorAll(".tab-pane.active .bpm-details-open")].find((b) => b.dataset.key === id);
+  if (shown) shown.focus(); else back?.();
+  if (document.activeElement === document.body) document.querySelector(_BDET_SEARCH)?.focus();
+}
+
+// Tastenkürzel öffnen und blättern nur. Bestätigt und geschrieben wird nie per Kürzel.
+const _BDET_SEARCH = '.tab-pane.active input[type="search"]';
+function _bdetKey(ev) {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat || ev.target.closest?.("input, textarea, select, [contenteditable]")
+    || document.querySelector(".modal.show")) return;
+  const overlay = document.querySelector(".offcanvas.show");
+  const key = ev.key.toLowerCase();
+  if (!overlay) {
+    const search = key === "/" && document.querySelector(_BDET_SEARCH);
+    if (search) { ev.preventDefault(); search.focus(); }
+    return;
+  }
+  if (overlay.id !== "bpm-details-panel" || _bdet.next) return;
+  if (key === "n") _bdetGo(1);
+  else if (key === "v") _bdetGo(-1);
+  else if (/^[1-9]$/.test(key)) _bdetEl("bpm-details-body").querySelector(`[aria-keyshortcuts="${key}"]`)?.click();
 }
 
 async function _bdetAct(act, bpm) {
   const d = _bdetData();
-  if (!d || _bpm.busy) return;
+  if (!d || _bpm.busy || _bdet.next) return;
   if (act === "note") {
     const id = _bdet.id;
     await _bcorReview(d.audit, !d.audit.reviewed);
@@ -213,8 +274,11 @@ async function _bdetAct(act, bpm) {
 function _bdetBind() {
   document.addEventListener("click", (ev) => {
     const b = ev.target.closest?.(".bpm-details-open");
-    if (b) _bdetOpen(b.dataset.key);
+    if (b) _bdetOpen(b.dataset.key, null, _bdetListOf(b));
   });
+  document.addEventListener("keydown", _bdetKey);
+  _bdetEl("bpm-details-prev").addEventListener("click", () => _bdetGo(-1));
+  _bdetEl("bpm-details-next").addEventListener("click", () => _bdetGo(1));
   _bdetEl("bpm-details-panel").addEventListener("hidden.bs.offcanvas", _bdetHidden);
   _bdetEl("bpm-details-body").addEventListener("click", async (ev) => {
     const b = ev.target.closest("button");
@@ -230,7 +294,11 @@ function _bdetBind() {
     _bdetEl("bpm-details-body").querySelector(".bref-choose")?.focus();
   });
   // Nach einem Job sind Vorschau und Tag-Prüfung neu geladen; ein offenes Panel zieht nach.
-  document.addEventListener("bpm:job-state", () => { if (_bdet.id) _bdetRender(); });
+  document.addEventListener("bpm:job-state", () => {
+    if (!_bdet.id) return;
+    _bdetRender();
+    if (!_bdet.next && !document.querySelector(".modal.show")) _bdetKeepFocus(1);
+  });
 }
 
 _bdetBind();

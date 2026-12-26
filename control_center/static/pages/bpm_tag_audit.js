@@ -243,6 +243,8 @@ function _baudBind() {
   const tab = document.querySelector('a[href="#bpm-tab-audit"]');
   if (tab) tab.addEventListener("shown.bs.tab", () => { if (!_baud.loaded) _baudLoad(); });
   _baudEl("bpm-reload-btn").addEventListener("click", () => { if (_baud.loaded) _baudLoad(); });
+  // Nach einem Schreiblauf tragen korrigierte Tracks einen neuen Tag.
+  document.addEventListener("bpm:apply-finished", () => { if (_baud.loaded) _baudLoad(); });
   _baudEl("bpm-audit-search").addEventListener("input", (ev) => {
     _baud.query = ev.target.value; _baud.page = 0;
     if (_baud.loaded) _baudRenderRows();

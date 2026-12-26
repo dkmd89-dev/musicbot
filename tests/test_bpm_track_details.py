@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-"""BPM Analyzer: Track-Details und die zweistufige Freigabe.
+"""BPM Analyzer: Track-Details, Blättern, Filter der Vorschau und die zweistufige Freigabe.
 
 Alle Skripte der Seite laufen zusammen in node gegen ein kleines Fake-DOM; nur Netz und
 Tabler-Seitenpanels sind ersetzt."""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -18,7 +19,7 @@ from tests.test_control_center_bpm_reference_page import row as ref_row
 
 STATIC = Path(__file__).resolve().parent.parent / "control_center" / "static"
 SCRIPTS = [STATIC / "common.js"] + [STATIC / "pages" / f"{n}.js" for n in (
-    "bpm_release", "bpm_analyzer", "bpm_reference", "bpm_tag_audit", "bpm_segment_start", "bpm_tag_correct",
+    "bpm_release", "bpm_preview_filters", "bpm_analyzer", "bpm_reference", "bpm_tag_audit", "bpm_segment_start", "bpm_tag_correct",
     "bpm_track_details")]
 _NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(_NODE is None, reason="node nicht installiert")
@@ -37,7 +38,7 @@ const mk = (id) => { const L = {};
     focus() {}, _l: L }; };
 const el = (id) => (els[id] = els[id] || mk(id));
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-global.document = { activeElement: null, querySelector: () => null, querySelectorAll: () => [], getElementById: el, createElement: () => mk("c"),
+global.document = { activeElement: null, querySelector: (s) => (s === ".offcanvas.show" ? Object.values(els).find((e) => e._oc && e._oc.open) || null : null), querySelectorAll: () => [], getElementById: el, createElement: () => mk("c"),
   addEventListener: (t, f) => { (docL[t] = docL[t] || []).push(f); }, dispatchEvent: (e) => (docL[e.type] || []).forEach((f) => f(e)),
   documentElement: { getAttribute: () => "dark", setAttribute() {} }, body: { appendChild() {}, classList: { toggle() {}, remove() {}, contains: () => false } } };
 const fire = (id, type, ev) => (el(id)._l[type] || []).map((f) => f(ev || {}));
@@ -63,7 +64,14 @@ const button = (cls, dataset) => ({ disabled: false, dataset, classList: { conta
   await api.load(); await tick();
   const steps = [];
   for (const op of sc.ops) {
-    if (op.op === "open") (docL.click || []).forEach((f) => f({ target: { closest: (s) => (s === ".bpm-details-open" ? { dataset: { key: op.id } } : null) } }));
+    if (op.op === "open") (docL.click || []).forEach((f) => f({ target: { closest: (s) => (s === ".bpm-details-open" ? { dataset: { key: op.id }, closest: (h) => (h === op.host ? {} : null) } : null) } }));
+    if (op.op === "nav") fire(op.id, "click");
+    if (op.op === "key") (docL.keydown || []).forEach((f) => f({ key: op.key, preventDefault() {}, ctrlKey: Boolean(op.ctrl), target: { closest: () => (op.typing ? {} : null) } }));
+    if (op.op === "next_after") { el("bpm-apply-next").checked = true; fire("bpm-apply-body", "change", { target: { id: "bpm-apply-next", checked: true, dataset: {}, classList: { contains: () => false } } }); }
+    if (op.op === "set") fire(op.id, op.type || "change", { target: { value: op.value } });
+    if (op.op === "pill") fire("bpm-preview-pills", "click", { target: { closest: () => ({ dataset: { group: op.group } }) } });
+    if (op.op === "list") { const b = { id: op.id, disabled: false, dataset: op.data || {}, classList: { contains: (c) => c === op.cls } }; fire("bpm-preview-content", "click", { target: { closest: () => b } }); }
+    if (op.op === "sel") fire("bpm-preview-content", "change", { target: { checked: true, dataset: { id: op.id }, classList: { contains: (c) => c === "bpm-sel-ready" } } });
     if (op.op === "act") fire("bpm-details-body", "click", { target: { closest: () => button("bdet-act", { act: op.act, bpm: String(op.bpm) }) } });
     if (op.op === "choose") fire("bpm-details-body", "click", { target: { closest: () => button("bref-choose", { act: op.act, id: op.id, ref: op.ref }) } });
     if (op.op === "check") { el("bpm-apply-check").checked = true; fire("bpm-apply-body", "change", { target: { dataset: {}, classList: { contains: () => false } } }); }
@@ -71,9 +79,10 @@ const button = (cls, dataset) => ({ disabled: false, dataset, classList: { conta
     if (op.op === "close") el(op.id)._oc.hide();
     await tick();
     steps.push({ ...api.state(), details_open: Boolean(el("bpm-details-panel")._oc?.open), release_open: Boolean(el("bpm-apply-panel")._oc?.open),
-      disabled: el("bpm-apply-confirm").disabled });
+      disabled: el("bpm-apply-confirm").disabled, position: el("bpm-details-position").textContent, next_off: el("bpm-details-next").disabled });
   }
-  console.log(JSON.stringify({ steps, calls, toasts, confirms, shown, details: el("bpm-details-body").innerHTML, release: el("bpm-apply-body").innerHTML }));
+  console.log(JSON.stringify({ steps, calls, toasts, confirms, shown, details: el("bpm-details-body").innerHTML, release: el("bpm-apply-body").innerHTML,
+    list: el("bpm-preview-content").innerHTML, pills: el("bpm-preview-pills").innerHTML, reasons: el("bpm-preview-reason").innerHTML }));
   process.exit(0);
 })().catch((e) => { process.stderr.write(String((e && e.stack) || e)); process.exit(1); });
 """
@@ -229,6 +238,96 @@ class TestReference:
         assert posts(out) == [{"call": url, "body": {"track_id": "review", "action": "confirm", "ref_id": "r1"}}]
         assert out["steps"][-1]["details_open"] and "128.0" in out["details"]
         assert "80 BPM prüfen" in out["details"] and "128 BPM prüfen" not in out["details"]
+
+
+def names(html):
+    return re.findall(r'data-key="([^"]+)"', html)
+
+
+class TestNavigation:
+    def test_pages_through_the_list_in_its_order(self, tmp_path):
+        out = run(tmp_path, [open_("ready"), {"op": "nav", "id": "bpm-details-next"}, {"op": "key", "key": "n"}, {"op": "key", "key": "v"}])
+        assert [s["details"] for s in out["steps"]] == ["ready", "review", "over", "review"]
+        assert out["steps"][0]["position"] == "Track 1 von 4" and posts(out) == []
+
+    def test_last_track_has_no_next(self, tmp_path):
+        out = run(tmp_path, [open_("failed"), {"op": "key", "key": "n"}])
+        assert out["steps"][-1]["details"] == "failed" and out["steps"][-1]["next_off"]
+
+    def test_uses_the_list_of_the_tab(self, tmp_path):
+        out = run(tmp_path, [open_("id001"), {"op": "close", "id": "bpm-details-panel"}, {**open_("id001"), "host": "#bpm-audit-content"}])
+        assert out["steps"][-1]["position"] == "Track 1 von 1"
+
+    @pytest.mark.parametrize("op", [{"ctrl": True}, {"typing": True}])
+    def test_shortcuts_stay_out_of_the_way(self, tmp_path, op):
+        out = run(tmp_path, [open_("ready"), {"op": "key", "key": "n", **op}])
+        assert out["steps"][-1]["details"] == "ready"
+
+    def test_no_shortcut_works_in_the_release_panel(self, tmp_path):
+        out = run(tmp_path, [open_("ready"), act("ready", 128), {"op": "key", "key": "n"}, {"op": "key", "key": "1"}])
+        assert out["steps"][-1]["release_open"] and out["confirms"] == [] and posts(out) == []
+
+    NEXT = {"op": "next_after"}
+
+    def test_opens_the_next_track_after_sending(self, tmp_path):
+        out = run(tmp_path, [open_("ready"), act("ready", 128), self.NEXT, CONFIRM], responses={
+            "GET /api/v1/jobs/j1": {"status": 200, "body": {"job_id": "j1", "kind": "bpm_apply", "status": "RUNNING", "progress": 0}}})
+        assert len(posts(out)) == 1 and out["steps"][-1]["details"] == "review" and out["steps"][-1]["details_open"]
+        assert "Ein Auftrag läuft" in out["details"]
+
+    def test_stays_when_sending_failed_or_was_declined(self, tmp_path):
+        ops = [open_("ready"), act("ready", 128), self.NEXT, CONFIRM]
+        out = run(tmp_path, ops, responses={APPLY: {"status": 500, "body": {}}})
+        assert not out["steps"][-1]["details_open"] and any("nicht gestartet" in t for t in out["toasts"])
+        out = run(tmp_path, ops, confirm=False)
+        assert posts(out) == [] and out["steps"][-1]["release_open"] and not out["steps"][-1]["details_open"]
+
+    def test_choice_is_missing_without_a_next_track(self, tmp_path):
+        assert "bpm-apply-next" in run(tmp_path, [open_("ready"), act("ready", 128)])["release"]
+        assert "bpm-apply-next" not in run(tmp_path, [open_("ready"), act("ready", 128)], rows=[READY])["release"]
+
+    def test_rejected_write_is_reported_over_the_panel(self, tmp_path):
+        job = {"job_id": "j1", "kind": "bpm_apply", "status": "SUCCEEDED", "progress": 100,
+               "result": {"success": 0, "failed": 0, "skipped": 0, "rejected": [{"track_id": "ready", "reason": "x"}], "tracks": []}}
+        out = run(tmp_path, [open_("ready"), act("ready", 128), self.NEXT, CONFIRM],
+                  responses={"GET /api/v1/jobs/j1": {"status": 200, "body": job}})
+        assert "warning|1 Track nicht geschrieben" in out["toasts"] and "Ein Auftrag läuft" not in out["details"]
+
+
+class TestPreviewFilters:
+    def test_pills_count_every_section(self, tmp_path):
+        pills = re.sub(r"\s+", " ", re.sub("<[^>]+>", "", run(tmp_path, [])["pills"]))
+        assert pills == "Alle 4Bereit 1Unsicher 1Abweichung 1Fehlgeschlagen 1Nicht analysiert 0"
+
+    def test_section_reason_and_search_narrow_the_list(self, tmp_path):
+        assert names(run(tmp_path, [{"op": "pill", "group": "disagreement"}])["list"]) == ["over"]
+        assert names(run(tmp_path, [{"op": "set", "id": "bpm-preview-reason", "value": "HALF_DOUBLE"}])["list"]) == ["review"]
+        assert names(run(tmp_path, [{"op": "set", "id": "bpm-search", "type": "input", "value": "titel fail"}])["list"]) == ["failed"]
+
+    def test_reasons_show_only_what_occurs(self, tmp_path):
+        html = run(tmp_path, [])["reasons"]
+        assert "Halb-/Doppeltempo (1)" in html and "Segmente nicht stabil (1)" in html and "Schätzer uneinig" not in html
+
+    def test_empty_result_can_be_reset(self, tmp_path):
+        ops = [{"op": "pill", "group": "pending"}]
+        assert "Filter zurücksetzen" in run(tmp_path, ops)["list"]
+        assert len(names(run(tmp_path, ops + [{"op": "list", "id": "bpm-filter-reset"}])["list"])) == 4
+
+    @pytest.mark.parametrize("sort,order", [
+        ("", ["b", "none", "a", "c"]), ("artist", ["a", "b", "c", "none"]),
+        ("confidence-desc", ["a", "c", "b", "none"]), ("confidence-asc", ["b", "c", "a", "none"]), ("bpm-asc", ["c", "b", "a", "none"])])
+    def test_sorting_keeps_missing_values_last(self, tmp_path, sort, order):
+        def r(tid, artist, conf, raw):
+            return prow(tid, artist=artist, bulk_eligible=False, action="REVIEW_REQUIRED", analysis=analysis(confidence=conf, raw_bpm=raw))
+        rows = [r("b", "Beta", 1.0, 100), r("none", "Zeta", None, None), r("a", "alpha", 3.0, 120), r("c", "Ceta", 2.0, 90)]
+        assert names(run(tmp_path, [{"op": "set", "id": "bpm-preview-sort", "value": sort}], rows=rows)["list"]) == order
+
+    def test_filter_hides_selected_tracks_from_the_release(self, tmp_path):
+        rows = [prow("r1", title="Eins"), prow("r2", title="Zwei")]
+        ops = [{"op": "sel", "id": "r1"}, {"op": "sel", "id": "r2"}, {"op": "set", "id": "bpm-search", "type": "input", "value": "Eins"}]
+        out = run(tmp_path, ops + [{"op": "list", "id": "bpm-ready-apply"}, CONFIRM], rows=rows)
+        assert "Auswahl freigeben (1)" in out["list"] and "1 ausgewählte Tracks sind durch die Filter ausgeblendet" in out["list"]
+        assert [i["track_id"] for i in posts(out)[0]["body"]["items"]] == ["r1"]
 
 
 class TestConfirmDialog:
