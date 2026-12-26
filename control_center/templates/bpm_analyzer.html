@@ -115,6 +115,11 @@
         </div>
         <div id="bpm-preview-pills" class="cc-list-pills mb-3" role="group" aria-label="Filter nach Abschnitt"></div>
         <div id="bpm-preview-content"></div>
+        <div id="bpm-collect-bar" class="cc-bpm-collect d-none">
+          <strong id="bpm-collect-count" class="flex-fill" role="status"></strong>
+          <button type="button" class="btn btn-ghost-secondary" id="bpm-collect-clear">Verwerfen</button>
+          <button type="button" class="btn btn-primary" id="bpm-collect-review">Prüfen und schreiben …</button>
+        </div>
       </div>
 
       <div class="tab-pane" id="bpm-tab-reference" role="tabpanel">
@@ -278,6 +283,7 @@
 <script src="{{ base_path }}/static/pages/bpm_release.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_preview_filters.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_overview.js"></script>
+<script src="{{ base_path }}/static/pages/bpm_collect.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_analyzer.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_history.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_reference.js"></script>

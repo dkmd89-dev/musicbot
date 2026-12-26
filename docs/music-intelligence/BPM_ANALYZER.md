@@ -176,7 +176,7 @@ Abbrechen: `POST /api/v1/jobs/{id}/cancel` (nur Analyse). Der Apply-Job ist atom
 
 1. **Übersicht:** nennt den nächsten Schritt und führt mit einem Knopf dorthin (7.4).
 2. **Scan & Analyse:** Bibliothek scannen, danach analysieren (alle geeigneten, einzelne oder nur veraltete), Fortschritt im Seitenkopf.
-3. **Vorschau & Freigabe:** „Bereit zur Freigabe“ per Auswahl → Freigabe-Panel. Unsichere Tracks: Kandidat wählen. Abweichungen: „Überschreiben …“. Ein Klick auf den Titel öffnet die Track-Details.
+3. **Vorschau & Freigabe:** „Bereit zur Freigabe“ per Auswahl → Freigabe-Panel. Unsichere Tracks: Kandidat je Track antippen, am Ende alle gemeinsam prüfen und schreiben (7.5). Abweichungen: „Überschreiben …“. Ein Klick auf den Titel öffnet die Track-Details.
 4. **Verlauf:** Schreibläufe; „Ansehen“ zeigt Vorher/Nachher je Track und macht einen Lauf rückgängig (7.3).
 
 ### 7.1 Track-Details und Freigabe in zwei Schritten
@@ -206,7 +206,7 @@ Tag-Prüfung (13.3) und Rückgängig (7.3):
 
 | Schritt | Inhalt |
 |---|---|
-| 1. Vorschau | jeder Track mit bisherigem und neuem Wert; bei Referenzwerten und klaren Fällen einzeln abwählbar; Pflicht-Häkchen bei unsicheren Werten und beim einzelnen Überschreiben |
+| 1. Vorschau | jeder Track mit bisherigem und neuem Wert; bei Referenzwerten, vorgemerkten Werten und klaren Fällen einzeln abwählbar; Pflicht-Häkchen bei unsicheren Werten und beim einzelnen Überschreiben |
 | 2. Bestätigung | eigener Dialog unmittelbar vor dem Absenden; „Zurück“ führt wieder zur Vorschau |
 
 Vor Schritt 2 wird nichts gesendet. „Zurück“ in der Vorschau führt zu den Track-Details, wenn die Freigabe dort begann.
@@ -271,6 +271,19 @@ groß, die übrigen unter „Danach“. Aufgaben ohne Arbeit entfallen. Es wird 
 Zähler am Reiter: offene Tracks (Vorschau) und Widersprüche (Tag-Prüfung). Der offene Reiter steht in der Adresse
 (`#bpm-tab-…`) und bleibt beim Neuladen erhalten.
 
+### 7.5 Werte vormerken und gemeinsam schreiben
+
+`bpm_collect.js`: Ein Klick auf einen Kandidaten in „Unsicher“ oder in den Track-Details merkt ihn nur vor. Derselbe Wert noch
+einmal hebt die Vormerkung auf, ein anderer ersetzt sie. Die Leiste am unteren Rand nennt die Anzahl; „Prüfen und schreiben …“
+öffnet das Freigabe-Panel (7.1) mit **allen** vorgemerkten Tracks, auch solchen, die ein Filter gerade ausblendet.
+
+- Gesendet wird ein gemeinsamer `POST /apply`, je Track mit `individually_confirmed: true`, weil jeder Wert einzeln gewählt wurde.
+  Der Server prüft jeden Track für sich; abgelehnte Tracks halten die übrigen nicht auf. Der Verlauf zeigt einen Lauf.
+- Vormerkungen liegen in `localStorage["cc-bpm-collected"]`, also nur in diesem Browser, und überstehen ein Neuladen.
+- Nach jedem Laden fallen geschriebene Tracks heraus. Ist ein Wert nicht mehr wählbar, entfällt er mit einer Meldung.
+  Abgewählte und nicht geschriebene Tracks bleiben vorgemerkt.
+- Vorhandene gültige Werte („Abweichung“) lassen sich nicht vormerken; Überschreiben bleibt einzeln.
+
 CLI (intern vom Control Center genutzt): `scripts/library_repair.py --bpm-only --bpm-snapshot <datei> --library <wurzel> --apply|--dry-run`.
 
 ## 8. Kalibrierung (read-only, 12 Scratchpad-Kopien echter Tracks)
@@ -300,7 +313,7 @@ automatisiert getestet und wird nicht behauptet. Manuell:
 ## 11. Tests
 
 `tests/test_bpm_repairs.py`, `test_bpm_executor.py` (echte M4A), `test_bpm_analysis.py`, `test_bpm_runner.py`
-(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_next_steps.py` (Aufgabenreihenfolge, Sammelvermerk, offene Segmente, Arbeitsliste), `test_bpm_undo.py` (Verlauf und Rückgängig, echte M4A und echte CLI), `test_bpm_track_details.py` (Track-Details, Blättern, Tastenkürzel, Filter, Freigabe in zwei Schritten), `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
+(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_collect.py` (Vormerken, gemeinsamer Auftrag), `test_bpm_next_steps.py` (Aufgabenreihenfolge, Sammelvermerk, offene Segmente, Arbeitsliste), `test_bpm_undo.py` (Verlauf und Rückgängig, echte M4A und echte CLI), `test_bpm_track_details.py` (Track-Details, Blättern, Tastenkürzel, Filter, Freigabe in zwei Schritten), `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
 `test_bpm_consistency_check.py` (zweites Verfahren, siehe `BPM_CONSISTENCY_CHECK.md`). Referenz-Abgleich:
 `test_bpm_reference_text_csv.py`, `test_bpm_reference_matching.py`, `test_bpm_reference_service.py`,
 `test_control_center_bpm_reference_api.py`, `test_control_center_bpm_reference_page.py`.

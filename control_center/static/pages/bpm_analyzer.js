@@ -138,6 +138,7 @@ async function _bpmLoadAll() {
     _bpm.selReady = new Set([..._bpm.selReady].filter((id) => preview.rows.some((r) => r.track_id === id && r.bulk_eligible)));
     _bpm.selPending = new Set([..._bpm.selPending].filter((id) => preview.rows.some((r) => r.track_id === id)));
     _bpmRenderAll();
+    _bcolSync();
     _bovLoadSteps();
   } catch (e) {
     const handler = e.status === 403 ? () => { ccState.denied(ov); ccState.denied(pv); }
@@ -247,18 +248,17 @@ function _bpmReviewSection(rows) {
   const slice = _bpmSlice("review", rows);
   const body = slice.map((r) => {
     const a = r.analysis || {};
-    const buttons = (r.candidates || []).map((c) => `<button type="button" class="btn btn-sm bpm-act bpm-review-pick"
-        data-id="${_escapeHtml(r.track_id)}" data-bpm="${_escapeHtml(String(c))}">${_escapeHtml(String(c))} BPM</button>`).join(" ");
+    const buttons = (r.candidates || []).map((c) => _bcolButton(r, c)).join(" ");
     return `<tr><td>${_bpmTrackCell(r)}</td>
+      <td class="text-nowrap"><div class="btn-list">${buttons}</div></td>
       <td>${_bpmStatusBadge(r.analysis)}</td>
       <td class="d-none d-md-table-cell">${_escapeHtml(_bpmNum(a.raw_bpm, 1))} / ${_escapeHtml(_bpmNum(a.secondary_bpm, 1))}</td>
       <td class="d-none d-md-table-cell">${_bpmConfidenceCell(a)}</td>
-      <td class="text-secondary small">${_escapeHtml(r.reason || "")}</td>
-      <td class="text-nowrap"><div class="btn-list">${buttons}</div></td></tr>`;
+      <td class="text-secondary small">${_escapeHtml(r.reason || "")}</td></tr>`;
   }).join("");
-  const head = '<th>Track</th><th>Status</th><th class="d-none d-md-table-cell">Schätzer A / B</th><th class="d-none d-md-table-cell">Confidence</th><th>Hinweis</th><th>Wert wählen</th>';
+  const head = '<th>Track</th><th>Wert wählen</th><th>Status</th><th class="d-none d-md-table-cell">Schätzer A / B</th><th class="d-none d-md-table-cell">Confidence</th><th>Hinweis</th>';
   return _bpmCard("Unsicher – manuelle Prüfung",
-    "Half-/Double-Time oder geringe Zuverlässigkeit. Nie in der Sammelfreigabe; jeder Track wird einzeln bestätigt.",
+    "Half-/Double-Time oder geringe Zuverlässigkeit. Wert je Track antippen und vormerken; geschrieben wird erst, wenn Sie alle vorgemerkten Werte gemeinsam geprüft haben.",
     "", _bpmTable(head, body) + _bpmPager("review", rows.length));
 }
 
@@ -344,6 +344,9 @@ function _bpmOpenApply(kind, entries) {
     review: { title: "Unsicheres Ergebnis freigeben",
       notice: warn("warning", _escapeHtml(a.reason || "Das Ergebnis ist unsicher."), _bpmDetails(a)),
       check: "Ich habe den Wert geprüft und übernehme ihn für diesen Track." },
+    collect: { title: "Vorgemerkte Werte prüfen", pick: true,
+      notice: warn("warning", "Die Analyse dieser Tracks ist unsicher. Abgewählte Tracks bleiben vorgemerkt."),
+      check: entries.length === 1 ? "Ich habe den Wert geprüft." : "Ich habe die Werte geprüft." },
     overwrite: { title: "Vorhandenen Wert überschreiben",
       notice: warn("danger", `Der Track hat bereits einen gültigen BPM-Wert. Begründung: ${_escapeHtml(row.reason || "")}`),
       check: `Ja, ${row.existing_bpm} durch ${bpm} ersetzen.` },
@@ -351,9 +354,15 @@ function _bpmOpenApply(kind, entries) {
   _brelOpen({
     ...view,
     items: entries.map((e) => ({ row: e.row, before: e.row.existing_bpm, after: e.bpm,
-      info: `Analyse, Confidence ${_bpmNum(e.row.analysis && e.row.analysis.confidence, 2)}` })),
-    send: () => _bpmSendApply(p),
+      info: `Analyse, Confidence ${_bpmNum(e.row.analysis && e.row.analysis.confidence, 2)}${_bpmAlternatives(e)}` })),
+    send: (items) => _bpmSendApply({ ...p, entries: items.map((i) => ({ row: i.row, bpm: i.after })) }),
   });
+}
+
+// Nennt bei unsicheren Tracks, welcher Wert ebenfalls zur Wahl stand.
+function _bpmAlternatives({ row, bpm }) {
+  const others = (row.candidates || []).filter((c) => c !== bpm);
+  return others.length ? `; Alternative ${others.join(", ")} BPM` : "";
 }
 
 async function _bpmSendApply(p) {
@@ -495,6 +504,7 @@ function _bpmRowById(id) {
 
 function _bpmBind() {
   _bpmBindFilters();
+  _bcolBind();
   _bpmEl("bpm-reload-btn").addEventListener("click", () => { _bpmLoadAll(); _bpmLoadHistory(); });
   _bpmEl("bpm-scan-btn").addEventListener("click", () => _bpmStart("/scan", undefined, "Scan"));
   _bpmEl("bpm-analyze-all-btn").addEventListener("click", () => _bpmStart("/analyze",
@@ -530,8 +540,7 @@ function _bpmBind() {
       const entries = s.ready.filter((r) => _bpm.selReady.has(r.track_id)).map((row) => ({ row, bpm: row.proposed_bpm }));
       if (entries.length) _bpmOpenApply("bulk", entries);
     } else if (b.classList.contains("bpm-review-pick")) {
-      const row = _bpmRowById(b.dataset.id);
-      if (row) _bpmOpenApply("review", [{ row, bpm: Number(b.dataset.bpm) }]);
+      _bcolToggle(b.dataset.id, Number(b.dataset.bpm));
     } else if (b.classList.contains("bpm-overwrite")) {
       const row = _bpmRowById(b.dataset.id);
       if (row) _bpmOpenApply("overwrite", [{ row, bpm: row.proposed_bpm }]);
