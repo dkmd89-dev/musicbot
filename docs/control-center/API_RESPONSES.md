@@ -145,6 +145,8 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `BpmQualityValueSchema` | `value: float`?, `limit: float`, `ok: bool`? |
 | `BpmReasonSchema` | `code: str`, `value: float`?, `limit: float`? |
 | `BpmRecommendationSchema` | `bpm: int`?, `certainty: HIGH\|MEDIUM`?, `basis: str`, `reference_bpm: float`?, `reference_step: CONFIRM\|WRITE`? |
+| `BpmTagPrecisionResponse` | `scanned: bool`, `scan_id: str`?, `measurable: int`, `rows: list[BpmTagPrecisionRowSchema]` |
+| `BpmTagPrecisionRowSchema` | `track_id: str`, `rel: str`, `artist: str`?, `title: str`?, `album: str`?, `tag_bpm: int`, `exact_bpm: int`, `reference_bpm: float`? |
 | `BpmRowSchema` | `track_id: str`, `rel: str`, `artist: str`?, `title: str`?, `album: str`?, `existing_bpm: int`?, `existing_state: str`, `cache_state: str`, `analysis: BpmAnalysisSchema`?, `issue_code: str`?, `action: str`, `proposed_bpm: int`?, `candidates: list[int]`, `bulk_eligible: bool`, `requires_single_confirmation: bool`, `reason: str`, `recommendation: BpmRecommendationSchema`? |
 | `BpmSegmentCheckResponse` | `scanned: bool`, `scan_id: str`?, `selected: int`, `startable: bool`, `by_status: dict[str, int]`, `excluded: dict[str, int]`, `segments: dict[str, int]` |
 | `BpmTagReviewBulkResponse` | `reviewed: int`, `skipped: list[str]` |

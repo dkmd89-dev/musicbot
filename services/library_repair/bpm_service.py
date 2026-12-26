@@ -62,6 +62,7 @@ MAX_ITEMS = 500
 REFERENCE_SOURCE = "reference_match"
 TAG_AUDIT_SOURCE = "tag_audit"
 TAG_AUDIT_BULK_SOURCE = "tag_audit_bulk"
+TAG_PRECISION_SOURCE = "tag_precision"
 _TAG_AUDIT_SOURCES = (TAG_AUDIT_SOURCE, TAG_AUDIT_BULK_SOURCE)
 LEVEL = "BPM"
 
@@ -129,9 +130,9 @@ def validate_request(items: list) -> None:
             raise BpmApplyError(
                 f"Ungueltiger BPM-Wert {i.new_bpm!r} (erlaubt: ganze Zahl {bpm.BPM_MIN}-{bpm.BPM_MAX})."
             )
-    # Einzige Ausnahme: die Sammeluebernahme der klaren Faelle aus der Tag-Pruefung,
-    # deren Werte der Server je Track selbst nachrechnet.
-    bulk_audit = all(i.source == TAG_AUDIT_BULK_SOURCE for i in items)
+    # Ausnahmen: die Sammeluebernahme der klaren Faelle aus der Tag-Pruefung und die Korrektur
+    # ungenauer Tags. In beiden rechnet der Server den Wert je Track selbst nach.
+    bulk_audit = any(all(i.source == s for i in items) for s in (TAG_AUDIT_BULK_SOURCE, TAG_PRECISION_SOURCE))
     if len(items) > 1 and not bulk_audit and any(i.overwrite_confirmed for i in items):
         raise BpmApplyError(
             "Das Ueberschreiben eines vorhandenen BPM-Werts ist nur einzeln moeglich "
@@ -217,6 +218,19 @@ def _check_tag_audit_item(item: ApplyItem, row: dict, track: dict, cache_entry: 
     if item.new_bpm not in allowed:
         return f"Wert {item.new_bpm} gehoert nicht zu den angebotenen Werten {allowed}"
     return None
+
+
+def _check_precision_item(item: ApplyItem, row: dict, track: dict, cache_entry: Optional[dict], checker) -> Optional[str]:
+    """Korrektur eines ungenauen gueltigen Tags. Erlaubt ist nur der Wert, den die Feinmessung jetzt
+    fuer diesen Track auf derselben Tempoebene ergibt."""
+    if row["cache_state"] != bsvc.CACHE_CURRENT:
+        return "Analyse fehlt oder ist veraltet - bitte neu analysieren"
+    if not item.overwrite_confirmed:
+        return "Vorhandener gueltiger Wert: ausdrueckliche Ueberschreib-Bestaetigung erforderlich"
+    allowed = checker(track, cache_entry)
+    if allowed is None:
+        return "Fuer diesen Tag gibt es keine Korrektur (mehr)"
+    return None if item.new_bpm == allowed else f"Wert {item.new_bpm} entspricht nicht der Feinmessung ({allowed})"
 
 
 def _refresh_cache_after_write(cache: dict, root: Path, changed: list, accepted: list) -> None:
@@ -325,7 +339,7 @@ async def execute_bpm_apply(
         by_id = {t["id"]: t for t in scan["tracks"]}
 
         accepted, rejected = [], []
-        reference_checker = audit_checker = None
+        reference_checker = audit_checker = precision_checker = None
         for item in items:
             track = by_id.get(item.track_id)
             if track is None:
@@ -347,13 +361,20 @@ async def execute_bpm_apply(
                     audit_checker = tag_audit.correction_checker()
                 reason = _live_file_changed(root, track) or _check_tag_audit_item(
                     item, row, track, cache.get(track["rel"]), audit_checker)
+            elif item.source == TAG_PRECISION_SOURCE:
+                if precision_checker is None:
+                    from services.bpm import tag_precision
+
+                    precision_checker = tag_precision.correction_checker()
+                reason = _live_file_changed(root, track) or _check_precision_item(
+                    item, row, track, cache.get(track["rel"]), precision_checker)
             else:
                 reason = _live_file_changed(root, track) or _check_item(item, row)
             if reason:
                 rejected.append({"track_id": item.track_id, "rel": track["rel"], "reason": reason})
                 continue
             # Der Executor ueberschreibt nur mit Abweichungs-Code und Bestaetigung.
-            audit_item = item.source in _TAG_AUDIT_SOURCES
+            audit_item = item.source in (*_TAG_AUDIT_SOURCES, TAG_PRECISION_SOURCE)
             accepted.append({
                 "rel": track["rel"], "analysis_sha256": row["analysis"]["sha256"],
                 "expected_existing": {"state": track["existing_state"], "value": track.get("existing_bpm")},

@@ -18,14 +18,16 @@ ANALYSE_OPEN = "ANALYSE_OPEN"              # ohne BPM und ohne aktuelle Analyse
 RELEASE_READY = "RELEASE_READY"            # Sammelfreigabe moeglich
 TAG_CONFLICTS = "TAG_CONFLICTS"            # Referenz widerspricht dem Tag
 DISAGREEMENTS = "DISAGREEMENTS"            # sichere Analyse widerspricht dem Tag
+TAG_PRECISION = "TAG_PRECISION"            # Tag liegt wenige BPM neben der Feinmessung
 CONFIRM_SUPPORTED = "CONFIRM_SUPPORTED"    # Referenz bestaetigt den Tag, Vermerk fehlt
 STALE_ANALYSES = "STALE_ANALYSES"          # Datei seit der Analyse geaendert
 REVIEW_OPEN = "REVIEW_OPEN"                # ohne BPM, Einzelentscheidung noetig
 TAG_REVIEW = "TAG_REVIEW"                  # uebrige unsichere Tags
 
 
-def build_next_steps(overview: dict, groups: Optional[dict], audit: dict) -> dict:
-    """`overview` aus build_overview, `groups` aus build_preview, `audit` aus build_tag_audit.
+def build_next_steps(overview: dict, groups: Optional[dict], audit: dict, imprecise: int = 0) -> dict:
+    """`overview` aus build_overview, `groups` aus build_preview, `audit` aus build_tag_audit,
+    `imprecise` aus tag_precision.count_corrections.
 
     Liefert {"steps": [{"code", "count"}], "open_conflicts", "open_reviews"}; Schritte ohne Arbeit entfallen."""
     if not overview["scanned"]:
@@ -39,6 +41,7 @@ def build_next_steps(overview: dict, groups: Optional[dict], audit: dict) -> dic
         (RELEASE_READY, groups.get("ready", 0)),
         (TAG_CONFLICTS, conflicts),
         (DISAGREEMENTS, overview["disagreements"]),
+        (TAG_PRECISION, imprecise),
         (CONFIRM_SUPPORTED, supported),
         (STALE_ANALYSES, overview["stale"]),
         (REVIEW_OPEN, groups.get("review", 0)),

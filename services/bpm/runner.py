@@ -59,7 +59,8 @@ async def run_analysis(
             json.dump({"library_root": str(library_root),
                        "tracks": [{"rel": t["rel"], "size": t["size"], "mtime_ns": t["mtime_ns"],
                                   "existing_state": t.get("existing_state"),
-                                  "segment_check": bool(t.get("segment_check"))} for t in tracks]}, f)
+                                  "segment_check": bool(t.get("segment_check")),
+                                  "fine_check": bool(t.get("fine_check"))} for t in tracks]}, f)
         bsvc.progress_path().unlink(missing_ok=True)
         try:
             proc = await asyncio.create_subprocess_exec(

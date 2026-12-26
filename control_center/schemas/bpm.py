@@ -145,8 +145,26 @@ class BpmNextStepsResponse(BaseModel):
     open_reviews: int
 
 
+class BpmTagPrecisionRowSchema(BaseModel):
+    track_id: str
+    rel: str
+    artist: Optional[str] = None
+    title: Optional[str] = None
+    album: Optional[str] = None
+    tag_bpm: int
+    exact_bpm: int
+    reference_bpm: Optional[float] = None
+
+
+class BpmTagPrecisionResponse(BaseModel):
+    scanned: bool
+    scan_id: Optional[str] = None
+    measurable: int  # gueltige Tags, die noch nicht fein gemessen sind
+    rows: list[BpmTagPrecisionRowSchema]
+
+
 class BpmAnalyzeRequest(BaseModel):
-    scope: Literal["eligible", "selected", "stale"] = "eligible"
+    scope: Literal["eligible", "selected", "stale", "precision"] = "eligible"
     track_ids: list[str] = Field(default_factory=list, max_length=5000)
     include_valid: bool = False
 
@@ -192,7 +210,7 @@ class BpmApplyItemRequest(BaseModel):
     individually_confirmed: bool = False
     overwrite_confirmed: bool = False
     # Herkunftsmarke fuer das Journal; nur dieser eine Wert ist zulaessig
-    source: Optional[Literal["reference_match", "tag_audit", "tag_audit_bulk"]] = None
+    source: Optional[Literal["reference_match", "tag_audit", "tag_audit_bulk", "tag_precision"]] = None
 
 
 class BpmApplyRequest(BaseModel):

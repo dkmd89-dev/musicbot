@@ -143,6 +143,7 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | Methode & Route | Zweck / Funktion | Auth | Origin | Parameter | Response | Fehler |
 |---|---|---|---|---|---|---|
 | `GET /api/v1/music-intelligence/bpm/next-steps` | `get_next_steps()` | ADMIN | — | — | `BpmNextStepsResponse` | — |
+| `GET /api/v1/music-intelligence/bpm/tag-precision` | `get_tag_precision()` | ADMIN | — | — | `BpmTagPrecisionResponse` | — |
 | `GET /api/v1/music-intelligence/bpm/overview` | `get_overview()` | ADMIN | — | — | `BpmOverviewResponse` | — |
 | `GET /api/v1/music-intelligence/bpm/preview` | `get_preview()` | ADMIN | — | — | `BpmPreviewResponse` | — |
 | `GET /api/v1/music-intelligence/bpm/history` | `get_history()` | ADMIN | — | — | `BpmHistoryResponse` | — |

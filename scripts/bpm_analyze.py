@@ -102,9 +102,10 @@ def _wants_segment_quality(existing_state, verdict_status: str, requested: bool 
     return False
 
 
-def _wants_fine_tempo(existing_state) -> bool:
-    """Nur offene Tracks: Ein vorhandener gueltiger Tag wird dadurch nie in Frage gestellt."""
-    return existing_state in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID)
+def _wants_fine_tempo(track: dict) -> bool:
+    """Offene Tracks immer, gueltige Tags nur im ausdruecklich gestarteten Lauf (`fine_check`)."""
+    return (track.get("existing_state") in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID)
+            or bool(track.get("fine_check")))
 
 
 def _fine_tempo(path: Path, raw: engine.RawAnalysis) -> dict:
@@ -136,7 +137,7 @@ def _analyze_task(root: str, track: dict) -> dict:
             raw = engine.analyze_file(path)
 
         fine = (cached or {}).get("fine") if reused else None
-        if _wants_fine_tempo(track.get("existing_state")) and (fine or {}).get("revision") != FINE_REVISION:
+        if _wants_fine_tempo(track) and (fine or {}).get("revision") != FINE_REVISION:
             fine = _fine_tempo(path, raw)
 
         segment_quality = _kept_segment_quality(cached) if reused else None
@@ -176,7 +177,7 @@ def _kept_segment_quality(cached: dict):
 
 
 def _needs_fine_tempo(entry: dict, track: dict) -> bool:
-    return _wants_fine_tempo(track.get("existing_state")) and (entry.get("fine") or {}).get("revision") != FINE_REVISION
+    return _wants_fine_tempo(track) and (entry.get("fine") or {}).get("revision") != FINE_REVISION
 
 
 def _needs_segment_quality(entry: dict, track: dict) -> bool:

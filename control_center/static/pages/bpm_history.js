@@ -13,6 +13,7 @@ const _BHIS_SOURCE = {
   reference_match: "bestätigte Referenz",
   tag_audit: "Tag-Prüfung",
   tag_audit_bulk: "Tag-Prüfung, gesammelt",
+  tag_precision: "Genauigkeit korrigiert",
   undo: "Rückgängig",
 };
 
