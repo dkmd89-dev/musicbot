@@ -19,7 +19,7 @@ from tests.test_control_center_bpm_reference_page import row as ref_row
 
 STATIC = Path(__file__).resolve().parent.parent / "control_center" / "static"
 SCRIPTS = [STATIC / "common.js"] + [STATIC / "pages" / f"{n}.js" for n in (
-    "bpm_release", "bpm_preview_filters", "bpm_analyzer", "bpm_history", "bpm_reference", "bpm_tag_audit", "bpm_segment_start", "bpm_tag_correct",
+    "bpm_release", "bpm_preview_filters", "bpm_overview", "bpm_analyzer", "bpm_history", "bpm_reference", "bpm_tag_audit", "bpm_segment_start", "bpm_tag_correct",
     "bpm_track_details")]
 _NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(_NODE is None, reason="node nicht installiert")
@@ -46,7 +46,7 @@ class Offcanvas { constructor(e) { this.e = e; this.open = false; }
   static getOrCreateInstance(e) { return (e._oc = e._oc || new Offcanvas(e)); }
   show() { this.open = true; shown.push(this.e.id); }
   hide() { if (this.open) { this.open = false; fire(this.e.id, "hidden.bs.offcanvas"); } } }
-global.window = { addEventListener() {}, tabler: { Offcanvas } };
+global.window = { addEventListener() {}, location: { pathname: "/bpm-analyzer", hash: "", search: "" }, tabler: { Offcanvas } };
 global.setInterval = () => 0;
 global.fetch = async (url, opts) => {
   const method = (opts && opts.method) || "GET";
@@ -56,7 +56,7 @@ global.fetch = async (url, opts) => {
 };
 const src = sc.scripts.map((p) => fs.readFileSync(p, "utf-8")).join("\n").replace(/\ninitBpmPage\(\);\s*\n/, "\n")
   + "\nccToast = (k, t) => { toasts.push(k + '|' + t); }; ccConfirm = async (o) => { confirms.push(o); return sc.confirm !== false; };"
-  + "\nreturn { history: _bpmLoadHistory, load: async () => { _bpmBind(); await _bpmLoadAll(); }, state: () => ({ details: _bdet.id, release: Boolean(_brel.current) }) };";
+  + "\nreturn { history: _bpmLoadHistory, audit: _baudLoad, seg: _bsegLoad, guide: _brefLoad, load: async () => { _bpmBind(); await _bpmLoadAll(); }, state: () => ({ details: _bdet.id, release: Boolean(_brel.current) }) };";
 const api = new Function("toasts", "confirms", "sc", src)(toasts, confirms, sc);
 const tick = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r)); };
 const button = (cls, dataset) => ({ disabled: false, dataset, classList: { contains: (c) => c === cls } });
@@ -66,6 +66,13 @@ const button = (cls, dataset) => ({ disabled: false, dataset, classList: { conta
   for (const op of sc.ops) {
     if (op.op === "open") (docL.click || []).forEach((f) => f({ target: { closest: (s) => (s === ".bpm-details-open" ? { dataset: { key: op.id }, closest: (h) => (h === op.host ? {} : null) } : null) } }));
     if (op.op === "run") { await api.history(); fire("bpm-history-content", "click", { target: { closest: () => ({ dataset: { key: op.id } }) } }); }
+    if (op.op === "dom") (docL.DOMContentLoaded || []).forEach((f) => f());
+    if (op.op === "go") fire("bpm-overview-content", "click", { target: { closest: (s) => (s === ".bov-go" ? { dataset: { tab: op.tab, filter: op.filter } } : null) } });
+    if (op.op === "stale") fire("bpm-stale-content", "click", { target: { closest: () => ({}) } });
+    if (op.op === "audit") await api.audit();
+    if (op.op === "supported") fire("bpm-audit-bulk", "click", { target: { closest: (s) => (s === ".bcor-supported" ? {} : null) } });
+    if (op.op === "seg") { await api.seg(op.scope); if (op.start) fire(op.host, "click", { target: { closest: () => ({}) } }); }
+    if (op.op === "guide") await api.guide();
     if (op.op === "unpick") fire("bpm-apply-body", "change", { target: { checked: false, dataset: { id: op.id }, classList: { contains: (c) => c === "brel-pick" } } });
     if (op.op === "nav") fire(op.id, "click");
     if (op.op === "key") (docL.keydown || []).forEach((f) => f({ key: op.key, preventDefault() {}, ctrlKey: Boolean(op.ctrl), target: { closest: () => (op.typing ? {} : null) } }));
@@ -84,7 +91,9 @@ const button = (cls, dataset) => ({ disabled: false, dataset, classList: { conta
       disabled: el("bpm-apply-confirm").disabled, position: el("bpm-details-position").textContent, next_off: el("bpm-details-next").disabled });
   }
   console.log(JSON.stringify({ steps, calls, toasts, confirms, shown, details: el("bpm-details-body").innerHTML, release: el("bpm-apply-body").innerHTML,
-    run: el("bpm-run-body").innerHTML, undo: el("bpm-run-undo").textContent, run_open: Boolean(el("bpm-run-panel")._oc?.open), history: el("bpm-history-content").innerHTML, list: el("bpm-preview-content").innerHTML, pills: el("bpm-preview-pills").innerHTML, reasons: el("bpm-preview-reason").innerHTML }));
+    overview: el("bpm-overview-content").innerHTML, counts: [el("bpm-count-preview").innerHTML, el("bpm-count-audit").innerHTML], stale: el("bpm-stale-content").innerHTML,
+    audit: el("bpm-audit-content").innerHTML, audit_pills: el("bpm-audit-pills").innerHTML, audit_bulk: el("bpm-audit-bulk").innerHTML, segments: [el("bpm-segment-start").innerHTML, el("bpm-segment-open").innerHTML],
+    guide: el("bpm-ref-guide").innerHTML, run: el("bpm-run-body").innerHTML, undo: el("bpm-run-undo").textContent, run_open: Boolean(el("bpm-run-panel")._oc?.open), history: el("bpm-history-content").innerHTML, list: el("bpm-preview-content").innerHTML, pills: el("bpm-preview-pills").innerHTML, reasons: el("bpm-preview-reason").innerHTML }));
   process.exit(0);
 })().catch((e) => { process.stderr.write(String((e && e.stack) || e)); process.exit(1); });
 """
@@ -149,7 +158,8 @@ CHECK, CONFIRM = {"op": "check"}, {"op": "confirm"}
 
 
 def posts(out):
-    return [c for c in out["calls"] if c["call"].startswith("POST")]
+    # Das Seitenprotokoll aus common.js gehört nicht zum BPM Analyzer.
+    return [c for c in out["calls"] if c["call"].startswith("POST") and "/debug-log" not in c["call"]]
 
 
 class TestContent:

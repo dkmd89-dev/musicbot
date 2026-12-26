@@ -2,6 +2,7 @@
 //
 //   Übernehmen     POST /apply        nach Vorschau und Bestätigung (bpm_release.js), mit Backup und Journal
 //   Tag ist richtig POST /tag-review  merkt den Vermerk, ändert keine Datei
+//   Sammelvermerk  POST /tag-review/bulk  nur Tags, mit denen die Referenz übereinstimmt
 // Welche Werte erlaubt sind, entscheidet der Server.
 
 const _BCOR_API = "/api/v1/music-intelligence/bpm";
@@ -15,9 +16,51 @@ function _bcorClear() {
 function _bcorRenderBulk() {
   const el = document.getElementById("bpm-audit-bulk");
   const rows = _bcorClear();
-  el.innerHTML = !rows.length ? "" : `<div class="card"><div class="card-body">
+  const supported = _bcorSupported().length;
+  const confirmCard = !supported ? "" : `<div class="card mb-2"><div class="card-body">
+    <div class="mb-2"><strong>${supported}</strong> ${supported === 1 ? "Tag stimmt" : "Tags stimmen"} mit der Referenz überein. Der Vermerk „geprüft“ ändert keine Musikdatei.</div>
+    <button type="button" class="btn btn-outline-primary w-100 text-wrap bpm-act bcor-supported" ${_bpm.busy ? "disabled" : ""}>Bestätigte Tags als geprüft vermerken …</button></div></div>`;
+  el.innerHTML = confirmCard + (!rows.length ? "" : `<div class="card"><div class="card-body">
     <div class="mb-2"><strong>${rows.length}</strong> klare Fälle: Der Tag steht auf dem doppelten Tempo, Referenz und Percival sagen den halben Wert.</div>
-    <button type="button" class="btn btn-outline-primary w-100 text-wrap bpm-act bcor-review" ${_bpm.busy ? "disabled" : ""}>Klare Fälle prüfen …</button></div></div>`;
+    <button type="button" class="btn btn-outline-primary w-100 text-wrap bpm-act bcor-review" ${_bpm.busy ? "disabled" : ""}>Klare Fälle prüfen …</button></div></div>`);
+}
+
+function _bcorSupported() {
+  return ((_baud.data && _baud.data.rows) || []).filter((r) => r.confirmable && !r.reviewed);
+}
+
+function _bcorOpenSupported() {
+  const rows = _bcorSupported();
+  if (!rows.length || _bcor.busy || _bpm.busy) return;
+  _brelOpen({
+    title: "Tags als geprüft vermerken",
+    notice: `<p>Bei diesen Tracks stimmen vorhandener BPM-Tag und Referenz überein (Unterschied höchstens 1 BPM oder 1 %). Die Referenz ist ein Hinweis, kein Beweis: Wählen Sie Zweifelsfälle ab.</p>`,
+    note: { heads: ["Tag", "Referenz"], foot: "Der Vermerk blendet die Tracks unter „Noch offen“ aus und lässt sich je Track wieder entfernen. Musikdateien bleiben unverändert." },
+    items: rows.map((r) => ({ row: r, before: r.tag_bpm, after: _baudNum(r.reference.bpm), info: _BAUD_REF_STATUS[r.reference.status] || "" })),
+    pick: true,
+    wording: (items) => ({ title: items.length === 1 ? "Tag als geprüft vermerken?" : `${items.length} Tags als geprüft vermerken?`,
+      text: "Es wird keine Musikdatei geändert.", label: "Vermerken" }),
+    send: _bcorSendSupported,
+  });
+}
+
+async function _bcorSendSupported(items) {
+  if (_bcor.busy) return false;
+  _bcor.busy = true;
+  try {
+    const res = await ccApi("POST", `${_BCOR_API}/tag-review/bulk`, {
+      scan_id: _baud.data.scan_id, track_ids: items.map(({ row }) => row.track_id), confirmed: true });
+    ccToast(res.skipped.length ? "warning" : "ok", `${res.reviewed} Tag${res.reviewed === 1 ? "" : "s"} als geprüft vermerkt`,
+      res.skipped.length ? `${res.skipped.length} übersprungen, weil sich ihr Stand geändert hat.` : "");
+    await _baudLoad();
+    _bpmAnnounce("bpm:reviewed");
+    return true;
+  } catch (e) {
+    ccToast("error", "Vermerk nicht gespeichert", e.message);
+    return false;
+  } finally {
+    _bcor.busy = false;
+  }
 }
 
 const _bcorInfo = (r) => (r.reference && r.reference.bpm != null ? `Referenz ${_baudNum(r.reference.bpm)}` : "Tempoebene der Analyse");
@@ -76,6 +119,7 @@ async function _bcorReview(row, reviewed) {
     await ccApi("POST", `${_BCOR_API}/tag-review`, { scan_id: _baud.data.scan_id, track_id: row.track_id, reviewed });
     row.reviewed = reviewed;
     _baudRenderRows();
+    if (typeof _bpmAnnounce === "function") _bpmAnnounce("bpm:reviewed");
   } catch (e) {
     ccToast("error", "Vermerk nicht gespeichert", e.message);
   } finally {
@@ -84,7 +128,10 @@ async function _bcorReview(row, reviewed) {
 }
 
 function _bcorBind() {
-  document.getElementById("bpm-audit-bulk").addEventListener("click", (ev) => { if (ev.target.closest(".bcor-review")) _bcorOpenBulk(); });
+  document.getElementById("bpm-audit-bulk").addEventListener("click", (ev) => {
+    if (ev.target.closest(".bcor-review")) _bcorOpenBulk();
+    else if (ev.target.closest(".bcor-supported")) _bcorOpenSupported();
+  });
   document.getElementById("bpm-audit-content").addEventListener("click", (ev) => {
     const apply = ev.target.closest(".baud-apply");
     if (apply) {

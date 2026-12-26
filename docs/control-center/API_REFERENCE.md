@@ -142,6 +142,7 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 
 | Methode & Route | Zweck / Funktion | Auth | Origin | Parameter | Response | Fehler |
 |---|---|---|---|---|---|---|
+| `GET /api/v1/music-intelligence/bpm/next-steps` | `get_next_steps()` | ADMIN | — | — | `BpmNextStepsResponse` | — |
 | `GET /api/v1/music-intelligence/bpm/overview` | `get_overview()` | ADMIN | — | — | `BpmOverviewResponse` | — |
 | `GET /api/v1/music-intelligence/bpm/preview` | `get_preview()` | ADMIN | — | — | `BpmPreviewResponse` | — |
 | `GET /api/v1/music-intelligence/bpm/history` | `get_history()` | ADMIN | — | — | `BpmHistoryResponse` | — |
@@ -149,8 +150,9 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `POST /api/v1/music-intelligence/bpm/history/{repair_id}/undo` | `start_undo()` | ADMIN | ja | path `repair_id: str`<br>body `payload: BpmUndoRequest` | `JobSchema` | 404 BPM_RUN_NOT_FOUND<br>409 BPM_JOB_RUNNING<br>409 BPM_SCAN_CHANGED<br>409 REPAIR_ALREADY_RUNNING<br>422 BPM_APPLY_INVALID<br>422 CONFIRMATION_REQUIRED |
 | `POST /api/v1/music-intelligence/bpm/scan` | `start_scan()` | ADMIN | ja | — | `JobSchema` | dynamisch<br>409 BPM_JOB_RUNNING |
 | `POST /api/v1/music-intelligence/bpm/analyze` | `start_analyze()` | ADMIN | ja | body `payload: BpmAnalyzeRequest` | `JobSchema` | dynamisch<br>409 BPM_JOB_RUNNING<br>409 BPM_SCAN_REQUIRED<br>422 BPM_NO_TRACKS<br>503 BPM_ENGINE_UNAVAILABLE |
-| `GET /api/v1/music-intelligence/bpm/segment-check` | `get_segment_check()` | ADMIN | — | — | `BpmSegmentCheckResponse` | — |
+| `GET /api/v1/music-intelligence/bpm/segment-check` | `get_segment_check()` | ADMIN | — | query `scope: tags\|open` = `tags` | `BpmSegmentCheckResponse` | — |
 | `POST /api/v1/music-intelligence/bpm/segment-check` | `start_segment_check()` | ADMIN | ja | body `payload: BpmSegmentStartRequest` | `JobSchema` | dynamisch<br>409 BPM_JOB_RUNNING<br>409 BPM_SCAN_CHANGED<br>409 BPM_SEGMENT_SELECTION_CHANGED<br>422 CONFIRMATION_REQUIRED<br>503 BPM_ENGINE_UNAVAILABLE |
+| `POST /api/v1/music-intelligence/bpm/tag-review/bulk` | `review_supported_tags()` | ADMIN | ja | body `payload: BpmTagReviewBulkRequest` | `BpmTagReviewBulkResponse` | 409 BPM_SCAN_CHANGED<br>422 CONFIRMATION_REQUIRED |
 | `POST /api/v1/music-intelligence/bpm/tag-review` | `review_tag()` | ADMIN | ja | body `payload: BpmTagReviewRequest` | `—` | dynamisch<br>409 BPM_SCAN_CHANGED<br>422 BPM_NO_TRACKS |
 | `POST /api/v1/music-intelligence/bpm/apply` | `start_apply()` | ADMIN | ja | body `payload: BpmApplyRequest` | `JobSchema` | dynamisch<br>409 BPM_JOB_RUNNING<br>409 BPM_SCAN_CHANGED<br>409 REPAIR_ALREADY_RUNNING<br>422 BPM_APPLY_INVALID<br>422 CONFIRMATION_REQUIRED |
 
@@ -160,6 +162,7 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 |---|---|---|---|---|---|---|
 | `GET /api/v1/music-intelligence/bpm/reference/overview` | `get_overview()` | ADMIN | — | — | `RefOverviewResponse` | — |
 | `GET /api/v1/music-intelligence/bpm/reference/tracks` | `get_tracks()` | ADMIN | — | — | `RefTracksResponse` | — |
+| `GET /api/v1/music-intelligence/bpm/reference/worksheet` | `get_worksheet()` | ADMIN | — | — | CSV-Datei | — |
 | `POST /api/v1/music-intelligence/bpm/reference/import/preview` | `import_preview()` | ADMIN | ja | body `payload: RefImportPreviewRequest` | `—` | — |
 | `POST /api/v1/music-intelligence/bpm/reference/import/commit` | `import_commit()` | ADMIN | ja | body `payload: RefImportCommitRequest` | `—` | dynamisch<br>409 REFERENCE_CONTENT_CHANGED<br>422 CONFIRMATION_REQUIRED<br>500 REFERENCE_STORE_WRITE_FAILED |
 | `POST /api/v1/music-intelligence/bpm/reference/link` | `set_link()` | ADMIN | ja | body `payload: RefLinkRequest` | `RefLinkResponse` | dynamisch<br>404 REFERENCE_LINK_NOT_FOUND<br>409 BPM_SCAN_REQUIRED<br>500 REFERENCE_STORE_WRITE_FAILED |

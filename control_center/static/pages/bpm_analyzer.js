@@ -138,6 +138,7 @@ async function _bpmLoadAll() {
     _bpm.selReady = new Set([..._bpm.selReady].filter((id) => preview.rows.some((r) => r.track_id === id && r.bulk_eligible)));
     _bpm.selPending = new Set([..._bpm.selPending].filter((id) => preview.rows.some((r) => r.track_id === id)));
     _bpmRenderAll();
+    _bovLoadSteps();
   } catch (e) {
     const handler = e.status === 403 ? () => { ccState.denied(ov); ccState.denied(pv); }
       : () => { ccState.error(ov, e.message, _bpmLoadAll); ccState.error(pv, e.message, _bpmLoadAll); };
@@ -160,6 +161,8 @@ function _bpmApplyBusy() {
   _bpmEl("bpm-scan-btn").disabled = _bpm.busy || !!o.analysis_running;
   _bpmEl("bpm-analyze-all-btn").disabled = _bpm.busy || noScan || noEngine;
   _bpmEl("bpm-analyze-selected-btn").disabled = _bpm.busy || noScan || noEngine || _bpm.selPending.size === 0;
+  const stale = _bpmEl("bpm-analyze-stale-btn");
+  if (stale) stale.disabled = _bpm.busy || noEngine;
   document.querySelectorAll(".bpm-act").forEach((b) => { b.disabled = _bpm.busy; });
 }
 
@@ -169,65 +172,6 @@ function _bpmRenderEngine() {
   el.innerHTML = o && o.engine_available === false
     ? `<div class="alert alert-warning mb-0" role="alert">${ccIcon("alert", "me-1")}Die BPM-Engine (Essentia) ist nicht installiert. Scan und Vorschau funktionieren, eine Analyse ist erst nach der Installation möglich.</div>`
     : "";
-}
-
-// ── Übersicht ────────────────────────────────────────────────────────
-
-function _bpmKpi(label, value, icon, color, hint) {
-  return `<div class="col-6 col-lg-3"><div class="card card-sm h-100"><div class="card-body"><div class="row align-items-center g-3">
-    <div class="col-auto"><span class="avatar bg-${color}-lt">${ccIcon(icon)}</span></div>
-    <div class="col min-w-0"><div class="subheader">${_escapeHtml(label)}</div>
-    <div class="h2 mb-0">${_escapeHtml(String(value))}</div>
-    <div class="text-secondary small text-truncate">${_escapeHtml(hint || "")}</div></div>
-  </div></div></div></div>`;
-}
-
-function _bpmRenderOverview() {
-  const el = _bpmEl("bpm-overview-content");
-  const o = _bpm.overview;
-  if (!o.scanned) {
-    ccState.empty(el, "Noch kein Scan", "Scannen Sie die Bibliothek, um fehlende und ungültige BPM-Werte zu finden.",
-      '<button type="button" class="btn btn-primary bpm-go-scan">Zum Scan</button>');
-    el.querySelector(".bpm-go-scan")?.addEventListener("click", () => _bpmShowTab("bpm-tab-scan"));
-    return;
-  }
-  let progress = "";
-  if (o.analysis_running) {
-    const p = o.progress || {};
-    const pct = p.total ? Math.round(100 * (p.done || 0) / p.total) : 0;
-    progress = `<div class="card mb-3"><div class="card-body">
-      <div class="d-flex justify-content-between mb-1"><span>Analyse läuft</span><span>${pct} %</span></div>
-      <div class="progress progress-sm"><div class="progress-bar bg-teal" style="width: ${pct}%" role="progressbar" aria-label="Fortschritt" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div></div>
-      <div class="text-secondary small mt-1">${_escapeHtml(String(p.done || 0))} von ${_escapeHtml(String(p.total || 0))} Tracks</div>
-    </div></div>`;
-  }
-  el.innerHTML = progress + '<div class="row row-cards">'
-    + _bpmKpi("Tracks gesamt", o.tracks_total, "music", "teal", `Scan vom ${_bpmTime(o.scanned_at)}`)
-    + _bpmKpi("Mit BPM", o.with_bpm, "check", "green", "gültiger Wert vorhanden")
-    + _bpmKpi("BPM fehlt", o.missing, "alert", "yellow", "kein tmpo-Atom")
-    + _bpmKpi("BPM ungültig", o.invalid, "alert", "red", "Wert außerhalb 30–300 o. a.")
-    + _bpmKpi("Analysiert", o.analysed, "metronome", "teal", `${o.analysis_ok} sicher`)
-    + _bpmKpi("Unsicher", o.uncertain, "info", "yellow", "manuelle Prüfung")
-    + _bpmKpi("Fehlgeschlagen", o.failed, "x", "red", "Datei nicht analysierbar")
-    + _bpmKpi("Abweichungen", o.disagreements, "tag", "purple", "vorhandener Wert weicht ab")
-    + "</div>"
-    + `<div class="text-secondary small mt-3">Noch nicht analysiert: ${_escapeHtml(String(o.pending))} ·
-       veraltete Analysen: ${_escapeHtml(String(o.stale))} · nicht lesbar: ${_escapeHtml(String(o.unreadable))} ·
-       Engine: ${_escapeHtml(o.engine)}</div>`;
-}
-
-function _bpmRenderScanInfo() {
-  const el = _bpmEl("bpm-scan-result");
-  const o = _bpm.overview;
-  if (!o.scanned) { el.innerHTML = '<span class="text-secondary">Noch kein Scan durchgeführt.</span>'; return; }
-  el.innerHTML = `<div class="datagrid">
-    <div class="datagrid-item"><div class="datagrid-title">Stand</div><div class="datagrid-content">${_escapeHtml(_bpmTime(o.scanned_at))}</div></div>
-    <div class="datagrid-item"><div class="datagrid-title">Tracks</div><div class="datagrid-content">${_escapeHtml(String(o.tracks_total))}</div></div>
-    <div class="datagrid-item"><div class="datagrid-title">Gültiger BPM</div><div class="datagrid-content">${_escapeHtml(String(o.with_bpm))}</div></div>
-    <div class="datagrid-item"><div class="datagrid-title">Fehlend</div><div class="datagrid-content">${_escapeHtml(String(o.missing))}</div></div>
-    <div class="datagrid-item"><div class="datagrid-title">Ungültig</div><div class="datagrid-content">${_escapeHtml(String(o.invalid))}</div></div>
-    <div class="datagrid-item"><div class="datagrid-title">Nicht lesbar</div><div class="datagrid-content">${_escapeHtml(String(o.unreadable))}</div></div>
-  </div>`;
 }
 
 // ── Vorschau & Freigabe ──────────────────────────────────────────────

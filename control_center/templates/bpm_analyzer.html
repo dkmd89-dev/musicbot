@@ -35,19 +35,16 @@
         <a href="#bpm-tab-overview" class="nav-link active" data-bs-toggle="tab" role="tab" aria-selected="true">Übersicht</a>
       </li>
       <li class="nav-item" role="presentation">
-        <a href="#bpm-tab-scan" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false" tabindex="-1">Bibliothek scannen</a>
+        <a href="#bpm-tab-scan" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false" tabindex="-1">Scan &amp; Analyse</a>
       </li>
       <li class="nav-item" role="presentation">
-        <a href="#bpm-tab-analyze" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false" tabindex="-1">BPM analysieren</a>
-      </li>
-      <li class="nav-item" role="presentation">
-        <a href="#bpm-tab-preview" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false" tabindex="-1">Vorschau &amp; Freigabe</a>
+        <a href="#bpm-tab-preview" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false" tabindex="-1">Vorschau &amp; Freigabe<span id="bpm-count-preview" class="badge bg-secondary-lt position-relative ms-1 d-none"></span></a>
       </li>
       <li class="nav-item" role="presentation">
         <a href="#bpm-tab-reference" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false" tabindex="-1">Referenz-Abgleich</a>
       </li>
       <li class="nav-item" role="presentation">
-        <a href="#bpm-tab-audit" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false" tabindex="-1">Tag-Prüfung</a>
+        <a href="#bpm-tab-audit" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false" tabindex="-1">Tag-Prüfung<span id="bpm-count-audit" class="badge bg-red-lt position-relative ms-1 d-none"></span></a>
       </li>
       <li class="nav-item" role="presentation">
         <a href="#bpm-tab-history" class="nav-link" data-bs-toggle="tab" role="tab" aria-selected="false" tabindex="-1">Verlauf</a>
@@ -72,9 +69,7 @@
           <svg class="icon me-1"><use href="#i-scan"/></svg>Bibliothek scannen
         </button>
         <div id="bpm-scan-result" class="mt-3"></div>
-      </div>
-
-      <div class="tab-pane" id="bpm-tab-analyze" role="tabpanel">
+        <hr class="my-4">
         <h3 class="text-uppercase text-secondary fs-5 mb-2">BPM analysieren</h3>
         <p class="text-secondary">
           Ermittelt das Tempo mit Essentia (zwei unabhängige Schätzer). Ergebnisse werden zwischengespeichert
@@ -97,9 +92,11 @@
         <div class="text-secondary small mt-2">
           Einzelne Tracks wählen Sie im Abschnitt „Noch nicht analysiert“ unter „Vorschau &amp; Freigabe“.
         </div>
+        <div id="bpm-stale-content" class="mt-3"></div>
       </div>
 
       <div class="tab-pane" id="bpm-tab-preview" role="tabpanel">
+        <div id="bpm-segment-open"></div>
         <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
           <div class="input-icon flex-grow-1">
             <span class="input-icon-addon"><svg class="icon"><use href="#i-search"/></svg></span>
@@ -128,6 +125,7 @@
           und schreibt nie in die Bibliothek.
         </p>
         <div id="bpm-ref-overview" class="mb-3"></div>
+        <div id="bpm-ref-guide"></div>
         <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
           <div class="input-icon flex-grow-1">
             <span class="input-icon-addon"><svg class="icon"><use href="#i-search"/></svg></span>
@@ -173,14 +171,6 @@
             <span class="input-icon-addon"><svg class="icon"><use href="#i-search"/></svg></span>
             <input id="bpm-audit-search" type="search" class="form-control" placeholder="Künstler, Titel oder Album suchen" aria-label="Suche in der Tag-Prüfung">
           </div>
-          <select id="bpm-audit-filter" class="form-select w-auto" aria-label="Filter nach Prüfstufe">
-            <option value="all">Alle Prüfstufen</option>
-            <option value="REFERENCE_CONFLICT">Widerspruch zur Referenz</option>
-            <option value="TAG_OFF_ANALYSIS">Tag passt zu keinem Schätzer</option>
-            <option value="LEVEL_UNCLEAR">Tempoebene offen</option>
-            <option value="REFERENCE_SUPPORTED">Referenz stützt den Tag</option>
-            <option value="WEAK_QUALITY">Schwache Analysequalität</option>
-          </select>
           <select id="bpm-audit-segment-filter" class="form-select w-auto" aria-label="Filter nach Segmentstatus">
             <option value="all">Segmentstatus: Alle</option>
             <option value="STABLE">STABLE</option>
@@ -197,6 +187,7 @@
             <option value="all">Offene und geprüfte</option>
           </select>
         </div>
+        <div id="bpm-audit-pills" class="cc-list-pills mb-3" role="group" aria-label="Filter nach Prüfstufe"></div>
         <div id="bpm-audit-content"></div>
       </div>
 
@@ -286,6 +277,7 @@
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/bpm_release.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_preview_filters.js"></script>
+<script src="{{ base_path }}/static/pages/bpm_overview.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_analyzer.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_history.js"></script>
 <script src="{{ base_path }}/static/pages/bpm_reference.js"></script>

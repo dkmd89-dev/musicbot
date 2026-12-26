@@ -66,10 +66,11 @@ function _baudReasonText(r) {
   }
 }
 
-function _baudFiltered() {
+// anyLevel: ohne die Prüfstufe, für die Anzahl an den Filterknöpfen
+function _baudFiltered(anyLevel) {
   const rows = (_baud.data && _baud.data.rows) || [];
   const q = _baud.query.trim().toLowerCase();
-  return rows.filter((r) => (_baud.filter === "all" || r.audit_level === _baud.filter)
+  return rows.filter((r) => (anyLevel || _baud.filter === "all" || r.audit_level === _baud.filter)
     && (_baud.review === "all" || (_baud.review === "reviewed") === Boolean(r.reviewed))
     && (_baud.segment === "all" || (r.segments ? r.segments.status : "NONE") === _baud.segment)
     && (!q || `${r.artist || ""} ${r.title || ""} ${r.album || ""} ${r.rel}`.toLowerCase().includes(q)));
@@ -180,15 +181,31 @@ function _baudSegmentDetails(r) {
   return `<tr><td colspan="7" class="small">${_baudSegmentBody(r.segments)}</td></tr>`;
 }
 
+function _baudRenderPills() {
+  const el = _baudEl("bpm-audit-pills");
+  const focused = el.contains?.(document.activeElement);
+  const rows = _baudFiltered(true);
+  const levels = Object.entries(_BAUD_LEVEL).map(([key, [, label]]) => [key, label, rows.filter((r) => r.audit_level === key).length]);
+  el.innerHTML = [["all", "Alle", rows.length], ...levels].map(([key, label, n]) => `<button type="button"
+      class="cc-list-pill${_baud.filter === key ? " active" : ""}" data-level="${key}" aria-pressed="${_baud.filter === key}">${_escapeHtml(label)} <strong>${n}</strong></button>`).join("");
+  if (focused) el.querySelector(".active")?.focus();
+}
+
+function _baudSetLevel(level) {
+  _baud.filter = level;
+  _baud.page = 0;
+  if (_baud.loaded) _baudRenderRows();
+}
+
 function _baudRenderSummary() {
   const el = _baudEl("bpm-audit-summary");
   const d = _baud.data;
   if (!d.scanned) { el.innerHTML = ""; return; }
   const t = d.totals;
   const item = (title, value) => `<div class="datagrid-item"><div class="datagrid-title">${_escapeHtml(title)}</div><div class="datagrid-content">${_escapeHtml(String(value))}</div></div>`;
-  const levels = Object.entries(_BAUD_LEVEL).map(([key, [, label]]) => item(label, d.groups[key] || 0)).join("");
-  el.innerHTML = `<div class="datagrid mb-2">${item("Gültige Tags", t.valid_tags)}${item("Davon sichere Analyse", t.analysis_ok)}${item("Geprüft (unsicher)", t.audited)}
-    ${item("Nicht protokolliert", d.origins.UNJOURNALED || 0)}</div><div class="datagrid">${levels}</div>`;
+  el.innerHTML = `<div class="datagrid">${item("Gültige Tags", t.valid_tags)}${item("Davon sichere Analyse", t.analysis_ok)}${item("Geprüft (unsicher)", t.audited)}
+    ${item("Nicht protokolliert", d.origins.UNJOURNALED || 0)}</div>${t.stale ? `<div class="text-secondary small mt-2">${_escapeHtml(String(t.stale))} weitere Tags fehlen hier, weil ihre Analyse veraltet ist.
+      <button type="button" class="btn btn-link btn-sm p-0 align-baseline baud-stale">Zu „Scan &amp; Analyse“</button></div>` : ""}`;
 }
 
 function _baudRenderRows() {
@@ -197,6 +214,7 @@ function _baudRenderRows() {
   const el = _baudEl("bpm-audit-content");
   const d = _baud.data;
   if (!d.scanned) { ccState.empty(el, "Noch kein Scan", "Scannen Sie zuerst die Bibliothek."); return; }
+  _baudRenderPills();
   const rows = _baudFiltered();
   if (!rows.length) {
     ccState.empty(el, "Keine Tracks", d.rows.length ? "0 Treffer: Kein Track passt zu Filter und Suche." : "Kein gültiger Tag hat eine unsichere Analyse.");
@@ -250,10 +268,11 @@ function _baudBind() {
     _baud.query = ev.target.value; _baud.page = 0;
     if (_baud.loaded) _baudRenderRows();
   });
-  _baudEl("bpm-audit-filter").addEventListener("change", (ev) => {
-    _baud.filter = ev.target.value; _baud.page = 0;
-    if (_baud.loaded) _baudRenderRows();
+  _baudEl("bpm-audit-pills").addEventListener("click", (ev) => {
+    const pill = ev.target.closest("[data-level]");
+    if (pill) _baudSetLevel(pill.dataset.level);
   });
+  _baudEl("bpm-audit-summary").addEventListener("click", (ev) => { if (ev.target.closest(".baud-stale")) _bpmShowTab("bpm-tab-scan"); });
   _baudEl("bpm-audit-segment-filter").addEventListener("change", (ev) => {
     _baud.segment = ev.target.value; _baud.page = 0;
     if (_baud.loaded) _baudRenderRows();

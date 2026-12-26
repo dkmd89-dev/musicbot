@@ -80,20 +80,22 @@ def _failed_entry(track: dict, error: str) -> dict:
             "analysed_at": _now(), "ok": False, "raw": None, "error": error}
 
 
-# Verdikte, bei denen ein bereits gueltiger BPM-Tag eine Segmentanalyse bekommt.
+# Verdikte, bei denen ein bereits gueltiger BPM-Tag eine Segmentanalyse bekommt, ein offener
+# Track nur im ausdruecklich gestarteten Segmentlauf.
 # OK, IMPLAUSIBLE und FAILED bleiben bewusst ausgeschlossen.
 _SEGMENT_VERDICTS_FOR_VALID_TAG = (bpm.STATUS_LOW_CONFIDENCE, bpm.STATUS_HALF_DOUBLE)
 
 
-def _wants_segment_quality(existing_state, verdict_status: str) -> bool:
+def _wants_segment_quality(existing_state, verdict_status: str, requested: bool = False) -> bool:
     """Gemeinsame Entscheidung fuer Worker und Cache-Vorpruefung.
 
-    Fehlender/ungueltiger Tag: Segmentanalyse bei sicherem Verdikt (OK).
+    Fehlender/ungueltiger Tag: Segmentanalyse bei sicherem Verdikt (OK), bei unsicherem
+    nur auf Anforderung (`requested`, Segmentlauf fuer offene Tracks).
     Gueltiger Tag: nur bei LOW_CONFIDENCE oder HALF_DOUBLE_AMBIGUOUS.
     Das Ergebnis ist reine Diagnose und schreibt nie einen Tag.
     """
     if existing_state in (bpm.EXISTING_MISSING, bpm.EXISTING_INVALID):
-        return verdict_status == bpm.STATUS_OK
+        return verdict_status == bpm.STATUS_OK or (requested and verdict_status in _SEGMENT_VERDICTS_FOR_VALID_TAG)
     if existing_state == bpm.EXISTING_VALID:
         return verdict_status in _SEGMENT_VERDICTS_FOR_VALID_TAG
     return False
@@ -121,7 +123,7 @@ def _analyze_task(root: str, track: dict) -> dict:
 
         segment_quality = None
         verdict = bpm.classify_analysis(raw.primary, raw.confidence, raw.secondary, raw.beat_cv)
-        if _wants_segment_quality(track.get("existing_state"), verdict.status):
+        if _wants_segment_quality(track.get("existing_state"), verdict.status, bool(track.get("segment_check"))):
             try:
                 segment_quality = engine.analyze_segments(path)
             except Exception as e:
@@ -151,7 +153,7 @@ def _needs_segment_quality(entry: dict, track: dict) -> bool:
     raw = entry.get("raw") or {}
     verdict = bpm.classify_analysis(raw.get("primary"), raw.get("confidence"),
                                     raw.get("secondary"), raw.get("beat_cv"))
-    if not _wants_segment_quality(track.get("existing_state"), verdict.status):
+    if not _wants_segment_quality(track.get("existing_state"), verdict.status, bool(track.get("segment_check"))):
         return False
     q = entry.get("segment_quality") or {}
     # Retry FAILED on later runs; also process missing or obsolete segment revisions

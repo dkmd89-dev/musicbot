@@ -84,6 +84,7 @@ async function _brefLoad() {
 
 function _brefRender() {
   _brefRenderOverview();
+  _brefRenderGuide();
   _brefRenderRows();
   _brefSyncBulkButton();
 }
@@ -199,6 +200,18 @@ function _brefRenderOverview() {
         ? `Letzter Import: ${_escapeHtml(last.filename)} · ${_escapeHtml(new Date(last.imported_at).toLocaleString("de-DE"))} · ${_escapeHtml(String(last.added))} neu, ${_escapeHtml(String(last.replaced))} ersetzt`
         : "Noch kein Import."}</div>
     </div></div>`;
+}
+
+// Weg zu eigenen Referenzwerten, solange offene Tracks ohne Treffer sind.
+function _brefRenderGuide() {
+  const n = (_bref.overview.groups || {}).none || 0;
+  _brefEl("bpm-ref-guide").innerHTML = !n ? "" : `<div class="card mb-3"><div class="card-header"><h3 class="card-title">${n === 1 ? "1 offener Track hat" : `${_escapeHtml(String(n))} offene Tracks haben`} keine Referenz</h3></div>
+    <div class="card-body"><ol class="mb-3 ps-3">
+      <li>Arbeitsliste herunterladen. Sie enthält die offenen Tracks mit einem Suchlink je Zeile.</li>
+      <li>In Excel oder LibreOffice die Spalte <code>beatport_bpm</code> ausfüllen, bei Remixes und Edits auch <code>beatport_version</code>. Leere Zeilen werden übersprungen.</li>
+      <li>Als CSV speichern und hier importieren. Vor der Übernahme sehen Sie eine Vorschau.</li></ol>
+      <div class="btn-list"><a class="btn" href="${_escapeHtml(apiUrl(`${_BREF_API}/worksheet`))}" download="bpm_offene_tracks.csv">${ccIcon("download", "me-1")}Arbeitsliste herunterladen</a>
+        <button type="button" class="btn bref-guide-import">Ausgefüllte Liste importieren …</button></div></div></div>`;
 }
 
 // ── Tabelle ──────────────────────────────────────────────────────────
@@ -447,6 +460,7 @@ function _brefBind() {
     if (_bref.loaded) _brefRenderRows();
   });
   _brefEl("bpm-ref-import-btn").addEventListener("click", () => _brefEl("bpm-ref-file").click());
+  _brefEl("bpm-ref-guide").addEventListener("click", (ev) => { if (ev.target.closest(".bref-guide-import")) _brefEl("bpm-ref-file").click(); });
   _brefEl("bpm-ref-bulk-btn").addEventListener("click", _brefBulkConfirm);
   _brefEl("bpm-ref-write-btn").addEventListener("click", () => _brefWrite(_brefWritable()));
   document.addEventListener("bpm:apply-finished", () => { if (_bref.loaded) _brefLoad(); });

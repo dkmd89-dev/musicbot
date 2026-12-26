@@ -212,9 +212,9 @@ class TestApi:
         c = make_client()
         real = bsvc.select_segment_tracks
 
-        def racing(*args):
+        def racing(*args, **kw):
             c.registry.create(kind="bpm_apply", initiator="2")
-            return real(*args)
+            return real(*args, **kw)
 
         monkeypatch.setattr(bsvc, "select_segment_tracks", racing)
         assert (await start(c)).status_code == 409 and env["started"] == []
