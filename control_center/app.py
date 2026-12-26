@@ -47,6 +47,7 @@ from .routers import (
     logs,
     genre_analysis,
     mapping_admin,
+    mapping_audit,
     mapping_backups,
     mapping_status,
     mapping_yaml,
@@ -149,6 +150,7 @@ def create_app() -> FastAPI:
     app.include_router(mapping_backups.router)
     app.include_router(mapping_yaml.router)
     app.include_router(mapping_checks.router)
+    app.include_router(mapping_audit.router)
     app.include_router(auto_learn.router)
     app.include_router(artist_mapping.router)
     app.include_router(jobs.router)

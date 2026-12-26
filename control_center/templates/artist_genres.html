@@ -8,6 +8,9 @@
 ] %}
 {% set area_text = "Manuelle Genre-Zuordnungen je Artist. Sie haben Vorrang vor automatisch erlernten Genres." %}
 {% set area_actions %}
+<button id="mapping-audit-open" type="button" class="btn" aria-label="Protokoll öffnen" data-areas="artist-genre" data-label="Artist-Genres">
+  <svg class="icon"><use href="#i-history"/></svg><span class="cc-area-label">Protokoll</span>
+</button>
 <button id="artist-genres-refresh" type="button" class="btn" aria-label="Neu laden">
   <svg class="icon"><use href="#i-refresh"/></svg><span class="cc-area-label">Neu laden</span>
 </button>
@@ -45,10 +48,12 @@
     <button type="button" class="btn btn-primary" id="ag-bulk-save" data-bulk="save" disabled><svg class="icon me-1"><use href="#i-check"/></svg>Prüfen und speichern</button>
   </div>
 </div>
+{% include "_audit_panel.html" %}
 {% endblock %}
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/mapping_list.js"></script>
 <script src="{{ base_path }}/static/pages/artist_detail.js"></script>
 <script src="{{ base_path }}/static/pages/artist_genres_bulk.js"></script>
 <script src="{{ base_path }}/static/pages/artist_genres.js"></script>
+<script src="{{ base_path }}/static/pages/mapping_audit.js"></script>
 {% endblock %}

@@ -126,18 +126,21 @@ async def test_alias_removal_flow(env):
     assert (preview["outcome"], preview["requires_acknowledgement"]) == ("unresolved", True)
     url = f"{_AL}?key=rap%20music&etag={preview['etag']}"
 
-    r = await client.delete(url, headers=_SAME_ORIGIN)
+    async def remove(target):
+        return await client.request("DELETE", target, json={"reason": "Test"}, headers=_SAME_ORIGIN)
+
+    r = await remove(url)
     assert r.status_code == 409 and r.json()["error"]["code"] == "MAPPING_ACKNOWLEDGEMENT_REQUIRED"
 
-    r = await client.delete(f"{url}&acknowledged=true", headers=_SAME_ORIGIN)
+    r = await remove(f"{url}&acknowledged=true")
     assert r.status_code == 200 and r.json()["removed"] == ["rap music"]
     aliases = yaml.safe_load((mapping_dir / "genre_aliases.yaml").read_text(encoding="utf-8"))["GENRE_ALIASES"]
     assert "rap music" not in aliases and aliases["hip hop"] == "Hip Hop"
     assert list((env[2] / "data" / "mapping_backups" / "genre-aliases").iterdir())
 
     # Derselbe Etag ist danach veraltet, der Alias nicht mehr vorhanden.
-    assert (await client.delete(f"{_AL}?key=techno&etag={preview['etag']}&acknowledged=true",
-                                headers=_SAME_ORIGIN)).json()["error"]["code"] == "MAPPING_CHANGED"
+    stale = await remove(f"{_AL}?key=techno&etag={preview['etag']}&acknowledged=true")
+    assert stale.json()["error"]["code"] == "MAPPING_CHANGED"
     r = await client.get(f"{_AL}/removal-preview?key=rap%20music")
     assert r.status_code == 404 and r.json()["error"]["code"] == "MAPPING_ENTRY_NOT_FOUND"
 

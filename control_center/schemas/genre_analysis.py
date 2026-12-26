@@ -206,10 +206,6 @@ class AliasRemovalPreviewResponse(_FromService):
     comment_warning: str
 
 
-class AliasRemovalBody(BaseModel):
-    reason: str = Field(default="", max_length=1000)
-
-
 class AliasRemovalResponse(BaseModel):
     removed: List[str]
     new_etag: str

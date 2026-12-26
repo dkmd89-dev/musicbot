@@ -145,7 +145,7 @@ async def test_put_valid(client, mapping_dir):
     etag = r.json()["etag"]
     r = await client.put(
         "/api/v1/admin/mappings/genre-filters",
-        json=dict(values=["rock", "indie"], etag=etag),
+        json=dict(values=["rock", "indie"], etag=etag, reason="Test"),
         headers=_SAME_ORIGIN,
     )
     assert r.status_code == 200, r.text

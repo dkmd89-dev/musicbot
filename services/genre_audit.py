@@ -1,6 +1,6 @@
 # services/genre_audit.py
 # -*- coding: utf-8 -*-
-"""Protokoll der Genre-Änderungen im Control Center: wer hat wann was entschieden oder geschrieben.
+"""Protokoll der Mapping-Änderungen im Control Center: wer hat wann was entschieden oder geschrieben.
 
 Eine JSON-Zeile je Vorgang, nur angehängt und nie überschrieben. Ein zurückgenommener
 Vorgang bleibt stehen; die Rücknahme ist ein eigener Eintrag, `reverted` entsteht beim Lesen.
@@ -17,14 +17,15 @@ import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Collection, Dict, List, Sequence, Tuple
 
 logger = logging.getLogger(__name__)
 
 AUDIT_FILENAME = "genre_audit.jsonl"
 AREA_ANALYSIS = "genre-analysis"
-# Mappings, aus denen die Genre-Analyse ihre Befunde bildet.
-AUDITED_MAPPINGS = frozenset({"genre-aliases", "genre-hierarchy", "genre-filters"})
+# Bereiche, die das Protokoll der Genre-Analyse zeigt: ihre Entscheidungen und die Mappings,
+# aus denen sie ihre Befunde bildet. Andere Bereiche erscheinen nur im gemeinsamen Protokoll.
+GENRE_ANALYSIS_AREAS = frozenset({AREA_ANALYSIS, "genre-aliases", "genre-hierarchy", "genre-filters"})
 DECISIONS = frozenset({"rejected", "ignored", "deferred"})
 MAX_REASON_LENGTH = 1000
 _MAX_LISTED = 20
@@ -102,12 +103,16 @@ def _read_all(path: Path) -> List[Dict[str, Any]]:
     return entries
 
 
-def read_entries(path: Path, limit: int) -> Tuple[List[Dict[str, Any]], int]:
+def read_entries(path: Path, limit: int, areas: Collection[str] = ()) -> Tuple[List[Dict[str, Any]], int]:
     """Neueste Vorgänge zuerst und die Gesamtzahl. Unlesbare Zeilen werden übersprungen.
+
+    `areas` beschränkt Einträge und Gesamtzahl auf diese Bereiche; leer bedeutet alle.
 
     `reverted` gilt für die Entscheidung, die durch „wieder geöffnet“ aufgehoben wurde.
     """
     entries = _read_all(Path(path))
+    if areas:
+        entries = [entry for entry in entries if entry.get("area") in areas]
     reopened = set()
     result = []
     for entry in reversed(entries):

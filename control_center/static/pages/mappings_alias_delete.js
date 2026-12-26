@@ -40,13 +40,13 @@
     busy = true;
     try {
       const impact = await ccApi("GET", `${API}/removal-preview?key=${encodeURIComponent(key)}`);
-      const accepted = await ccConfirm({
-        title: `Alias „${impact.key}“ entfernen?`, text: describe(impact),
+      const reason = await ccPrompt({
+        title: `Alias „${impact.key}“ entfernen?`, text: describe(impact), label: "Begründung", required: true,
         confirmLabel: impact.requires_acknowledgement ? "Trotzdem entfernen" : "Entfernen", danger: true,
       });
-      if (!accepted) return;
+      if (reason === null) return;
       const query = new URLSearchParams({ key, etag: impact.etag, acknowledged: String(impact.requires_acknowledgement) });
-      const result = await ccApi("DELETE", `${API}?${query}`);
+      const result = await ccApi("DELETE", `${API}?${query}`, { reason });
       ccToast("ok", "Alias entfernt – Neustart erforderlich", result.message);
       await reload();
     } catch (err) {

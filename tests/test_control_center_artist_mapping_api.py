@@ -14,6 +14,7 @@ from services.access_control import AccessLevel
 
 _BASE = "/api/v1/admin/artist-mapping"
 _ORIGIN = {"Origin": "http://testserver"}
+_REASON = {"reason": "Test"}
 _ZERO = "0" * 64
 
 ENDPOINTS = [
@@ -140,7 +141,7 @@ async def test_full_crud_flow_with_backup_in_data_dir(client_factory, monkeypatc
     assert created.status_code == 200, created.text
     updated = await _call(client, "PUT", f"{_BASE}/overrides?name=Kygo", {"value": "KYGO", "expected_etag": created.json()["etag"]})
     assert updated.status_code == 200 and updated.json()["changed"] is True
-    deleted = await _call(client, "DELETE", f"{_BASE}/overrides?name=Kygo&expected_etag={updated.json()['etag']}", None)
+    deleted = await _call(client, "DELETE", f"{_BASE}/overrides?name=Kygo&expected_etag={updated.json()['etag']}", _REASON)
     assert deleted.status_code == 200 and deleted.json()["name"] == "Kygo"
     assert [e["name"] for e in (await client.get(f"{_BASE}/overrides")).json()["results"]] == ["2pac", "makko"]
     backups = tmp_path / "data" / "mapping_backups" / "artist-overrides"
@@ -152,7 +153,7 @@ async def test_stale_etag_is_409(client_factory, monkeypatch):
     client = await _admin(client_factory, monkeypatch)
     etag = (await client.get(f"{_BASE}/known-artists")).json()["etag"]
     assert (await _call(client, "POST", f"{_BASE}/known-artists", {"name": "Neu", "expected_etag": etag})).status_code == 200
-    stale = await _call(client, "DELETE", f"{_BASE}/known-artists?name=Gentleman&expected_etag={etag}", None)
+    stale = await _call(client, "DELETE", f"{_BASE}/known-artists?name=Gentleman&expected_etag={etag}", _REASON)
     assert stale.status_code == 409 and stale.json()["error"]["code"] == "ARTIST_MAPPING_CONFLICT"
     assert "Gentleman" in [e["name"] for e in (await client.get(f"{_BASE}/known-artists")).json()["results"]]
 
@@ -161,7 +162,7 @@ async def test_stale_etag_is_409(client_factory, monkeypatch):
 async def test_names_with_slash_work_via_query_parameter(client_factory, monkeypatch):
     client = await _admin(client_factory, monkeypatch)
     etag = (await client.get(f"{_BASE}/case-preserve")).json()["etag"]
-    deleted = await _call(client, "DELETE", f"{_BASE}/case-preserve?name=ac%2Fdc&expected_etag={etag}", None)
+    deleted = await _call(client, "DELETE", f"{_BASE}/case-preserve?name=ac%2Fdc&expected_etag={etag}", _REASON)
     assert deleted.status_code == 200 and deleted.json()["name"] == "ac/dc"
 
 
@@ -173,9 +174,9 @@ async def test_validation_duplicates_and_not_found_status_codes(client_factory, 
     assert upper.status_code == 400 and upper.json()["error"]["code"] == "ARTIST_MAPPING_INVALID"
     dup = await _call(client, "POST", f"{_BASE}/case-preserve", {"name": "SDP", "value": "SDP", "expected_etag": etag})
     assert dup.status_code == 400 and dup.json()["error"]["code"] == "ARTIST_MAPPING_INVALID"
-    missing = await _call(client, "DELETE", f"{_BASE}/case-preserve?name=gibtsnicht&expected_etag={etag}", None)
+    missing = await _call(client, "DELETE", f"{_BASE}/case-preserve?name=gibtsnicht&expected_etag={etag}", _REASON)
     assert missing.status_code == 404
-    assert (await _call(client, "DELETE", f"{_BASE}/case-preserve?name=a&expected_etag=zz", None)).status_code == 422
+    assert (await _call(client, "DELETE", f"{_BASE}/case-preserve?name=a&expected_etag=zz", _REASON)).status_code == 422
 
 
 @pytest.mark.asyncio
@@ -211,7 +212,7 @@ async def test_backup_failure_returns_500_and_keeps_file(client_factory, monkeyp
         raise OSError("kein Platz")
 
     monkeypatch.setattr(artist_mapping_admin.mapping_backups, "snapshot", boom)
-    response = await _call(client, "DELETE", f"{_BASE}/overrides?name=2pac&expected_etag={etag}", None)
+    response = await _call(client, "DELETE", f"{_BASE}/overrides?name=2pac&expected_etag={etag}", _REASON)
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "ARTIST_MAPPING_WRITE_FAILED" and "kein Platz" not in response.text
     assert path.read_bytes() == before

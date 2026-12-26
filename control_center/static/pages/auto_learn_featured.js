@@ -92,13 +92,13 @@
   }
 
   async function discard(item) {
-    const accepted = await ccConfirm({
-      title: "Featured Artist verwerfen?",
+    const reason = await ccPrompt({
+      title: "Featured Artist verwerfen?", label: "Begründung", required: true,
       text: `Der Eintrag „${item.artist}“ wird aus auto_learned_featured_artists.json entfernt (ein Backup wird angelegt).`,
       confirmLabel: "Verwerfen", danger: true,
     });
-    if (!accepted) return;
-    list.mutate(() => ccApi("DELETE", `${url(item.artist)}&expected_etag=${encodeURIComponent(list.data.etag)}`),
+    if (reason === null) return;
+    list.mutate(() => ccApi("DELETE", `${url(item.artist)}&expected_etag=${encodeURIComponent(list.data.etag)}`, { reason }),
       { ok: "Verworfen", fail: "Verwerfen fehlgeschlagen", reopen: reopen(item.artist) });
   }
 })();

@@ -11,6 +11,9 @@
 ] %}
 {% set area_text = page_text %}
 {% set area_actions %}
+<button id="mapping-audit-open" type="button" class="btn" aria-label="Protokoll öffnen" data-areas="learn-genre,featured-artists,artist-aliases,discogs-artists" data-label="Auto Learn">
+  <svg class="icon"><use href="#i-history"/></svg><span class="cc-area-label">Protokoll</span>
+</button>
 <button id="auto-learn-refresh" type="button" class="btn" aria-label="Neu laden">
   <svg class="icon"><use href="#i-refresh"/></svg><span class="cc-area-label">Neu laden</span>
 </button>
@@ -23,9 +26,11 @@
   </div></div>
 </div>
 {% include "_list_panel.html" %}
+{% include "_audit_panel.html" %}
 {% endblock %}
 {% block scripts %}
 <script src="{{ base_path }}/static/pages/mapping_list.js"></script>
 <script src="{{ base_path }}/static/pages/artist_detail.js"></script>
 <script src="{{ base_path }}/static/pages/{{ page_script }}"></script>
+<script src="{{ base_path }}/static/pages/mapping_audit.js"></script>
 {% endblock %}

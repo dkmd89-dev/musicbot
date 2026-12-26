@@ -57,6 +57,7 @@ def _learned(artist: str, mapping_dir: Path) -> tuple[dict[str, Any] | None, str
     entry = next((item for item in data["results"] if item["artist"].casefold() == wanted), None)
     if entry is not None:
         entry["editable"] = entry["confidence"] in ("OBSERVED", "LEARNED")
+        entry["deletable"] = entry["confidence"] in ("OBSERVED", "LEARNED", "CONFIRMED")
     return entry, etag, None
 
 

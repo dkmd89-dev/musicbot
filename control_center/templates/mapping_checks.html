@@ -13,6 +13,9 @@
 {% if check_tab == "genres" %}<button id="genre-audit-open" type="button" class="btn" aria-label="Protokoll öffnen">
   <svg class="icon"><use href="#i-history"/></svg><span class="cc-area-label">Protokoll</span>
 </button>{% endif %}
+{% if check_tab == "consistency" %}<button id="mapping-audit-open" type="button" class="btn" aria-label="Protokoll öffnen" data-areas="" data-label="Alle Mappings">
+  <svg class="icon"><use href="#i-history"/></svg><span class="cc-area-label">Protokoll</span>
+</button>{% endif %}
 <button id="mapping-checks-refresh" type="button" class="btn btn-primary" aria-label="Prüfung starten">
   <svg class="icon"><use href="#i-refresh"/></svg><span class="cc-area-label">Prüfung starten</span>
 </button>
@@ -26,11 +29,13 @@
   </div></div>
 </div>
 {% if check_tab in ("consistency", "genres") %}{% include "_list_panel.html" %}{% endif %}
+{% if check_tab == "consistency" %}{% include "_audit_panel.html" %}{% endif %}
 {% endblock %}
 {% block scripts %}
 {% if check_tab in ("consistency", "genres") %}<script src="{{ base_path }}/static/pages/mapping_list.js"></script>
 {% endif %}<script src="{{ base_path }}/static/pages/mapping_checks.js"></script>
 {% if check_tab == "consistency" %}<script src="{{ base_path }}/static/pages/artist_detail.js"></script>
+<script src="{{ base_path }}/static/pages/mapping_audit.js"></script>
 {% endif %}{% if check_tab == "genres" %}<script src="{{ base_path }}/static/pages/mapping_restart_banner.js"></script>
 <script src="{{ base_path }}/static/pages/genre_solutions.js"></script>
 <script src="{{ base_path }}/static/pages/genre_analysis.js"></script>

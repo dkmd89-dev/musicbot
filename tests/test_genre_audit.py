@@ -126,7 +126,8 @@ async def test_alias_changes_from_every_path_are_logged(env):  # noqa: F811
         "saved", "neu", "Alias-Ziel: neu → „Pop“", "Tippfehler")
     assert changed["detail"] == "Alias-Ziel: „Pop“ → „Indie“"
 
-    r = await client.delete(f"{_AL}?key=neu&etag={await etag('neu')}&acknowledged=true", headers=_SAME_ORIGIN)
+    r = await client.request("DELETE", f"{_AL}?key=neu&etag={await etag('neu')}&acknowledged=true",
+                             json={"reason": "Test"}, headers=_SAME_ORIGIN)
     assert r.status_code == 200, r.text
     raw = (await client.get(f"{_M}/genre-aliases/yaml")).json()
     r = await client.put(f"{_M}/genre-aliases/yaml", headers=_SAME_ORIGIN,

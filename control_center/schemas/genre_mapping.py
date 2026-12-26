@@ -27,6 +27,8 @@ from services.library_repair.genre import (
     ManualMappingSaveResult,
 )
 
+from .mapping_audit import Reason
+
 
 class GenreMappingBody(BaseModel):
     primary: str
@@ -151,6 +153,7 @@ def bulk_to_response(plan: BulkPlan, *, written: bool = False) -> AliasBulkRespo
 
 class GenreMappingDeleteBody(BaseModel):
     etag: str
+    reason: Reason
 
 
 class GenreMappingDeleteResponse(BaseModel):

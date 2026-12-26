@@ -212,14 +212,14 @@ Widerspricht eine weitere Quelle (Filter, Artist-/Channel-Zuordnung), sinkt die 
 - **Filter in zwei Ebenen:** Auswahl (Offen, Alle, Entschieden) und Typ (Konflikte, Entscheidungen, Alte Tags, Ungenutzt). Die Zahlen am Typ gelten innerhalb der Auswahl; gibt es Treffer nur außerhalb, bietet die leere Liste „In allen anzeigen“ an. „Offen“, „Alle“, „Entscheidungen“, „Alte Tags“ und „Ungenutzt“ erklären ihre Zählbasis per Tooltip.
 - **Sortierung** je Abschnitt nach Tracks (voreingestellt) oder Name; 25, 50 oder 100 Einträge pro Seite. Geblättert wird im Browser, die API liefert alle Zeilen.
 - **Neustart-Banner:** Hat der laufende Bot gespeicherte Mapping-Dateien noch nicht geladen, nennt ein Banner sie und bietet „Bot neu starten“ mit Bestätigung an. Grundlage ist `GET /api/v1/admin/mappings/status` (fünf Mappings, ohne Artist-Genres); der Neustart läuft über `POST /api/v1/admin/system/restart`. Als erfolgt gilt er erst, wenn der Bot eine neue Startzeit meldet; nach zwei Minuten ohne Meldung erscheint „Neustart nicht bestätigt“. Läuft der Bot nicht oder ist sein Stand unbekannt, sagt das der Hinweis.
-- **Begründung:** Entscheidungen und Übernahmen fragen eine Begründung ab. Pflicht ist sie bei jeder Lösung, die eine Regel entfernt (`destructive`). Bei „Zusammenführen“ und „Entfernen“ verlangt sie auch die API (422), bei den allgemeinen Mapping-Endpunkten nur die Oberfläche.
+- **Begründung:** Entscheidungen und Übernahmen fragen eine Begründung ab. Pflicht ist sie bei jeder Lösung, die eine Regel entfernt (`destructive`); auch die API verlangt sie dann (422).
 - **Rückgängig:** Nach einer Entscheidung oder Übernahme bietet der Toast etwa 10 Sekunden lang „Rückgängig“ an. Entscheidungen werden wieder geöffnet; bei Mappings wird die Version vor dem Speichern wiederhergestellt (`backup_version_id` und `new_etag` aus der Antwort), beim Zusammenführen beide Dateien gemeinsam. Wurden die Einträge des Mappings inzwischen geändert, lehnt das Backend ab (409) und nichts wird überschrieben. Reine Kommentaränderungen erkennt das ETag nicht; der ersetzte Stand bleibt als Version erhalten. Ohne geschriebene Änderung fehlt der Knopf. Später geht es weiter über „Wieder öffnen“ bzw. die Versionen des Mappings.
-- **Protokoll:** „Protokoll“ zeigt die neuesten Vorgänge aus `data/genre_audit.jsonl` (`services/genre_audit.py`): Zeit, Nutzer-ID, Rolle, Aktion, Genre, Details, Begründung. Erfasst werden Entscheidungen der Genre-Analyse und jede geschriebene Änderung an Genre-Aliasen, Genre-Hierarchie und Genre-Filtern, auch aus Genre-Verwaltung, YAML-Editor und Versions-Wiederherstellung. Änderungen außerhalb des Control Centers (Bot, Skripte, Texteditor) stehen nicht darin. Die Datei wird nur ergänzt, es gibt kein Löschen. „Zurückgenommen“ markiert Entscheidungen, die später wieder geöffnet wurden. Ist das Protokoll nicht schreibbar, gilt die Änderung trotzdem; der Fehler steht im Log.
+- **Protokoll:** „Protokoll“ zeigt aus dem gemeinsamen Protokoll (2.8) die Entscheidungen der Genre-Analyse und die Änderungen an Genre-Aliasen, Genre-Hierarchie und Genre-Filtern. „Zurückgenommen“ markiert Entscheidungen, die später wieder geöffnet wurden.
 - **Tastatur:** „/“ springt in die Suche, Esc schließt zuerst den Dialog, dann das Seitenpanel. Der Fokus kehrt zum auslösenden Knopf zurück, nach dem Speichern zur Liste.
 
 ## 2.6 Einzelnen Genre-Alias entfernen
 
-In „Genre-Aliase“ hat jede Zeile eine Entfernen-Aktion. Vorher zeigt der Bestätigungsdialog, wohin die Schreibweise danach auflöst (gleich, nur andere Schreibweise, anderes Genre, unaufgelöst), die Wirkung auf neue Downloads, betroffene Navidrome-Tracks und Zuordnungen sowie Filter-Überschneidungen. Bei solchen Abhängigkeiten verlangt auch das Backend die ausdrückliche Bestätigung (`acknowledged=true`). Geschrieben wird mit Lock, ETag, Backup und atomarem Write; Zielgenre, andere Aliase, Auto-Learn und Navidrome-Tags bleiben unverändert. Eine Begründung ist in der API möglich (Body `reason`) und steht dann im Protokoll. Wirksam erst nach Bot-Neustart. Verglichen wird wie zur Laufzeit ohne Groß-/Kleinschreibung (`ß` und `ss` sind verschiedene Aliase).
+In „Genre-Aliase“ hat jede Zeile eine Entfernen-Aktion. Vorher zeigt der Bestätigungsdialog, wohin die Schreibweise danach auflöst (gleich, nur andere Schreibweise, anderes Genre, unaufgelöst), die Wirkung auf neue Downloads, betroffene Navidrome-Tracks und Zuordnungen sowie Filter-Überschneidungen. Bei solchen Abhängigkeiten verlangt auch das Backend die ausdrückliche Bestätigung (`acknowledged=true`). Geschrieben wird mit Lock, ETag, Backup und atomarem Write; Zielgenre, andere Aliase, Auto-Learn und Navidrome-Tags bleiben unverändert. Die Begründung ist Pflicht (Dialog und API, Body `reason`) und steht im Protokoll. Wirksam erst nach Bot-Neustart. Verglichen wird wie zur Laufzeit ohne Groß-/Kleinschreibung (`ß` und `ss` sind verschiedene Aliase).
 
 ---
 
@@ -237,6 +237,14 @@ Das Feld „In allen Mappings suchen“ (Taste „/“) findet ab zwei Zeichen G
 | Genre-Analyse | Anzahl Tracks in Navidrome |
 
 „Öffnen“ führt zum Eintrag. Die Suche liest nur (`mappings_search.js`, vorhandene `GET`-Endpunkte) und vergleicht Namen ausschließlich ohne Groß-/Kleinschreibung; was ein Tag zur Laufzeit wird, bestimmt das Backend. Ist eine Quelle nicht lesbar, nennt ein Hinweis sie und kennzeichnet die Liste als unvollständig. Angezeigt werden höchstens 50 Namen.
+
+## 2.8 Änderungsprotokoll und Begründungen
+
+Jeder Schreibweg der Mapping-Seiten erzeugt genau einen Eintrag in `data/genre_audit.jsonl` (`services/genre_audit.py`): Zeit, Nutzer-ID, Rolle, Bereich, Aktion, Gegenstand, Details, Begründung. Vorgänge ohne Änderung und abgelehnte Anfragen stehen nicht darin. Erfasst sind Genre-Mappings (auch YAML-Editor und Versions-Wiederherstellung), Artist-Genres, Artist-Identität, Auto Learn, Whitelist-Bestätigungen und die Genre-Analyse. Änderungen außerhalb des Control Centers (Bot, Telegram, Skripte, Texteditor) stehen nicht darin. Die Datei wird nur ergänzt; ist sie nicht schreibbar, gilt die Änderung trotzdem und der Fehler steht im Log.
+
+- **„Protokoll“** steht im Kopf von Genre-Mappings, Artist-Genres, Artist-Identität, Auto Learn (jeweils die Bereiche der Seite) und Konsistenzprüfung (alle Bereiche). Lesend über `GET /api/v1/admin/mapping-audit?area=…` (ADMIN). Die Genre-Analyse behält ihr eigenes Panel mit ihren Bereichen.
+- **Begründung beim Löschen** ist Pflicht, in der Oberfläche und in der API (höchstens 1000 Zeichen, beim Auto-Learn-Eintrag 500): alle `DELETE`-Endpunkte für Mapping-Einträge sowie Speichern in Genre-Filter, Genre-Hierarchie und Spezialkanälen, das Einträge entfernt (`422 MAPPING_REASON_REQUIRED`). YAML-Editor und Versions-Wiederherstellung verlangen keine; sie werden mit den geänderten Namen protokolliert.
+
 
 # 3. Learn Genre – automatische Genre-Zuordnungen
 
@@ -355,13 +363,13 @@ werden (`POST …/learn-genre/{artist}/transfer`, ADMIN, Same-Origin, ETag).
 
 ## 3.9 Auto-Learn-Eintrag löschen
 
-`DELETE …/learn-genre/{artist}` (ADMIN, Same-Origin) entfernt einen OBSERVED- oder LEARNED-Eintrag
+`DELETE …/learn-genre/{artist}` (ADMIN, Same-Origin) entfernt einen Eintrag (auch CONFIRMED)
 samt Beobachtungen, Lernverlauf und manuellen Korrekturen aus `auto_learned_genre.json`.
 
-- Body: `expected_etag` und `reason` (Pflicht, höchstens 500 Zeichen). Die Begründung steht im Control-Center-Log.
+- Body: `expected_etag` und `reason` (Pflicht, höchstens 500 Zeichen). Die Begründung steht im Control-Center-Log und im Protokoll (2.8).
 - Vor dem Schreiben entsteht eine Kopie unter `mapping/backups/`; ohne Backup wird nichts gelöscht.
 - `artist_genre.yaml` bleibt unverändert. Ohne manuelles Mapping beginnt Auto Learn beim nächsten Download wieder bei OBSERVED.
-- CONFIRMED-Einträge sind wie beim Bearbeiten ausgenommen.
+- CONFIRMED-Einträge lassen sich nur löschen, nicht bearbeiten; der Knopf steht in den Artist-Details (3.10), die Learn-Genre-Liste zeigt sie nicht.
 - Der laufende Bot übernimmt die Löschung nach einem Neustart.
 - Wiederherstellen: Es gibt keine Oberfläche dafür; die Sicherung wird von Hand zurückkopiert.
 
@@ -496,7 +504,7 @@ Ein Eintrag ohne Primary-Genre erscheint mit Status „Fehler“ und lässt sich
 
 Über „Löschen“ im Seitenpanel kann eine manuelle Artist-Genre-Zuordnung entfernt werden.
 
-Vor dem Löschvorgang wird eine Bestätigung angefordert.
+Vor dem Löschvorgang werden Bestätigung und Begründung angefordert (2.8).
 
 Der Löschvorgang betrifft ausschließlich den ausgewählten Eintrag.
 
@@ -540,7 +548,7 @@ Die zentrale Mapping-Prüfungs-API verwendet den Prefix:
 | GET | `/all` | YAML-, JSON- und Konsistenzprüfung zusammenführen |
 | GET | `/artist-profile?artist=` | Gesamtbild eines Artists (3.10) |
 | GET | `/learn-genre` | OBSERVED- und LEARNED-Einträge laden (`include_confirmed=true`: auch CONFIRMED) |
-| DELETE | `/learn-genre/{artist}` | OBSERVED- oder LEARNED-Eintrag löschen (3.9) |
+| DELETE | `/learn-genre/{artist}` | Eintrag löschen, auch CONFIRMED (3.9) |
 | PUT | `/learn-genre/{artist}` | Genre eines OBSERVED- oder LEARNED-Eintrags bearbeiten |
 | POST | `/learn-genre/{artist}/promote` | OBSERVED auf LEARNED hochstufen |
 | POST | `/learn-genre/{artist}/transfer` | Neuen Eintrag in `artist_genre.yaml` anlegen (3.8) |

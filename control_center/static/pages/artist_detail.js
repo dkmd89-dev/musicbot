@@ -76,7 +76,7 @@
     const actions = [
       finding ? confirmButton(finding, index, true) : "",
       learned.editable ? promoteButton() : "",
-      learned.editable ? deleteButton().replace('class="btn btn-sm', 'class="btn btn-sm ms-auto') : "",
+      learned.deletable ? deleteButton().replace('class="btn btn-sm', 'class="btn btn-sm ms-auto') : "",
     ].join("");
     return `<div class="mb-3"><div class="d-flex flex-wrap align-items-center gap-2 mb-2"><h4 class="mb-0 me-auto">Manuell und Auto Learn</h4>
         ${finding ? ccStatusBadge(...STATES[finding.state]) : ccStatusBadge("ok", "Kein Widerspruch")}</div>
@@ -85,7 +85,7 @@
           button("edit-manual", "edit", "Manuell bearbeiten"))}
         ${compareSide(`Auto Learn · ${esc(learned.confidence)}`, learned, effective.source === "auto-learn",
           effective.source === "manual" ? "Übersteuert" : "Noch nicht verwendet",
-          learned.editable ? button("edit-learned", "edit", "Auto Learn bearbeiten") : '<span class="text-secondary small">Abgeschlossen, nicht änderbar</span>')}
+          learned.editable ? button("edit-learned", "edit", "Auto Learn bearbeiten") : '<span class="text-secondary small">Abgeschlossen, nur löschbar</span>')}
       </div>
       ${actions ? `<div class="d-flex flex-wrap gap-2 mt-2">${actions}</div>` : ""}</div>`;
   }
@@ -123,10 +123,12 @@
         ${row("Beobachtungen", `${esc(fmt(entry.observations))}×`)}
         ${row("Quelle", esc((entry.sources || []).join(", ") || "–"))}</div>
       ${entry.confidence === "OBSERVED" ? '<p class="text-secondary small mt-2 mb-0">OBSERVED verwendet der Bot noch nicht.</p>' : ""}
-      ${entry.editable || comparing() ? "" : '<p class="text-secondary small mt-2 mb-0">CONFIRMED ist abgeschlossen und hier nicht änderbar.</p>'}
+      ${entry.editable || comparing() ? "" : '<p class="text-secondary small mt-2 mb-0">CONFIRMED ist abgeschlossen: nicht änderbar, nur löschbar.</p>'}
       ${history(entry)}`;
-    const actions = entry.editable && !comparing()
-      ? [button("edit-learned", "edit", "Auto Learn bearbeiten"), promoteButton(), deleteButton()].join("") : "";
+    const actions = comparing() ? "" : [
+      ...(entry.editable ? [button("edit-learned", "edit", "Auto Learn bearbeiten"), promoteButton()] : []),
+      entry.deletable ? deleteButton() : "",
+    ].join("");
     return card(comparing() ? "Lernverlauf" : "Auto Learn", learnBadge(entry.confidence), body, actions);
   }
 
@@ -377,8 +379,8 @@
         if (err.status !== 401) ccToast("error", "Artist nicht ladbar", err.message);
         return;
       }
-      if (!data.learned?.editable) {
-        ccToast("warning", "Nicht löschbar", "Der Eintrag ist nicht mehr OBSERVED oder LEARNED.");
+      if (!data.learned?.deletable) {
+        ccToast("warning", "Nicht löschbar", "Der Eintrag ist nicht mehr vorhanden.");
         list.load();
         return;
       }

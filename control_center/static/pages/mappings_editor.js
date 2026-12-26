@@ -274,13 +274,17 @@
     if (ed.saving || !ed.preview || !isWritable(ed.preview.change)) return;
     const mode = modes[ed.mode];
     const request = mode.saveRequest();
-    const ok = await ccConfirm({ title: request.confirm.title, text: request.confirm.text, confirmLabel: "Speichern" });
-    if (!ok) return;
+    // Wer Einträge entfernt, muss sagen warum; das Backend verlangt es ebenfalls.
+    const removes = (ed.mode === "list" || ed.mode === "tree") && !!ed.preview.removed?.length;
+    const dialog = { title: request.confirm.title, text: request.confirm.text, confirmLabel: "Speichern" };
+    const answer = removes ? await ccPrompt({ ...dialog, label: "Begründung", required: true }) : await ccConfirm(dialog);
+    if (answer === null || answer === false) return;
+    const reason = removes ? { reason: answer } : {};
     ed.saving = true;
     const save = $("mappings-editor-save"); if (save) save.disabled = true;
     const msg = $("mappings-editor-message");
     try {
-      const res = await ccApi("PUT", request.url, Object.assign({}, request.payload, { etag: ed.preview.etag }));
+      const res = await ccApi("PUT", request.url, Object.assign({}, request.payload, { etag: ed.preview.etag }, reason));
       ccToast("ok", res.written ? request.toastTitle : "Keine Änderung", res.message);
       ed.baseline = null;
       panel().hide();

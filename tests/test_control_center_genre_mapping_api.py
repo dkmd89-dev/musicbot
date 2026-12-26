@@ -331,7 +331,7 @@ async def test_delete_removes_only_selected_artist_and_backs_up_previous_file(
         "DELETE",
         f"{BASE}/apache 207/genre-mapping",
         headers=_SAME_ORIGIN,
-        json={"etag": etag},
+        json={"etag": etag, "reason": "Test"},
     )
 
     assert r.status_code == 200
@@ -377,7 +377,7 @@ async def test_delete_stale_etag_returns_409_without_another_backup(
         "DELETE",
         f"{BASE}/apache 207/genre-mapping",
         headers=_SAME_ORIGIN,
-        json={"etag": stale_etag},
+        json={"etag": stale_etag, "reason": "Test"},
     )
 
     assert r.status_code == 409
@@ -396,7 +396,7 @@ async def test_delete_unknown_artist_returns_404(client, mapping_dir):
         "DELETE",
         f"{BASE}/Metallica/genre-mapping",
         headers=_SAME_ORIGIN,
-        json={"etag": await _etag(client, "Metallica")},
+        json={"etag": await _etag(client, "Metallica"), "reason": "Test"},
     )
     assert r.status_code == 404
     assert "GENRE_MAPPING_NOT_FOUND" in r.text
@@ -407,7 +407,7 @@ async def test_delete_requires_same_origin(client, mapping_dir):
     r = await client.request(
         "DELETE",
         f"{BASE}/apache 207/genre-mapping",
-        json={"etag": await _etag(client, "apache 207")},
+        json={"etag": await _etag(client, "apache 207"), "reason": "Test"},
     )
     assert r.status_code == 403
 
@@ -482,7 +482,7 @@ async def test_backup_failure_prevents_put_and_delete(
         "DELETE",
         f"{BASE}/apache 207/genre-mapping",
         headers=_SAME_ORIGIN,
-        json={"etag": await _etag(client, "apache 207")},
+        json={"etag": await _etag(client, "apache 207"), "reason": "Test"},
     )
     assert delete.status_code == 503
     assert path.read_bytes() == before
