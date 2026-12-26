@@ -183,13 +183,13 @@ def _responses(**override):
             "history_available": True, "period": {"days": 30, "start": "2026-11-26", "end": "2026-12-26", "plays": 1234},
             "for_you": [_track("f0", plays=3, reasons=["A: 42 Plays in den letzten 30 Tagen", "3-mal gehört, zuletzt am 1.2.2026"])],
             "unheard": [_track(f"u{i}") for i in range(8)], "unheard_total": 477, "favorites": [_entry("A")], "artists": ["A", "B"],
-            "new_artists": [_entry("<b>Gast</b>", own_tracks=0), *[_entry(f"N{i}") for i in range(4)]],
-            "rediscover": [_entry("Nah", reasons=["Passt zu A", "3 von 4 Tracks noch nicht gehört"])],
+            "new_artists": [_entry("<b>Gast</b>", own_tracks=0), *[_entry(f"N{i}") for i in range(6)]],
+            "rediscover": [_entry("Nah", unheard_tracks=3, reasons=["Passt zu A", "3 von 4 Tracks noch nicht gehört"])],
             "long_unplayed": [
                 {"kind": "artist", "name": "Alt", "artist": "Alt", "cover_id": None, "bpm": None, "plays": 40, "last_played": "2026-11-09"},
                 {"kind": "track", "name": "Lied", "artist": "Alt2", "cover_id": "s1", "bpm": 99, "plays": 9, "last_played": "2026-08-01"},
             ]},
-        f"{_API}/similar-artists": {"artist": "A", "similar": [_entry("B")]},
+        f"{_API}/similar-artists": {"artist": "A", "similar": [_entry("B", shared_genres=3)]},
         f"{_API}/artist-profile": profile,
         f"{_API}/artist-covers": {"artists": {}},
         f"{_API}/playlists/options": {"total_tracks": 2, "history_available": True, "genres": [{"name": "Rap", "count": 2}],
@@ -229,9 +229,11 @@ def test_tab_comes_from_the_address(search, visible):
 def test_recommendations_show_evidence_but_no_invented_match_value():
     html = _run()["html"]
     assert "&lt;b&gt;Gast&lt;/b&gt;" in html["dc-new"] and "<b>Gast" not in html["dc-new"]
-    assert "Gemeinsame Genres: Rap" in html["dc-new"] and "Alle 5 anzeigen" in html["dc-new"]
+    assert "5 Tracks · 7 Plays" in html["dc-new"] and ">3 ungehörte Tracks<" in html["dc-rediscover"]
     assert "3 von 4 Tracks noch nicht gehört" in html["dc-rediscover"]
-    assert "40 Plays · zuletzt <span" in html["dc-long"] and 'data-st-cover="s1"' in html["dc-long"]
+    assert ">3 gemeinsame Genres<" in html["dc-similar"]
+    # Nur Künstler, auch wenn der Server vergessene Einzeltitel mitliefert.
+    assert "40 Plays · zuletzt <span" in html["dc-long"] and "Lied" not in html["dc-long"] and 'data-st-cover' not in html["dc-long"]
     assert "tab=artist-intelligence&amp;artist=B" in html["dc-similar"]
     for key in ("dc-new", "dc-rediscover", "dc-long", "dc-similar"):
         assert "Match" not in html[key] and "95" not in html[key] and "0.951" not in html[key]
@@ -239,18 +241,59 @@ def test_recommendations_show_evidence_but_no_invented_match_value():
 
 @needs_node
 def test_rows_are_compact_and_details_move_to_menu_and_panel():
-    probe = """return { gast: _dxMenuItems("new|artist:<b>gast</b>"), n0: _dxMenuItems("new|artist:n0"), lied: _dxPanelHtml("long|track:s1"),
+    probe = """return { gast: _dxMenuItems("new|artist:<b>gast</b>"), n0: _dxMenuItems("new|artist:n0"), alt: _dxPanelHtml("long|artist:alt"),
       panel: _dxPanelHtml("taste|artist:nah"), empty: _dcFacts({ genres: [], bpm: null, plays: 0 }) };"""
     out = _run(then=probe)
     row, probe = out["html"]["dc-new"], out["probe"]
-    assert "2 Genres · 120 BPM · 7 Plays" in row and "cc-dc-clamp" in row and probe["empty"] == ""
-    assert row.count('aria-label="Entdecken: ') == 5 and "btn-primary" not in row
+    assert "Alle 7 anzeigen" in row and probe["empty"] == ""
+    # Sätze, Genres und das Wort "Künstler" gehören nicht auf die Karte.
+    for area in ("dc-new", "dc-rediscover", "dc-similar", "dc-long"):
+        for text in ("Gemeinsame Genres", "Passt zu", "Künstler", "Pop"):
+            assert text not in out["html"][area], (area, text)
+    assert row.count('aria-label="Entdecken: ') == 7 and "btn-primary" not in row
     # Gäste ohne eigene Tracks: Playlist aus ihren Tracks, sonst ähnliche.
     assert "tab=smart-playlists&amp;artist=%3Cb%3EGast" in probe["gast"] and "tab=smart-playlists&amp;similar_to=N0" in probe["n0"]
     for text in ("Für später", "Bereits entdeckt", "Nicht interessiert", "Weitere Informationen"):
         assert text in probe["n0"], text
     assert "3 von 4 Tracks noch nicht gehört" in probe["panel"] and "Genres laut Artist-Mapping" in probe["panel"]
-    assert "9-mal gehört, zuletzt am 1.8.2026" in probe["lied"] and "Genres" not in probe["lied"]
+    assert "40-mal gehört, zuletzt am 9.11.2026" in probe["alt"] and "Genres" not in probe["alt"]
+    # Gastauftritte zählen bei den Plays mit; sonst widerspräche das den ungehörten eigenen Tracks.
+    assert "Plays, auch als Gast" in probe["panel"]
+
+
+@needs_node
+def test_cards_never_guess_a_missing_number():
+    """Fehlt eine Zahl vom Server, wird sie weder erfunden noch aus den Sätzen gelesen."""
+    flow = """const plain = (html) => html.replace(/<svg.*?<\\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ").trim();
+      const a = { name: "X", own_tracks: 4, appearances: 1, plays: 1, genres: [], bpm: null, reasons: ["Gemeinsame Genres: A, B"] };
+      const t = { id: "t", title: "T", artist: "X", plays: 0, genres: [], reasons: ["3 Genres, die du gerade hörst: A"] };
+      return [_dcSimilarCard(a), _dcSimilarCard({ ...a, shared_genres: 0, bpm: 90 }), _dcSimilarCard({ ...a, shared_genres: 1 }),
+        _dcTasteCard(a), _dcTasteCard({ ...a, unheard_tracks: 4 }), _dcNewCard(a), _dcTrack(t), _dcTrack({ ...t, matching_genres: 2 })].map((html) => plain(html).replace(/^X X /, "X "));"""
+    assert _run(then=flow)["probe"] == ["X 1 Play", "X 90 BPM · 1 Play", "X 1 gemeinsames Genre", "X 1 Play", "X 4 ungehörte Tracks",
+                                        "X 1 Track · 1 Play", "T X", "T X"]
+
+
+@needs_node
+@pytest.mark.parametrize("unheard, own, shown", [
+    (3, 7, "3 ungehörte Tracks"), (7, 7, "7 ungehörte Tracks"), (1, 1, "1 ungehörter Track"),
+    # Unmöglich, leer oder unbekannt: keine Zahl, auch keine gekappte.
+    (18, 16, "90 BPM"), (0, 7, "90 BPM"), (0, 0, "90 BPM"), (None, 7, "90 BPM"), ("3", 7, "90 BPM"),
+])
+def test_unheard_count_is_shown_only_when_it_can_be_true(unheard, own, shown):
+    entry = _entry("X", unheard_tracks=unheard, own_tracks=own, bpm=90, plays=0)
+    html = _run(then=f"return _dcTasteCard({json.dumps(entry)});")["probe"]
+    text = re.search(r'<div class="text-secondary small"[^>]*>([^<]*)</div>', html).group(1)
+    assert text == shown and " neu" not in html
+
+
+@needs_node
+def test_artists_without_a_photo_get_their_initial():
+    flow = """return ["Robbensohn", "102 Boyz", "$oho Bani", "élan", "<b>", "!!!", ""].map((n) => _dsArtistImg(n).replace(/<[^>]+>/g, ""))
+      .concat(_dsArtistImg("A"), _dsArtistTile("A", "avatar-xl"), _stArtistImg("A"));"""
+    *letters, circle, tile, statistics = _run(then=flow)["probe"]
+    assert letters == ["R", "1", "O", "É", "B", "?", "?"]
+    assert 'data-st-real="1"' in circle and "rounded-circle" in circle and 'data-st-real="1"' in tile
+    assert "data-st-real" not in statistics  # andere Seiten bleiben, wie sie sind
 
 
 @needs_node
@@ -268,12 +311,38 @@ def test_same_artist_keeps_the_reasons_of_each_area_but_shares_the_status():
 def test_banner_shows_the_daily_suggestion_or_nothing():
     assert _run()["hidden"]["dc-hero"] is True
     data = _responses()[f"{_API}/discovery"]["body"]
-    out = _run(**{f"{_API}/discovery": {"body": {**data, "daily": _track("d1"), "states": {
+    out = _run(**{f"{_API}/discovery": {"body": {**data, "daily": _track("d1", matching_genres=2), "states": {
         "track:d1": {"status": "later", "updated_at": "2026-12-26T10:00:00"}}}}})
     html = out["html"]["dc-hero"]
     assert out["hidden"]["dc-hero"] is False and "&lt;b&gt;T&lt;/b&gt;" in html and "<b>T" not in html
     assert 'href="/cc/navidrome#/song/d1"' in html and "Jetzt entdecken" in html and html.count("btn-primary") == 1
-    assert "42 Plays in den letzten 30 Tagen" in html and "Vorgemerkt" in html
+    assert "Vorgemerkt" in html and "2 gemeinsame Genres" in html and "Warum?" in html
+    assert "42 Plays in den letzten 30 Tagen" not in html  # steht im Detailpanel
+
+
+@needs_node
+def test_banner_placeholder_disappears_when_loading_fails():
+    out = _run(**{f"{_API}/discovery": {"status": 502, "body": {"error": {"message": "aus"}}}})
+    assert out["hidden"]["dc-hero"] is True and out["html"]["dc-hero"] == ""
+
+
+@needs_node
+def test_discovered_is_a_status_in_the_panel_and_an_action_in_the_menu():
+    flow = """const ref = "taste|artist:nah", seen = [];
+      for (const status of [null, "discovered", "later"]) {
+        if (status) _dxStates["artist:nah"] = { status, updated_at: "2026-12-26T10:00:00" };
+        seen.push([_dxPanelHtml(ref), _dxPanelActions(ref), _dxMenuItems(ref)]);
+      }
+      return seen;"""
+    none, discovered, later = _run(then=flow)["probe"]
+    for panel, actions, menu in (none, discovered, later):
+        assert re.findall(r'data-dx-set="([^"]*)"', actions) in (["later", "not_interested"], ["", "not_interested"])
+        assert "entdeckt" not in actions and "ntdeckt" in menu
+        assert actions.count("btn-primary") == 1
+    assert "Bereits entdeckt" not in none[0] and "data-dx-status" not in none[0]
+    assert "Bereits entdeckt</span>" in discovered[0] and "<button" not in discovered[0] and "<a " not in discovered[0]
+    assert "Nicht mehr als entdeckt führen" in discovered[2]
+    assert "Vorgemerkt</span>" in later[0]
 
 
 @needs_node
@@ -320,11 +389,13 @@ def test_relative_dates():
 
 @needs_node
 def test_track_suggestions_show_cover_artist_and_reasons():
-    html = _run()["html"]
-    assert 'data-st-cover="f0"' in html["dc-for-you"] and "Warum? (2)" in html["dc-for-you"]
-    assert "3-mal gehört, zuletzt am 1.2.2026" in html["dc-for-you"]
-    assert ">3-mal gehört<" in html["dc-for-you"] and "Noch nie gehört" not in html["dc-unheard"]
-    assert "42 Plays in den letzten 30 Tagen" in html["dc-unheard"] and "Alle 8 anzeigen" in html["dc-unheard"]
+    out = _run(then='return _dxPanelHtml("tracks|track:f0");')
+    html, panel = out["html"], out["probe"]
+    assert 'data-st-cover="f0"' in html["dc-for-you"] and "Alle 8 anzeigen" in html["dc-unheard"]
+    assert 'href="/cc/navidrome#/song/f0"' in html["dc-for-you"] and 'aria-label="Anhören: ' in html["dc-for-you"]
+    # Die ausführlichen Gründe sind nicht verloren, sondern im Detailpanel.
+    for text in ("42 Plays in den letzten 30 Tagen", "3-mal gehört, zuletzt am 1.2.2026"):
+        assert text in panel and text not in html["dc-for-you"]
     assert "&lt;b&gt;T&lt;/b&gt;" in html["dc-unheard"] and "<b>T" not in html["dc-unheard"]
     assert "tab=artist-intelligence&amp;artist=A+%26+B" in html["dc-unheard"]
     assert html["dc-unheard-sub"] == "Passend ausgewählt aus 477 nie abgespielten Titeln"
@@ -367,6 +438,19 @@ def test_without_history_the_track_areas_explain_what_is_missing():
       _dsGo("/cc/discover?tab=recommendations&days=7"); await tick(); return [seen, document.getElementById("dc-period-note").textContent];"""
     seen, note = _run(then=flow, **{f"{_API}/discovery": {"body": empty}})["probe"]
     assert seen["dc-for-you"] == seen["dc-unheard"] == "Dafür braucht es deinen Hörverlauf." and note == ""
+
+
+@pytest.mark.asyncio
+async def test_sections_have_no_card_frames_and_explanations_are_buttons(client):
+    html = (await client.get("/discover")).text
+    part = html[html.index('id="discover-recommendations"'):html.index('id="dx-panel"')]
+    assert not re.search(r'class="card\b', part) and part.count('class="cc-dc-section') == 5
+    # Sprungmarken und Zeitraum sind getrennte Bedienelemente.
+    chips = part[part.index('id="dc-chips"'):part.index("</nav>")]
+    assert chips.count("btn-pill") == 5 and "days=" not in chips
+    assert part.count("data-dc-info") == part.count('class="visually-hidden" id="dc-') == 6
+    for target in re.findall(r'href="#([^"]+)"', chips):
+        assert f'id="{target}"' in part
 
 
 def test_mobile_menu_scrolls_instead_of_wrapping():

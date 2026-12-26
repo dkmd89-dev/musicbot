@@ -372,7 +372,7 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 |---|---|---|---|---|---|---|
 | `GET /api/v1/navidrome/status` | `get_navidrome_status()` | USER | — | — | `NavidromeStatusResponse` | — |
 | `POST /api/v1/navidrome/scan` | `post_navidrome_scan()` | ADMIN | ja | — | `ScanTriggerResponse` | 422 NAVIDROME_SCAN_CONFIG_ERROR<br>504 NAVIDROME_SCAN_TIMEOUT |
-| `GET /api/v1/navidrome/cover/{cover_id}` | `get_cover()` | USER | — | path `cover_id: str`<br>query `size: int` | `—` | 404 |
+| `GET /api/v1/navidrome/cover/{cover_id}` | `get_cover()` | USER | — | path `cover_id: str`<br>query `size: int`<br>query `placeholder: bool` (Vorgabe `true`; `false`: 204 statt Navidromes Standardbild für Künstler) | `—` | 404 |
 | `GET /api/v1/navidrome/stream/{song_id}` | `get_stream()` | USER | — | path `song_id: str` | `—` | dynamisch |
 | `GET /api/v1/navidrome/artists` | `list_artists()` | USER | — | query `page: int`<br>query `page_size: int` | `ArtistListResponse` | — |
 | `GET /api/v1/navidrome/artists/{artist_id}` | `get_artist()` | USER | — | path `artist_id: str` | `ArtistDetailResponse` | 404 |

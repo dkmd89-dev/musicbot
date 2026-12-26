@@ -19,7 +19,7 @@ Stellt die vollständige Navidrome-Funktionalität des Telegram-Bots
     GET    /api/v1/navidrome/genres
     GET    /api/v1/navidrome/genres/{genre_name}      ?size
     GET    /api/v1/navidrome/songs/{song_id}
-    GET    /api/v1/navidrome/cover/{cover_id}         ?size   (Cover-Proxy)
+    GET    /api/v1/navidrome/cover/{cover_id}         ?size&placeholder   (Cover-Proxy)
     GET    /api/v1/navidrome/stream/{song_id}         (Audio-Proxy, Range-fähig)
 
   Suche & Entdecken
@@ -68,7 +68,7 @@ from starlette.concurrency import iterate_in_threadpool
 
 from services.access_control import AccessLevel
 from logger import get_module_logger
-from services.clients.navidrome_api import NavidromeAPI
+from services.clients.navidrome_api import NavidromeAPI, is_artist_placeholder
 from utils.navidrome_scan_trigger import NavidromeScanTrigger, ScanTimeoutError
 
 from ..dependencies import get_current_user_id, require_min_access_level, verify_same_origin
@@ -242,7 +242,10 @@ async def post_navidrome_scan(user_id: int = Depends(get_current_user_id)) -> Sc
 async def get_cover(
     cover_id: str,
     size: int = Query(300, ge=1, le=1200),
+    placeholder: bool = Query(True),
 ) -> Response:
+    """`placeholder=false`: leere Antwort (204) statt Navidromes Standardbild,
+    damit die Oberfläche einen eigenen Ersatz zeigen kann."""
     api = NavidromeAPI()
     try:
         data, content_type = await asyncio.to_thread(
@@ -250,6 +253,8 @@ async def get_cover(
         )
     except Exception:  # noqa: BLE001
         raise HTTPException(status_code=404, detail="Cover nicht gefunden")
+    if not placeholder and is_artist_placeholder(data):
+        return Response(status_code=204, headers={"Cache-Control": "public, max-age=86400"})
     return Response(
         content=data,
         media_type=content_type,

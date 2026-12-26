@@ -78,11 +78,16 @@ function _dsError(el, err, retryFn) {
   ccState.error(el.querySelector(".card-body"), `Nicht erreichbar – ${err.message}`, retry);
 }
 
-// Bild als abgerundetes Quadrat (Kopfkarten); rund: _stArtistImg().
-function _dsArtistTile(name, sizeClass) {
-  return `<span class="avatar rounded cc-st-img ${sizeClass}" aria-hidden="true"`
-    + ` data-st-artist="${_escapeHtml(_stArtistKey(name))}">${ccIcon("microphone")}</span>`;
+// Künstlerbild mit Anfangsbuchstaben als Ersatz: "stReal" lässt Navidromes
+// Standardbild weg, dann bleibt der Buchstabe stehen.
+function _dsArtistImg(name, sizeClass, shape) {
+  const letter = (String(name).match(/[\p{L}\p{N}]/u) || ["?"])[0].toUpperCase();
+  return `<span class="avatar ${shape || "rounded-circle"} cc-st-img cc-ds-initial ${sizeClass || "avatar-sm"}" aria-hidden="true"`
+    + ` data-st-real="1" data-st-artist="${_escapeHtml(_stArtistKey(name))}">${_escapeHtml(letter)}</span>`;
 }
+
+// Als abgerundetes Quadrat (Kopfkarten).
+function _dsArtistTile(name, sizeClass) { return _dsArtistImg(name, sizeClass, "rounded"); }
 
 function _dsOptions(names, selected) {
   return '<option value="">Künstler wählen</option>' + names
@@ -100,7 +105,7 @@ function _dsPlaylistLink(name, ownTracks, cls) {
 function _dsGallery(entries, noteFn) {
   return `<div class="cc-dc-gallery${entries.length % 5 ? "" : " cc-dc-fives"}">${entries.map((e) =>
     `<a class="cc-dc-person" href="${_escapeHtml(_dsUrl("artist-intelligence", { artist: e.name }))}">`
-    + _stArtistImg(e.name, "avatar-xl")
+    + _dsArtistImg(e.name, "avatar-xl")
     + `<span class="fw-semibold text-truncate mw-100">${_escapeHtml(e.name)}</span>`
     + `<span class="text-secondary small">${_escapeHtml(noteFn(e))}</span></a>`).join("")}</div>`;
 }

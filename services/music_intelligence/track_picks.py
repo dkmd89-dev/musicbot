@@ -98,6 +98,11 @@ class Taste:
         detail = f" ({', '.join(shared[:3])})" if shared else ""
         return _ArtistSignal(near, [f"{name} ist ähnlich wie {closest.name}{detail}"])
 
+    def matching_genres(self, track: Track) -> List[str]:
+        """Genres des Tracks, die im Zeitraum oft liefen; prägende zuerst."""
+        return sorted((g for g in set(track.genres) if g in self._genre_share),
+                      key=lambda g: (-self._genre_share[g] * self._weights[g], g))
+
     def rate(self, track: Track) -> Tuple[float, List[str]]:
         """(Wert, Gründe); 0 ohne Bezug zum Artist und ohne Herz oder Bewertung."""
         artist = self._artist(track.primary_artist)
@@ -114,8 +119,7 @@ class Taste:
             label = "Track" if liked == 1 else "Tracks"
             reasons.append(f"{liked} {label} von {track.primary_artist} mit Herz oder guter Bewertung")
 
-        shared = sorted((g for g in set(track.genres) if g in self._genre_share),
-                        key=lambda g: (-self._genre_share[g] * self._weights[g], g))
+        shared = self.matching_genres(track)
         if shared:
             score += _GENRE_WEIGHT * sum(self._genre_share[g] for g in shared) / len(shared)
             label = "Genre, das" if len(shared) == 1 else "Genres, die"
@@ -204,5 +208,8 @@ def recommend_tracks(
     for_you = _pick([r for r in rated if r[1].id not in exclude], FOR_YOU_LIMIT, FOR_YOU_PER_ARTIST, taken)
     more = _pick([r for r in rated if r[1].key in unheard], UNHEARD_LIMIT, UNHEARD_PER_ARTIST, taken)
     for name, chosen in (("for_you", for_you), ("unheard", more)):
-        result[name] = [_entry(t, plays[t.key], last.get(t.key), reasons) for _, t, reasons in chosen]
+        result[name] = [
+            {**_entry(t, plays[t.key], last.get(t.key), reasons), "matching_genres": len(taste.matching_genres(t))}
+            for _, t, reasons in chosen
+        ]
     return result

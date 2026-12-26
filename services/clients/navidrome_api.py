@@ -1,5 +1,6 @@
 # services/clients/navidrome_api.py
 
+import hashlib
 import re
 import asyncio
 import logging
@@ -51,6 +52,17 @@ def _scrub_credentials(text: str) -> str:
     if not text:
         return text
     return _CREDENTIAL_QUERY_PARAM_RE.sub(r"\1***", text)
+
+
+# Navidrome liefert für Künstler ohne Bild dieses eingebaute Standardbild aus, in
+# jeder Größe Byte für Byte gleich und ohne Kennzeichnung in der Antwort. Ändert
+# eine neue Navidrome-Version das Bild, erscheint es wieder wie ein echtes.
+_ARTIST_PLACEHOLDER_SHA256 = "521259c652af6d43cb124876106258d93b6b6f7fbe7ad2c73e8345875afe4dcf"
+
+
+def is_artist_placeholder(image: bytes) -> bool:
+    """Ob das Bild nur Navidromes Standardbild für Künstler ohne Foto ist."""
+    return hashlib.sha256(image).hexdigest() == _ARTIST_PLACEHOLDER_SHA256
 
 
 class NavidromeAPI:

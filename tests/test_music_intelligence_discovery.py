@@ -42,6 +42,23 @@ def test_similar_artists_require_shared_genre_or_track():
     assert dc.similar_artists(profiles, "unbekannt") == []
 
 
+def test_shared_genres_are_counted_completely():
+    """Der Satz nennt höchstens vier Genres, die Zahl zählt alle."""
+    genres = tuple(f"G{i}" for i in range(6))
+    mapping = {"alpha": cat.ArtistGenres("Alpha", "G0", genres[1:]), "beta": cat.ArtistGenres("Beta", "G0", genres[1:])}
+    profiles = dc.build_profiles(cat.Catalog(_catalog().tracks, mapping), Counter())
+    found = {e["name"]: e for e in dc.similar_artists(profiles, "Alpha")}
+    assert found["Beta"]["shared_genres"] == 6
+    assert found["Beta"]["reasons"][0].count(",") == 3
+
+
+def test_shared_track_without_shared_genre_counts_zero():
+    tracks = (_track("a", "Alpha", "Beta", genres=()), _track("b", "Beta", genres=()))
+    mapping = {"alpha": cat.ArtistGenres("Alpha", "Rap", ()), "beta": cat.ArtistGenres("Beta", "Pop", ())}
+    entry, = dc.similar_artists(dc.build_profiles(cat.Catalog(tracks, mapping), Counter()), "Alpha")
+    assert entry["shared_genres"] == 0 and entry["reasons"] == ["Ähnliches Tempo (100 zu 100 BPM im Mittel)", "1 gemeinsamer Track mit Alpha"]
+
+
 def test_mapping_genres_win_over_track_tags():
     catalog = cat.Catalog(_catalog().tracks, {"gamma": cat.ArtistGenres("Gamma", "Hip Hop", ("Cloud Rap",))})
     profiles = dc.build_profiles(catalog, Counter())
@@ -64,7 +81,26 @@ def test_rediscover_needs_history_and_names_the_match():
     result = dc.rediscover_artists(profiles, _plays())
     assert [e["name"] for e in result] == ["Beta"]
     assert "Alpha" in result[0]["reasons"][0]
+    assert result[0]["unheard_tracks"] == result[0]["own_tracks"] == 3
     assert dc.rediscover_artists(dc.build_profiles(_catalog(), Counter()), Counter()) == []
+
+
+def test_unheard_tracks_count_own_tracks_and_never_exceed_them():
+    """Zähler und Nenner zählen dieselben Titel; Gastauftritte und der Zeitraum spielen keine Rolle."""
+    favorites = [_track(f"f{i}", f"Fav{i}", genres=("Cloud Rap",)) for i in range(10)]
+    guest = _track("fg", "Fav0", "Beta", genres=("Cloud Rap",))  # Gastauftritt, kein eigener Titel
+    catalog = cat.Catalog((*favorites, guest, *(t for t in _catalog().tracks if t.primary_artist == "Beta")), {})
+    heard_guest = Counter({**{(f"fav{i}", f"f{i}"): 20 for i in range(10)}, ("beta", "b0"): 3})
+    entry, = dc.rediscover_artists(dc.build_profiles(catalog, heard_guest), heard_guest, limit=5)
+    assert (entry["name"], entry["unheard_tracks"], entry["own_tracks"]) == ("Beta", 2, 3)
+    history = [(_NOW - timedelta(days=n), {"artist": "Fav0", "title": "f0"}) for n in range(1, 60)]
+    counts = {days: [(e["name"], e["unheard_tracks"]) for e in dc.discover(catalog, heard_guest, history, days=days)["rediscover"]]
+              for days in dc.PERIODS}
+    assert counts[7] == counts[30] == counts[90] == [("Beta", 2)]
+
+
+def test_unheard_tracks_of_an_empty_library():
+    assert dc.rediscover_artists(dc.build_profiles(cat.Catalog((), {}), Counter()), Counter()) == []
 
 
 def test_playlist_similar_to_limits_to_artist_and_neighbours():
