@@ -12,8 +12,10 @@ bpm_*). Strikte Trennung:
     Segmente (POST /segment-check) Analyse nur fuer gueltige, aber unsichere Tags;
                             Auswahl serverseitig, ergaenzt nur den Analyse-Cache
     Bestaetigen (POST /tag-review) merkt "Tag ist richtig", aendert keine Datei
-    Apply (POST /apply)     einzige schreibende Operation, nur mit
-                            confirmed=true und serverseitig validierten Freigaben
+    Apply (POST /apply)     schreibt BPM-Werte, nur mit confirmed=true und
+                            serverseitig validierten Freigaben
+    Rueckgaengig (POST /history/{id}/undo) stellt den protokollierten Wert vor
+                            einem Lauf wieder her, gleicher Schreibweg wie Apply
 
 Scan/Analyse/Apply sind Jobs der gemeinsamen JobRegistry (Fortschritt und
 Abbruch ueber /api/v1/jobs/{id}). Abbrechen einer Analyse loest nie einen
@@ -37,7 +39,7 @@ from services.bpm import service as bsvc
 from services.bpm import tag_reviews
 from services.jobs.job_registry import JobRegistry
 from services.jobs.models import JobStatus
-from services.library_repair import bpm_service
+from services.library_repair import bpm_service, bpm_undo
 from services.library_repair.run_tracking import (
     RepairAlreadyRunningError,
     is_repair_running,
@@ -52,9 +54,11 @@ from ..schemas.bpm import (
     BpmHistoryResponse,
     BpmOverviewResponse,
     BpmPreviewResponse,
+    BpmRunDetailResponse,
     BpmSegmentCheckResponse,
     BpmSegmentStartRequest,
     BpmTagReviewRequest,
+    BpmUndoRequest,
 )
 from ..schemas.errors import ErrorDetail
 from ..schemas.jobs import JobSchema, job_to_schema
@@ -110,10 +114,20 @@ def get_preview() -> BpmPreviewResponse:
 @router.get("/history", response_model=BpmHistoryResponse)
 def get_history() -> BpmHistoryResponse:
     runs = [r for r in load_repair_history() if r.get("level") == bpm_service.LEVEL][:50]
-    return BpmHistoryResponse(runs=[
-        BpmHistoryEntry(**{k: r.get(k) for k in BpmHistoryEntry.model_fields if r.get(k) is not None})
-        for r in runs
-    ])
+    return BpmHistoryResponse(runs=[_history_entry(r) for r in runs])
+
+
+def _history_entry(run: dict) -> BpmHistoryEntry:
+    return BpmHistoryEntry(**{k: run.get(k) for k in BpmHistoryEntry.model_fields if run.get(k) is not None})
+
+
+@router.get("/history/{repair_id}", response_model=BpmRunDetailResponse)
+def get_run_detail(repair_id: str) -> BpmRunDetailResponse:
+    try:
+        data = bpm_undo.build_run_detail(repair_id, scanner.load_scan(bsvc.scan_path()))
+    except bpm_undo.BpmRunNotFoundError as e:
+        raise _err(404, "BPM_RUN_NOT_FOUND", str(e)) from e
+    return BpmRunDetailResponse(run=_history_entry(data["run"]), scan_id=data["scan_id"], tracks=data["tracks"])
 
 
 # ── Scan ────────────────────────────────────────────────────────────────
@@ -273,20 +287,15 @@ async def review_tag(payload: BpmTagReviewRequest, user_id: int = Depends(get_cu
     return {"track_id": payload.track_id, "reviewed": payload.reviewed}
 
 
-# ── Apply (einzige schreibende Operation) ───────────────────────────────
+# ── Schreiben (Apply und Rückgängig) ────────────────────────────────────
 
 
-async def _run_apply_job(registry: JobRegistry, job_id: str, payload: BpmApplyRequest, user_id: int) -> None:
+async def _run_write_job(registry: JobRegistry, job_id: str, message: str, write) -> None:
+    """`write` ist die Coroutine des Schreiblaufs (Apply oder Rückgängig)."""
     registry.mark_running(job_id)
-    registry.update_progress(job_id, 10.0, "BPM-Werte werden geschrieben …")
-    items = [
-        bpm_service.ApplyItem(i.track_id, i.new_bpm, i.individually_confirmed, i.overwrite_confirmed, i.source)
-        for i in payload.items
-    ]
+    registry.update_progress(job_id, 10.0, message)
     try:
-        res = await bpm_service.execute_bpm_apply(
-            scan_id=payload.scan_id, items=items, triggered_by=f"control_center:{user_id}",
-        )
+        res = await write
     except (RepairAlreadyRunningError, bpm_service.BpmScanChangedError, bpm_service.BpmApplyError) as e:
         registry.mark_failed(job_id, str(e))
         return
@@ -342,5 +351,42 @@ async def start_apply(
         kind=KIND_APPLY, initiator=str(user_id),
         context={"scan_id": payload.scan_id, "tracks": len(items)},
     )
-    asyncio.create_task(_run_apply_job(registry, job.job_id, payload, user_id))
+    asyncio.create_task(_run_write_job(registry, job.job_id, "BPM-Werte werden geschrieben …",
+        bpm_service.execute_bpm_apply(
+            scan_id=payload.scan_id, items=items, triggered_by=f"control_center:{user_id}")))
+    return job_to_schema(job)
+
+
+@router.post("/history/{repair_id}/undo", response_model=JobSchema, dependencies=[Depends(verify_same_origin)])
+async def start_undo(
+    repair_id: str,
+    payload: BpmUndoRequest,
+    user_id: int = Depends(get_current_user_id),
+    registry: JobRegistry = Depends(get_job_registry),
+) -> JobSchema:
+    if not payload.confirmed:
+        raise _err(422, "CONFIRMATION_REQUIRED", "Das Rückgängigmachen wurde nicht ausdrücklich bestätigt.")
+    try:
+        bpm_undo.validate_undo(payload.track_ids)
+        bpm_undo.find_run(repair_id)
+    except bpm_undo.BpmRunNotFoundError as e:
+        raise _err(404, "BPM_RUN_NOT_FOUND", str(e)) from e
+    except bpm_service.BpmApplyError as e:
+        raise _err(422, "BPM_APPLY_INVALID", str(e)) from e
+    scan = scanner.load_scan(bsvc.scan_path())
+    if scan is None or scan.get("scan_id") != payload.scan_id:
+        raise _err(409, "BPM_SCAN_CHANGED", "Der Scan hat sich geändert. Bitte den Verlauf neu laden.")
+    # Ein laufender Scan oder eine Analyse wuerde den nachgefuehrten Stand ueberschreiben.
+    if _running(registry, KIND_SCAN, KIND_ANALYZE):
+        raise _err(409, "BPM_JOB_RUNNING", "Es läuft gerade ein Scan oder eine Analyse - bitte warten.")
+    if is_repair_running() or _running(registry, KIND_APPLY):
+        raise _err(409, "REPAIR_ALREADY_RUNNING", "Es läuft bereits eine Reparatur - bitte warten.")
+    job = registry.create(
+        kind=KIND_APPLY, initiator=str(user_id),
+        context={"undo_of": repair_id, "tracks": len(payload.track_ids)},
+    )
+    asyncio.create_task(_run_write_job(registry, job.job_id, "Frühere BPM-Werte werden wiederhergestellt …",
+        bpm_undo.execute_bpm_undo(
+            repair_id=repair_id, track_ids=payload.track_ids, scan_id=payload.scan_id,
+            triggered_by=f"control_center:{user_id}")))
     return job_to_schema(job)

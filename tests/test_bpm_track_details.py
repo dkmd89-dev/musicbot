@@ -19,7 +19,7 @@ from tests.test_control_center_bpm_reference_page import row as ref_row
 
 STATIC = Path(__file__).resolve().parent.parent / "control_center" / "static"
 SCRIPTS = [STATIC / "common.js"] + [STATIC / "pages" / f"{n}.js" for n in (
-    "bpm_release", "bpm_preview_filters", "bpm_analyzer", "bpm_reference", "bpm_tag_audit", "bpm_segment_start", "bpm_tag_correct",
+    "bpm_release", "bpm_preview_filters", "bpm_analyzer", "bpm_history", "bpm_reference", "bpm_tag_audit", "bpm_segment_start", "bpm_tag_correct",
     "bpm_track_details")]
 _NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(_NODE is None, reason="node nicht installiert")
@@ -56,7 +56,7 @@ global.fetch = async (url, opts) => {
 };
 const src = sc.scripts.map((p) => fs.readFileSync(p, "utf-8")).join("\n").replace(/\ninitBpmPage\(\);\s*\n/, "\n")
   + "\nccToast = (k, t) => { toasts.push(k + '|' + t); }; ccConfirm = async (o) => { confirms.push(o); return sc.confirm !== false; };"
-  + "\nreturn { load: async () => { _bpmBind(); await _bpmLoadAll(); }, state: () => ({ details: _bdet.id, release: Boolean(_brel.current) }) };";
+  + "\nreturn { history: _bpmLoadHistory, load: async () => { _bpmBind(); await _bpmLoadAll(); }, state: () => ({ details: _bdet.id, release: Boolean(_brel.current) }) };";
 const api = new Function("toasts", "confirms", "sc", src)(toasts, confirms, sc);
 const tick = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r)); };
 const button = (cls, dataset) => ({ disabled: false, dataset, classList: { contains: (c) => c === cls } });
@@ -65,6 +65,8 @@ const button = (cls, dataset) => ({ disabled: false, dataset, classList: { conta
   const steps = [];
   for (const op of sc.ops) {
     if (op.op === "open") (docL.click || []).forEach((f) => f({ target: { closest: (s) => (s === ".bpm-details-open" ? { dataset: { key: op.id }, closest: (h) => (h === op.host ? {} : null) } : null) } }));
+    if (op.op === "run") { await api.history(); fire("bpm-history-content", "click", { target: { closest: () => ({ dataset: { key: op.id } }) } }); }
+    if (op.op === "unpick") fire("bpm-apply-body", "change", { target: { checked: false, dataset: { id: op.id }, classList: { contains: (c) => c === "brel-pick" } } });
     if (op.op === "nav") fire(op.id, "click");
     if (op.op === "key") (docL.keydown || []).forEach((f) => f({ key: op.key, preventDefault() {}, ctrlKey: Boolean(op.ctrl), target: { closest: () => (op.typing ? {} : null) } }));
     if (op.op === "next_after") { el("bpm-apply-next").checked = true; fire("bpm-apply-body", "change", { target: { id: "bpm-apply-next", checked: true, dataset: {}, classList: { contains: () => false } } }); }
@@ -82,7 +84,7 @@ const button = (cls, dataset) => ({ disabled: false, dataset, classList: { conta
       disabled: el("bpm-apply-confirm").disabled, position: el("bpm-details-position").textContent, next_off: el("bpm-details-next").disabled });
   }
   console.log(JSON.stringify({ steps, calls, toasts, confirms, shown, details: el("bpm-details-body").innerHTML, release: el("bpm-apply-body").innerHTML,
-    list: el("bpm-preview-content").innerHTML, pills: el("bpm-preview-pills").innerHTML, reasons: el("bpm-preview-reason").innerHTML }));
+    run: el("bpm-run-body").innerHTML, undo: el("bpm-run-undo").textContent, run_open: Boolean(el("bpm-run-panel")._oc?.open), history: el("bpm-history-content").innerHTML, list: el("bpm-preview-content").innerHTML, pills: el("bpm-preview-pills").innerHTML, reasons: el("bpm-preview-reason").innerHTML }));
   process.exit(0);
 })().catch((e) => { process.stderr.write(String((e && e.stack) || e)); process.exit(1); });
 """
@@ -328,6 +330,53 @@ class TestPreviewFilters:
         out = run(tmp_path, ops + [{"op": "list", "id": "bpm-ready-apply"}, CONFIRM], rows=rows)
         assert "Auswahl freigeben (1)" in out["list"] and "1 ausgewählte Tracks sind durch die Filter ausgeblendet" in out["list"]
         assert [i["track_id"] for i in posts(out)[0]["body"]["items"]] == ["r1"]
+
+
+class TestHistory:
+    RUN = {"repair_id": "r1", "started_at": "2026-01-01T10:00:00+00:00", "status": "SUCCESS", "status_counts": {"SUCCESS": 3}}
+    UNDO = f"POST {API}/history/r1/undo"
+
+    def track(self, tid, **kw):
+        return {"track_id": tid, "rel": f"A/{tid}.m4a", "artist": "Artist", "title": f"Titel {tid}", "album": "Album", "status": "SUCCESS", "error": None,
+                "before_bpm": None, "before_state": "MISSING", "after_bpm": 128, "source": None, "undoable": True, "undo_blocker": None, **kw}
+
+    def go(self, tmp_path, ops, tracks=None, **kw):
+        tracks = tracks if tracks is not None else [self.track("a"), self.track("b", before_bpm=172, before_state="VALID", after_bpm=86),
+                                                    self.track("c", undoable=False, undo_blocker="Später erneut geschrieben")]
+        resp = {f"GET {API}/history": {"status": 200, "body": {"runs": [self.RUN, {**self.RUN, "repair_id": "r0", "undo_of": "r1"}]}},
+                f"GET {API}/history/r1": {"status": 200, "body": {"run": self.RUN, "scan_id": "s1", "tracks": tracks}},
+                self.UNDO: {"status": 200, "body": {"job_id": "j1"}}}
+        return run(tmp_path, [{"op": "run", "id": "r1"}, *ops], responses={**resp, **kw.pop("responses", {})}, **kw)
+
+    def test_run_shows_before_and_after_and_why_not(self, tmp_path):
+        out = self.go(tmp_path, [])
+        assert "172 BPM" in out["run"] and "<strong>86 BPM</strong>" in out["run"] and "ohne BPM-Tag" in out["run"]
+        assert "Später erneut geschrieben" in out["run"] and out["undo"] == "2 Tracks rückgängig machen …"
+        assert "Rückgängig: Lauf vom" in out["history"] and posts(out) == []
+
+    def test_undo_previews_confirms_and_sends_only_ids(self, tmp_path):
+        ops = [{"op": "nav", "id": "bpm-run-undo"}]
+        out = self.go(tmp_path, ops)
+        assert out["steps"][-1]["release_open"] and not out["run_open"] and posts(out) == [] and "Titel c" not in out["release"]
+        out = self.go(tmp_path, ops + [{"op": "unpick", "id": "b"}, CONFIRM])
+        assert out["confirms"][0]["title"] == "BPM-Wert zurücksetzen?" and "der BPM-Tag wird entfernt" in out["confirms"][0]["text"]
+        assert posts(out) == [{"call": self.UNDO, "body": {"scan_id": "s1", "track_ids": ["a"], "confirmed": True}}]
+
+    def test_declining_sends_nothing_and_back_returns_to_the_run(self, tmp_path):
+        ops = [{"op": "nav", "id": "bpm-run-undo"}]
+        assert posts(self.go(tmp_path, ops + [CONFIRM], confirm=False)) == []
+        out = self.go(tmp_path, ops + [{"op": "close", "id": "bpm-apply-panel"}])
+        assert out["run_open"] and posts(out) == []
+
+    def test_nothing_to_undo_and_errors(self, tmp_path):
+        out = self.go(tmp_path, [{"op": "nav", "id": "bpm-run-undo"}], tracks=[self.track("c", undoable=False, undo_blocker="x")])
+        assert out["undo"] == "Nichts rückgängig zu machen" and not out["steps"][-1]["release_open"]
+        out = self.go(tmp_path, [], responses={f"GET {API}/history/r1": {"status": 404, "body": {"error": {"message": "nicht gefunden"}}}})
+        assert "nicht gefunden" in out["run"]
+
+    def test_foreign_text_is_escaped(self, tmp_path):
+        out = self.go(tmp_path, [], tracks=[self.track("a", title="<img src=x>", rel="<b>", status="FAILED", error="<script>", undoable=False)])
+        assert "<img" not in out["run"] and "<b>" not in out["run"] and "<script>" not in out["run"]
 
 
 class TestConfirmDialog:

@@ -178,7 +178,36 @@ class BpmHistoryEntry(BaseModel):
     changed_files: list[str] = []
     rejected: int = 0
     dry_run: bool = False
+    undo_of: Optional[str] = None  # repair_id des rueckgaengig gemachten Laufs
 
 
 class BpmHistoryResponse(BaseModel):
     runs: list[BpmHistoryEntry]
+
+
+class BpmRunTrackSchema(BaseModel):
+    track_id: str
+    rel: str
+    artist: Optional[str] = None
+    title: Optional[str] = None
+    album: Optional[str] = None
+    status: str
+    error: Optional[str] = None
+    before_bpm: Optional[int] = None
+    before_state: Optional[str] = None
+    after_bpm: Optional[int] = None  # None: Tag entfernt
+    source: Optional[str] = None
+    undoable: bool = False
+    undo_blocker: Optional[str] = None
+
+
+class BpmRunDetailResponse(BaseModel):
+    run: BpmHistoryEntry
+    scan_id: Optional[str] = None
+    tracks: list[BpmRunTrackSchema]
+
+
+class BpmUndoRequest(BaseModel):
+    scan_id: str = Field(min_length=1, max_length=64)
+    track_ids: list[str] = Field(default_factory=list, max_length=1000)
+    confirmed: bool = False

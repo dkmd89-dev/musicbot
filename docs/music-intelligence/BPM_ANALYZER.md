@@ -123,7 +123,7 @@ Es wird nie rekodiert. Das Journal wird nach jeder Datei geschrieben.
 | Cache-Identität | Schnellcheck Größe/mtime_ns/Engine/Revision; erfolgreicher Eintrag ohne SHA-256 nie aktuell; Inhalt per SHA-256 geprüft bei Cache-Wiederverwendung, nach der Analyse (Abweichung → Ergebnis verworfen) und bei der Freigabe (Abweichung → „Analyse veraltet“). Die Vorschau nutzt nur den Schnellcheck. Nach einem erfolgreichen Schreiben stellt der Apply-Service den Eintrag des geschriebenen Tracks auf die neue Datei um (Größe, mtime, SHA-256), aber nur wenn der Eintrag genau den analysierten Hash trägt; das Audio bleibt laut Audio-Essence-Prüfung unverändert, die Analyse bleibt gültig |
 | Serverseitige Validierung | Wert muss in `allowed_new_values` für den Track liegen; max. 500 Items |
 | Einzelbestätigung | unsichere Ergebnisse und Abweichungen nie im Stapel |
-| Überschreiben | nur genau ein Track pro Anfrage, `individually_confirmed` **und** `overwrite_confirmed`; im UI zwei unabhängige Schritte (Checkbox im Panel, danach Bestätigungsdialog unmittelbar vor dem Job-Start); Sammelfreigabe überschreibt nie |
+| Überschreiben | nur genau ein Track pro Anfrage, `individually_confirmed` **und** `overwrite_confirmed`; im UI zwei unabhängige Schritte (Checkbox im Panel, danach Bestätigungsdialog unmittelbar vor dem Job-Start); Sammelfreigabe überschreibt nie. Ausnahmen: klare Fälle (13.3) und Rückgängig (7.3), deren Werte der Server selbst bestimmt |
 | Freigabe in zwei Schritten (UI) | jeder Schreibweg läuft über das gemeinsame Freigabe-Panel (`bpm_release.js`, Abschnitt 7.1); die Serverprüfungen gelten unabhängig davon |
 | Journal | alter/neuer Wert, Analyse, Benutzerentscheidung (`after.decision`) |
 | CSRF / Rolle | `verify_same_origin`, `AccessLevel.ADMIN` |
@@ -136,7 +136,9 @@ Es wird nie rekodiert. Das Journal wird nach jeder Datei geschrieben.
 |---|---|---|
 | GET | `/overview` | Kennzahlen, Engine, laufende Analyse |
 | GET | `/preview` | Zeilen und Gruppen (`ready`, `review`, `disagreement`, `failed`) |
-| GET | `/history` | BPM-Schreibläufe aus dem Repair-Journal |
+| GET | `/history` | BPM-Schreibläufe, neueste zuerst (`undo_of` nennt den zurückgesetzten Lauf) |
+| GET | `/history/{repair_id}` | ein Lauf mit Vorher/Nachher je Track, `undoable` und `undo_blocker` (7.3); 404 `BPM_RUN_NOT_FOUND` |
+| POST | `/history/{repair_id}/undo` | Job `bpm_apply` (`scan_id`, `track_ids`, `confirmed: true`); setzt den protokollierten früheren Wert zurück (7.3) |
 | POST | `/scan` | Job `bpm_scan` |
 | POST | `/analyze` | Job `bpm_analyze` (`scope` = `eligible`/`selected`, `track_ids`, `include_valid`); 409 ohne Scan oder bei laufendem Job, 503 ohne Engine |
 | POST | `/apply` | Job `bpm_apply` (`scan_id`, `confirmed: true`, `items`); 422 bei ungültiger Anfrage |
@@ -173,7 +175,7 @@ Abbrechen: `POST /api/v1/jobs/{id}/cancel` (nur Analyse). Der Apply-Job ist atom
 1. **Bibliothek scannen** → Übersicht zeigt fehlende/ungültige Werte.
 2. **BPM analysieren** (alle geeigneten oder einzelne Tracks), Fortschritt im Seitenkopf.
 3. **Vorschau & Freigabe:** „Bereit zur Freigabe“ per Auswahl → Freigabe-Panel. Unsichere Tracks: Kandidat wählen. Abweichungen: „Überschreiben …“. Ein Klick auf den Titel öffnet die Track-Details.
-4. **Verlauf:** Schreibläufe.
+4. **Verlauf:** Schreibläufe; „Ansehen“ zeigt Vorher/Nachher je Track und macht einen Lauf rückgängig (7.3).
 
 ### 7.1 Track-Details und Freigabe in zwei Schritten
 
@@ -197,8 +199,8 @@ fertig ist, bleiben die Werte gesperrt; nicht geschriebene Tracks nennt eine War
 
 In Eingabefeldern, im Freigabe-Panel und im Bestätigungsdialog wirken die Kürzel nicht. Geschrieben wird nie per Kürzel.
 
-**Freigabe** (`bpm_release.js`), gleich für Sammelfreigabe, unsichere Werte, Überschreiben, Referenzwerte (12.8) und
-Tag-Prüfung (13.3):
+**Freigabe** (`bpm_release.js`), gleich für Sammelfreigabe, unsichere Werte, Überschreiben, Referenzwerte (12.8),
+Tag-Prüfung (13.3) und Rückgängig (7.3):
 
 | Schritt | Inhalt |
 |---|---|
@@ -220,6 +222,32 @@ Vor Schritt 2 wird nichts gesendet. „Zurück“ in der Vorschau führt zu den 
 
 Die Sammelfreigabe umfasst nur Tracks, die Suche und Filter gerade zeigen. Ausgewählte, aber ausgeblendete Tracks nennt die Karte.
 Die Confidence steht als Zahl mit Balken (Skala 0 bis 5,3, Strich = Schwelle).
+
+### 7.3 Verlauf: Vorher/Nachher und Rückgängig
+
+Quelle ist das vorhandene Repair-Journal (`services/library_repair/bpm_undo.py`, Oberfläche `bpm_history.js`), es gibt keinen
+zweiten Speicher. Lauf und Journal-Einträge gehören über das Zeitfenster des Laufs zusammen; der gemeinsame Repair-Lock
+schließt parallele Läufe aus.
+
+**Rückgängig** ist selbst ein normaler Schreiblauf: gleicher Lock, Subprozess, Backup, Verifikation und Journal. Es setzt nur
+`tmpo` auf den früheren Wert oder entfernt das Atom, wenn es vorher fehlte. Das Backup von damals wird **nicht**
+zurückkopiert, weil spätere Änderungen an anderen Tags sonst verloren gingen. Die Analyse bleibt gültig, der Track erscheint
+wieder in der Vorschau.
+
+Ein Track lässt sich nur zurücksetzen, wenn alles zutrifft; sonst nennt der Verlauf den Grund:
+
+| Bedingung | Sonst |
+|---|---|
+| in diesem Lauf erfolgreich geschrieben | „In diesem Lauf nicht geschrieben“ |
+| seither kein weiterer protokollierter BPM-Schreibvorgang | „Später erneut geschrieben“ oder „Bereits rückgängig gemacht“ |
+| früherer Zustand bekannt (Wert oder kein Tag) | ein ungültiger früherer Wert steht nicht im Journal |
+| Datei im aktuellen Scan und seither unverändert | verschoben, gelöscht oder „bitte neu scannen“ |
+| Tag trägt noch den damals geschriebenen Wert | „Der Tag wurde inzwischen anders gesetzt“ |
+
+Der Client nennt nur Track-IDs, nie Werte. Der Server prüft beim Schreiben erneut, der Executor je Datei noch einmal (SHA-256,
+vorhandener Wert). Höchstens 500 Tracks je Durchgang. Im Journal steht `decision.source = "undo"` mit `undo_of`. Ein
+Rückgängig-Lauf lässt sich nicht selbst zurücksetzen; der Wert wird bei Bedarf neu freigegeben. Während Scan oder Analyse ist
+Rückgängig gesperrt.
 
 CLI (intern vom Control Center genutzt): `scripts/library_repair.py --bpm-only --bpm-snapshot <datei> --library <wurzel> --apply|--dry-run`.
 
@@ -250,7 +278,7 @@ automatisiert getestet und wird nicht behauptet. Manuell:
 ## 11. Tests
 
 `tests/test_bpm_repairs.py`, `test_bpm_executor.py` (echte M4A), `test_bpm_analysis.py`, `test_bpm_runner.py`
-(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_track_details.py` (Track-Details, Blättern, Tastenkürzel, Filter, Freigabe in zwei Schritten), `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
+(echter Subprozess), `test_bpm_apply_service.py`, `test_control_center_bpm_api.py`, `test_control_center_bpm_page.py`, `test_bpm_undo.py` (Verlauf und Rückgängig, echte M4A und echte CLI), `test_bpm_track_details.py` (Track-Details, Blättern, Tastenkürzel, Filter, Freigabe in zwei Schritten), `test_bpm_review_fixes.py` (Cache-Hash, Executor-TOCTOU, doppelte Bestätigung),
 `test_bpm_consistency_check.py` (zweites Verfahren, siehe `BPM_CONSISTENCY_CHECK.md`). Referenz-Abgleich:
 `test_bpm_reference_text_csv.py`, `test_bpm_reference_matching.py`, `test_bpm_reference_service.py`,
 `test_control_center_bpm_reference_api.py`, `test_control_center_bpm_reference_page.py`.

@@ -145,6 +145,8 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `GET /api/v1/music-intelligence/bpm/overview` | `get_overview()` | ADMIN | — | — | `BpmOverviewResponse` | — |
 | `GET /api/v1/music-intelligence/bpm/preview` | `get_preview()` | ADMIN | — | — | `BpmPreviewResponse` | — |
 | `GET /api/v1/music-intelligence/bpm/history` | `get_history()` | ADMIN | — | — | `BpmHistoryResponse` | — |
+| `GET /api/v1/music-intelligence/bpm/history/{repair_id}` | `get_run_detail()` | ADMIN | — | path `repair_id: str` | `BpmRunDetailResponse` | 404 BPM_RUN_NOT_FOUND |
+| `POST /api/v1/music-intelligence/bpm/history/{repair_id}/undo` | `start_undo()` | ADMIN | ja | path `repair_id: str`<br>body `payload: BpmUndoRequest` | `JobSchema` | 404 BPM_RUN_NOT_FOUND<br>409 BPM_JOB_RUNNING<br>409 BPM_SCAN_CHANGED<br>409 REPAIR_ALREADY_RUNNING<br>422 BPM_APPLY_INVALID<br>422 CONFIRMATION_REQUIRED |
 | `POST /api/v1/music-intelligence/bpm/scan` | `start_scan()` | ADMIN | ja | — | `JobSchema` | dynamisch<br>409 BPM_JOB_RUNNING |
 | `POST /api/v1/music-intelligence/bpm/analyze` | `start_analyze()` | ADMIN | ja | body `payload: BpmAnalyzeRequest` | `JobSchema` | dynamisch<br>409 BPM_JOB_RUNNING<br>409 BPM_SCAN_REQUIRED<br>422 BPM_NO_TRACKS<br>503 BPM_ENGINE_UNAVAILABLE |
 | `GET /api/v1/music-intelligence/bpm/segment-check` | `get_segment_check()` | ADMIN | — | — | `BpmSegmentCheckResponse` | — |

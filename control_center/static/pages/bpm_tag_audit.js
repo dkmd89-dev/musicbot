@@ -106,6 +106,7 @@ function _baudOriginCell(r) {
   const how = r.origin.source === "reference_match" ? "über bestätigte Referenz"
     : r.origin.source === "tag_audit" ? "in der Tag-Prüfung korrigiert"
     : r.origin.source === "tag_audit_bulk" ? "gesammelt in der Tag-Prüfung korrigiert"
+    : r.origin.source === "undo" ? "durch Rückgängig wiederhergestellt"
     : r.origin.individually_confirmed ? "einzeln bestätigt" : r.origin.state === "UNJOURNALED" ? "" : "Sammelfreigabe";
   return ccStatusBadge(kind, label) + (how ? `<div class="small text-secondary">${_escapeHtml(how)}</div>` : "");
 }

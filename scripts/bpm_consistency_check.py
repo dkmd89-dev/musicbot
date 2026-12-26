@@ -295,7 +295,11 @@ def load_groups(repo: Path) -> tuple:
         except ValueError:
             continue
         if j.get("action") == "BPM_WRITE" and j.get("status") == "SUCCESS" and not j.get("dry_run"):
-            written.add(j["file"])
+            decision = (j.get("after") or {}).get("decision") or {}
+            if decision.get("source") == "undo":
+                written.discard(j["file"])  # rueckgaengig gemacht, kein bestaetigter Wert mehr
+            else:
+                written.add(j["file"])
 
     def row(rel, e):
         r = e["raw"]
