@@ -62,6 +62,7 @@ from config import Config
 from services.access_control import AccessLevel
 from logger import get_module_logger
 from services.artist_genre_bulk import apply_alias_replacements, plan_alias_replacements
+from services.genre_audit import describe_changes
 from services.artist_genre_overview import get_overview, unknown_genre_notes
 from services.library_repair.genre import (
     GenreDomainError,
@@ -82,6 +83,7 @@ from services.library_repair.maintenance_service import (
 from services.library_repair.run_tracking import RepairAlreadyRunningError
 from services.mapping_backups import default_backup_dir
 
+from ..genre_audit import GenreAudit, get_genre_audit
 from ..dependencies import get_current_user_id, require_min_access_level, verify_same_origin
 from ..schemas.errors import ErrorDetail
 from ..schemas.genre_mapping import (
@@ -211,7 +213,9 @@ def post_alias_replacements_preview(body: AliasBulkBody) -> AliasBulkResponse:
     response_model=AliasBulkResponse,
     dependencies=[Depends(verify_same_origin)],
 )
-def post_alias_replacements(body: AliasBulkBody, user_id: int = Depends(get_current_user_id)) -> AliasBulkResponse:
+def post_alias_replacements(
+    body: AliasBulkBody, user_id: int = Depends(get_current_user_id), audit: GenreAudit = Depends(get_genre_audit),
+) -> AliasBulkResponse:
     try:
         plan = apply_alias_replacements(
             body.model_dump()["items"], _mapping_dir(), backup_dir=default_backup_dir(Config),
@@ -221,6 +225,11 @@ def post_alias_replacements(body: AliasBulkBody, user_id: int = Depends(get_curr
     _logger.info(
         f"🎭 [control_center] {plan.replacements} Alias-Ersetzungen bei {len(plan.changes)} Artists von User {user_id}"
     )
+    if plan.changes:
+        names = [change.artist for change in plan.changes]
+        audit.record(
+            "artist-genre", "saved",
+            detail=f"{plan.replacements} Alias-Ersetzungen: {describe_changes(changed=names)}")
     return bulk_to_response(plan, written=True)
 
 
@@ -261,7 +270,7 @@ def post_genre_mapping_preview(artist: str, body: GenreMappingBody) -> GenreMapp
     dependencies=[Depends(verify_same_origin)],
 )
 def put_artist_genre_mapping(
-    artist: str, body: GenreMappingSaveBody, user_id: int = Depends(get_current_user_id),
+    artist: str, body: GenreMappingSaveBody, user_id: int = Depends(get_current_user_id), audit: GenreAudit = Depends(get_genre_audit),
 ) -> GenreMappingSaveResponse:
     try:
         plan, result = apply_manual_genre_mapping(
@@ -278,6 +287,9 @@ def put_artist_genre_mapping(
         f"🎭 [control_center] Genre-Mapping {plan.change} für Artist-Key {plan.artist_key!r} "
         f"von User {user_id} (geschrieben={result.written})"
     )
+    if result.written:
+        secondary = f" (+ {', '.join(plan.secondary)})" if plan.secondary else ""
+        audit.record("artist-genre", "saved", genre=plan.artist_key, detail=f"Genre: {plan.primary}{secondary}")
     return save_to_response(artist, plan, result, new_etag)
 
 
@@ -290,6 +302,7 @@ def delete_artist_genre_mapping(
     artist: str,
     body: GenreMappingDeleteBody,
     user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
 ) -> GenreMappingDeleteResponse:
     try:
         deleted_entry = delete_manual_genre_mapping(
@@ -305,6 +318,9 @@ def delete_artist_genre_mapping(
         f"[control_center] Genre-Mapping geloescht: "
         f"{deleted_entry.key!r} von User {user_id}"
     )
+    audit.record(
+        "artist-genre", "removed", genre=deleted_entry.key,
+        detail=f"Genre war „{deleted_entry.primary}“", reason=body.reason)
     return GenreMappingDeleteResponse(
         artist=artist,
         key=deleted_entry.key,

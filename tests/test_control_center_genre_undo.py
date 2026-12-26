@@ -27,7 +27,7 @@ async def _save_alias(client, target):
 async def _remove_chillwave(client):
     current = (await client.get(f"{_M}/genre-hierarchy")).json()
     entries = [{"genre": e["genre"], "parent": e["parent"]} for e in current["entries"] if e["genre"] != "Chillwave"]
-    r = await client.put(f"{_M}/genre-hierarchy", json={"entries": entries, "etag": current["etag"]}, headers=_SAME_ORIGIN)
+    r = await client.put(f"{_M}/genre-hierarchy", json={"entries": entries, "etag": current["etag"], "reason": "Test"}, headers=_SAME_ORIGIN)
     assert r.status_code == 200, r.text
     return r.json()
 

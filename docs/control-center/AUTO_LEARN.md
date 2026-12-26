@@ -59,7 +59,7 @@ etwas durch eine ausdrückliche Aktion: „Übernehmen“ bei Learn Genre (neuer
 
 ## 3. Featured Artists
 
-Wie bei Learn Genre werden `OBSERVED` und `LEARNED` bearbeitet; `CONFIRMED` wird angezeigt, aber nicht verändert.
+Wie bei Learn Genre werden `OBSERVED` und `LEARNED` bearbeitet; `CONFIRMED` wird angezeigt, aber nicht verändert (bei Learn Genre lässt es sich löschen). Jedes Löschen verlangt eine Begründung und steht im [Änderungsprotokoll](MAPPINGS.md), 2.8.
 
 | Aktion | Wirkung |
 |---|---|

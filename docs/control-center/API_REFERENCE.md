@@ -111,7 +111,7 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `GET /api/v1/admin/artist-mapping/{area}` | `get_area()` | ADMIN | — | path `area: str` | `—` | 404 ARTIST_MAPPING_NOT_FOUND<br>500 ARTIST_MAPPING_WRITE_FAILED |
 | `POST /api/v1/admin/artist-mapping/{area}` | `post_entry()` | ADMIN | ja | path `area: str`<br>body `body: CreateBody` | `—` | 400 ARTIST_MAPPING_INVALID<br>404 ARTIST_MAPPING_NOT_FOUND<br>409 ARTIST_MAPPING_CONFLICT<br>500 ARTIST_MAPPING_WRITE_FAILED |
 | `PUT /api/v1/admin/artist-mapping/{area}` | `put_entry()` | ADMIN | ja | path `area: str`<br>body `body: UpdateBody`<br>query `name: str` | `—` | 400 ARTIST_MAPPING_INVALID<br>404 ARTIST_MAPPING_NOT_FOUND<br>409 ARTIST_MAPPING_CONFLICT<br>500 ARTIST_MAPPING_WRITE_FAILED |
-| `DELETE /api/v1/admin/artist-mapping/{area}` | `delete_one()` | ADMIN | ja | path `area: str`<br>query `name: str`<br>query `expected_etag: str` | `—` | 400 ARTIST_MAPPING_INVALID<br>404 ARTIST_MAPPING_NOT_FOUND<br>409 ARTIST_MAPPING_CONFLICT<br>500 ARTIST_MAPPING_WRITE_FAILED |
+| `DELETE /api/v1/admin/artist-mapping/{area}` | `delete_one()` | ADMIN | ja | path `area: str`<br>query `name: str`<br>query `expected_etag: str`<br>body `body: DeleteReasonBody` (`reason`, Pflicht) | `—` | 400 ARTIST_MAPPING_INVALID<br>404 ARTIST_MAPPING_NOT_FOUND<br>409 ARTIST_MAPPING_CONFLICT<br>500 ARTIST_MAPPING_WRITE_FAILED |
 
 ## `control_center/routers/auth.py`
 
@@ -129,13 +129,13 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `GET /api/v1/admin/auto-learn/featured-artists` | `get_featured()` | ADMIN | — | — | `—` | — |
 | `PUT /api/v1/admin/auto-learn/featured-artists` | `put_featured()` | ADMIN | ja | body `body: FeaturedUpdateBody`<br>query `name: str` | `—` | 400 AUTO_LEARN_FEATURED_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
 | `POST /api/v1/admin/auto-learn/featured-artists/promote` | `post_featured_promote()` | ADMIN | ja | body `body: EtagBody`<br>query `name: str` | `—` | 400 AUTO_LEARN_FEATURED_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
-| `DELETE /api/v1/admin/auto-learn/featured-artists` | `delete_featured()` | ADMIN | ja | query `name: str`<br>query `expected_etag: str` | `—` | 400 AUTO_LEARN_FEATURED_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
+| `DELETE /api/v1/admin/auto-learn/featured-artists` | `delete_featured()` | ADMIN | ja | query `name: str`<br>query `expected_etag: str`<br>body `reason` (Pflicht) | `—` | 400 AUTO_LEARN_FEATURED_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
 | `GET /api/v1/admin/auto-learn/artist-aliases` | `get_aliases()` | ADMIN | — | — | `—` | — |
 | `POST /api/v1/admin/auto-learn/artist-aliases` | `post_alias()` | ADMIN | ja | body `body: AliasCreateBody` | `—` | 400 AUTO_LEARN_ALIAS_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
 | `PUT /api/v1/admin/auto-learn/artist-aliases` | `put_alias()` | ADMIN | ja | body `body: AliasUpdateBody`<br>query `name: str` | `—` | 400 AUTO_LEARN_ALIAS_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
-| `DELETE /api/v1/admin/auto-learn/artist-aliases` | `delete_alias()` | ADMIN | ja | query `name: str`<br>query `expected_etag: str` | `—` | 400 AUTO_LEARN_ALIAS_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
+| `DELETE /api/v1/admin/auto-learn/artist-aliases` | `delete_alias()` | ADMIN | ja | query `name: str`<br>query `expected_etag: str`<br>body `reason` (Pflicht) | `—` | 400 AUTO_LEARN_ALIAS_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
 | `GET /api/v1/admin/auto-learn/discogs-artists` | `get_discogs_artists()` | ADMIN | — | — | `—` | — |
-| `DELETE /api/v1/admin/auto-learn/discogs-artists` | `delete_discogs_artists()` | ADMIN | ja | query `key: str`<br>query `expected_etag: str` | `—` | 400 AUTO_LEARN_DISCOGS_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
+| `DELETE /api/v1/admin/auto-learn/discogs-artists` | `delete_discogs_artists()` | ADMIN | ja | query `key: str`<br>query `expected_etag: str`<br>body `reason` (Pflicht) | `—` | 400 AUTO_LEARN_DISCOGS_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
 | `POST /api/v1/admin/auto-learn/discogs-artists/secondary-genres` | `post_discogs_secondary()` | ADMIN | ja | body `body: DiscogsSecondaryBody` | `—` | 400 AUTO_LEARN_DISCOGS_INVALID<br>404 AUTO_LEARN_NOT_FOUND<br>409 AUTO_LEARN_CONFLICT<br>500 AUTO_LEARN_WRITE_FAILED |
 
 ## `control_center/routers/bpm.py`
@@ -264,7 +264,7 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `POST /api/v1/admin/genre-analysis/merge` | Manuelle Artist-Zuordnungen auf das Zielgenre umstellen und das Genre aus der Hierarchie entfernen, alles oder nichts. — `post_merge()` | ADMIN | ja | body `genre`, `etag` (aus der Vorschau), `reason` (Pflicht) | `GenreMergeResponse` | 409 MAPPING_CHANGED, 422 MAPPING_INVALID_INPUT, 503 MAPPING_UNAVAILABLE/MAPPING_BACKUP_FAILED |
 | `POST /api/v1/admin/genre-analysis/merge/undo` | Zusammenführen zurücknehmen. — `post_merge_undo()` | ADMIN | ja | body: `undo` aus der Antwort von `merge` | `GenreMergeUndoResponse` | 404 MAPPING_BACKUP_NOT_FOUND, 409 MAPPING_CHANGED, 503 MAPPING_UNAVAILABLE |
 | `GET /api/v1/admin/mappings/genre-aliases/removal-preview` | Wirkung einer Alias-Entfernung. — `get_alias_removal_preview()` | ADMIN | — | query `key` | `AliasRemovalPreviewResponse` | 404 MAPPING_ENTRY_NOT_FOUND<br>422 MAPPING_INVALID_INPUT<br>503 MAPPING_UNAVAILABLE |
-| `DELETE /api/v1/admin/mappings/genre-aliases` | Genau einen Alias entfernen. — `delete_alias()` | ADMIN | ja | query `key`, `etag`, `acknowledged`; body optional `reason` | `AliasRemovalResponse` | 404 MAPPING_ENTRY_NOT_FOUND<br>409 MAPPING_CHANGED<br>409 MAPPING_ACKNOWLEDGEMENT_REQUIRED<br>422 MAPPING_INVALID_INPUT<br>503 MAPPING_UNAVAILABLE / MAPPING_BACKUP_FAILED |
+| `DELETE /api/v1/admin/mappings/genre-aliases` | Genau einen Alias entfernen. — `delete_alias()` | ADMIN | ja | query `key`, `etag`, `acknowledged`; body `reason` (Pflicht) | `AliasRemovalResponse` | 404 MAPPING_ENTRY_NOT_FOUND<br>409 MAPPING_CHANGED<br>409 MAPPING_ACKNOWLEDGEMENT_REQUIRED<br>422 MAPPING_INVALID_INPUT<br>503 MAPPING_UNAVAILABLE / MAPPING_BACKUP_FAILED |
 
 ## `control_center/routers/mapping_admin.py`
 
@@ -273,7 +273,13 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `GET /api/v1/admin/mappings/{mapping_id}` | Liste aller Eintraege bzw. Werte. Antwort-Schema haengt von der mapping_id ab. — `get_mapping()` | ADMIN | — | path `mapping_id: str` | `—` | 404 MAPPING_UNKNOWN<br>dynamisch |
 | `GET /api/v1/admin/mappings/{mapping_id}/entry` | `get_mapping_entry_endpoint()` | ADMIN | — | path `mapping_id: str`<br>query `key: str` | `—` | 404 MAPPING_NO_ENTRIES<br>404 MAPPING_UNKNOWN<br>dynamisch |
 | `POST /api/v1/admin/mappings/{mapping_id}/preview` | `post_mapping_preview()` | ADMIN | ja | path `mapping_id: str`<br>body (JSON): siehe [Mapping-Bodies](#mapping-bodies)<br>query `key: Optional[str]` | `—` | 404 MAPPING_UNKNOWN<br>422 MAPPING_INVALID_INPUT<br>dynamisch |
-| `PUT /api/v1/admin/mappings/{mapping_id}` | `put_mapping()` | ADMIN | ja | path `mapping_id: str`<br>body (JSON): siehe [Mapping-Bodies](#mapping-bodies)<br>query `key: Optional[str]` | `—` | 404 MAPPING_UNKNOWN<br>422 MAPPING_INVALID_INPUT<br>dynamisch |
+| `PUT /api/v1/admin/mappings/{mapping_id}` | `put_mapping()` | ADMIN | ja | path `mapping_id: str`<br>body (JSON): siehe [Mapping-Bodies](#mapping-bodies)<br>query `key: Optional[str]` | `—` | 422 MAPPING_REASON_REQUIRED (Entfernen ohne `reason`)<br>404 MAPPING_UNKNOWN<br>422 MAPPING_INVALID_INPUT<br>dynamisch |
+
+## `control_center/routers/mapping_audit.py`
+
+| Endpunkt | Zweck | Rolle | Same-Origin | Parameter | Antwort | Fehler |
+|---|---|---|---|---|---|---|
+| `GET /api/v1/admin/mapping-audit` | Gemeinsames Änderungsprotokoll, neueste zuerst. — `get_mapping_audit()` | ADMIN | — | query `area` (mehrfach; leer = alle)<br>query `limit` (1–500, Standard 50) | `MappingAuditResponse` | — |
 
 ## `control_center/routers/mapping_backups.py`
 
@@ -293,7 +299,7 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `GET /api/v1/admin/mapping-checks/all` | `get_all_mapping_checks()` | ADMIN | — | — | `—` | — |
 | `GET /api/v1/admin/mapping-checks/artist-profile` | Gesamtbild eines Artists über alle Mapping-Dateien (nur lesend). — `get_artist_mapping_profile()` | ADMIN | — | query `artist: str` | `—` | 400 ARTIST_PROFILE_UNAVAILABLE |
 | `GET /api/v1/admin/mapping-checks/learn-genre` | `get_learn_genre_entries()`; mit `include_confirmed` auch CONFIRMED, `thresholds` und je Eintrag `conflict` (`effective`, `state`) oder `null` | ADMIN | — | query `include_confirmed: bool` | `—` | 500 |
-| `DELETE /api/v1/admin/mapping-checks/learn-genre/{artist}` | Löscht einen OBSERVED-/LEARNED-Eintrag samt Beobachtungen, mit Backup. — `delete_learn_genre()` | ADMIN | ja | path `artist: str` (darf `/` enthalten)<br>body `body: LearnGenreDeleteBody` (`expected_etag`, `reason`) | `—` | 400 LEARN_GENRE_DELETE_INVALID<br>409 LEARN_GENRE_CONFLICT<br>500 LEARN_GENRE_WRITE_FAILED |
+| `DELETE /api/v1/admin/mapping-checks/learn-genre/{artist}` | Löscht einen Eintrag (auch CONFIRMED) samt Beobachtungen, mit Backup. — `delete_learn_genre()` | ADMIN | ja | path `artist: str` (darf `/` enthalten)<br>body `body: LearnGenreDeleteBody` (`expected_etag`, `reason`) | `—` | 400 LEARN_GENRE_DELETE_INVALID<br>409 LEARN_GENRE_CONFLICT<br>500 LEARN_GENRE_WRITE_FAILED |
 | `PUT /api/v1/admin/mapping-checks/learn-genre/{artist}` | Ändert Genres eines OBSERVED- oder LEARNED-Eintrags mit ETag-Konfliktschutz. — `put_learn_genre()` | ADMIN | ja | path `artist: str`<br>body `body: LearnGenreUpdateBody` | `—` | 400<br>409<br>400 LEARN_GENRE_UPDATE_INVALID<br>409 LEARN_GENRE_CONFLICT |
 | `POST /api/v1/admin/mapping-checks/learn-genre/{artist}/transfer` | Übernimmt einen OBSERVED-/LEARNED-Artist create-only ins Mapping. — `post_transfer_learn_genre()` | ADMIN | ja | path `artist: str`<br>body `body: LearnGenrePromoteBody` | `—` | 400<br>409<br>400 LEARN_GENRE_TRANSFER_INVALID<br>409 ARTIST_ALREADY_EXISTS<br>409 LEARN_GENRE_CONFLICT |
 | `POST /api/v1/admin/mapping-checks/learn-genre/{artist}/promote` | Setzt einen OBSERVED-Eintrag ausdrücklich auf LEARNED. — `post_promote_learn_genre()` | ADMIN | ja | path `artist: str`<br>body `body: LearnGenrePromoteBody` | `—` | 400<br>409<br>400 LEARN_GENRE_PROMOTION_INVALID<br>409 LEARN_GENRE_CONFLICT |
@@ -335,7 +341,7 @@ Stand: 196 API-Endpunkte, davon 97 schreibend.
 | `GET /api/v1/library/artists/{artist}/genre-mapping` | `get_artist_genre_mapping()` | ADMIN | — | path `artist: str` | `GenreMappingResponse` | dynamisch |
 | `POST /api/v1/library/artists/{artist}/genre-mapping/preview` | Reine Vorschau (schreibt nichts): was aendert sich im Mapping? — `post_genre_mapping_preview()` | ADMIN | ja | path `artist: str`<br>body `body: GenreMappingBody` | `GenreMappingPreviewResponse` | dynamisch |
 | `PUT /api/v1/library/artists/{artist}/genre-mapping` | `put_artist_genre_mapping()` | ADMIN | ja | path `artist: str`<br>body `body: GenreMappingSaveBody` | `GenreMappingSaveResponse` | dynamisch |
-| `DELETE /api/v1/library/artists/{artist}/genre-mapping` | `delete_artist_genre_mapping()` | ADMIN | ja | path `artist: str`<br>body `body: GenreMappingDeleteBody` | `GenreMappingDeleteResponse` | dynamisch |
+| `DELETE /api/v1/library/artists/{artist}/genre-mapping` | `delete_artist_genre_mapping()` | ADMIN | ja | path `artist: str`<br>body `body: GenreMappingDeleteBody` (`etag`, `reason`) | `GenreMappingDeleteResponse` | dynamisch |
 
 ## `control_center/routers/music_intelligence.py`
 

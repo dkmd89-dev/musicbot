@@ -247,6 +247,13 @@ def _require_observed(entry: object) -> dict[str, Any]:
     return entry
 
 
+def _require_deletable(entry: object) -> None:
+    """Löschen ist auch bei CONFIRMED erlaubt; ändern lässt sich so ein Eintrag weiterhin nicht."""
+    if isinstance(entry, dict) and str(entry.get("confidence", "")).upper() == "CONFIRMED":
+        return
+    _require_editable(entry)
+
+
 def update_learned_genres(
     mapping_dir: Path,
     artist: object,
@@ -400,7 +407,7 @@ def delete_learned_genre(
     expected_etag: object,
     reason: object,
 ) -> dict[str, Any]:
-    """Entfernt einen OBSERVED-/LEARNED-Eintrag samt Beobachtungen aus
+    """Entfernt einen OBSERVED-/LEARNED-/CONFIRMED-Eintrag samt Beobachtungen aus
     auto_learned_genre.json.
 
     Anders als eine Bestätigung in der Whitelist ist das eine echte Löschung.
@@ -414,7 +421,7 @@ def delete_learned_genre(
         path, payload, artist_map = _prepare_write(mapping_dir, expected_etag)
 
         key = _find_artist_key(artist_map, artist)
-        _require_editable(artist_map[key])
+        _require_deletable(artist_map[key])
 
         del artist_map[key]
 

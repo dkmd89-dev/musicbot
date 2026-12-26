@@ -277,14 +277,14 @@
   const reopen = (key) => (text) => { const fresh = list.find(key); if (fresh) openEditor(fresh, text); else panel.close(); };
 
   async function remove(item) {
-    const accepted = await ccConfirm({
-      title: "Artist wirklich löschen?",
+    const reason = await ccPrompt({
+      title: "Artist wirklich löschen?", label: "Begründung", required: true,
       text: `Die manuelle Genre-Zuordnung für „${item.key}“ wird aus artist_genre.yaml entfernt. Bereits getaggte Dateien bleiben unverändert.`,
       confirmLabel: "Artist löschen", danger: true,
     });
-    if (!accepted) return;
+    if (reason === null) return;
     // Der ETag aus der Liste schützt vor dem Löschen eines inzwischen geänderten Eintrags.
-    list.mutate(() => ccApi("DELETE", url(item.key), { etag: item.etag }),
+    list.mutate(() => ccApi("DELETE", url(item.key), { etag: item.etag, reason }),
       { ok: "Artist gelöscht", fail: "Löschen fehlgeschlagen", reopen: reopen(item.key) });
   }
 })();

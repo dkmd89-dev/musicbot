@@ -35,6 +35,8 @@ from services.discogs_ids_admin import (
 )
 from services.mapping_backups import default_backup_dir
 
+from ..genre_audit import GenreAudit, get_genre_audit
+from ..schemas.mapping_audit import DeleteReasonBody
 from ..dependencies import (
     get_current_user_id,
     require_min_access_level,
@@ -117,33 +119,47 @@ def get_featured():
 
 
 @router.put("/featured-artists", dependencies=[Depends(verify_same_origin)])
-def put_featured(body: FeaturedUpdateBody, name: str = _NAME, user_id: int = Depends(get_current_user_id)):
+def put_featured(
+    body: FeaturedUpdateBody, name: str = _NAME, user_id: int = Depends(get_current_user_id), audit: GenreAudit = Depends(get_genre_audit),
+):
     result = _run(
         update_featured_artist, "AUTO_LEARN_FEATURED_INVALID",
         _mapping_dir(), name, body.canonical, body.primary_artists, body.expected_etag,
         backup_dir=_backup_dir(),
     )
     _logger.info("[control_center] Featured Artist geändert: artist=%r user_id=%s", name, user_id)
+    if result["changed"]:
+        audit.record(
+            "featured-artists", "saved", genre=result["artist"],
+            detail=f"Primary Artists: {', '.join(body.primary_artists)}"
+            + (f" (vorher „{name}“)" if result["artist"] != name else ""))
     return result
 
 
 @router.post("/featured-artists/promote", dependencies=[Depends(verify_same_origin)])
-def post_featured_promote(body: EtagBody, name: str = _NAME, user_id: int = Depends(get_current_user_id)):
+def post_featured_promote(
+    body: EtagBody, name: str = _NAME, user_id: int = Depends(get_current_user_id), audit: GenreAudit = Depends(get_genre_audit),
+):
     result = _run(
         promote_featured_artist, "AUTO_LEARN_FEATURED_INVALID",
         _mapping_dir(), name, body.expected_etag, str(user_id), backup_dir=_backup_dir(),
     )
     _logger.info("[control_center] Featured Artist auf LEARNED: artist=%r user_id=%s", name, user_id)
+    audit.record("featured-artists", "promoted", genre=result["artist"], detail="OBSERVED → LEARNED")
     return result
 
 
 @router.delete("/featured-artists", dependencies=[Depends(verify_same_origin)])
-def delete_featured(name: str = _NAME, expected_etag: str = _ETAG_QUERY, user_id: int = Depends(get_current_user_id)):
+def delete_featured(
+    body: DeleteReasonBody, name: str = _NAME, expected_etag: str = _ETAG_QUERY,
+    user_id: int = Depends(get_current_user_id), audit: GenreAudit = Depends(get_genre_audit),
+):
     result = _run(
         delete_featured_artist, "AUTO_LEARN_FEATURED_INVALID",
         _mapping_dir(), name, expected_etag, backup_dir=_backup_dir(),
     )
     _logger.info("[control_center] Featured Artist verworfen: artist=%r user_id=%s", name, user_id)
+    audit.record("featured-artists", "removed", genre=result["artist"], reason=body.reason)
     return result
 
 
@@ -156,32 +172,43 @@ def get_aliases():
 
 
 @router.post("/artist-aliases", dependencies=[Depends(verify_same_origin)])
-def post_alias(body: AliasCreateBody, user_id: int = Depends(get_current_user_id)):
+def post_alias(
+    body: AliasCreateBody, user_id: int = Depends(get_current_user_id), audit: GenreAudit = Depends(get_genre_audit),
+):
     result = _run(
         create_artist_alias, "AUTO_LEARN_ALIAS_INVALID",
         _mapping_dir(), body.raw, body.canonical, body.expected_etag, backup_dir=_backup_dir(),
     )
     _logger.info("[control_center] Alias angelegt: alias=%r user_id=%s", body.raw, user_id)
+    audit.record("artist-aliases", "saved", genre=result["raw"], detail=f"Angelegt: Ziel „{body.canonical}“")
     return result
 
 
 @router.put("/artist-aliases", dependencies=[Depends(verify_same_origin)])
-def put_alias(body: AliasUpdateBody, name: str = _NAME, user_id: int = Depends(get_current_user_id)):
+def put_alias(
+    body: AliasUpdateBody, name: str = _NAME, user_id: int = Depends(get_current_user_id), audit: GenreAudit = Depends(get_genre_audit),
+):
     result = _run(
         update_artist_alias, "AUTO_LEARN_ALIAS_INVALID",
         _mapping_dir(), name, body.canonical, body.expected_etag, backup_dir=_backup_dir(),
     )
     _logger.info("[control_center] Alias geändert: alias=%r user_id=%s", name, user_id)
+    if result["changed"]:
+        audit.record("artist-aliases", "saved", genre=result["raw"], detail=f"Ziel: „{body.canonical}“")
     return result
 
 
 @router.delete("/artist-aliases", dependencies=[Depends(verify_same_origin)])
-def delete_alias(name: str = _NAME, expected_etag: str = _ETAG_QUERY, user_id: int = Depends(get_current_user_id)):
+def delete_alias(
+    body: DeleteReasonBody, name: str = _NAME, expected_etag: str = _ETAG_QUERY,
+    user_id: int = Depends(get_current_user_id), audit: GenreAudit = Depends(get_genre_audit),
+):
     result = _run(
         delete_artist_alias, "AUTO_LEARN_ALIAS_INVALID",
         _mapping_dir(), name, expected_etag, backup_dir=_backup_dir(),
     )
     _logger.info("[control_center] Alias gelöscht: alias=%r user_id=%s", name, user_id)
+    audit.record("artist-aliases", "removed", genre=result["raw"], reason=body.reason)
     return result
 
 
@@ -194,17 +221,23 @@ def get_discogs_artists():
 
 
 @router.delete("/discogs-artists", dependencies=[Depends(verify_same_origin)])
-def delete_discogs_artists(key: str = _KEY, expected_etag: str = _ETAG_QUERY, user_id: int = Depends(get_current_user_id)):
+def delete_discogs_artists(
+    body: DeleteReasonBody, key: str = _KEY, expected_etag: str = _ETAG_QUERY,
+    user_id: int = Depends(get_current_user_id), audit: GenreAudit = Depends(get_genre_audit),
+):
     result = _run(
         delete_discogs_artist, "AUTO_LEARN_DISCOGS_INVALID",
         _mapping_dir(), key, expected_etag, backup_dir=_backup_dir(),
     )
     _logger.info("[control_center] Discogs-Artist verworfen: key=%r user_id=%s", key, user_id)
+    audit.record("discogs-artists", "removed", genre=key, reason=body.reason)
     return result
 
 
 @router.post("/discogs-artists/secondary-genres", dependencies=[Depends(verify_same_origin)])
-def post_discogs_secondary(body: DiscogsSecondaryBody, user_id: int = Depends(get_current_user_id)):
+def post_discogs_secondary(
+    body: DiscogsSecondaryBody, user_id: int = Depends(get_current_user_id), audit: GenreAudit = Depends(get_genre_audit),
+):
     result = _run(
         add_manual_secondary_genres, "AUTO_LEARN_DISCOGS_INVALID",
         _mapping_dir(), body.key, body.genres, body.expected_etag, backup_dir=_backup_dir(),
@@ -213,4 +246,8 @@ def post_discogs_secondary(body: DiscogsSecondaryBody, user_id: int = Depends(ge
         "[control_center] Discogs-Genres als Secondary übernommen: key=%r genres=%s user_id=%s",
         body.key, result.get("added"), user_id,
     )
+    if result.get("added"):
+        audit.record(
+            "discogs-artists", "saved", genre=body.key,
+            detail=f"Als Secondary übernommen: {', '.join(result['added'])}")
     return result

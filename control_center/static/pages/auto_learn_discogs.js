@@ -152,14 +152,14 @@
   }
 
   async function discard(item) {
-    const accepted = await ccConfirm({
-      title: "Discogs-Eintrag verwerfen?",
+    const reason = await ccPrompt({
+      title: "Discogs-Eintrag verwerfen?", label: "Begründung", required: true,
       text: `Der Eintrag „${item.artist}“ (${roleLabel(item)}) wird aus discogs_artist_ids.json entfernt (ein Backup wird angelegt). `
         + "Der Künstler wird beim nächsten Download neu bei Discogs aufgelöst.",
       confirmLabel: "Verwerfen", danger: true,
     });
-    if (!accepted) return;
-    list.mutate(() => ccApi("DELETE", `${API}?key=${encodeURIComponent(item.key)}&expected_etag=${encodeURIComponent(list.data.etag)}`),
+    if (reason === null) return;
+    list.mutate(() => ccApi("DELETE", `${API}?key=${encodeURIComponent(item.key)}&expected_etag=${encodeURIComponent(list.data.etag)}`, { reason }),
       { ok: "Verworfen", fail: "Verwerfen fehlgeschlagen", reopen: reopen(item.key) });
   }
 })();

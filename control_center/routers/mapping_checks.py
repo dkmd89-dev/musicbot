@@ -37,6 +37,7 @@ from services.learn_genre_actions import (
     update_learned_genres,
 )
 
+from ..genre_audit import GenreAudit, get_genre_audit
 from ..dependencies import (
     get_current_user_id,
     require_min_access_level,
@@ -209,6 +210,7 @@ def put_learn_genre(
     artist: str,
     body: LearnGenreUpdateBody,
     user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
 ):
     """Ändert Genres eines OBSERVED- oder LEARNED-Eintrags mit ETag-Konfliktschutz."""
     try:
@@ -242,6 +244,9 @@ def put_learn_genre(
         artist,
         user_id,
     )
+    if result["changed"]:
+        secondary = f" (+ {', '.join(body.secondary)})" if body.secondary else ""
+        audit.record("learn-genre", "saved", genre=result["artist"], detail=f"Genre: {body.primary}{secondary}")
     return result
 
 
@@ -253,8 +258,9 @@ def delete_learn_genre(
     artist: str,
     body: LearnGenreDeleteBody,
     user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
 ):
-    """Löscht einen OBSERVED-/LEARNED-Eintrag samt Beobachtungen (mit Backup)."""
+    """Löscht einen Auto-Learn-Eintrag samt Beobachtungen (mit Backup), auch CONFIRMED."""
     try:
         result = delete_learned_genre(
             _mapping_dir(), artist, body.expected_etag, body.reason,
@@ -283,6 +289,7 @@ def delete_learn_genre(
         "[control_center] Learn-Genre gelöscht: artist=%r user_id=%s reason=%r backup=%s",
         result["artist"], user_id, result["reason"], result["backup"],
     )
+    audit.record("learn-genre", "removed", genre=result["artist"], reason=result["reason"])
     return result
 
 
@@ -294,6 +301,7 @@ def post_transfer_learn_genre(
     artist: str,
     body: LearnGenrePromoteBody,
     user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
 ):
     """Übernimmt einen OBSERVED-/LEARNED-Artist create-only ins Mapping."""
     try:
@@ -333,6 +341,8 @@ def post_transfer_learn_genre(
         artist,
         user_id,
     )
+    if result.get("changed", True):
+        audit.record("artist-genre", "saved", genre=result.get("artist", artist), detail="Aus Auto Learn in artist_genre.yaml übernommen")
     return result
 
 
@@ -344,6 +354,7 @@ def post_promote_learn_genre(
     artist: str,
     body: LearnGenrePromoteBody,
     user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
 ):
     """Setzt einen OBSERVED-Eintrag ausdrücklich auf LEARNED."""
     try:
@@ -376,6 +387,7 @@ def post_promote_learn_genre(
         artist,
         user_id,
     )
+    audit.record("learn-genre", "promoted", genre=result["artist"], detail="OBSERVED → LEARNED")
     return result
 
 
@@ -386,6 +398,7 @@ def post_promote_learn_genre(
 def post_confirm_finding(
     body: FindingActionBody,
     user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
 ):
     try:
         result = add_confirmation(
@@ -405,6 +418,7 @@ def post_confirm_finding(
             body.key,
             user_id,
         )
+        audit.record("mapping-checks", "confirmed", genre=body.key, detail=f"Befund: {body.check}")
 
     return result
 
@@ -416,6 +430,7 @@ def post_confirm_finding(
 def post_unconfirm_finding(
     body: FindingActionBody,
     user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
 ):
     try:
         result = remove_confirmation(
@@ -434,5 +449,6 @@ def post_unconfirm_finding(
             body.key,
             user_id,
         )
+        audit.record("mapping-checks", "unconfirmed", genre=body.key, detail=f"Befund: {body.check}")
 
     return result

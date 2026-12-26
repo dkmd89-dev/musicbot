@@ -213,14 +213,14 @@
 
     async function removeEntry(item) {
       const target = hasValue ? ` → „${item.value}“` : "";
-      const accepted = await ccConfirm({
-        title: "Eintrag löschen?",
+      const reason = await ccPrompt({
+        title: "Eintrag löschen?", label: "Begründung", required: true,
         text: `„${item.name}“${target} wird aus ${list.data.filename} entfernt (ein Backup wird angelegt). Die Änderung wirkt nach dem nächsten Bot-Neustart.`,
         confirmLabel: "Löschen", danger: true,
       });
-      if (!accepted) return;
+      if (reason === null) return;
       const done = await list.mutate(
-        () => ccApi("DELETE", `${url(item.name)}&expected_etag=${encodeURIComponent(list.data.etag)}`),
+        () => ccApi("DELETE", `${url(item.name)}&expected_etag=${encodeURIComponent(list.data.etag)}`, { reason }),
         { ok: "Eintrag gelöscht", fail: "Löschen fehlgeschlagen", reopen: reopen(item) });
       if (done && checks) runChecks();
     }

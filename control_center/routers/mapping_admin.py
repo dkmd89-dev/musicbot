@@ -153,6 +153,31 @@ def _ensure_supported(mapping_id: str) -> None:
         )
 
 
+def _require_reason_for_removal(mapping_id: str, payload: dict, expected_etag: str) -> None:
+    """Wer Einträge entfernt, muss sagen warum. Ein veralteter Stand bleibt ein Konflikt (409)."""
+    planners = {
+        MAPPING_ID_GENRE_FILTERS: lambda: plan_genre_filter_update(
+            payload.get("values", []), _mapping_dir(), value_categories=payload.get("value_categories")),
+        MAPPING_ID_GENRE_HIERARCHY: lambda: plan_hierarchy_update(payload.get("entries", []), _mapping_dir()),
+        MAPPING_ID_SPECIAL_CHANNELS: lambda: plan_special_channels_update(
+            payload.get("categories", []), _mapping_dir()),
+    }
+    if mapping_id not in planners:
+        return
+    try:
+        plan = planners[mapping_id]()
+    except MappingDomainError as e:
+        raise _mapping_http_error(e) from e
+    if plan.etag == expected_etag and plan.removed:
+        raise HTTPException(
+            status_code=422,
+            detail=ErrorDetail(
+                code="MAPPING_REASON_REQUIRED",
+                message="Beim Entfernen von Einträgen ist eine Begründung erforderlich.",
+            ).model_dump(),
+        )
+
+
 # ── Liste + Einzeleintrag ────────────────────────────────────────────────
 
 
@@ -339,6 +364,8 @@ def put_mapping(
     expected_etag = str(body["etag"])
     payload = {k: v for k, v in body.items() if k != "etag"}
     reason = pop_reason(payload)
+    if not reason:
+        _require_reason_for_removal(mapping_id, payload, expected_etag)
 
     if mapping_id == MAPPING_ID_GENRE_FILTERS:
         try:
@@ -381,6 +408,7 @@ def put_mapping(
             f"[control_center] {mapping_id} {plan.change} von User {user_id} "
             f"(geschrieben={result.written})"
         )
+        audit.mapping(mapping_id, "saved", plan, written=result.written, reason=reason)
         return special_channel_save_to_response(plan, result)
 
     if key is None:
@@ -406,6 +434,10 @@ def put_mapping(
     )
 
     if isinstance(plan, ChannelGenrePlan):
+        secondary = f" (+ {', '.join(plan.secondary)})" if plan.secondary else ""
+        audit.mapping(
+            mapping_id, "saved", plan, written=result.written, genre=plan.key,
+            detail=f"Genre: {plan.primary}{secondary}", reason=reason)
         return save_to_response(mapping_id, key, plan, result)
     if isinstance(plan, GenreAliasPlan):
         before = f"„{plan.existing.canonical}“ → " if plan.existing else "neu → "

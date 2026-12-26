@@ -121,7 +121,11 @@ async def test_existing_pages_stay_reachable(client):
 async def test_page_scripts_use_only_their_api_with_confirmation_and_etag(client, script, api, extra):
     js = (await client.get(f"/static/pages/{script}")).text
     assert f'= "{api}";' in js
-    assert "expected_etag" in js and "ccConfirm" in js and "list.mutate(" in js
+    assert "expected_etag" in js and "list.mutate(" in js
+    if script == "auto_learn_genre.js":  # Löschen samt Begründung liegt in artist_detail.js
+        assert "ccConfirm" in js
+    else:
+        assert "ccPrompt" in js and "required: true" in js and "{ reason }" in js
     assert "mapping/" not in js and "fetch(" not in js
     for text in extra:
         assert text in js, text

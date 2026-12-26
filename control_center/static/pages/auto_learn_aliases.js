@@ -73,13 +73,13 @@
   };
 
   async function removeAlias(item) {
-    const accepted = await ccConfirm({
-      title: "Alias löschen?",
+    const reason = await ccPrompt({
+      title: "Alias löschen?", label: "Begründung", required: true,
       text: `Der Alias „${item.raw}“ wird aus auto_learned_artist_aliases.json entfernt (ein Backup wird angelegt). Die Änderung wirkt nach dem nächsten Bot-Neustart.`,
       confirmLabel: "Löschen", danger: true,
     });
-    if (!accepted) return;
-    list.mutate(() => ccApi("DELETE", `${url(item.raw)}&expected_etag=${encodeURIComponent(list.data.etag)}`),
+    if (reason === null) return;
+    list.mutate(() => ccApi("DELETE", `${url(item.raw)}&expected_etag=${encodeURIComponent(list.data.etag)}`, { reason }),
       { ok: "Alias gelöscht", fail: "Löschen fehlgeschlagen", reopen: reopen(item) });
   }
 })();

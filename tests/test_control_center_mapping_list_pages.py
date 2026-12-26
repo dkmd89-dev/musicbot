@@ -20,13 +20,13 @@ _HARNESS = r"""
 const fs = require("fs");
 const [files, scenarioJson] = process.argv.slice(1);
 const sc = JSON.parse(scenarioJson);
-const els = {}, toastEls = [], toasts = [], calls = [], confirms = [], docListeners = {}, focused = [];
+const els = {}, toastEls = [], toasts = [], calls = [], confirms = [], prompts = [], docListeners = {}, focused = [];
 const tick = () => new Promise((r) => setTimeout(r, 0));
 function mkEl(id) {
   const kids = {}, listeners = {};
   const el = {
     id, hidden: false, disabled: false, textContent: "", innerHTML: "", value: "", className: "", style: {},
-    dataset: id === "mapping-checks-content" ? { checkTab: sc.tab || "consistency" } : {},
+    dataset: id === "mapping-checks-content" ? { checkTab: sc.tab || "consistency" } : id === "mapping-audit-open" ? { areas: sc.areas || "" } : {},
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, getAttribute() {}, focus() { focused.push(id); }, remove() {},
     // Ein Teil existiert genau so lange, wie sein Attribut im gezeichneten HTML steht.
     querySelector(sel) {
@@ -48,7 +48,7 @@ global.document = {
   body: { appendChild() {}, classList: { toggle() {}, remove() {}, contains: () => false } },
 };
 global.window = { addEventListener() {}, location: { pathname: "/", search: sc.search || "" }, confirm: (text) => { confirms.push(text); return sc.confirm !== false; },
-  prompt: () => (sc.prompt === undefined ? "" : sc.prompt) };
+  prompt: (text) => { prompts.push(text); return sc.prompt === undefined ? "" : sc.prompt; } };
 // Im Browser sind diese Eigenschaften von window zugleich globale Namen.
 for (const name of ["ccList", "ccGenreSolutions"]) Object.defineProperty(global, name, { get: () => window[name] });
 global.fetch = async (url, opts) => {
@@ -81,7 +81,7 @@ const target = (dataset) => ({ dataset, closest(sel) {
   const text = (name) => { const p = part(name); return p ? p.innerHTML || p.textContent : ""; };
   // Toast-Timer nicht abwarten.
   process.stdout.write(JSON.stringify({ content: content.innerHTML, body: text("body"), count: text("count"), pills: text("pills"), notice: text("notice"), foot: text("foot"),
-    panel: (els["list-panel-body"] || {}).innerHTML || "", toasts, calls, confirms, focused }), () => process.exit(0));
+    panel: (els["list-panel-body"] || {}).innerHTML || "", toasts, calls, confirms, prompts, focused }), () => process.exit(0));
 })().catch((e) => { console.error(e); process.exit(1); });
 """
 
@@ -511,13 +511,15 @@ def test_spelling_conflict_with_vanished_entry_opens_no_editor():
     assert "nicht mehr vorhanden" in out["toasts"][0] and "am-peer" not in out["panel"]
 
 
-def test_delete_confirms_names_the_entry_and_sends_etag():
+def test_delete_asks_for_a_reason_names_the_entry_and_sends_etag():
     data = {"total": 1, "etag": "e8", "results": [{"raw": "x&y", "canonical": "XY", "warnings": []}]}
-    out = _run(["auto_learn_aliases.js"], "auto-learn-content",
-               {f"GET {_AL}/artist-aliases": ok(data), f"DELETE {_AL}/artist-aliases": ok({})},
-               'await act("edit", "x&y"); await remove();')
-    assert "x&y" in out["confirms"][0]
-    assert _writes(out)[0]["call"] == f"DELETE {_AL}/artist-aliases?name=x%26y&expected_etag=e8"
+    responses = {f"GET {_AL}/artist-aliases": ok(data), f"DELETE {_AL}/artist-aliases": ok({})}
+    steps = 'await act("edit", "x&y"); await remove();'
+    out = _run(["auto_learn_aliases.js"], "auto-learn-content", responses, steps, prompt="Falsch gelernt")
+    assert "x&y" in out["prompts"][0]
+    [call] = _writes(out)
+    assert call == {"call": f"DELETE {_AL}/artist-aliases?name=x%26y&expected_etag=e8", "body": {"reason": "Falsch gelernt"}}
+    assert not _writes(_run(["auto_learn_aliases.js"], "auto-learn-content", responses, steps, prompt=None))
 
 
 def test_confirmed_featured_artists_are_read_only():
@@ -771,7 +773,7 @@ def _profile(confidence="LEARNED"):
         "artist": "Ellice", "display_name": "Ellice", "known": True, "manual_etag": "m1", "learned_etag": "e1",
         "manual": {"key": "ellice", "primary": "Indie Pop", "secondary": [], "description": ""},
         "learned": {"artist": "Ellice", "confidence": confidence, "primary": "Pop", "secondary": [], "observations": 2,
-                    "observation_log": [], "sources": [], "editable": confidence != "CONFIRMED"},
+                    "observation_log": [], "sources": [], "editable": confidence != "CONFIRMED", "deletable": True},
         "effective": {"source": "manual", "primary": "Indie Pop", "secondary": []},
         "spellings": [], "sources": [], "issues": [], "findings": [_drift_finding()], "known_genres": [], "source_errors": []})
 
@@ -786,13 +788,13 @@ def _click(action, **data):
     return f'await els["list-panel-body"].fire("click", target({dataset}));'
 
 
-def test_detail_compares_assignments_and_offers_delete_only_when_editable():
+def test_detail_compares_assignments_and_offers_only_delete_when_confirmed():
     panel = _detail({})["panel"]
     assert "Indie Pop" in panel and "auto_learned_genre" not in panel.split("Auto Learn")[0]
     assert "delete-learned" in panel and "Manuelles Mapping behalten" in panel and "Warum-Text" in panel
     assert "auto &lt;Pop&gt;" in panel and "<Pop>" not in panel
     confirmed = _detail({f"GET {_PROFILE}": _profile("CONFIRMED")})["panel"]
-    assert "delete-learned" not in confirmed and "edit-learned" not in confirmed
+    assert "delete-learned" in confirmed and "edit-learned" not in confirmed
 
 
 def test_detail_shows_both_assignments_side_by_side_without_repeating_actions():
@@ -827,3 +829,17 @@ def test_consistency_list_marks_manual_priority_and_links_artist_details():
                'await pill("confirmed"); await act("details", "auto_learned_vs_manual Ellice");')
     assert "Durch manuelle Priorität übersteuert" in out["body"]
     assert 'data-list-action="artist"' in out["body"] and "Warum-Text" in out["body"]
+
+
+def test_mapping_log_asks_for_its_areas_and_shows_entries_escaped():
+    entry = {"id": "1", "ts": "2026-12-26T10:00:00+00:00", "user_id": 7, "role": "ADMIN", "area": "known-artists",
+             "action": "removed", "subject": "<b>x", "detail": "", "reason": "<i>weil", "reverted": False}
+    url = "GET /api/v1/admin/mapping-audit"
+    out = _run(["mapping_audit.js"], "auto-learn-content", {url: ok({"entries": [entry], "total": 1})},
+               'await els["mapping-audit-open"].fire("click", {}); confirms.push(els["mapping-audit-body"].innerHTML);',
+               areas="known-artists,case-preserve")
+    [panel] = out["confirms"]
+    assert "&lt;b&gt;x" in panel and "&lt;i&gt;weil" in panel and "<b>x" not in panel
+    assert "Known Artists · Nutzer 7 (ADMIN)" in panel and "Entfernt" in panel
+    calls = [c["call"] for c in out["calls"] if "mapping-audit" in c["call"]]
+    assert calls == [f"{url}?area=known-artists&area=case-preserve&limit=50"]

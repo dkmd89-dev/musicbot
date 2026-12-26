@@ -27,6 +27,8 @@ from services.artist_mapping_admin import (
 )
 from services.mapping_backups import default_backup_dir
 
+from ..genre_audit import GenreAudit, get_genre_audit
+from ..schemas.mapping_audit import DeleteReasonBody
 from ..dependencies import (
     get_current_user_id,
     require_min_access_level,
@@ -56,6 +58,15 @@ class UpdateBody(BaseModel):
     new_name: str | None = Field(default=None, min_length=1, max_length=200)
     value: str | None = Field(default=None, max_length=200)
     expected_etag: str = _ETAG
+
+
+def _audit_area(area: str) -> str:
+    """Bereichsname im Änderungsprotokoll: die Seiten filtern nach "artist-overrides"."""
+    return "artist-overrides" if area == "overrides" else area
+
+
+def _target(value: str | None) -> str:
+    return f": Zielwert „{value}“" if value else ""
 
 
 def _mapping_dir() -> Path:
@@ -90,24 +101,37 @@ def get_area(area: str):
 
 
 @router.post("/{area}", dependencies=[Depends(verify_same_origin)])
-def post_entry(area: str, body: CreateBody, user_id: int = Depends(get_current_user_id)):
+def post_entry(
+    area: str, body: CreateBody, user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
+):
     result = _run(create_entry, area, _mapping_dir(), body.name, body.value, body.expected_etag, backup_dir=_backup_dir())
     _logger.info("[control_center] Artist-Mapping angelegt: area=%s name=%r user_id=%s", area, body.name, user_id)
+    audit.record(_audit_area(area), "saved", genre=result["name"], detail=f"Angelegt{_target(body.value)}")
     return result
 
 
 @router.put("/{area}", dependencies=[Depends(verify_same_origin)])
-def put_entry(area: str, body: UpdateBody, name: str = _NAME, user_id: int = Depends(get_current_user_id)):
+def put_entry(
+    area: str, body: UpdateBody, name: str = _NAME, user_id: int = Depends(get_current_user_id),
+    audit: GenreAudit = Depends(get_genre_audit),
+):
     result = _run(
         update_entry, area, _mapping_dir(), name, body.new_name, body.value, body.expected_etag, backup_dir=_backup_dir(),
     )
     if result["changed"]:
         _logger.info("[control_center] Artist-Mapping geändert: area=%s name=%r user_id=%s", area, name, user_id)
+        renamed = f" (vorher „{result['previous_name']}“)" if result["previous_name"] != result["name"] else ""
+        audit.record(_audit_area(area), "saved", genre=result["name"], detail=f"Geändert{renamed}{_target(body.value)}")
     return result
 
 
 @router.delete("/{area}", dependencies=[Depends(verify_same_origin)])
-def delete_one(area: str, name: str = _NAME, expected_etag: str = _ETAG_QUERY, user_id: int = Depends(get_current_user_id)):
+def delete_one(
+    area: str, body: DeleteReasonBody, name: str = _NAME, expected_etag: str = _ETAG_QUERY,
+    user_id: int = Depends(get_current_user_id), audit: GenreAudit = Depends(get_genre_audit),
+):
     result = _run(delete_entry, area, _mapping_dir(), name, expected_etag, backup_dir=_backup_dir())
     _logger.info("[control_center] Artist-Mapping gelöscht: area=%s name=%r user_id=%s", area, name, user_id)
+    audit.record(_audit_area(area), "removed", genre=result["name"], reason=body.reason)
     return result

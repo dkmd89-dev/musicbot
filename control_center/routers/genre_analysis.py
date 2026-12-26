@@ -12,7 +12,6 @@ from __future__ import annotations
 import logging
 from dataclasses import asdict
 from pathlib import Path
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -28,9 +27,9 @@ from services.mapping_check_actions import GENRE_ANALYSIS_CHECKS, WhitelistActio
 
 from ..dependencies import get_current_user_id, require_min_access_level, verify_same_origin
 from ..genre_audit import GenreAudit, get_genre_audit
+from ..schemas.mapping_audit import DeleteReasonBody
 from ..schemas.errors import ErrorDetail
 from ..schemas.genre_analysis import (
-    AliasRemovalBody,
     AliasRemovalPreviewResponse,
     AliasRemovalResponse,
     GenreAnalysisResponse,
@@ -95,7 +94,8 @@ def get_genre_analysis():
 
 @router.get("/genre-analysis/audit", response_model=GenreAuditResponse)
 def get_genre_audit_log(limit: int = Query(default=50, ge=1, le=500)):
-    entries, total = genre_audit.read_entries(genre_audit.audit_path(Config.DATA_DIR), limit)
+    entries, total = genre_audit.read_entries(
+        genre_audit.audit_path(Config.DATA_DIR), limit, genre_audit.GENRE_ANALYSIS_AREAS)
     return GenreAuditResponse(entries=entries, total=total)
 
 
@@ -245,7 +245,8 @@ def delete_alias(
     key: str = Query(max_length=200),
     etag: str = Query(min_length=1, max_length=64),
     acknowledged: bool = False,
-    body: Optional[AliasRemovalBody] = None,
+    *,
+    body: DeleteReasonBody,
     user_id: int = Depends(get_current_user_id),
     audit: GenreAudit = Depends(get_genre_audit),
 ):
@@ -264,7 +265,7 @@ def delete_alias(
                  result.impact.key, result.impact.canonical, result.impact.outcome, user_id)
     audit.record(
         "genre-aliases", "removed", genre=result.impact.key, detail=f"Alias-Ziel war „{result.impact.canonical}“",
-        reason=body.reason.strip() if body else "")
+        reason=body.reason)
     return AliasRemovalResponse(
         removed=result.removed, new_etag=result.new_etag, backup_version_id=result.backup_version_id,
         message=f"Alias „{result.impact.key}“ wurde entfernt. Wirkt erst nach einem Bot-Neustart.")

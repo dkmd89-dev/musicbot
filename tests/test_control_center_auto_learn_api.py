@@ -13,6 +13,7 @@ from services.access_control import AccessLevel
 
 _BASE = "/api/v1/admin/auto-learn"
 _ORIGIN = {"Origin": "http://testserver"}
+_REASON = {"reason": "Test"}
 _ZERO = "0" * 64
 
 ENDPOINTS = [
@@ -124,7 +125,7 @@ async def test_featured_flow_uses_data_dir_backup_and_conflict_409(client_factor
     backups = tmp_path / "data" / "mapping_backups" / "auto-learned-featured-artists"
     assert len(list(backups.glob("*.yaml"))) == 1
 
-    stale = await _call(client, "DELETE", f"{_BASE}/featured-artists?name=Noah&expected_etag={etag}", None)
+    stale = await _call(client, "DELETE", f"{_BASE}/featured-artists?name=Noah&expected_etag={etag}", _REASON)
     assert stale.status_code == 409
     assert stale.json()["error"]["code"] == "AUTO_LEARN_CONFLICT"
     assert (await client.get(f"{_BASE}/featured-artists")).json()["results"][0]["status"] == "LEARNED"
@@ -139,7 +140,7 @@ async def test_names_with_slash_work_via_query_parameter(client_factory, monkeyp
                           {"raw": "ac/dc official", "canonical": "AC/DC", "expected_etag": etag})
     assert created.status_code == 200, created.text
     etag = created.json()["etag"]
-    deleted = await _call(client, "DELETE", f"{_BASE}/artist-aliases?name=ac%2Fdc%20official&expected_etag={etag}", None)
+    deleted = await _call(client, "DELETE", f"{_BASE}/artist-aliases?name=ac%2Fdc%20official&expected_etag={etag}", _REASON)
     assert deleted.status_code == 200, deleted.text
 
 
@@ -150,9 +151,9 @@ async def test_validation_and_not_found_status_codes(client_factory, monkeypatch
     etag = (await client.get(f"{_BASE}/artist-aliases")).json()["etag"]
     bad = await _call(client, "POST", f"{_BASE}/artist-aliases", {"raw": "x", "canonical": "X", "expected_etag": etag})
     assert bad.status_code == 400 and bad.json()["error"]["code"] == "AUTO_LEARN_ALIAS_INVALID"
-    missing = await _call(client, "DELETE", f"{_BASE}/artist-aliases?name=gibtsnicht&expected_etag={etag}", None)
+    missing = await _call(client, "DELETE", f"{_BASE}/artist-aliases?name=gibtsnicht&expected_etag={etag}", _REASON)
     assert missing.status_code == 404
-    malformed = await _call(client, "DELETE", f"{_BASE}/artist-aliases?name=a&expected_etag=zz", None)
+    malformed = await _call(client, "DELETE", f"{_BASE}/artist-aliases?name=a&expected_etag=zz", _REASON)
     assert malformed.status_code == 422
 
 
@@ -170,7 +171,7 @@ async def test_backup_failure_returns_500_and_keeps_file(client_factory, monkeyp
         raise OSError("kein Platz")
 
     monkeypatch.setattr(auto_learn_admin.mapping_backups, "snapshot", boom)
-    response = await _call(client, "DELETE", f"{_BASE}/artist-aliases?name=EminemMusic&expected_etag={etag}", None)
+    response = await _call(client, "DELETE", f"{_BASE}/artist-aliases?name=EminemMusic&expected_etag={etag}", _REASON)
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "AUTO_LEARN_WRITE_FAILED"
     assert "kein Platz" not in response.text
@@ -197,13 +198,13 @@ async def test_discogs_flow_lists_deletes_with_backup_and_conflicts(client_facto
     listing = (await client.get(f"{_BASE}/discogs-artists")).json()
     assert listing["total"] == 2 and listing["counts"] == {"unresolved": 1, "confirmed": 1}
 
-    ok = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=featured%3Ajuju&expected_etag={listing['etag']}", None)
+    ok = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=featured%3Ajuju&expected_etag={listing['etag']}", _REASON)
     assert ok.status_code == 200, ok.text
     backups = tmp_path / "data" / "mapping_backups" / "discogs-artist-ids"
     assert len(list(backups.glob("*.yaml"))) == 1
     assert [r["key"] for r in (await client.get(f"{_BASE}/discogs-artists")).json()["results"]] == ["main:ariana grande"]
 
-    stale = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=main%3Aariana%20grande&expected_etag={listing['etag']}", None)
+    stale = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=main%3Aariana%20grande&expected_etag={listing['etag']}", _REASON)
     assert stale.status_code == 409
     assert stale.json()["error"]["code"] == "AUTO_LEARN_CONFLICT"
 
@@ -215,9 +216,9 @@ async def test_discogs_delete_status_codes_and_response_hides_raw_data(client_fa
     listing = (await client.get(f"{_BASE}/discogs-artists")).json()
     assert all("evidence" not in item and "candidates" not in item for item in listing["results"])
 
-    missing = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=main%3Anix&expected_etag={listing['etag']}", None)
+    missing = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=main%3Anix&expected_etag={listing['etag']}", _REASON)
     assert missing.status_code == 404
-    malformed = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=main%3Anix&expected_etag=zz", None)
+    malformed = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=main%3Anix&expected_etag=zz", _REASON)
     assert malformed.status_code == 422
 
 
@@ -235,7 +236,7 @@ async def test_discogs_backup_failure_returns_500_and_keeps_file(client_factory,
         raise OSError("kein Platz")
 
     monkeypatch.setattr(discogs_ids_admin.mapping_backups, "snapshot", boom)
-    response = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=featured%3Ajuju&expected_etag={etag}", None)
+    response = await _call(client, "DELETE", f"{_BASE}/discogs-artists?key=featured%3Ajuju&expected_etag={etag}", _REASON)
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "AUTO_LEARN_WRITE_FAILED"
     assert "kein Platz" not in response.text

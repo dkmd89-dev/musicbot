@@ -1,6 +1,6 @@
 # control_center/genre_audit.py
 # -*- coding: utf-8 -*-
-"""Bindet das Genre-Protokoll an angemeldete Anfragen: Nutzer, Rolle und Ablageort."""
+"""Bindet das Mapping-Protokoll an angemeldete Anfragen: Nutzer, Rolle und Ablageort."""
 
 from __future__ import annotations
 
@@ -30,13 +30,13 @@ class GenreAudit:
         self, mapping_id: str, action: str, plan: Any, *, written: bool,
         genre: str = "", detail: str = "", reason: str = "",
     ) -> None:
-        """Vermerkt eine geschriebene Mapping-Änderung; andere Mappings und Leerläufe bleiben draußen."""
-        if not written or mapping_id not in genre_audit.AUDITED_MAPPINGS:
+        """Vermerkt eine geschriebene Mapping-Änderung; Leerläufe bleiben draußen."""
+        if not written:
             return
         added, removed, changed = (list(getattr(plan, name, None) or []) for name in ("added", "removed", "changed"))
         changed += list(getattr(plan, "moved", None) or [])
         names = [item.genre for item in getattr(plan, "changes", None) or []]
-        if action == "saved" and removed and not added and not changed:
+        if action == "saved" and removed and not added and not changed and not detail:
             action = "removed"
         self.record(
             mapping_id, action, genre=genre or (names[0] if len(names) == 1 else ""),

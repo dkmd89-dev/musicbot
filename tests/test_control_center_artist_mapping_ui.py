@@ -72,7 +72,7 @@ async def test_common_script_uses_only_backend_apis_and_etag(client):
     js = (await client.get("/static/pages/artist_mapping_common.js")).text
     assert "/api/v1/admin/artist-mapping/${cfg.area}" in js and "/api/v1/admin/mapping-checks/all" in js
     assert "expected_etag: list.data.etag" in js and "list.mutate(" in js
-    assert "ccConfirm" in js and "danger: true" in js and "Bot-Neustart" in js
+    assert "ccPrompt" in js and "required: true" in js and "danger: true" in js and "Bot-Neustart" in js
     for forbidden in ("fetch(", "artist_overrides.json", "case_preserve.yaml", "known_artists.yaml", "toLowerCase"):
         assert forbidden not in js
 
