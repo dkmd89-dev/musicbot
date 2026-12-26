@@ -18,10 +18,10 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from statistics import median
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 from services.music_intelligence.catalog import Catalog, Track, link_history
-from services.music_intelligence.play_matching import LinkedHistory
+from services.music_intelligence.play_matching import LinkedHistory, song_name
 
 # Ab so vielen eigenen Tracks gilt ein Artist als "schon in der Library".
 ESTABLISHED_TRACKS = 3
@@ -36,6 +36,24 @@ LONG_UNPLAYED_ARTIST_PLAYS = 10
 _GENRE_WEIGHT, _BPM_WEIGHT, _COLLAB_WEIGHT = 0.7, 0.15, 0.15
 _BPM_SPREAD = 40.0
 _MIN_GENRE_OVERLAP = 0.15
+
+
+@dataclass(frozen=True)
+class Dismissed:
+    """Vom Nutzer abgelehnt: Artists samt ihrer Tracks und einzelne Stücke in jeder Version."""
+
+    artists: FrozenSet[str] = frozenset()
+    songs: FrozenSet[Tuple[str, str]] = frozenset()
+
+    def artist(self, name: str) -> bool:
+        return name.casefold() in self.artists
+
+    def track(self, track: Track) -> bool:
+        name = song_name(track.primary_artist, track.title)
+        return self.artist(track.primary_artist) or (name.song if name else track.key) in self.songs
+
+
+NOTHING_DISMISSED = Dismissed()
 
 
 @dataclass
@@ -126,7 +144,9 @@ def _artist_entry(profile: ArtistProfile, score: float, reasons: List[str]) -> d
     }
 
 
-def similar_artists(profiles: Dict[str, ArtistProfile], name: str, limit: int = 10) -> List[dict]:
+def similar_artists(
+    profiles: Dict[str, ArtistProfile], name: str, limit: int = 10, *, dismissed: Dismissed = NOTHING_DISMISSED,
+) -> List[dict]:
     """Ähnliche Artists mit eigenen Tracks in der Library."""
     base = profiles.get(name.casefold())
     if base is None:
@@ -134,7 +154,7 @@ def similar_artists(profiles: Dict[str, ArtistProfile], name: str, limit: int = 
     weights = genre_weights(profiles)
     scored = []
     for key, profile in profiles.items():
-        if key == name.casefold() or not profile.own_tracks:
+        if key == name.casefold() or not profile.own_tracks or dismissed.artist(profile.name):
             continue
         score, reasons = similarity(base, profile, weights)
         if score > 0:
@@ -149,13 +169,13 @@ def favorite_artists(profiles: Dict[str, ArtistProfile], limit: int = FAVORITE_C
 
 
 def recommend_new_artists(
-    profiles: Dict[str, ArtistProfile], plays: Counter, limit: int = 20,
+    profiles: Dict[str, ArtistProfile], plays: Counter, limit: int = 20, *, dismissed: Dismissed = NOTHING_DISMISSED,
 ) -> List[dict]:
     """Artists, die nur als Mitwirkende vorkommen oder kaum eigene Tracks haben."""
     favorites = {p.name.casefold() for p in favorite_artists(profiles)}
     result = []
     for key, profile in profiles.items():
-        if len(profile.own_tracks) >= ESTABLISHED_TRACKS:
+        if len(profile.own_tracks) >= ESTABLISHED_TRACKS or dismissed.artist(profile.name):
             continue
         guest = [t for t in profile.all_tracks if t.primary_artist.casefold() != key]
         heard = sum(plays[t.key] for t in guest)
@@ -166,10 +186,11 @@ def recommend_new_artists(
             continue
         score = sum(1 + math.log1p(plays[t.key]) for t in guest) + 2 * len(with_favorites)
         example = max(guest, key=lambda t: plays[t.key])
-        reasons = [f"Auf {len(guest)} Track(s) deiner Library dabei, z. B. „{example.title}“ "
+        label = "Track" if len(guest) == 1 else "Tracks"
+        reasons = [f"Auf {len(guest)} {label} deiner Library dabei, z. B. „{example.title}“ "
                    f"von {example.primary_artist}"]
         if with_favorites:
-            reasons.append("Arbeitet mit deinen meistgehörten Artists: " + ", ".join(sorted(with_favorites)[:4]))
+            reasons.append("Gast auf Tracks deiner meistgehörten Artists: " + ", ".join(sorted(with_favorites)[:4]))
         if heard:
             reasons.append(f"Du hast diese Tracks {heard}-mal gehört")
         entry = _artist_entry(profile, score, reasons)
@@ -185,7 +206,7 @@ def recommend_new_artists(
 
 
 def rediscover_artists(
-    profiles: Dict[str, ArtistProfile], plays: Counter, limit: int = 12,
+    profiles: Dict[str, ArtistProfile], plays: Counter, limit: int = 12, *, dismissed: Dismissed = NOTHING_DISMISSED,
 ) -> List[dict]:
     """Artists aus der Library, die zu den Favoriten passen, aber kaum gehört sind."""
     favorites = favorite_artists(profiles)
@@ -195,7 +216,7 @@ def rediscover_artists(
     weights = genre_weights(profiles)
     result = []
     for key, profile in profiles.items():
-        if key in favorite_keys or len(profile.own_tracks) < ESTABLISHED_TRACKS:
+        if key in favorite_keys or len(profile.own_tracks) < ESTABLISHED_TRACKS or dismissed.artist(profile.name):
             continue
         unheard = [t for t in profile.own_tracks if not plays[t.key]]
         share = len(unheard) / len(profile.own_tracks)
@@ -234,6 +255,7 @@ def long_unplayed(
     *,
     days: int = LONG_UNPLAYED_DAYS,
     linked: Optional[LinkedHistory] = None,
+    dismissed: Dismissed = NOTHING_DISMISSED,
 ) -> List[dict]:
     """Artists und Tracks der Library, die früher oft liefen und seither nicht mehr.
 
@@ -262,14 +284,15 @@ def long_unplayed(
         return sorted(found, key=lambda k: (-counts[k], str(k[1])))
 
     artists = forgotten("artist", LONG_UNPLAYED_ARTIST_PLAYS)
-    listed = {key for _, key in artists}
+    listed = {key for _, key in artists} | dismissed.artists
+    artists = [item for item in artists if item[1] not in dismissed.artists]
     result = []
     for item in artists + forgotten("track", LONG_UNPLAYED_TRACK_PLAYS):
         kind, key = item
         track = in_library[key] if kind == "track" else None
         artist = track.primary_artist if track else names[key]
         # Tracks eines bereits genannten Artists wären eine Wiederholung.
-        if track and artist.casefold() in listed:
+        if track and (artist.casefold() in listed or dismissed.track(track)):
             continue
         result.append({
             "kind": kind,
@@ -290,12 +313,13 @@ def discover(
     *,
     days: int = LONG_UNPLAYED_DAYS,
     linked: Optional[LinkedHistory] = None,
+    dismissed: Dismissed = NOTHING_DISMISSED,
 ) -> dict:
     profiles = build_profiles(catalog, plays)
     return {
         "favorites": [_artist_entry(p, 0.0, []) for p in favorite_artists(profiles)],
-        "new_artists": recommend_new_artists(profiles, plays),
-        "rediscover": rediscover_artists(profiles, plays),
-        "long_unplayed": long_unplayed(catalog, history, days=days, linked=linked),
+        "new_artists": recommend_new_artists(profiles, plays, dismissed=dismissed),
+        "rediscover": rediscover_artists(profiles, plays, dismissed=dismissed),
+        "long_unplayed": long_unplayed(catalog, history, days=days, linked=linked, dismissed=dismissed),
         "artists": sorted((p.name for p in profiles.values() if p.own_tracks), key=str.casefold),
     }

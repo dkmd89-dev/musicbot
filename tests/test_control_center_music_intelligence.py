@@ -237,3 +237,114 @@ async def test_recap_is_a_sub_tab_of_statistics(client):
     details = (await client.get("/static/pages/statistics_recap_details.js")).text
     assert "Math.max(0, ...items.map((i) => i.count))" in widgets
     assert 'type: "bars", title: "Plays je Tempobereich in BPM"' in details
+
+
+# --- Merkliste, Verlauf und Tagesvorschlag ------------------------------------------
+
+@pytest.fixture
+def taste(monkeypatch):
+    """A lief oft, drei weitere Titel von A sind Vorschläge."""
+    songs = [{"id": f"a{i}", "title": f"A{i}", "artist": "A", "genres": [{"name": "Rap"}]} for i in range(4)]
+    monkeypatch.setattr(cat, "fetch_tracks", lambda api: [cat._to_track(s) for s in songs])
+    history = [(datetime(2026, 6, 1), {"artist": "A", "title": "A0"})] * 3
+    monkeypatch.setattr(cat, "load_user_history", lambda username: history)
+    cat.clear_cache()
+    return history
+
+
+async def _put(client, content_type, content_id, status, headers=_SAME_ORIGIN):
+    body = {"content_type": content_type, "content_id": content_id, "status": status}
+    return await client.put(f"{_BASE}/discovery/state", json=body, headers=headers)
+
+
+def _suggested(data):
+    return {t["id"] for t in data["for_you"] + data["unheard"]}
+
+
+@pytest.mark.asyncio
+async def test_not_interested_removes_the_track_and_can_be_undone(client, taste):
+    before = (await client.get(f"{_BASE}/discovery")).json()
+    chosen = before["daily"]["id"]
+    assert before["states"] == {} and before["state_available"] and chosen in _suggested(before)
+    res = (await _put(client, "track", chosen, "not_interested")).json()
+    assert res["keys"] == [f"track:{chosen}"] and res["state"]["status"] == "not_interested"
+    after = (await client.get(f"{_BASE}/discovery")).json()
+    assert chosen not in _suggested(after) and after["daily"]["id"] != chosen
+    assert (await _put(client, "track", chosen, None)).json()["state"] is None
+    assert chosen in _suggested((await client.get(f"{_BASE}/discovery")).json())
+
+
+@pytest.mark.asyncio
+async def test_later_and_discovered_stay_in_the_suggestions(client, taste):
+    before = _suggested((await client.get(f"{_BASE}/discovery")).json())
+    await _put(client, "track", "a1", "later")
+    await _put(client, "artist", "a", "discovered")
+    data = (await client.get(f"{_BASE}/discovery?days=7")).json()
+    assert _suggested(data) == before
+    assert {k: v["status"] for k, v in data["states"].items()} == {"track:a1": "later", "artist:a": "discovered"}
+
+
+@pytest.mark.asyncio
+async def test_daily_suggestion_is_the_same_for_every_period(client, taste):
+    picks = {(await client.get(f"{_BASE}/discovery?days={d}")).json()["daily"]["id"] for d in (30, 7, 90, 30)}
+    assert len(picks) == 1
+
+
+@pytest.mark.asyncio
+async def test_marks_and_history_are_listed_and_the_play_history_stays_untouched(client, taste):
+    plays = list(taste)
+    shown = {"event_type": "shown", "items": [{"content_type": "track", "content_id": i} for i in ("a1", "a2", "fehlt")]}
+    events = f"{_BASE}/discovery/events"
+    assert [(await client.post(events, json=shown, headers=_SAME_ORIGIN)).json()["recorded"] for _ in range(2)] == [2, 0]
+    await client.post(events, json={"event_type": "viewed", "items": shown["items"][:1]}, headers=_SAME_ORIGIN)
+    await _put(client, "track", "a1", "later")
+    data = (await client.get(f"{_BASE}/discovery/state")).json()
+    assert [(i["name"], i["status"], i["content_id"]) for i in data["items"]] == [("A1", "later", "a1")]
+    assert [(e["event_type"], e["name"]) for e in data["events"]] == [("later", "A1"), ("viewed", "A1")]
+    assert data["shown_total"] == 2 and taste == plays
+
+
+@pytest.mark.asyncio
+async def test_saved_playlist_marks_the_recommended_track(client, taste, _setup):
+    shown = {"event_type": "shown", "items": [{"content_type": "track", "content_id": "a1"}]}
+    await client.post(f"{_BASE}/discovery/events", json=shown, headers=_SAME_ORIGIN)
+    res = await client.post(f"{_BASE}/playlists/save", json={"track_ids": ["a1", "a2"], "name": "Mix"}, headers=_SAME_ORIGIN)
+    assert res.json()["song_count"] == 2
+    states = (await client.get(f"{_BASE}/discovery")).json()["states"]
+    assert {k: v["status"] for k, v in states.items()} == {"track:a1": "in_playlist"}
+
+
+@pytest.mark.asyncio
+async def test_state_belongs_to_the_logged_in_user_only(client, taste):
+    from control_center.dependencies import get_current_user_id
+
+    app = client._transport.app
+    app.dependency_overrides[get_current_user_id] = lambda: 1
+    await _put(client, "track", "a1", "later")
+    app.dependency_overrides[get_current_user_id] = lambda: 2
+    assert (await client.get(f"{_BASE}/discovery/state")).json()["items"] == []
+    assert (await client.get(f"{_BASE}/discovery")).json()["states"] == {}
+
+
+@pytest.mark.asyncio
+async def test_state_input_is_validated(client, taste, monkeypatch):
+    assert (await _put(client, "track", "a1", "later", headers={})).status_code == 403
+    assert (await _put(client, "track", "fehlt", "later")).status_code == 404
+    for bad in (("album", "a1", "later"), ("track", "a1", "in_playlist"), ("track", "a1", "x"), ("track", "", "later")):
+        assert (await _put(client, *bad)).status_code == 422, bad
+    extra = {"content_type": "track", "content_id": "a1", "status": "later", "user_id": 5}
+    assert (await client.put(f"{_BASE}/discovery/state", json=extra, headers=_SAME_ORIGIN)).status_code == 422
+    monkeypatch.setattr(Config, "CONTROL_CENTER_DEV_AUTH_BYPASS", property(lambda self: False))
+    assert (await _put(client, "track", "a1", "later")).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_damaged_state_file_does_not_break_the_page(client, taste):
+    await _put(client, "track", "a1", "later")
+    path, = (Config.DATA_DIR / "discovery_state").glob("*.json")
+    path.write_text("{kaputt", encoding="utf-8")
+    data = (await client.get(f"{_BASE}/discovery")).json()
+    assert data["state_available"] is False and data["daily"] and data["for_you"]
+    assert path.read_text(encoding="utf-8") == "{kaputt"
+    await _put(client, "track", "a2", "later")
+    assert [p.read_text(encoding="utf-8") for p in path.parent.glob("*.corrupt-*")] == ["{kaputt"]

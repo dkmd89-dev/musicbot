@@ -24,7 +24,7 @@ CC_DIR = Path(__file__).resolve().parent.parent / "control_center"
 PAGES = CC_DIR / "static" / "pages"
 SCRIPTS = [CC_DIR / "static" / "common.js"] + [
     PAGES / f"{name}.js"
-    for name in ("statistics_widgets", "discovery", "smart_playlists", "artist_intelligence", "discover")
+    for name in ("statistics_widgets", "discovery_state", "discovery", "smart_playlists", "artist_intelligence", "discover")
 ]
 _API = "/api/v1/music-intelligence"
 _PREFIX = {"X-Forwarded-Prefix": "/controlcenter"}
@@ -110,6 +110,9 @@ def test_discover_is_read_only_for_mappings_and_metadata():
     writes = re.findall(r'ccApi\("(?:POST|PUT|PATCH|DELETE)", ([`"][^,)]+)',
                         (PAGES / "smart_playlists.js").read_text(encoding="utf-8"))
     assert len(writes) == 4
+    state = (PAGES / "discovery_state.js").read_text(encoding="utf-8")
+    assert sorted(re.findall(r'ccApi\("(POST|PUT|PATCH|DELETE)", ([^,)]+)', state)) == [
+        ("POST", "`${_DX_API}/events`"), ("PUT", "`${_DX_API}/state`")]
     assert all("music-intelligence/playlists/" in w or w.startswith("`${_SP_API}/") for w in writes), writes
 
 
@@ -227,14 +230,92 @@ def test_recommendations_show_evidence_but_no_invented_match_value():
     html = _run()["html"]
     assert "&lt;b&gt;Gast&lt;/b&gt;" in html["dc-new"] and "<b>Gast" not in html["dc-new"]
     assert "Gemeinsame Genres: Rap" in html["dc-new"] and "Alle 5 anzeigen" in html["dc-new"]
-    # Gäste ohne eigene Tracks: Playlist aus ihren Tracks, sonst ähnliche.
-    assert "tab=smart-playlists&amp;artist=%3Cb%3EGast" in html["dc-new"]
-    assert "tab=smart-playlists&amp;similar_to=N0" in html["dc-new"]
     assert "3 von 4 Tracks noch nicht gehört" in html["dc-rediscover"]
-    assert "40-mal gehört, zuletzt am 9.11.2026" in html["dc-long"] and 'data-st-cover="s1"' in html["dc-long"]
+    assert "40 Plays · zuletzt <span" in html["dc-long"] and 'data-st-cover="s1"' in html["dc-long"]
     assert "tab=artist-intelligence&amp;artist=B" in html["dc-similar"]
     for key in ("dc-new", "dc-rediscover", "dc-long", "dc-similar"):
         assert "Match" not in html[key] and "95" not in html[key] and "0.951" not in html[key]
+
+
+@needs_node
+def test_rows_are_compact_and_details_move_to_menu_and_panel():
+    probe = """return { gast: _dxMenuItems("new|artist:<b>gast</b>"), n0: _dxMenuItems("new|artist:n0"), lied: _dxPanelHtml("long|track:s1"),
+      panel: _dxPanelHtml("taste|artist:nah"), empty: _dcFacts({ genres: [], bpm: null, plays: 0 }) };"""
+    out = _run(then=probe)
+    row, probe = out["html"]["dc-new"], out["probe"]
+    assert "2 Genres · 120 BPM · 7 Plays" in row and "cc-dc-clamp" in row and probe["empty"] == ""
+    assert row.count('aria-label="Entdecken: ') == 5 and "btn-primary" not in row
+    # Gäste ohne eigene Tracks: Playlist aus ihren Tracks, sonst ähnliche.
+    assert "tab=smart-playlists&amp;artist=%3Cb%3EGast" in probe["gast"] and "tab=smart-playlists&amp;similar_to=N0" in probe["n0"]
+    for text in ("Für später", "Bereits entdeckt", "Nicht interessiert", "Weitere Informationen"):
+        assert text in probe["n0"], text
+    assert "3 von 4 Tracks noch nicht gehört" in probe["panel"] and "Genres laut Artist-Mapping" in probe["panel"]
+    assert "9-mal gehört, zuletzt am 1.8.2026" in probe["lied"] and "Genres" not in probe["lied"]
+
+
+@needs_node
+def test_same_artist_keeps_the_reasons_of_each_area_but_shares_the_status():
+    flow = """_dxRegister("a", { type: "artist", id: "Nina", name: "Nina", reasons: ["Grund A"] });
+      _dxRegister("b", { type: "artist", id: "Nina", name: "Nina", reasons: ["Grund B"] });
+      _dxStates["artist:nina"] = { status: "later", updated_at: "2026-12-26T10:00:00" };
+      return ["a", "b"].map((area) => _dxPanelHtml(`${area}|artist:nina`));"""
+    first, second = _run(then=flow)["probe"]
+    assert "Grund A" in first and "Grund B" not in first and "Grund B" in second
+    assert "Vorgemerkt" in first and "Vorgemerkt" in second
+
+
+@needs_node
+def test_banner_shows_the_daily_suggestion_or_nothing():
+    assert _run()["hidden"]["dc-hero"] is True
+    data = _responses()[f"{_API}/discovery"]["body"]
+    out = _run(**{f"{_API}/discovery": {"body": {**data, "daily": _track("d1"), "states": {
+        "track:d1": {"status": "later", "updated_at": "2026-12-26T10:00:00"}}}}})
+    html = out["html"]["dc-hero"]
+    assert out["hidden"]["dc-hero"] is False and "&lt;b&gt;T&lt;/b&gt;" in html and "<b>T" not in html
+    assert 'href="/cc/navidrome#/song/d1"' in html and "Jetzt entdecken" in html and html.count("btn-primary") == 1
+    assert "42 Plays in den letzten 30 Tagen" in html and "Vorgemerkt" in html
+
+
+@needs_node
+def test_status_is_sent_shown_and_reloads_only_after_a_refusal():
+    flow = """const toasts = []; ccToast = (kind, title, text, action) => toasts.push([kind, title, !!action]);
+      const count = () => calls().length; const ref = "tracks|track:u0";
+      _dcLoad = async () => { toasts.push("neu"); }; _dcLoadSimilar = async () => {};
+      await _dxSet(ref, "later"); const badge = _dxBadgeHtml(ref); await _dxSet(ref, "not_interested"); return [toasts, badge];"""
+    answers = {f"{_API}/discovery/state": {"body": {"success": True, "keys": ["track:u0", "track:u0b"],
+                                                    "state": {"status": "later", "updated_at": "2026-12-26T10:00:00"}}}}
+    out = _run(then=flow.replace("const count = () => calls().length; ", ""), **answers)
+    toasts, badge = out["probe"]
+    assert toasts == [["ok", "Vorgemerkt: <b>T</b>", True], ["ok", "Nicht interessiert: <b>T</b>", True], "neu"]
+    assert "Vorgemerkt" in badge
+    sent = [body for method, _, body in out["calls"] if method == "PUT"]
+    assert sent == [{"content_type": "track", "content_id": "u0", "status": s} for s in ("later", "not_interested")]
+
+
+@needs_node
+def test_failed_status_change_is_reported_and_changes_nothing():
+    flow = """const seen = []; ccToast = (kind, title) => seen.push([kind, title]);
+      await _dxSet("tracks|track:u0", "later"); return [seen, _dxStatusOf("tracks|track:u0"), _dxBusy.size];"""
+    answer = {"status": 500, "body": {"error": {"message": "voll"}}}
+    assert _run(then=flow, **{f"{_API}/discovery/state": answer})["probe"] == [[["error", "Nicht gespeichert"]], None, 0]
+
+
+@needs_node
+def test_marks_are_grouped_escaped_and_name_missing_content():
+    item = {"recommendation_id": "r", "content_type": "track", "content_id": "s1", "name": "<i>L</i>", "artist": "A", "status": "later",
+            "updated_at": "2026-12-26T10:00:00"}
+    marks = {"items": [item, {**item, "content_id": None, "name": "Weg", "status": "not_interested"}], "shown_total": 12, "state_available": True,
+             "events": [{"event_type": "later", "name": "<i>L</i>", "content_type": "track", "timestamp": "2026-12-26T10:00:00"}]}
+    html = _run(then=f"return _dxMarksHtml({json.dumps(marks)});")["probe"]
+    assert "Vorgemerkt (1)" in html and "Nicht interessiert (1)" in html and "<i>" not in html
+    assert "nicht mehr in der Library" in html and "12 Anzeigen festgehalten" in html and html.count('data-dx-set=""') == 1
+
+
+@needs_node
+def test_relative_dates():
+    flow = """const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+      return [0, 1, 5, 21, 90].map((n) => _dxAgo(day(n)).replace(/<[^>]+>/g, ""));"""
+    assert _run(then=flow)["probe"] == ["heute", "gestern", "vor 5 Tagen", "vor 3 Wochen", "vor 3 Monaten"]
 
 
 @needs_node

@@ -23,15 +23,15 @@ davon wird zusätzlich gespeichert; der Katalog liegt 120 s im Speicher.
 | Seite | API | Rechte |
 |---|---|---|
 | `/discover?tab=smart-playlists` | `GET /api/v1/music-intelligence/playlists/options`, `POST …/playlists/preview`, `POST …/playlists/save` | ab USER |
-| `/discover?tab=recommendations` | `GET …/discovery?days=7\|30\|90`, `GET …/similar-artists?artist=` | ab USER |
+| `/discover?tab=recommendations` | `GET …/discovery?days=7\|30\|90`, `GET …/similar-artists?artist=`, `GET`/`PUT …/discovery/state`, `POST …/discovery/events` | ab USER, eigene Merkliste |
 | `/discover?tab=artist-intelligence&artist=` | `GET …/artist-profile?artist=`, `GET …/discovery` (Auswahl) | ab USER |
 | `/` (Block „Bibliothek“) | `GET …/library-summary` | ab USER |
 | `/statistics` (Reiter „Rückblick“) | `GET /api/v1/statistics/me/recap?year=&month=` | ab USER, eigener Verlauf |
 
 Discover ist eine Seite mit drei Reitern; Reiter und Künstler stehen in der
 Adresse (`static/pages/discover.js`). `/discovery` und `/smart-playlists` leiten
-mit ihren Parametern dorthin weiter (307). Discover liest nur und verwaltet
-Navidrome-Playlists: Genres, Aliase, Mappings und Metadaten werden weiterhin
+mit ihren Parametern dorthin weiter (307). Discover liest nur, verwaltet
+Navidrome-Playlists und führt die eigene Merkliste: Genres, Aliase, Mappings und Metadaten werden weiterhin
 ausschließlich in Library und Maintenance gepflegt.
 
 ## Smart Playlists
@@ -52,8 +52,10 @@ ausschließlich in Library und Maintenance gepflegt.
 
 ## Bedienwege
 
-- Empfehlungen → „Ähnliche Playlist“ / „Playlist mit diesen Tracks“; der Name öffnet
-  Artist Intelligence.
+- Empfehlungen → „Entdecken“ öffnet Artist Intelligence, „Anhören“ die Titelseite auf
+  `/navidrome`. Im Menü (⋮): „Für später“, „Bereits entdeckt“, „Nicht interessiert“,
+  „Weitere Informationen“ (Panel mit allen Gründen) und die passende Playlist.
+- „Merkliste“ zeigt alles Markierte und den Verlauf; dort lässt sich jeder Status zurücksetzen.
 - Artist Intelligence → „Ähnliche Playlist“, „Discovery“, „In der Library öffnen“.
 - Library-Artist-Seite → „In Discover öffnen“.
 - Deep-Links: `/discover?tab=smart-playlists&similar_to=<Artist>` und `&artist=<Artist>`.
@@ -73,6 +75,9 @@ ausschließlich in Library und Maintenance gepflegt.
 - **Schon gehörte Versionen** gelten nicht als ungehört: gleicher Hauptartist und Basistitel,
   und entweder nennt ein Titel die Version („(Instrumental)“, „(Live)“) oder beide Aufnahmen
   sind gleich lang (±5 s). Mehrdeutige Fälle und Titel wie „Intro“ werden nicht ausgeschlossen.
+- **Banner** (`daily`): Tagesvorschlag aus „Für dich“, je Nutzer und Tag gleich.
+- **Status:** „Nicht interessiert“ entfernt einen Track in jeder Version oder einen Artist samt
+  seiner Titel aus allen Vorschlägen. Speicherung und Regeln: [Discovery 2.0](music-intelligence/DISCOVERY_2_0.md) §5.
 - **Gründe** nennen nur Signale, die in die Reihenfolge eingehen, mit Zahlen aus den Daten.
   Genres, die mehr als ein Drittel der Artists hat („Hip Hop“, „Deutschrap“), zählen hier nicht.
 - **Herzen und Bewertungen** zählen nur für das konfigurierte Konto, andere Nutzer bekommen

@@ -20,7 +20,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 from services.music_intelligence.catalog import Catalog, Track
 from services.music_intelligence.discovery import (
-    ArtistProfile, build_profiles, favorite_artists, genre_weights, similarity,
+    NOTHING_DISMISSED, ArtistProfile, Dismissed, build_profiles, favorite_artists, genre_weights, similarity,
 )
 from services.music_intelligence.play_matching import HeardSongs, LinkedHistory, song_name
 
@@ -170,9 +170,11 @@ def recommend_tracks(
     *,
     use_likes: bool = False,
     exclude: frozenset = frozenset(),
+    dismissed: Dismissed = NOTHING_DISMISSED,
 ) -> dict:
     """`since`: Beginn des Zeitraums, None ohne datierte Plays (dann keine
-    Vorschläge). `exclude`: Track-IDs, die nicht in "Für dich" stehen sollen."""
+    Vorschläge). `exclude`: Track-IDs, die nicht in "Für dich" stehen sollen.
+    `dismissed`: vom Nutzer abgelehnt, erscheint in keiner Reihe."""
     recent = Counter(t.key for when, t in linked.plays if since and when >= since)
     unique: Dict[tuple, Track] = {}
     for track in catalog.tracks:
@@ -190,6 +192,8 @@ def recommend_tracks(
         if recent[key] or (not plays[key] and key not in unheard):
             continue
         if use_likes and 0 < track.rating <= _BAD_RATING:
+            continue
+        if dismissed.track(track):
             continue
         score, reasons = taste.rate(track)
         if score > 0:
