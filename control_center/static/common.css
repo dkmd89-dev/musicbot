@@ -1021,11 +1021,23 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 @media (max-width: 575.98px) {
   .cc-mapping-tabs { mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent); }
   .cc-mapping-tabs.cc-mapping-tabs-scrolled { mask-image: linear-gradient(to right, transparent, #000 1.75rem, #000 calc(100% - 1.75rem), transparent); }
+  #mappings-pane-head .btn-list > [data-field="sort"] { flex: 1 1 0 !important; width: auto !important; min-width: 0; }
   #mappings-pane-head .input-icon { flex: 1 1 100%; }
-  #mappings-pane-head .btn-list { flex: 1 1 100%; flex-wrap: nowrap; }
+  #mappings-pane-head .btn-list { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; }
   #mappings-pane-head .cc-mapping-btn-label { display: none; }
-  #mappings-pane-head [data-action="versions"] .icon, #mappings-pane-head [data-action="yaml"] .icon { margin: 0 !important; }
+  #mappings-pane-head [data-action="versions"] .icon, #mappings-pane-head [data-action="yaml"] .icon, #mappings-pane-head [data-action="new"] .icon { margin: 0 !important; }
   #mappings-pane-head [data-action="new"], #mappings-pane-head [data-action^="edit-"] { margin-left: auto; }
+}
+/* Suche über alle Typen im Seitenkopf; Suche des Typs links in der Kartenzeile. */
+.cc-mapping-search-all { width: 17rem; }
+.cc-mapping-search { flex: 0 1 18rem; }
+/* Unter lg bekommt die globale Suche eine eigene Zeile unter Titel und Knöpfen. */
+@media (max-width: 991.98px) {
+  .cc-area-head:has(.cc-mapping-search-all) > .row { flex-wrap: wrap !important; }
+  .cc-area-head > .row > .col-auto:has(.cc-mapping-search-all), .cc-area-head .btn-list:has(.cc-mapping-search-all) { display: contents; }
+  .cc-area-head .btn-list:has(.cc-mapping-search-all) > .btn { width: auto; margin-right: calc(var(--tblr-gutter-x) * 0.25); }
+  .cc-area-head .cc-mapping-search-all { order: 1; flex: 0 0 100%; margin-top: 0.5rem; padding: 0 calc(var(--tblr-gutter-x) * 0.5); }
+  .cc-area-head .cc-mapping-search-all .input-icon-addon { left: calc(var(--tblr-gutter-x) * 0.5); }
 }
 .cc-mapping-scroll { max-height: 60vh; overflow: auto; }
 .cc-mapping-prio { width: 1.75rem; height: 1.75rem; }

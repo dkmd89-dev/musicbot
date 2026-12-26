@@ -148,7 +148,8 @@
       <div class="row g-2 mb-3">${keyField}${fields}</div>
       <div id="mappings-editor-message"></div>
       <h4 class="text-uppercase text-secondary fs-5 mb-2">Vorschau</h4>
-      <div id="mappings-editor-preview" class="cc-mapping-diff p-3"></div>`;
+      <div id="mappings-editor-preview" class="cc-mapping-diff p-3"></div>
+      ${ed.isNew ? "" : '<div id="mappings-editor-usage" class="mt-3"></div>'}`;
   }
 
   function readForm() {
@@ -267,6 +268,8 @@
       } catch (err) { showApiError(body, err); return; }
     }
     if (body) body.innerHTML = formHtml();
+    // „Verwendung“ zum gespeicherten Stand, nicht zu den laufenden Eingaben.
+    if (!ed.isNew) window.ccMappingsSearch?.usage($("mappings-editor-usage"), [ed.key, ed.form.canonical || ed.form.primary]);
     scheduleFormPreview();
   }
 

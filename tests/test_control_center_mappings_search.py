@@ -108,3 +108,22 @@ def test_search_only_reads(tmp_path):
     out = _run(tmp_path, 'await search("drill");')
     assert all(call.startswith("GET ") for call in _calls(out))
     assert not re.search(r'ccApi\(\s*"(PUT|POST|DELETE|PATCH)"', SEARCH_JS.read_text(encoding="utf-8"))
+
+
+@needs_node
+def test_usage_for_the_editor_panel_lists_places_without_links(tmp_path):
+    out = _run(tmp_path, '''const panel = document.getElementById("usage-panel");
+      window.ccMappingsSearch.usage(panel, ["drill", "gibt es nicht", "drill"]); await tick(); await tick();''')
+    html = out["els"]["usage-panel"]["html"]
+    assert html.count("<details") == 1 and "Unter Hip Hop" in html and "42 Tracks" in html
+    assert "<strong>gibt es nicht</strong>" in html and "keine Fundstelle" in html
+    # Kein Sprung aus dem Panel: ein Wechsel würde den Entwurf verlassen.
+    assert "<a " not in html and "data-search-open" not in html
+    assert all(call.startswith("GET ") for call in _calls(out))
+
+
+@needs_node
+def test_usage_from_the_genre_tree_opens_the_search(tmp_path):
+    out = _run(tmp_path, 'box.focus = () => {}; window.ccMappingsSearch.show("UK Drill"); await tick(); await tick();')
+    assert not out["els"]["mappings-search-result"]["hidden"]
+    assert 'data-search-toggle="uk drill"' in _result(out)

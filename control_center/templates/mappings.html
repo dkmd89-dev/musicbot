@@ -10,6 +10,11 @@
 ] %}
 {% set area_text = "Genre-Aliase, Filter, Hierarchie, Channel-Genre und Spezialkanäle. Änderungen werden erst nach Vorschau und Bestätigung geschrieben." %}
 {% set area_actions %}
+<div class="input-icon cc-mapping-search-all">
+  <span class="input-icon-addon"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></span>
+  <input type="search" class="form-control" id="mappings-search-all" placeholder="In allen Mappings suchen (/)"
+         aria-label="In allen Mappings suchen" autocomplete="off">
+</div>
 <button id="mapping-audit-open" type="button" class="btn" aria-label="Protokoll öffnen" data-areas="channel-genre,genre-aliases,genre-filters,special-channels,genre-hierarchy" data-label="Genre-Mappings">
   <svg class="icon"><use href="#i-history"/></svg><span class="cc-area-label">Protokoll</span>
 </button>
@@ -22,11 +27,6 @@
 {# Element-IDs sind Vertrag mit static/pages/mappings.js. Typ-Auswahl als Tab-Leiste, darunter
    die Karte des gewählten Mapping-Typs (Mockup: docs/designs/control-center-ui/mappings-editor.html). #}
 <div id="mappings-root" class="cc-stats">
-  <div class="input-icon mb-3">
-    <span class="input-icon-addon"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></span>
-    <input type="search" class="form-control" id="mappings-search-all" placeholder="In allen Mappings suchen (/)"
-           aria-label="In allen Mappings suchen" autocomplete="off">
-  </div>
   <div id="mappings-search-result" aria-live="polite" hidden></div>
   <div id="mappings-tiles" class="cc-mapping-tabs mb-3" role="tablist" aria-label="Mapping-Typen"></div>
   <div class="card" id="mappings-pane" role="tabpanel">

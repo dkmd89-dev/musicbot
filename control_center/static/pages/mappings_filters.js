@@ -10,7 +10,7 @@
   // Vorgemerkte Änderungen getrennt vom geladenen Stand: nach einem Neuladen
   // gelten sie für den neuen Stand weiter. Kategorie "" = ohne Kategorie.
   const ops = { removed: new Set(), added: new Map(), moved: new Map() };
-  const view = { category: null, status: "", page: 1, adding: false, value: "", addCategory: null, selected: new Set(), query: "" };
+  const view = { category: null, status: "", page: 1, adding: false, value: "", addCategory: null, selected: new Set(), query: "", sort: "file" };
   let data = null;
   let warnings = "";
 
@@ -46,8 +46,10 @@
 
   function visible(all) {
     const q = view.query.trim().toLowerCase();
-    return all.filter((i) => (view.category === null || i.category === view.category)
+    const found = all.filter((i) => (view.category === null || i.category === view.category)
       && (!view.status || statusOf(i.v) === view.status) && i.v.toLowerCase().includes(q));
+    // Nur die Anzeige: der Entwurf zum Speichern behält die Reihenfolge der Datei.
+    return view.sort === "name" ? found.sort((a, b) => a.v.localeCompare(b.v, "de")) : found;
   }
 
   // Hinweis zum neuen Wert. Verbindlich prüft das Backend in der Vorschau.
@@ -255,10 +257,11 @@
 
   window.ccMappingsFilters = {
     // Aufruf aus mappings.js, sobald der Typ sichtbar ist oder sich Suche/Bestand ändern.
-    render(response, query, warningsBlock) {
+    render(response, query, warningsBlock, sort) {
       data = response;
       warnings = warningsBlock || "";
       if (query !== view.query) { view.query = query; view.page = 1; }
+      if (sort && sort !== view.sort) { view.sort = sort; view.page = 1; }
       prune();
       const present = new Set(items().map((i) => i.v));
       view.selected.forEach((v) => { if (!present.has(v)) view.selected.delete(v); });

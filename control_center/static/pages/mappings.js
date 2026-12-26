@@ -17,12 +17,18 @@
 
   const chips = (items) => (items || []).map((t) => `<span class="badge bg-secondary-lt me-1">${_escapeHtml(t)}</span>`).join("");
 
+  // Vergleich für `sorts`: deutsch sortiert nach dem gelieferten Text, bei Gleichstand nach `then`.
+  const byText = (get, then) => (a, b) => String(get(a)).localeCompare(String(get(b)), "de") || (then ? then(a, b) : 0);
+
   // Reihenfolge = Darstellung. `count` liest die Kennzahl aus der Antwort,
-  // `rows`/`view` bestimmen die Darstellung im Tab.
+  // `rows`/`view` bestimmen die Darstellung im Tab. `sorts` ([Wert, Beschriftung,
+  // Vergleich], die erste ist voreingestellt) ordnet nur die Anzeige, nie die Datei.
+  // Spezialkanäle haben keine: dort ist die Reihenfolge die Priorität.
   const MAPPING_TYPES = [
     {
       id: "channel-genre", title: "Channel-Genre", icon: "tag", unit: "Kanäle", kind: "table", editable: true,
       searchLabel: "Kanäle suchen",
+      sorts: [["key", "Kanal", byText((e) => e.key)], ["primary", "Primärgenre", byText((e) => e.primary, byText((e) => e.key))]],
       count: (b) => (b.entries || []).length,
       items: (b) => b.entries || [],
       matches: (e, q) => [e.key, e.primary, (e.secondary || []).join(" "), e.description || ""].join(" ").toLowerCase().includes(q),
@@ -34,6 +40,7 @@
     {
       id: "genre-aliases", title: "Genre-Aliase", icon: "link", unit: "Aliase", kind: "table", editable: true,
       searchLabel: "Aliase suchen",
+      sorts: [["key", "Alias", byText((e) => e.key)], ["canonical", "Zielgenre", byText((e) => e.canonical, byText((e) => e.key))]],
       count: (b) => (b.entries || []).length,
       items: (b) => b.entries || [],
       matches: (e, q) => `${e.key} ${e.canonical}`.toLowerCase().includes(q),
@@ -43,6 +50,8 @@
     {
       id: "genre-filters", title: "Genre-Filter", icon: "filter", unit: "Filter", kind: "filters",
       searchLabel: "Filter suchen",
+      // Den Vergleich macht der Regel-Manager (mappings_filters.js).
+      sorts: [["file", "Dateireihenfolge"], ["name", "Name"]],
       count: (b) => (b.values || []).length,
       items: (b) => b.values || [],
       matches: (v, q) => String(v).toLowerCase().includes(q),
@@ -60,6 +69,7 @@
     {
       id: "genre-hierarchy", title: "Genre-Hierarchie", icon: "hierarchy", unit: "Genres", kind: "tree", treeEditable: true, noYaml: true,
       searchLabel: "Genres suchen",
+      sorts: [["name", "Name"], ["children", "Unterelementen"]],
       count: (b) => (b.entries || []).length,
       items: (b) => b.entries || [],
       matches: (e, q) => String(e.genre).toLowerCase().includes(q),
@@ -70,7 +80,7 @@
   // Zustand je Typ: geladene Antwort, Fehler, Suchtext, Seite. `status` ist der
   // Runtime-Status ("gespeichert" vs. "vom Bot angewendet") aus GET .../mappings/status.
   const state = { active: MAPPING_TYPES[0].id, byId: {}, status: null, treeOpen: new Set() };
-  MAPPING_TYPES.forEach((t) => { state.byId[t.id] = { body: null, error: null, loading: true, query: "", page: 1 }; });
+  MAPPING_TYPES.forEach((t) => { state.byId[t.id] = { body: null, error: null, loading: true, query: "", page: 1, sort: t.sorts?.[0][0] || "" }; });
 
   // Direktlink aus den Mapping Checks: ?type=<Typ>&q=<Suche>.
   if (state.byId[ccQueryParam("type")]) {
@@ -90,6 +100,7 @@
   // Backend (entry.depth), der Renderer rechnet nichts fachlich nach. Aufklappen
   // läuft über eine Menge geöffneter Genres (`opts.open`) und `opts.toggleAction`;
   // `nodeExtras`/`nodeActions` liefern zusätzliche Badges bzw. Aktionsknöpfe je Knoten.
+  // `opts.sort === "children"` stellt Genres mit den meisten Unterelementen nach vorn.
   function treeHtml(entries, opts) {
     const o = opts || {};
     const names = new Set(entries.map((e) => e.genre));
@@ -108,9 +119,11 @@
         while (cur && !visible.has(cur.genre)) { visible.add(cur.genre); cur = byName.get(cur.parent); }
       });
     }
-    const byLabel = (a, b) => String(a.genre).localeCompare(String(b.genre), "de");
+    const byLabel = byText((e) => e.genre);
+    const size = (e) => (children.get(e.genre) || []).length;
+    const ordered = o.sort === "children" ? (a, b) => size(b) - size(a) || byLabel(a, b) : byLabel;
     const node = (e) => {
-      const kids = (children.get(e.genre) || []).filter((k) => !q || visible.has(k.genre)).sort(byLabel);
+      const kids = (children.get(e.genre) || []).filter((k) => !q || visible.has(k.genre)).sort(ordered);
       const total = (children.get(e.genre) || []).length;
       const open = !!q || (o.open && o.open.has(e.genre));
       const toggle = total
@@ -126,7 +139,7 @@
         <span class="ms-auto d-flex flex-nowrap gap-1">${o.nodeActions ? o.nodeActions(e, total) : ""}</span></div>`;
       return `<div class="cc-mapping-tree-node">${row}${open && kids.length ? `<div class="cc-mapping-tree-children">${kids.map(node).join("")}</div>` : ""}</div>`;
     };
-    const shown = roots.filter((e) => !q || visible.has(e.genre)).sort(byLabel);
+    const shown = roots.filter((e) => !q || visible.has(e.genre)).sort(ordered);
     // Genres, die keine Wurzel erreicht (z. B. ein Zyklus im Entwurf), würden sonst
     // unsichtbar und ließen sich nicht mehr korrigieren: eigener Abschnitt.
     const reached = new Set();
@@ -277,26 +290,28 @@
     const el = document.getElementById("mappings-pane-head");
     if (!el) return;
     const total = st.body ? type.count(st.body) : 0;
-    const extra = st.body && type.detail ? ` · ${_escapeHtml(type.detail(st.body))}` : "";
+    const detail = st.body && type.detail ? type.detail(st.body) : "";
     document.getElementById("mappings-pane")?.setAttribute("aria-labelledby", tabId(type.id));
     // Antworten treffen auch während der Eingabe ein: Fokus und Cursor im Suchfeld erhalten.
     const typing = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.action === "search"
       ? document.activeElement.selectionStart : null;
     el.innerHTML = `
-      <h3 class="card-title me-auto">${_escapeHtml(type.title)}
-        <span class="text-secondary fw-normal">· ${_escapeHtml(fmt(total))} ${_escapeHtml(type.unit)}${extra}</span></h3>
-      <div class="input-icon">
+      <h3 class="visually-hidden">${_escapeHtml(type.title)} · ${_escapeHtml(fmt(total))} ${_escapeHtml(type.unit)}</h3>
+      <div class="input-icon cc-mapping-search">
         <span class="input-icon-addon">${ccIcon("search")}</span>
         <input type="search" class="form-control form-control-sm" data-action="search"
                placeholder="${_escapeHtml(type.searchLabel)}" aria-label="${_escapeHtml(type.searchLabel)}"
                value="${_escapeHtml(st.query)}">
       </div>
-      <div class="btn-list">
+      ${detail ? `<span class="text-secondary small d-none d-sm-inline">${_escapeHtml(detail)}</span>` : ""}
+      <div class="btn-list ms-auto">
+        ${type.sorts ? `<select class="form-select form-select-sm w-auto" data-field="sort" aria-label="Sortierung">${type.sorts.map(([value, label]) =>
+          `<option value="${_escapeHtml(value)}"${value === st.sort ? " selected" : ""}>Nach ${_escapeHtml(label)}</option>`).join("")}</select>` : ""}
         ${ANALYSIS_TOPICS[type.id] ? `<a class="btn btn-sm" href="${_escapeHtml(apiUrl(`/mapping-checks?tab=genres&topic=${ANALYSIS_TOPICS[type.id]}`))}" title="Genre-Analyse" aria-label="Genre-Analyse">${ccIcon("scan", "me-1")}<span class="cc-mapping-btn-label">Genre-Analyse</span></a>` : ""}
         <button type="button" class="btn btn-sm" data-action="versions" data-type="${_escapeHtml(type.id)}" title="Versionen" aria-label="Versionen">${ccIcon("history", "me-1")}<span class="cc-mapping-btn-label">Versionen</span></button>
         ${type.noYaml ? "" : `<button type="button" class="btn btn-sm" data-action="yaml" data-type="${_escapeHtml(type.id)}" title="Rohtext bearbeiten (für Fortgeschrittene)" aria-label="YAML">${ccIcon("code", "me-1")}<span class="cc-mapping-btn-label">YAML</span></button>`}
         ${type.kind === "filters" ? `<button type="button" class="btn btn-sm btn-primary" data-action="flt-new">${ccIcon("plus", "me-1")}Neuer Filter</button>` : ""}
-        ${type.editable ? `<button type="button" class="btn btn-sm btn-primary" data-action="new" data-type="${_escapeHtml(type.id)}">${ccIcon("plus", "me-1")}Neuer Eintrag</button>` : ""}
+        ${type.editable ? `<button type="button" class="btn btn-sm btn-primary" data-action="new" data-type="${_escapeHtml(type.id)}" title="Neuer Eintrag" aria-label="Neuer Eintrag">${ccIcon("plus", "me-1")}<span class="cc-mapping-btn-label">Neuer Eintrag</span></button>` : ""}
         ${type.listEditable ? `<button type="button" class="btn btn-sm btn-primary" data-action="edit-list" data-type="${_escapeHtml(type.id)}">${ccIcon("edit", "me-1")}Bearbeiten</button>` : ""}
         ${type.treeEditable ? `<button type="button" class="btn btn-sm btn-primary" data-action="edit-tree" data-type="${_escapeHtml(type.id)}">${ccIcon("edit", "me-1")}Bearbeiten</button>` : ""}
       </div>`;
@@ -321,7 +336,9 @@
   function filtered(type, st) {
     const q = st.query.trim().toLowerCase();
     const all = type.items(st.body);
-    return q ? all.filter((e) => type.matches(e, q)) : all;
+    const found = q ? all.filter((e) => type.matches(e, q)) : [...all];
+    const compare = (type.sorts || []).find(([value]) => value === st.sort)?.[2];
+    return compare ? found.sort(compare) : found;
   }
 
   function pageOf(found, st) {
@@ -352,7 +369,7 @@
     if (st.loading) { ccState.loading(body); return; }
     if (st.error) { renderFailure(type, st.error, body); return; }
     // Der Regel-Manager zeigt auch eine leere Liste, sonst ließe sich nichts anlegen.
-    if (type.kind === "filters") { window.ccMappingsFilters.render(st.body, st.query, warningsHtml(st.body.warnings)); return; }
+    if (type.kind === "filters") { window.ccMappingsFilters.render(st.body, st.query, warningsHtml(st.body.warnings), st.sort); return; }
     if (!type.count(st.body)) {
       ccState.empty(body, "Noch keine Einträge", "Die Datei enthält keine Einträge dieses Typs.");
       prependWarnings(body, st.body.warnings);
@@ -376,7 +393,11 @@
       if (focusPending) openPathTo(type.items(st.body), state.focus);
       body.innerHTML = '<div class="card-body">' + warningsHtml(st.body.warnings)
         + '<div class="text-secondary small mb-2">Die Tiefe im Baum ist die Genre-Priorität: bei mehreren Tags gewinnt das tiefere (spezifischere) Genre.</div>'
-        + treeHtml(type.items(st.body), { query: st.query, open: state.treeOpen, toggleAction: "tree-toggle", focus: state.focus }) + "</div>";
+        + treeHtml(type.items(st.body), {
+          query: st.query, open: state.treeOpen, toggleAction: "tree-toggle", focus: state.focus, sort: st.sort,
+          nodeActions: (e) => `<button type="button" class="btn btn-sm btn-icon btn-ghost-secondary" data-action="usage" data-genre="${_escapeHtml(e.genre)}"
+            title="${_escapeHtml(`Verwendung von ${e.genre}`)}" aria-label="${_escapeHtml(`Verwendung von ${e.genre}`)}">${ccIcon("search")}</button>`,
+        }) + "</div>";
       if (focusPending) {
         focusPending = false;
         body.querySelector?.(".cc-mapping-tree-focus")?.scrollIntoView({ block: "center" });
@@ -476,6 +497,8 @@
       const genre = el.dataset.genre;
       if (state.treeOpen.has(genre)) state.treeOpen.delete(genre); else state.treeOpen.add(genre);
       renderBody();
+    } else if (action === "usage") {
+      window.ccMappingsSearch?.show(el.dataset.genre);
     } else if (action === "page") {
       state.byId[state.active].page = Number(el.dataset.page) || 1;
       renderBody();
@@ -504,6 +527,15 @@
     renderBody();
   }
 
+  function onChange(event) {
+    const el = event.target;
+    if (!el || !el.dataset || el.dataset.field !== "sort") return;
+    const st = state.byId[state.active];
+    st.sort = el.value;
+    st.page = 1;
+    renderBody();
+  }
+
   // Schnittstelle fuer mappings_editor.js: nach Speichern/Restore den Bestand neu laden.
   window.ccMappingsPage = {
     // Nach Speichern/Restore: Bestand UND Runtime-Status neu laden (die Datei hat sich geändert).
@@ -528,7 +560,7 @@
     checkAuth().then((who) => {
       if (!who) return;
       const root = document.getElementById("mappings-root");
-      if (root) { root.addEventListener("click", onClick); root.addEventListener("input", onInput); root.addEventListener("keydown", onKeydown); }
+      if (root) { root.addEventListener("click", onClick); root.addEventListener("input", onInput); root.addEventListener("keydown", onKeydown); root.addEventListener("change", onChange); }
       document.getElementById("mappings-reload-btn")?.addEventListener("click", loadAll);
       renderAll();
       loadAll();
