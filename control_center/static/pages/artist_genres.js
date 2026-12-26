@@ -29,6 +29,12 @@
   const statusBadge = (item) => (hasConflict(item)
     ? ccStatusBadge("error", "Konflikt")
     : ccStatusBadge(...(STATUS[item.status] || STATUS.info)));
+  // Sortierungen: Nach Artist stehen Konflikte als „Zu klären“ vor A–Z.
+  const byKey = (a, b) => a.key.localeCompare(b.key, "de");
+  const byArtist = (a, b) => hasConflict(b) - hasConflict(a) || byKey(a, b);
+  const byPrimary = (a, b) => !a.primary - !b.primary || (a.primary || "").localeCompare(b.primary || "", "de") || byKey(a, b);
+  const rank = (item) => (hasConflict(item) ? 0 : { error: 1, warning: 2, info: 3, ok: 4 }[item.status] ?? 3);
+  const byStatus = (a, b) => rank(a) - rank(b) || byKey(a, b);
   const applicable = (issue) => !!issue.replacement;
   const applyButton = (item, index, text) => `<button type="button" class="btn btn-sm py-0" data-list-action="apply" data-key="${esc(item.key)}"
     data-index="${index}">${ccIcon("check", "icon-sm me-1")}${text}</button>`;
@@ -56,7 +62,7 @@
     if (!data.rows) {
       const manual = data.entries.map((item) => ({ ...item, manual: true }));
       const open = (data.unmapped || []).map((item) => ({ ...item, manual: false, primary: "", secondary: [], description: "" }));
-      data.rows = [...manual, ...open].sort((a, b) => a.key.localeCompare(b.key, "de"));
+      data.rows = [...manual, ...open];
     }
     return data.rows;
   }
@@ -88,6 +94,9 @@
     search: (item) => [item.key, item.display_name, item.primary, ...item.secondary, item.description, ...(item.spellings || [])].join(" "),
     unit: "Artists", searchHint: "Artist, Genre, Text …",
     letter: (item) => item.key,
+    pinned: hasConflict,
+    sorts: [["artist", "Artist", byArtist], ["primary", "Primary-Genre", byPrimary], ["status", "Status", byStatus]],
+    slashSearch: true,
     pills: {
       initial: "manual",
       options: () => [
@@ -129,7 +138,8 @@
       item.manual ? { id: "edit", icon: "edit", label: "Bearbeiten" } : { id: "edit", icon: "plus", label: "Zuordnung anlegen" },
     ],
     create: { label: "Artist hinzufügen", run: () => openEditor(null) },
-    onAction: (action, item, button) => ({ edit: openEditor, artist: openArtist, recheck, apply })[action](item, button),
+    // `openEditor` nimmt als zweiten Wert einen Hinweistext, deshalb ohne den Knopf.
+    onAction: (action, item, button) => ({ edit: (entry) => openEditor(entry), artist: openArtist, recheck, apply })[action](item, button),
     emptyText: "Du kannst einen neuen Artist hinzufügen.",
   });
 
@@ -190,7 +200,7 @@
       data-bs-toggle="tab" data-bs-target="#${id}" aria-controls="${id}" aria-selected="${!!active}">${label}</button></li>`;
     panel.open({
       sub: "Artist-Genres", title: item ? item.display_name || item.key : "Artist hinzufügen", notice, fields: [secondary],
-      html: item ? `<ul class="nav nav-tabs cc-area-tabs mb-3" role="tablist">${tab("ag-tab-details", "Details", true)}${tab("ag-tab-sources", `Quellen (${fmt((item.sources || []).length)})`)}</ul>
+      html: item ? `<ul class="nav nav-tabs cc-area-tabs mb-3" role="tablist">${tab("ag-tab-details", "Details", true)}${tab("ag-tab-sources", `Verwendung (${fmt((item.sources || []).length)})`)}</ul>
         <div class="tab-content"><div class="tab-pane active show" id="ag-tab-details" role="tabpanel">${form}</div>
           <div class="tab-pane" id="ag-tab-sources" role="tabpanel">${sourcesHtml(item)}</div></div>` : form,
       save: () => save(existing ? item : null, secondary.items),
