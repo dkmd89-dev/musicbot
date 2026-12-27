@@ -26,6 +26,8 @@ SearchStatus = Literal["ok", "not_configured", "search_off", "unavailable"]
 SIMILAR_HITS, RADIUS_HITS = 100, 60
 # Weiter hinten beschreibt der Suchtext die Titel kaum noch, auch wenn ein Filter viel aussortiert.
 TEXT_HITS = 300
+# Für kombinierte Begriffe mehr, denn davon bleibt nur, was auch zur Stimmung passt.
+COMBINED_HITS = 500
 # So lange wird nach einer Störung nicht gefragt. Sonst wartete jeder Klick bis zur Zeitgrenze.
 OUTAGE_PAUSE = 60.0
 
@@ -54,10 +56,10 @@ class AudioSource:
             return "not_analyzed", []
         return status, hits
 
-    def search(self, text: str) -> Tuple[SearchStatus, List[SimilarHit]]:
+    def search(self, text: str, hits: int = TEXT_HITS) -> Tuple[SearchStatus, List[SimilarHit]]:
         """Titel, deren Klang zu `text` passt. Eine abgeschaltete Textsuche hält den Klangvergleich nicht an."""
         try:
-            return self._ask(lambda client: client.matching_text(text, TEXT_HITS))
+            return self._ask(lambda client: client.matching_text(text, hits))
         except TextSearchOff as err:
             _logger.warning(f"⚠️ {err}")
             return "search_off", []

@@ -793,9 +793,11 @@ _MOOD = """const box = _dmEl("dm-results"), asked = () => calls.filter((c) => c[
 """
 
 
-def _moods(available=True, status="ok", tracks=(), label="Ruhig"):
-    return {_MOODS: {"body": {"available": available, "moods": [{"key": "calm", "label": "<i>Ruhig"}, {"key": "sad", "label": "Traurig"}]}},
-            _SOUND: {"body": {"status": status, "label": label, "tracks": list(tracks)}}}
+def _moods(available=True, status="ok", tracks=(), label="Ruhig", searched="slow song", unknown=()):
+    return {_MOODS: {"body": {"available": available, "moods": [{"key": "calm", "label": "<i>Ruhig"}, {"key": "sad", "label": "Traurig"}],
+                              "groups": [{"label": "Stimmung", "terms": [{"key": "sad", "label": "Traurig"}, {"key": "happy", "label": "Fröhlich"}]},
+                                         {"label": "Stil", "terms": [{"key": "techno", "label": "<b>Techno"}]}]}},
+            _SOUND: {"body": {"status": status, "label": label, "searched": searched, "unknown": list(unknown), "tracks": list(tracks)}}}
 
 
 @needs_node
@@ -834,7 +836,7 @@ def test_own_words_are_searched_and_short_input_is_ignored():
 
 @needs_node
 @pytest.mark.parametrize("answer, text", [
-    ({"status": "unavailable"}, "gerade nicht erreichbar"), ({"status": "search_off"}, "DCLAP"),
+    ({"status": "unavailable"}, "gerade nicht erreichbar"), ({"status": "search_off"}, "DCLAP"), ({"status": "not_understood", "searched": ""}, "kein Begriff bekannt"),
     ({"status": "not_configured"}, "nicht eingerichtet"), ({}, "Kein passender Titel mit bis 60 BPM"),
 ])
 def test_without_titles_the_reason_is_named_and_nothing_can_be_saved(answer, text):
@@ -844,9 +846,32 @@ def test_without_titles_the_reason_is_named_and_nothing_can_be_saved(answer, tex
 
 
 @needs_node
+def test_terms_combine_with_one_per_group():
+    flow = _MOOD + """const tap = (key, group) => _dmToggleTerm(key, group), mood = ["sad", "happy"];
+      await tap("sad", mood); await tap("techno", ["techno"]); await tap("happy", mood); await tap("happy", mood); await tap("techno", ["techno"]);
+      const empty = [box.innerHTML, _dmEl("dm-take").hidden, _dmEl("dm-searched").hidden];
+      await _dmChoose({ mood: "calm" }); await tap("sad", mood);
+      return [asked(), empty, _dmEl("dm-terms").innerHTML];"""
+    asked, empty, terms = _run(then=flow, **_moods(tracks=[_track("m1")]))["probe"]
+    assert asked == ["term=sad", "term=sad&term=techno", "term=techno&term=happy", "term=techno", "mood=calm", "term=sad"]
+    assert empty == ["", True, True], "ohne Begriff bleibt keine alte Liste stehen"
+    assert terms.count("data-dm-term=") == 3 and "&lt;b&gt;Techno" in terms and 'data-dm-group="sad happy"' in terms
+
+
+@needs_node
+def test_page_shows_what_was_searched_and_left_out():
+    flow = _MOOD + """const line = _dmEl("dm-searched"); await _dmChoose({ q: "trauriger Dudelsack" }); const own = [line.textContent, line.hidden];
+      return own;"""
+    line, hidden = _run(then=flow, **_moods(searched="sad melancholic song", unknown=["Dudelsack"], tracks=[_track("m1")]))["probe"]
+    assert line == "Gesucht: sad melancholic song · Nicht verstanden und weggelassen: Dudelsack" and hidden is False
+    quick = _run(then=_MOOD + 'await _dmChoose({ mood: "sad" }); return _dmEl("dm-searched").hidden;', **_moods(tracks=[_track("m1")]))["probe"]
+    assert quick is True
+
+
+@needs_node
 def test_late_mood_answer_is_dropped():
     flow = """const open = {}; ccApi = (method, url) => new Promise((done) => { open[url.match(/mood=(\\w+)/)[1]] = done; });
-      const answer = (id) => ({ status: "ok", label: id, tracks: [{ id, title: id, artist: "A", genres: [], reasons: [] }] });
+      const answer = (id) => ({ status: "ok", label: id, searched: id, unknown: [], tracks: [{ id, title: id, artist: "A", genres: [], reasons: [] }] });
       const first = _dmChoose({ mood: "calm" }), second = _dmChoose({ mood: "sad" });
       open.sad(answer("neu1")); await second; open.calm(answer("alt1")); await first; return _dmEl("dm-results").innerHTML;"""
     html = _run(then=flow, **_moods())["probe"]

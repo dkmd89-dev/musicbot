@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional
 
 from logger import get_module_logger
-from services.music_intelligence.audio_similarity import AudioSource, Candidate, match_hits
+from services.music_intelligence.audio_similarity import COMBINED_HITS, TEXT_HITS, AudioSource, Candidate, match_hits
 from services.music_intelligence.catalog import Catalog, Track
 from services.music_intelligence.discovery import NOTHING_DISMISSED, Dismissed
 from services.music_intelligence.hybrid import limit_participation, usable
@@ -68,6 +68,7 @@ def search(
     *,
     prompt: str,
     label: str,
+    mood_prompt: Optional[str] = None,
     bpm_min: Optional[int] = None,
     bpm_max: Optional[int] = None,
     limit: int = SOUND_LIMIT,
@@ -75,11 +76,18 @@ def search(
     dismissed: Dismissed = NOTHING_DISMISSED,
 ) -> dict:
     """Passendste Titel zuerst, höchstens drei je Artist, ohne Abgelehntes und sehr Kurzes.
+    Mit `mood_prompt` bleiben nur Titel, die auch dort unter den ersten 300 sind.
 
     @example
         search(catalog, plays, linked, get_source(), prompt="sad song", label="Traurig", bpm_max=100)
     """
-    status, hits = source.search(prompt)
+    status, hits = source.search(prompt, COMBINED_HITS if mood_prompt else TEXT_HITS)
+    in_mood = None
+    if mood_prompt and status == "ok":
+        status, mood_hits = source.search(mood_prompt)
+        in_mood = {hit.item_id for hit in mood_hits}
+        if status != "ok":
+            hits = []
     matched = match_hits(PlayMatcher(catalog), hits)
     if hits and not matched.candidates:
         _logger.warning(f"⚠️ Kein Treffer von AudioMuse passt zur Library: {matched.ambiguous} mehrdeutig, "
@@ -87,7 +95,8 @@ def search(
         status = "unavailable"
     found: Dict[tuple, Candidate] = {}
     for candidate in matched.candidates:
-        found.setdefault(candidate.track.key, candidate)
+        if in_mood is None or hits[candidate.position].item_id in in_mood:
+            found.setdefault(candidate.track.key, candidate)
 
     fitting = [c.track for c in found.values() if _in_tempo(c.track, bpm_min, bpm_max)]
     chosen = limit_participation(usable(fitting, None, use_likes=use_likes, dismissed=dismissed), None)[:limit]

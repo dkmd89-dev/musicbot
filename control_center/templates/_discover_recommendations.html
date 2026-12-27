@@ -72,19 +72,22 @@
     <section class="cc-dc-section" id="dc-card-moods" aria-labelledby="dc-title-moods" hidden>
       <div class="cc-dc-head"><h3 id="dc-title-moods">Nach Stimmung</h3>{{ info("dc-moods-sub", "Titel aus deiner Library, deren Klang zur Stimmung passt, höchstens drei je Künstler. Den Klang vergleicht AudioMuse, das Tempo kommt aus deinen Tags") }}<button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" id="dm-take" data-dl-row="dm-results" data-dl-name="" hidden><svg class="icon me-1"><use href="#i-playlist"/></svg>Als Playlist</button></div>
       <div class="cc-dc-chosen" id="dm-moods" role="group" aria-label="Stimmung wählen"></div>
+      <button type="button" class="btn btn-ghost-secondary mb-3" id="dm-more" data-bs-toggle="collapse" data-bs-target="#dm-terms" aria-expanded="false" aria-controls="dm-terms"><svg class="icon me-1"><use href="#i-adjustments"/></svg>Begriffe kombinieren</button>
+      <div class="collapse" id="dm-terms"></div>
       <form class="row g-2 mb-3" id="dm-form" autocomplete="off">
         <div class="col-6 col-md-2"><label class="form-label" for="dm-bpm-min">BPM von</label><input type="number" min="0" max="400" class="form-control" id="dm-bpm-min"></div>
         <div class="col-6 col-md-2"><label class="form-label" for="dm-bpm-max">BPM bis</label><input type="number" min="0" max="400" class="form-control" id="dm-bpm-max"></div>
         <div class="col-12 col-md-8">
           <label class="form-label" for="dm-text">Oder den Klang beschreiben</label>
           <div class="input-group">
-            <input type="text" class="form-control" id="dm-text" maxlength="200" placeholder="z. B. sad piano ballad" aria-describedby="dm-hint">
+            <input type="text" class="form-control" id="dm-text" maxlength="200" placeholder="z. B. trauriger Hip-Hop mit Frauenstimme" aria-describedby="dm-hint">
             <button type="submit" class="btn"><svg class="icon me-1"><use href="#i-search"/></svg>Suchen</button>
           </div>
-          <div class="form-hint" id="dm-hint">Am besten auf Englisch, Deutsch versteht die Klangsuche kaum.</div>
+          <div class="form-hint" id="dm-hint">Die Begriffe von oben gehen auch auf Deutsch, alles andere auf Englisch. Das Tempo stellst du über BPM ein.</div>
         </div>
       </form>
       <div class="visually-hidden" id="dm-status" role="status"></div>
+      <p class="text-secondary small" id="dm-searched" hidden></p>
       <div id="dm-results" data-dp-queue></div>
     </section>
   </div>
