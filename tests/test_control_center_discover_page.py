@@ -1105,3 +1105,106 @@ def test_status_reaches_releases_that_were_shown_first():
       _dxStates = {}; delete _dsDiscoveryRequests[_dcDays]; await _dcLoad(true); return badge.innerHTML;"""
     out = _run(then=flow, **{**_releases(_release()), f"{_API}/discovery": {"body": {**data, "states": states}}})
     assert "Vorgemerkt" in out["probe"]
+
+
+# --- Playlist-Schutz: nichts geht still verloren ---------------------------------------
+
+# Öffnet Smart Playlists mit einer Vorschau aus Regeln (t0, t1, t2). Die Handler von
+# Vorschau, Vorlagen und "Zurücksetzen" werden abgefangen, um sie wie Klicks auszulösen.
+_RULES = _PICK + """const on = {};
+  for (const id of ["sp-preview", "sp-presets", "sp-reset"])
+    document.getElementById(id).addEventListener = (type, run) => { on[`${id}:${type}`] = run; };
+  const hit = (data) => ({ target: { closest: () => ({ dataset: data }) } });
+  const remove = (i) => on["sp-preview:click"](hit({ spRemove: String(i) }));
+  const preset = async () => { await on["sp-presets:click"](hit({ spPreset: "workout" })); await tick(); };
+  const state = () => [_spState.tracks.map((t) => t.id), _spState.meta ? "regeln" : "auswahl"];
+  _dsGo("/cc/discover?tab=smart-playlists&genre=Rap"); await tick(); await tick();
+"""
+
+
+@needs_node
+def test_rules_preview_is_not_replaced_by_a_collected_title_without_asking():
+    flow = _RULES + """answer = false; await _dlToggle(track("u0")); const declined = [state(), asked.length, toasts.length];
+      answer = true; await _dlToggle(track("u0")); return [declined, state(), asked.length];"""
+    declined, after, asked = _run(then=flow)["probe"]
+    assert declined == [[["t0", "t1", "t2"], "regeln"], 1, 0]
+    assert after == [["u0"], "auswahl"] and asked == 2
+
+
+@needs_node
+def test_rules_preview_is_not_replaced_by_a_row_without_asking():
+    flow = _RULES + """const row = document.getElementById("dc-unheard");
+      row.querySelectorAll = () => [{ dataset: { dpPlay: "tracks|track:u1" } }];
+      const take = async () => { await _dlTakeRow({ dataset: { dlRow: "dc-unheard", dlName: "Neu" } }); await tick(); };
+      _dsGo("/cc/discover?tab=recommendations"); await tick();
+      answer = false; await take(); const declined = [state(), window.location.search, asked.length];
+      answer = true; await take(); return [declined, state(), window.location.search];"""
+    declined, after, address = _run(then=flow)["probe"]
+    assert declined == [[["t0", "t1", "t2"], "regeln"], "?tab=recommendations", 1]
+    assert after == [["u1"], "auswahl"] and address == "?tab=smart-playlists"
+
+
+@needs_node
+def test_removed_titles_are_not_lost_by_a_new_template_without_asking():
+    flow = _RULES + """remove(0); answer = false; await preset(); const declined = [state(), asked.length];
+      _spState.link = ""; await _spApplyDeepLink(new URLSearchParams("genre=Rap")); await tick();
+      const linked = [state(), asked.length];
+      answer = true; await preset(); return [declined, linked, state(), asked.length];"""
+    declined, linked, after, asked = _run(then=flow)["probe"]
+    assert declined == [[["t1", "t2"], "regeln"], 1]
+    assert linked == [[["t1", "t2"], "regeln"], 2]
+    assert after == [["t0", "t1", "t2"], "regeln"] and asked == 3
+
+
+@needs_node
+def test_an_untouched_or_saved_preview_needs_no_question():
+    flow = _RULES + """await preset(); const untouched = asked.length;
+      remove(0); _spEl("sp-name").value = "Neu"; await _spSave(); asked.length = 0;
+      await preset(); return [untouched, asked.length, state()];"""
+    assert _run(then=flow, **_plan())["probe"] == [0, 0, [["t0", "t1", "t2"], "regeln"]]
+
+
+# Vorschau-Antworten bleiben liegen, bis der Test sie in beliebiger Reihenfolge freigibt.
+_SLOW = _BUILDER + """const real = global.fetch, waiting = [];
+  global.fetch = async (url, options) => {
+    if (!url.endsWith("/playlists/preview")) return real(url, options);
+    return new Promise((done) => waiting.push((id, status = 200) => {
+      const body = status === 200 ? { matched: 1, duplicates_removed: 0, duration: 0, history_available: true,
+        tracks: [{ id, title: id, artist: "A", album: "X", bpm: null, genres: [], plays: 0, duration: 1 }] }
+        : { error: { message: "kaputt" } };
+      done({ status, ok: status < 300, text: async () => JSON.stringify(body), json: async () => body });
+    }));
+  };
+  const release = async (n, ...args) => { waiting[n](...args); await tick(); };
+  const ids = () => _spState.tracks.map((t) => t.id);
+"""
+
+
+@needs_node
+def test_a_late_preview_does_not_overwrite_a_newer_selection():
+    flow = _SLOW + """_spPreview(); await tick(); await _dlToggle(track("u0")); await release(0, "alt");
+      return [ids(), _spState.meta, _spEl("sp-summary").textContent, _spEl("sp-save").hidden];"""
+    assert _run(then=flow)["probe"] == [["u0"], None, "Deine Auswahl aus Discover", False]
+
+
+@needs_node
+def test_only_the_newest_preview_counts():
+    flow = _SLOW + """_spPreview(); await tick(); _spPreview(); await tick();
+      await release(1, "neu"); await release(0, "alt"); return ids();"""
+    assert _run(then=flow)["probe"] == ["neu"]
+
+
+@needs_node
+def test_a_late_preview_error_leaves_the_selection_visible():
+    flow = _SLOW + """_spPreview(); await tick(); await _dlToggle(track("u0")); await release(0, "", 500);
+      return [ids(), _spEl("sp-preview").innerHTML];"""
+    kept, html = _run(then=flow)["probe"]
+    assert kept == ["u0"] and "kaputt" not in html and 'data-st-cover="u0"' in html
+
+
+@needs_node
+def test_reset_discards_a_pending_preview():
+    flow = _PICK + """const on = {}; document.getElementById("sp-reset").addEventListener = (t, run) => { on[t] = run; };
+      """ + _SLOW.removeprefix(_PICK) + """_spPreview(); await tick(); await on.click(); await release(0, "alt");
+      return [ids(), _spEl("sp-save").hidden];"""
+    assert _run(then=flow)["probe"] == [[], True]

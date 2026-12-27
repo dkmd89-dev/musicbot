@@ -333,8 +333,9 @@ Alle Wege führen in die Vorschau von „Smart Playlists“. Gespeichert wird nu
 - **Zwischenzeitlich geändert:** Weicht Navidromes Änderungszeitpunkt vom angezeigten Stand ab, wird nichts geschrieben
   (409 `PLAYLIST_CHANGED`).
 - **Automatisch erzeugte Playlists** (`.nsp`) baut Navidrome selbst neu auf. Sie sind kein Ziel, der Server lehnt sie ab.
-- Von Hand gesammelte Titel verschwinden nicht ungefragt, wenn eine andere Vorschau sie ersetzen würde. Sie liegen nur
-  in der geöffneten Seite; Neuladen verwirft sie.
+- Nichts verschwindet ungefragt: weder von Hand gesammelte Titel durch eine andere Vorschau, noch eine Vorschau aus
+  Regeln durch eine Titelauswahl, noch entfernte Titel durch eine neue Vorschau. Eine verspätete Vorschau-Antwort wird
+  verworfen. All das liegt nur in der geöffneten Seite; Neuladen verwirft es.
 - „Genre entdecken“ lässt sehr verbreitete Genres aus, wie die Empfehlungen.
 
 **Grenzen**

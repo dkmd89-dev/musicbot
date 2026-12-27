@@ -14,8 +14,17 @@ function _dlSelected() { return _spState.meta ? [] : _spState.tracks; }
 
 function _dlHas(id) { return _dlSelected().some((t) => t.id === id); }
 
-// Titel anfügen. Eine Vorschau aus Regeln wird dabei durch die Auswahl ersetzt,
-// sie lässt sich jederzeit neu erzeugen. Liefert die Zahl der neuen Titel.
+// Führt `run` aus. Würde dabei eine Vorschau aus Regeln durch die Auswahl ersetzt,
+// wird vorher gefragt; ohne solche Vorschau läuft `run` sofort.
+function _dlWithConsent(run) {
+  if (!_spState.meta || !_spState.tracks.length) return run();
+  return ccConfirm({
+    title: "Vorschau ersetzen?", danger: true, confirmLabel: "Ersetzen",
+    text: `Die Vorschau mit ${_spState.tracks.length} Titeln aus deinen Regeln wird durch deine Titelauswahl ersetzt.`,
+  }).then((ok) => { if (ok) run(); });
+}
+
+// Titel anfügen. Liefert die Zahl der neuen Titel.
 function _dlAdd(items) {
   const known = new Set(_dlSelected().map((t) => t.id)), tracks = [..._dlSelected()];
   items.forEach((item) => {
@@ -56,10 +65,13 @@ function _dlTakeRow(target) {
     ccToast("warn", "Keine Titel", "Diese Reihe ist gerade leer.");
     return;
   }
-  const before = _dlSelected().length, lead = _dxItems.get(row.dataset.dlLead);
-  _dlAdd(lead ? [lead, ...items] : items);
-  if (!before) _spSuggestName(target.dataset.dlName);
-  _dlOpen();
+  const lead = _dxItems.get(row.dataset.dlLead);
+  return _dlWithConsent(() => {
+    const before = _dlSelected().length;
+    _dlAdd(lead ? [lead, ...items] : items);
+    if (!before) _spSuggestName(target.dataset.dlName);
+    _dlOpen();
+  });
 }
 
 function _dlToggle(item) {
@@ -67,9 +79,12 @@ function _dlToggle(item) {
     _spUseSelection(_dlSelected().filter((t) => t.id !== item.id));
     _dlSync();
     ccToast("ok", "Aus der Auswahl entfernt", item.name);
-  } else if (_dlAdd([item])) {
-    ccToast("ok", "Für Playlist ausgewählt", item.name, { label: "Öffnen", run: _dlOpen });
-  } else ccToast("warn", "Auswahl ist voll", `Höchstens ${_DL_MAX} Titel.`);
+    return undefined;
+  }
+  return _dlWithConsent(() => {
+    if (_dlAdd([item])) ccToast("ok", "Für Playlist ausgewählt", item.name, { label: "Öffnen", run: _dlOpen });
+    else ccToast("warn", "Auswahl ist voll", `Höchstens ${_DL_MAX} Titel.`);
+  });
 }
 
 function _dlOnClick(event) {
