@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_bpm_tag_audit import payload, ui_row
+from tests.test_bpm_tag_audit import payload, ui_row, ui_verdict
 from tests.test_control_center_bpm_reference_page import overview as ref_overview
 from tests.test_control_center_bpm_reference_page import ref, tracks
 from tests.test_control_center_bpm_reference_page import row as ref_row
@@ -20,7 +20,7 @@ from tests.test_control_center_bpm_reference_page import row as ref_row
 STATIC = Path(__file__).resolve().parent.parent / "control_center" / "static"
 SCRIPTS = [STATIC / "common.js"] + [STATIC / "pages" / f"{n}.js" for n in (
     "bpm_release", "bpm_preview_filters", "bpm_overview", "bpm_recommend", "bpm_collect", "bpm_autopilot", "bpm_analyzer", "bpm_history", "bpm_reference", "bpm_tag_audit", "bpm_segment_start", "bpm_tag_correct", "bpm_precision",
-    "bpm_track_details")]
+    "bpm_track_summary", "bpm_track_details")]
 _NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(_NODE is None, reason="node nicht installiert")
 
@@ -73,7 +73,7 @@ const button = (cls, dataset) => ({ disabled: false, dataset, classList: { conta
     if (op.op === "precise") fire("bpm-precision", "click", { target: { closest: (s) => (s === op.cls ? {} : null) } });
     if (op.op === "stale") fire("bpm-stale-content", "click", { target: { closest: () => ({}) } });
     if (op.op === "audit") await api.audit();
-    if (op.op === "supported") fire("bpm-audit-bulk", "click", { target: { closest: (s) => (s === ".bcor-supported" ? {} : null) } });
+    if (op.op === "supported") fire("bpm-audit-bulk", "click", { target: { closest: (s) => (s === ".bcor-plausible" ? {} : null) } });
     if (op.op === "seg") { await api.seg(op.scope); if (op.start) fire(op.host, "click", { target: { closest: () => ({}) } }); }
     if (op.op === "precision") await api.precision();
     if (op.op === "guide") await api.guide();
@@ -82,6 +82,7 @@ const button = (cls, dataset) => ({ disabled: false, dataset, classList: { conta
     if (op.op === "key") (docL.keydown || []).forEach((f) => f({ key: op.key, preventDefault() {}, ctrlKey: Boolean(op.ctrl), target: { closest: () => (op.typing ? {} : null) } }));
     if (op.op === "next_after") { el("bpm-apply-next").checked = true; fire("bpm-apply-body", "change", { target: { id: "bpm-apply-next", checked: true, dataset: {}, classList: { contains: () => false } } }); }
     if (op.op === "set") fire(op.id, op.type || "change", { target: { value: op.value } });
+    if (op.op === "audit_group") fire("bpm-audit-pills", "click", { target: { closest: () => ({ dataset: { group: op.group } }) } });
     if (op.op === "pill") fire("bpm-preview-pills", "click", { target: { closest: () => ({ dataset: { group: op.group } }) } });
     if (op.op === "list") { const b = { id: op.id, disabled: false, dataset: op.data || {}, classList: { contains: (c) => c === op.cls } }; fire("bpm-preview-content", "click", { target: { closest: () => b } }); }
     if (op.op === "sel") fire("bpm-preview-content", "change", { target: { checked: true, dataset: { id: op.id }, classList: { contains: (c) => c === "bpm-sel-ready" } } });
@@ -170,10 +171,13 @@ def posts(out):
 
 class TestContent:
     @pytest.mark.parametrize("tid", ["ready", "review", "over", "failed", "id001"])
-    def test_every_track_shows_the_six_sections(self, tmp_path, tid):
+    def test_result_and_decision_come_first_and_measurements_are_folded(self, tmp_path, tid):
         html = run(tmp_path, [open_(tid)])["details"]
-        for n, title in enumerate(("Kennzahlen", "Tempoebenen", "Analyse-Kandidaten", "Referenz", "Segmentanalyse", "Entscheidung"), 1):
-            assert f"{n}. {title}" in html
+        more = html.index("Messdetails")
+        assert html.index('class="cc-bpm-number') < html.index(">Entscheidung<") < more and ">Referenz<" in html
+        assert '<details class="card card-sm" id="bpm-details-more">' in html
+        for title in ("Kennzahlen", "Tempoebenen", "Analyse-Kandidaten", "Segmentanalyse"):
+            assert html.index(f">{title}<") > more
         assert "undefined" not in html and "NaN" not in html and "[object" not in html
 
     def test_levels_segments_and_both_quality_statements(self, tmp_path):
@@ -186,6 +190,16 @@ class TestContent:
         html = run(tmp_path, [open_("ready")])["details"]
         assert "Confidence 2.40 auf der Skala 0 bis 5.3, Schwelle 1.5" in html
         assert "width: 45.3%" in html and "width: 28.3%" in html and "2.40 %" not in html
+
+    def test_tag_shows_verdict_evidence_and_the_recommended_button_first(self, tmp_path):
+        v = ui_verdict(bpm=86, basis="EXACT", segments={"fits": [True, None, False, True], "matching": 2, "valid": 3})
+        v["evidence"]["measured"] = {"bpm": 86.0, "relation": "HALF"}
+        row = ui_row(1, options=[{"bpm": 80, "kinds": ["REFERENCE"]}, {"bpm": 86, "kinds": ["MEASURED"]}], verdict=v)
+        html = run(tmp_path, [open_("id001")], responses={f"GET {API}/tag-audit": {"status": 200, "body": payload([row])}})["details"]
+        assert "Anderes Tempo empfohlen" in html and "Der Takt liegt bei 86 BPM" in html
+        assert "gleicher Takt, halb gezählt" in html and "2 von 3 Abschnitten treffen den Takt" in html
+        assert html.count("btn-primary") == 1 and html.index("86 BPM prüfen") < html.index("80 BPM prüfen") < html.index("172 BPM ist richtig")
+        assert "halb gezählt)" in html and "(Referenz)" in html
 
     def test_failed_track_offers_nothing_to_write(self, tmp_path):
         html = run(tmp_path, [open_("failed")])["details"]
@@ -284,6 +298,14 @@ class TestNavigation:
     def test_no_shortcut_works_in_the_release_panel(self, tmp_path):
         out = run(tmp_path, [open_("ready"), act("ready", 128), {"op": "key", "key": "n"}, {"op": "key", "key": "1"}])
         assert out["steps"][-1]["release_open"] and out["confirms"] == [] and posts(out) == []
+
+    @pytest.mark.parametrize("reviewed,after", [(False, "id002"), (True, "id001")])
+    def test_marking_a_tag_moves_on_and_unmarking_stays(self, tmp_path, reviewed, after):
+        rows = [ui_row(1, reviewed=reviewed), ui_row(2, reviewed=reviewed)]
+        resp = {f"GET {API}/tag-audit": {"status": 200, "body": payload(rows)}, f"POST {API}/tag-review": {"status": 200, "body": {}}}
+        ops = [{"op": "audit"}, {"op": "audit_group", "group": "REVIEWED" if reviewed else "todo"}, {**open_("id001"), "host": "#bpm-audit-content"}, act("note")]
+        out = run(tmp_path, ops, responses=resp)
+        assert out["steps"][-1]["details"] == after and posts(out)[0]["body"]["reviewed"] is not reviewed
 
     NEXT = {"op": "next_after"}
 

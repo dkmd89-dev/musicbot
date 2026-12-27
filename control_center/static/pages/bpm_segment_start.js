@@ -40,15 +40,15 @@ function _bsegRender(scope) {
       ${button("btn-outline-primary")}</div></div>`;
     return;
   }
+  if (!d.startable) { el.innerHTML = ""; return; }
   const counts = Object.entries({ ...d.by_status, ...d.excluded, ...d.segments })
     .filter(([, n]) => n > 0)
     .map(([key, n]) => `<li>${_escapeHtml(_BSEG_LABEL[key] || key)}: <strong>${_escapeHtml(String(n))}</strong></li>`).join("");
-  const hint = d.startable ? "" : '<div class="text-secondary small mt-2">Kein Titel wartet auf eine Segmentanalyse.</div>';
-  el.innerHTML = `<div class="card"><div class="card-body">
-    <div class="mb-2"><strong>${_escapeHtml(String(d.selected))}</strong> Titel für die Segmentanalyse gefunden</div>
-    <ul class="small mb-3 ps-3">${counts}</ul>
-    ${button("btn-primary w-100")}
-    ${hint}</div></div>`;
+  el.innerHTML = `<div class="card card-sm"><div class="card-body d-flex flex-wrap align-items-center gap-3">
+    <div class="flex-fill"><strong>${_escapeHtml(String(d.selected))}</strong> ${d.selected === 1 ? "Titel ist" : "Titel sind"} noch nicht abschnittsweise gemessen.
+      <div class="text-secondary small">Die Messung macht die Einschätzung sicherer und schreibt nichts.</div>
+      <details class="small mt-1"><summary>Auswahl im Einzelnen</summary><ul class="mb-0 ps-3">${counts}</ul></details></div>
+    ${button("btn-outline-primary w-100")}</div></div>`;
 }
 
 async function _bsegLoad(scope) {

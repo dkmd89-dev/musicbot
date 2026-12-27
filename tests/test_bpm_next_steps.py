@@ -18,7 +18,7 @@ from tests.test_bpm_segment_start import env as seg_env  # noqa: F401
 from tests.test_bpm_segment_valid_tags import calls, lib, script  # noqa: F401
 from tests.test_bpm_segment_valid_tags import make_entry as file_entry
 from tests.test_bpm_segment_valid_tags import make_track as file_track
-from tests.test_bpm_tag_audit import payload, ui_row
+from tests.test_bpm_tag_audit import payload, ui_row, ui_verdict
 from tests.test_bpm_tag_correction import ORIGIN, client, env  # noqa: F401
 from tests.test_bpm_track_details import API as API_PATH
 from tests.test_bpm_track_details import CONFIRM, posts, run
@@ -35,8 +35,9 @@ def overview(**kw):
     return {"scanned": True, "pending": 0, "disagreements": 0, "stale": 0, **kw}
 
 
-def audit_row(level, confirmable=False, reviewed=False):
-    return {"audit_level": level, "confirmable": confirmable, "reviewed": reviewed}
+def audit_row(level, state="OPEN", reviewed=False):
+    return {"audit_level": level, "confirmable": state == "PLAUSIBLE" and not reviewed, "reviewed": reviewed,
+            "verdict": {"state": state}, "open": not reviewed and state != "CONFIRMED"}
 
 
 def codes(result):
@@ -49,12 +50,13 @@ class TestOrder:
         assert codes(r) == [("SCAN", 0)]
 
     def test_everything_in_recommended_order(self):
-        rows = [audit_row("REFERENCE_CONFLICT")] * 2 + [audit_row("REFERENCE_CONFLICT", reviewed=True)] \
-            + [audit_row("REFERENCE_SUPPORTED", confirmable=True)] * 3 + [audit_row("REFERENCE_SUPPORTED")] + [audit_row("WEAK_QUALITY")] * 4
+        rows = [audit_row("REFERENCE_CONFLICT", "CHANGE")] * 2 + [audit_row("REFERENCE_CONFLICT", reviewed=True)] \
+            + [audit_row("WEAK_QUALITY", "PLAUSIBLE")] * 3 + [audit_row("LEVEL_UNCLEAR", "CHANGE")] * 9 \
+            + [audit_row("WEAK_QUALITY", "CONFIRMED")] * 6 + [audit_row("WEAK_QUALITY")] * 5
         r = next_steps.build_next_steps(overview(pending=1, disagreements=5, stale=6), {"ready": 7, "review": 8}, {"rows": rows})
         assert codes(r) == [("ANALYSE_OPEN", 1), ("RELEASE_READY", 7), ("TAG_CONFLICTS", 2), ("DISAGREEMENTS", 5),
-                            ("CONFIRM_SUPPORTED", 3), ("STALE_ANALYSES", 6), ("REVIEW_OPEN", 8), ("TAG_REVIEW", 5)]
-        assert r["open_conflicts"] == 2 and r["open_reviews"] == 10
+                            ("TAG_CHANGE", 9), ("CONFIRM_PLAUSIBLE", 3), ("STALE_ANALYSES", 6), ("REVIEW_OPEN", 8), ("TAG_REVIEW", 5)]
+        assert r["open_conflicts"] == 2 and r["open_reviews"] == 19
 
     def test_nothing_open(self):
         assert next_steps.build_next_steps(overview(), {"ready": 0}, {"rows": []})["steps"] == []
@@ -121,25 +123,27 @@ class TestBulkReview:
     def body(self, e, *names, **kw):
         return {"scan_id": e.scan["scan_id"], "track_ids": [e.ids[n] for n in names], "confirmed": True, **kw}
 
-    def test_only_an_exact_match_is_offered(self, supported):
+    def test_match_is_done_and_a_near_reference_is_offered(self, supported):
         rows = {r["rel"]: r for r in tag_audit.current_tag_audit()["rows"]}
         assert rows["A/near.m4a"]["audit_level"] == "REFERENCE_SUPPORTED"
-        assert {k for k, r in rows.items() if r["confirmable"]} == {"A/weak.m4a"}
+        assert {k for k, r in rows.items() if r["confirmable"]} == {"A/near.m4a"}
+        assert rows["A/weak.m4a"]["verdict"]["state"] == "CONFIRMED" and not rows["A/weak.m4a"]["open"]
+        assert rows["A/half.m4a"]["verdict"] == {**rows["A/half.m4a"]["verdict"], "state": "CHANGE", "bpm": 85}
 
     @pytest.mark.asyncio
     async def test_marks_matches_skips_the_rest_and_touches_no_audio(self, supported, client):  # noqa: F811
         before = {p: p.read_bytes() for p in supported.root.rglob("*.m4a")}
         tag_reviews.set_review("A/alt.m4a", 99, "x", True)
         c = client()
-        r = (await c.post(self.URL, headers=ORIGIN, json=self.body(supported, "weak", "weak", "half", "near", "sure"))).json()
-        assert r == {"reviewed": 1, "skipped": [supported.ids[n] for n in ("half", "near", "sure")]}
+        r = (await c.post(self.URL, headers=ORIGIN, json=self.body(supported, "near", "near", "half", "weak", "sure"))).json()
+        assert r == {"reviewed": 1, "skipped": [supported.ids[n] for n in ("half", "weak", "sure")]}
         reviews = tag_reviews.load_reviews()
-        assert set(reviews) == {"A/alt.m4a", "A/weak.m4a"} and reviews["A/weak.m4a"]["bpm"] == 120
+        assert set(reviews) == {"A/alt.m4a", "A/near.m4a"} and reviews["A/near.m4a"]["bpm"] == 120
         assert before == {p: p.read_bytes() for p in supported.root.rglob("*.m4a")}
         steps = (await c.get(f"{API}/next-steps")).json()
-        assert steps["open_conflicts"] == 1 and "CONFIRM_SUPPORTED" not in [s["code"] for s in steps["steps"]]
+        assert steps["open_conflicts"] == 1 and "CONFIRM_PLAUSIBLE" not in [s["code"] for s in steps["steps"]]
         # Zweiter Klick: schon vermerkt, nichts weiter
-        assert (await c.post(self.URL, headers=ORIGIN, json=self.body(supported, "weak"))).json()["reviewed"] == 0
+        assert (await c.post(self.URL, headers=ORIGIN, json=self.body(supported, "near"))).json()["reviewed"] == 0
 
     @pytest.mark.asyncio
     async def test_guards(self, supported, client):  # noqa: F811
@@ -265,14 +269,14 @@ def steps(*pairs, conflicts=0, reviews=0):
 
 
 DOM = {"op": "dom"}
-SUPPORTED = ui_row(1, level="REFERENCE_SUPPORTED", title="Gleich", confirmable=True, reviewed=False,
-                   reference={"status": "CONFIRMED", "bpm": 172.0, "quality": "X", "tag_relation": "MATCH", "rejected": 0})
-SECOND = {**SUPPORTED, "track_id": "id002", "title": "Zweiter"}
+PLAUSIBLE = ui_row(1, level="WEAK_QUALITY", title="Gleich", confirmable=True, verdict=ui_verdict("PLAUSIBLE", 172, "UNDECIDED", None),
+                   options=[{"bpm": 86, "kinds": ["MEASURED"]}])
+SECOND = {**PLAUSIBLE, "track_id": "id002", "title": "Zweiter"}
 CONFLICT = ui_row(3, title="Streit", confirmable=False, reviewed=False)
 
 
 class TestUi:
-    AUDIT = {f"GET {API}/tag-audit": {"status": 200, "body": payload([SUPPORTED, SECOND, CONFLICT])}}
+    AUDIT = {f"GET {API}/tag-audit": {"status": 200, "body": payload([PLAUSIBLE, SECOND, CONFLICT])}}
     BULK = f"POST {API}/tag-review/bulk"
 
     def test_next_step_first_then_the_rest_and_tab_counts(self, tmp_path):
@@ -290,9 +294,9 @@ class TestUi:
     def test_step_opens_the_matching_filter(self, tmp_path):
         out = run(tmp_path, [DOM, {"op": "go", "tab": "bpm-tab-preview", "filter": "review"}], responses=steps())
         assert "Titel review" in out["list"] and "Titel ready" not in out["list"]
-        out = run(tmp_path, [DOM, {"op": "go", "tab": "bpm-tab-audit", "filter": "REFERENCE_CONFLICT"}, {"op": "audit"}], responses={**steps(), **self.AUDIT})
+        out = run(tmp_path, [DOM, {"op": "go", "tab": "bpm-tab-audit", "filter": "CONFLICT"}, {"op": "audit"}], responses={**steps(), **self.AUDIT})
         assert "Streit" in out["audit"] and "Gleich" not in out["audit"]
-        assert "Referenz stützt den Tag <strong>2</strong>" in out["audit_pills"]
+        assert "Plausibel <strong>2</strong>" in out["audit_pills"]
 
     def test_stale_button_starts_only_the_stale_analyses(self, tmp_path):
         out = run(tmp_path, [DOM, {"op": "stale"}], responses={f"POST {API}/analyze": {"status": 200, "body": {"job_id": "j"}}})
@@ -302,8 +306,8 @@ class TestUi:
         resp = {**steps(), **self.AUDIT, self.BULK: {"status": 200, "body": {"reviewed": 1, "skipped": []}}}
         ops = [DOM, {"op": "audit"}, {"op": "supported"}]
         out = run(tmp_path, ops, responses=resp)
-        assert "<strong>2</strong> Tags stimmen" in out["audit_bulk"] and posts(out) == []
-        assert "<th>Referenz</th>" in out["release"] and "noch nichts gespeichert" in out["release"]
+        assert "<strong>2</strong> plausible Tags" in out["audit_bulk"] and posts(out) == []
+        assert "<th>Andere Zählweise</th>" in out["release"] and "86 BPM" in out["release"] and "noch nichts gespeichert" in out["release"]
         assert "Tempo-Atom" not in out["release"] and "Streit" not in out["release"]
         out = run(tmp_path, ops + [{"op": "unpick", "id": "id002"}, CONFIRM], responses=resp)
         assert out["confirms"][0]["danger"] is False and "Backup" not in out["confirms"][0]["text"]

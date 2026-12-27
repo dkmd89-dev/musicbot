@@ -87,6 +87,27 @@ class TagAuditOptionSchema(BaseModel):
     kinds: list[str]
 
 
+class TagVerdictEvidenceSchema(BaseModel):
+    bpm: Optional[float] = None
+    relation: Optional[str] = None
+
+
+class TagVerdictSegmentsSchema(BaseModel):
+    fits: list[Optional[bool]]
+    matching: int
+    valid: int
+
+
+class TagVerdictSchema(BaseModel):
+    state: str
+    bpm: Optional[int] = None
+    certainty: Optional[str] = None
+    basis: str
+    pulse: Optional[str] = None
+    evidence: dict[str, TagVerdictEvidenceSchema]
+    segments: Optional[TagVerdictSegmentsSchema] = None
+
+
 class TagAuditRowSchema(BaseModel):
     track_id: str
     rel: str
@@ -107,6 +128,8 @@ class TagAuditRowSchema(BaseModel):
     reviewed: bool = False
     bulk_value: Optional[int] = None
     confirmable: bool = False
+    verdict: TagVerdictSchema
+    open: bool
 
 
 class TagAuditTotalsSchema(BaseModel):
@@ -124,4 +147,5 @@ class TagAuditResponse(BaseModel):
     rows: list[TagAuditRowSchema]
     groups: dict[str, int]
     origins: dict[str, int]
+    decisions: dict[str, int]
     totals: TagAuditTotalsSchema

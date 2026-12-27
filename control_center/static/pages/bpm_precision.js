@@ -32,8 +32,9 @@ function _bpreRender() {
     <button type="button" class="btn ${n ? "" : "btn-primary "}bpm-act bpre-measure" ${off}>Vorhandene Tags genau messen</button>`;
   const fix = !n ? "" : `<div class="mb-2"><strong>${_escapeHtml(String(n))}</strong> ${n === 1 ? "Tag liegt" : "Tags liegen"} wenige BPM neben dem genau gemessenen Tempo.</div>
     <button type="button" class="btn btn-primary bpm-act bpre-fix" ${off}>Ungenaue Tags prüfen …</button>`;
-  const done = measure || fix ? "" : '<div class="text-secondary">Alle Tags sind gemessen, keiner braucht eine Korrektur.</div>';
-  el.innerHTML = `<div class="card"><div class="card-body"><h3 class="mb-2">Genauigkeit der Tags</h3>${fix}${fix && measure ? '<hr class="my-3">' : ""}${measure}${done}</div></div>`;
+  // Ohne Arbeit bleibt nur eine Zeile: Die Karte soll nicht von der Liste ablenken.
+  el.innerHTML = !measure && !fix ? `<div class="text-secondary small">${ccIcon("check", "icon-sm text-green me-1")}Alle Tags sind genau gemessen, keiner braucht eine Korrektur.</div>`
+    : `<div class="card"><div class="card-body"><h3 class="mb-2">Genauigkeit der Tags</h3>${fix}${fix && measure ? '<hr class="my-3">' : ""}${measure}</div></div>`;
 }
 
 function _bpreOpen() {

@@ -373,14 +373,20 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
 (async () => {
   await api._baudLoad(); await tick();
   for (const op of sc.ops || []) {
-    if (op.op === "filter") fire("bpm-audit-pills", "click", { target: { closest: () => ({ dataset: { level: op.value } }) } });
+    if (op.op === "filter") fire("bpm-audit-pills", "click", { target: { closest: () => ({ dataset: { group: op.value } }) } });
     if (op.op === "search") fire("bpm-audit-search", "input", { target: { value: op.value } });
     if (op.op === "page") fire("bpm-audit-content", "click", { target: { closest: () => ({ dataset: { dir: String(op.dir) } }) } });
     await tick();
   }
-  console.log(JSON.stringify({ calls, summary: els["bpm-audit-summary"].innerHTML, content: els["bpm-audit-content"].innerHTML }));
+  console.log(JSON.stringify({ calls, summary: els["bpm-audit-summary"].innerHTML, content: els["bpm-audit-content"].innerHTML, pills: (els["bpm-audit-pills"] || {}).innerHTML }));
 })().catch((e) => { process.stderr.write(String((e && e.stack) || e)); process.exit(1); });
 """
+
+
+def ui_verdict(state="CHANGE", bpm=86, basis="REFERENCE", certainty="HIGH", **kw):
+    return {"state": state, "bpm": bpm, "certainty": certainty, "basis": basis, "pulse": "RATIO", "segments": None,
+            "evidence": {"measured": {"bpm": None, "relation": None}, "primary": {"bpm": 172.0, "relation": "SAME"},
+                         "secondary": {"bpm": 86.0, "relation": "HALF"}}, **kw}
 
 
 def ui_row(n, level="REFERENCE_CONFLICT", artist="Artist", title="Song", **kw):
@@ -393,8 +399,9 @@ def ui_row(n, level="REFERENCE_CONFLICT", artist="Artist", title="Song", **kw):
          "tag_vs_primary": "MATCH", "tag_vs_secondary": "HALF_DOUBLE", "tag_level": "HIGH",
          "reference": {"status": "UNIQUE", "bpm": 85.0, "quality": "ISRC_EXACT", "tag_relation": "HALF_DOUBLE", "rejected": 0},
          "origin": {"state": "UNJOURNALED", "timestamp": None, "source": None, "individually_confirmed": False},
-         "audit_level": level, "priority": "HIGH"}
+         "audit_level": level, "priority": "HIGH", "reviewed": False, "options": [], "bulk_value": None, "verdict": ui_verdict()}
     r.update(kw)
+    r.setdefault("open", not r["reviewed"] and r["verdict"]["state"] != "CONFIRMED")
     return r
 
 
@@ -403,7 +410,7 @@ def payload(rows, scanned=True):
     for r in rows:
         groups[r["audit_level"]] += 1
     return {"scanned": scanned, "scan_id": "s", "scanned_at": "x", "rows": rows, "groups": groups,
-            "origins": {"JOURNAL": 0, "JOURNAL_CHANGED": 0, "UNJOURNALED": len(rows)},
+            "origins": {"JOURNAL": 0, "JOURNAL_CHANGED": 0, "UNJOURNALED": len(rows)}, "decisions": {},
             "totals": {"tracks": len(rows), "valid_tags": len(rows), "audited": len(rows), "analysis_ok": 0}}
 
 
@@ -418,24 +425,38 @@ def run_ui(tmp_path, body, ops=None, status=200):
 
 @requires_node
 class TestUi:
-    def test_rows_summary_levels_reference_and_origin_are_rendered(self, tmp_path):
+    def test_row_shows_the_verdict_and_only_what_is_needed_to_decide(self, tmp_path):
         out = run_ui(tmp_path, payload([ui_row(1)]))
         assert out["calls"] == ["GET " + API]
         html = out["content"]
-        assert "Widerspruch zur Referenz" in html and "Priorität: Hoch" in html
-        assert "<strong>172</strong> BPM" in html and "Tag auf der hohen Ebene" in html
-        assert "Ebenen: 172 / 86 BPM" in html and "Confidence 0.50 &lt; 1.5" in html
-        assert "Nicht protokolliert" in html and "<strong>85.0</strong> BPM" in html
-        assert "Geprüft (unsicher)" in out["summary"]
+        assert "Anderes Tempo empfohlen" in html and "172 →" in html and "<strong>86</strong>" in html
+        assert "86 BPM übernehmen" in html and "Tag ist richtig" in html
+        for detail in ("Confidence", "PRIMARY", "Percival", "Protokolliert", "Ebenen:"):
+            assert detail not in html  # Messwerte stehen in den Track-Details
+        assert "0 von 1 Tags erledigt" in out["summary"] and "1 offen" in out["summary"]
+
+    def test_confirmed_and_reviewed_tags_are_not_open_work(self, tmp_path):
+        rows = [ui_row(1, title="Offen", verdict=ui_verdict("OPEN", None, "NO_PULSE", None), level="WEAK_QUALITY"),
+                ui_row(2, title="Sicher", verdict=ui_verdict("CONFIRMED", 172, "EXACT"), level="WEAK_QUALITY"),
+                ui_row(3, title="Geprueft", reviewed=True)]
+        out = run_ui(tmp_path, payload(rows))
+        assert "Offen" in out["content"] and "Sicher" not in out["content"] and "Geprueft" not in out["content"]
+        assert "2 von 3 Tags erledigt" in out["summary"] and "Widerspruch" not in out["pills"]
+        html = run_ui(tmp_path, payload(rows), ops=[{"op": "filter", "value": "CONFIRMED"}])["content"]
+        assert "Sicher" in html and "Tag bestätigt" in html and "baud-review" not in html
+
+    def test_nothing_left_to_do(self, tmp_path):
+        html = run_ui(tmp_path, payload([ui_row(1, reviewed=True)]))["content"]
+        assert "Alles erledigt. Kein Tag wartet auf Sie." in html
 
     def test_only_a_get_request_is_ever_sent(self, tmp_path):
         out = run_ui(tmp_path, payload([ui_row(i) for i in range(1, 60)]),
-                     ops=[{"op": "filter", "value": "REFERENCE_CONFLICT"}, {"op": "page", "dir": 1}, {"op": "search", "value": "song"}])
+                     ops=[{"op": "filter", "value": "CONFLICT"}, {"op": "page", "dir": 1}, {"op": "search", "value": "song"}])
         assert out["calls"] == ["GET " + API]
 
     def test_filter_and_search(self, tmp_path):
-        rows = [ui_row(1, title="Alpha"), ui_row(2, level="WEAK_QUALITY", title="Beta")]
-        out = run_ui(tmp_path, payload(rows), ops=[{"op": "filter", "value": "WEAK_QUALITY"}])
+        rows = [ui_row(1, title="Alpha"), ui_row(2, level="WEAK_QUALITY", title="Beta", verdict=ui_verdict("PLAUSIBLE", 172, "UNDECIDED"))]
+        out = run_ui(tmp_path, payload(rows), ops=[{"op": "filter", "value": "PLAUSIBLE"}])
         assert "Beta" in out["content"] and "Alpha" not in out["content"]
         out = run_ui(tmp_path, payload(rows), ops=[{"op": "search", "value": "alpha"}])
         assert "Alpha" in out["content"] and "Beta" not in out["content"]
@@ -455,16 +476,12 @@ class TestUi:
         out = run_ui(tmp_path, {"error": {"message": "kaputt"}}, status=500)
         assert "kaputt" in out["content"] and out["summary"] == ""
 
-    def test_rejected_references_and_missing_reference_are_explained(self, tmp_path):
-        row = ui_row(1, reference={"status": "NONE", "bpm": None, "quality": None, "tag_relation": None, "rejected": 2})
-        html = run_ui(tmp_path, payload([row]))["content"]
-        assert "2 Treffer von Ihnen abgelehnt" in html and "keine verwendbare Referenz" in html
-
     def test_server_values_are_escaped(self, tmp_path):
         row = ui_row(1, artist="<img src=x onerror=1>", title="<b>x</b>")
-        row["analysis"]["reasons"] = [{"code": "<script>1</script>", "value": None, "limit": None}]
+        row["verdict"] = ui_verdict("<script>", basis="<script>")
         html = run_ui(tmp_path, payload([row]))["content"]
-        assert "<img" not in html and "<script>" not in html and "<b>x" not in html and "&lt;img" in html
+        assert "&lt;script&gt;" in html and "<script>" not in html
+        assert "<img" not in html and "<b>x" not in html and "&lt;img" in html
 
     def test_script_follows_ui_standard_and_has_no_write_calls(self):
         js = JS.read_text(encoding="utf-8")

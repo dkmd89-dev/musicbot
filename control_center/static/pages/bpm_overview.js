@@ -14,13 +14,14 @@ const _BOV_STEP = {
   SCAN: { title: () => "Bibliothek scannen", text: "Es gibt noch keinen Scan. Er liest nur vorhandene BPM-Werte und schreibt nichts.", go: "Zum Scan", tab: "bpm-tab-scan" },
   ANALYSE_OPEN: { title: (n) => `${_bovTracks(n)} ohne BPM analysieren`, text: "Für diese Tracks gibt es noch keine aktuelle Analyse.", go: "Zur Analyse", tab: "bpm-tab-scan" },
   RELEASE_READY: { title: (n) => `${_bovTracks(n)} zur Freigabe bereit`, text: "Die Ergebnisse sind eindeutig. Geschrieben wird erst nach Vorschau und Bestätigung.", go: "Vorschau öffnen", tab: "bpm-tab-preview", filter: "ready" },
-  TAG_CONFLICTS: { title: (n) => `${n === 1 ? "1 Widerspruch" : `${n} Widersprüche`} zur Referenz klären`, text: "Der vorhandene BPM-Tag passt nicht zur Referenz. Entschieden wird je Track.", go: "Widersprüche ansehen", tab: "bpm-tab-audit", filter: "REFERENCE_CONFLICT" },
+  TAG_CONFLICTS: { title: (n) => `${n === 1 ? "1 Widerspruch" : `${n} Widersprüche`} zur Referenz klären`, text: "Der vorhandene BPM-Tag passt nicht zur Referenz. Entschieden wird je Track.", go: "Widersprüche ansehen", tab: "bpm-tab-audit", filter: "CONFLICT" },
   DISAGREEMENTS: { title: (n) => `${n === 1 ? "1 Abweichung" : `${n} Abweichungen`} prüfen`, text: "Eine sichere Analyse weicht vom vorhandenen BPM-Tag ab. Überschrieben wird nur einzeln.", go: "Abweichungen ansehen", tab: "bpm-tab-preview", filter: "disagreement" },
-  TAG_PRECISION: { title: (n) => `${n === 1 ? "1 ungenauen Tag" : `${n} ungenaue Tags`} korrigieren`, text: "Der Tag liegt wenige BPM neben dem genau gemessenen Tempo. Sie bestätigen die Liste gemeinsam.", go: "Zur Tag-Prüfung", tab: "bpm-tab-audit", filter: "all" },
-  CONFIRM_SUPPORTED: { title: (n) => `${_bovTags(n)} als geprüft vermerken`, text: "Referenz und Tag stimmen überein. Der Vermerk ändert keine Musikdatei.", go: "Bestätigte Tags ansehen", tab: "bpm-tab-audit", filter: "REFERENCE_SUPPORTED" },
+  TAG_PRECISION: { title: (n) => `${n === 1 ? "1 ungenauen Tag" : `${n} ungenaue Tags`} korrigieren`, text: "Der Tag liegt wenige BPM neben dem genau gemessenen Tempo. Sie bestätigen die Liste gemeinsam.", go: "Zur Tag-Prüfung", tab: "bpm-tab-audit", filter: "todo" },
+  TAG_CHANGE: { title: (n) => `Bei ${_bovTags(n)} ist ein anderes Tempo wahrscheinlicher`, text: "Der Takt stimmt, aber halb oder doppelt gezählt passt besser. Geschrieben wird erst nach Ihrer Bestätigung.", go: "Vorschläge ansehen", tab: "bpm-tab-audit", filter: "CHANGE" },
+  CONFIRM_PLAUSIBLE: { title: (n) => `${n} plausible${n === 1 ? "n Tag" : " Tags"} gemeinsam vermerken`, text: "Der gemessene Takt passt zum Tag. Der Vermerk ändert keine Musikdatei.", go: "Plausible Tags ansehen", tab: "bpm-tab-audit", filter: "PLAUSIBLE" },
   STALE_ANALYSES: { title: (n) => `${n === 1 ? "1 veraltete Analyse" : `${n} veraltete Analysen`} erneuern`, text: "Die Analyse passt nicht mehr zur Datei. Betroffene Tags fehlen in der Tag-Prüfung.", go: "Zur Analyse", tab: "bpm-tab-scan" },
   REVIEW_OPEN: { title: (n) => `${_bovTracks(n)} ohne BPM einzeln entscheiden`, text: "Die Analyse ist unsicher. Referenz und Segmentprüfung liefern zusätzliche Belege.", go: "Tracks ansehen", tab: "bpm-tab-preview", filter: "review" },
-  TAG_REVIEW: { title: (n) => `${n} unsichere${n === 1 ? "n Tag" : " Tags"} prüfen`, text: "Der Tag ist gültig, die Analyse aber nicht zuverlässig. Das hat keine Eile.", go: "Tag-Prüfung öffnen", tab: "bpm-tab-audit", filter: "all" },
+  TAG_REVIEW: { title: (n) => `${_bovTags(n)} selbst entscheiden`, text: "Hier widersprechen sich die Messungen. Das hat keine Eile.", go: "Tag-Prüfung öffnen", tab: "bpm-tab-audit", filter: "OPEN" },
 };
 
 async function _bovLoadSteps() {
@@ -36,7 +37,7 @@ async function _bovLoadSteps() {
 }
 
 function _bovGo(tab, filter) {
-  if (tab === "bpm-tab-audit" && filter) _baudSetLevel(filter);
+  if (tab === "bpm-tab-audit" && filter) _baudSetGroup(filter);
   if (tab === "bpm-tab-preview") { _bpmResetFilters(); _bpm.group = filter || ""; _bpmFiltersChanged(); }
   _bpmShowTab(tab);
 }
@@ -104,7 +105,7 @@ function _bpmRenderOverview() {
   el.innerHTML = progress + _bautoHtml() + _bovStepsHtml() + '<div class="row row-cards">'
     + _bpmKpi("Mit BPM", `${o.with_bpm} / ${o.tracks_total}`, "check", "green", "gültiger Wert")
     + _bpmKpi("Ohne BPM", open, "alert", open ? "yellow" : "green", open ? "noch offen" : "nichts offen", "bpm-tab-preview")
-    + _bpmKpi("Offene Tags", s ? s.open_reviews : "–", "tag", conflicts ? "red" : "teal", conflicts === 1 ? "1 Widerspruch" : `${conflicts} Widersprüche`, "bpm-tab-audit", "all")
+    + _bpmKpi("Offene Tags", s ? s.open_reviews : "–", "tag", conflicts ? "red" : "teal", conflicts === 1 ? "1 Widerspruch" : `${conflicts} Widersprüche`, "bpm-tab-audit", "todo")
     + _bpmKpi("Veraltet", o.stale, "refresh", o.stale ? "yellow" : "green", "neu analysieren", "bpm-tab-scan")
     + "</div>"
     + `<div class="text-secondary small mt-3">Scan vom ${_escapeHtml(_bpmTime(o.scanned_at))} · analysiert: ${_escapeHtml(String(o.analysed))}, davon ${_escapeHtml(String(o.analysis_ok))} sicher ·

@@ -13,7 +13,8 @@ und aktueller, unsicherer Analyse vier Informationen:
 - Herkunft laut Repair-Journal (protokolliert und freigegeben oder ohne Eintrag),
 - die Erklaerung der Analyse (Gruende, Tempoebenen).
 
-Daraus folgt eine Pruefstufe zur Einordnung der Reihenfolge einer manuellen Pruefung. Sie ist eine
+Daraus folgen eine Pruefstufe (Vergleich mit den Schaetzern) und das Urteil aus `tag_verdict`, das alle Belege
+wertet. Bestaetigte Tags gelten als erledigt, ohne dass etwas gespeichert wird. Beides ist eine
 Information: nichts wird geschrieben, freigegeben oder korrigiert; Analyse, Schwellen, Cache,
 Referenzspeicher und Journal bleiben unberuehrt.
 """
@@ -30,7 +31,7 @@ from services.bpm import reference_provider as rprov
 from services.bpm import reference_service as rsvc
 from services.bpm import reference_store as rstore
 from services.bpm import service as bsvc
-from services.bpm import tag_reviews
+from services.bpm import tag_reviews, tag_verdict
 from services.bpm import tempo_stability as tempo
 from services.library_repair import bpm_repairs as bpm
 from services.library_repair.run_tracking import journal_path
@@ -118,12 +119,16 @@ def _tag_level(tag: float, analysis: dict, status: str) -> Optional[str]:
     return None
 
 
-def _correction_options(tag: int, analysis: dict, ref: Optional[dict]) -> list:
-    """Werte, die fuer diesen Tag einzeln uebernommen werden duerfen: die beiden
-    Tempoebenen und eine verwendbare ganzzahlige Referenz, ohne den jetzigen Wert."""
+def _correction_options(tag: int, analysis: dict, ref: Optional[dict], fine: Optional[dict] = None) -> list:
+    """Werte, die fuer diesen Tag einzeln uebernommen werden duerfen: die ueblichen
+    Tempoebenen des genau gemessenen Takts, ohne Messung die beiden Ebenen der Schaetzer, und eine
+    verwendbare ganzzahlige Referenz, ohne den jetzigen Wert."""
     candidates = []
     levels = analysis.get("levels")
-    if levels:
+    measured = tag_verdict.measured_levels(fine)
+    if measured:
+        candidates += [("MEASURED", value) for value in measured]
+    elif levels:
         candidates += [("LEVEL_HIGH", levels["high"]["bpm"]), ("LEVEL_LOW", levels["low"]["bpm"])]
     if ref is not None and abs(ref["bpm"] - round(ref["bpm"])) < 0.01:
         candidates.append(("REFERENCE", ref["bpm"]))
@@ -135,9 +140,15 @@ def _correction_options(tag: int, analysis: dict, ref: Optional[dict]) -> list:
     return [{"bpm": value, "kinds": kinds} for value, kinds in sorted(options.items())]
 
 
-def _bulk_value(tag: int, analysis: dict, ref: Optional[dict]) -> Optional[int]:
-    """Wert fuer die Sammeluebernahme, nur im klaren Fall: der Tag steht auf dem
-    doppelten Tempo der Referenz UND Percival bestaetigt die Referenz. Sonst None."""
+def _bulk_value(tag: int, analysis: dict, ref: Optional[dict], verdict: Optional[dict] = None) -> Optional[int]:
+    """Wert fuer die Sammeluebernahme, nur im klaren Fall, sonst None:
+
+    - der Tag steht auf dem doppelten Tempo der Referenz und Percival bestaetigt die Referenz, oder
+    - ohne Referenz: genau gemessener Takt und eine sichere Empfehlung fuer die andere Zaehlweise."""
+    if ref is None and verdict is not None:
+        clear = (verdict["state"] == tag_verdict.CHANGE and verdict["certainty"] == "HIGH"
+                 and verdict["pulse"] == tag_verdict.PULSE_FINE)
+        return verdict["bpm"] if clear else None
     if ref is None or abs(ref["bpm"] - round(ref["bpm"])) >= 0.01 or tag <= ref["bpm"]:
         return None
     value = int(round(ref["bpm"]))
@@ -155,7 +166,7 @@ def _is_reviewed(tag: int, review: Optional[dict], origin: dict) -> bool:
 
 
 def _audit_row(track: dict, row: dict, ref_row: dict, journaled: Optional[dict],
-               review: Optional[dict] = None) -> dict:
+               review: Optional[dict] = None, fine: Optional[dict] = None) -> dict:
     tag = track["existing_bpm"]
     a = row["analysis"]
     to_primary = rcmp.pair_relation(tag, a.get("raw_bpm"))
@@ -177,11 +188,17 @@ def _audit_row(track: dict, row: dict, ref_row: dict, journaled: Optional[dict],
 
     origin = _origin(tag, journaled)
     reviewed = _is_reviewed(tag, review, origin)
+    verdict = tag_verdict.judge(tag, a, fine, ref)
+    options = _correction_options(tag, a, ref, fine)
+    if verdict["state"] == tag_verdict.CHANGE and verdict["bpm"] not in {o["bpm"] for o in options}:
+        # Empfohlen wird nur, was der Schreibpfad fuer diesen Track auch annimmt.
+        verdict = {**verdict, "state": tag_verdict.OPEN, "bpm": None, "certainty": None}
     return {
-        "options": _correction_options(tag, a, ref), "reviewed": reviewed,
-        # Gesammelt als richtig vermerkbar: nur bei Uebereinstimmung, nicht bei geringer Abweichung.
-        "confirmable": not reviewed and level == LEVEL_REFERENCE_SUPPORTED and tag_to_ref == rcmp.REL_MATCH,
-        "bulk_value": _bulk_value(tag, a, ref),
+        "options": options, "reviewed": reviewed, "verdict": verdict,
+        "open": not reviewed and verdict["state"] != tag_verdict.CONFIRMED,
+        # Gesammelt als richtig vermerkbar: der Takt passt, nur die Zaehlweise ist nicht ganz sicher.
+        "confirmable": not reviewed and verdict["state"] == tag_verdict.PLAUSIBLE,
+        "bulk_value": _bulk_value(tag, a, ref, verdict),
         "track_id": track["id"], "rel": track["rel"], "artist": track.get("artist"),
         "title": track.get("title"), "album": track.get("album"), "tag_bpm": tag,
         "analysis": {
@@ -209,7 +226,7 @@ def build_tag_audit(scan: Optional[dict], cache: dict, store: dict, journal: Opt
     empty_groups = {level: 0 for level in LEVELS}
     if scan is None:
         return {"scanned": False, "scan_id": None, "scanned_at": None, "rows": [], "groups": empty_groups,
-                "origins": {}, "totals": {"tracks": 0, "valid_tags": 0, "audited": 0, "analysis_ok": 0, "stale": 0}}
+                "origins": {}, "decisions": {}, "totals": {"tracks": 0, "valid_tags": 0, "audited": 0, "analysis_ok": 0, "stale": 0}}
     journal, reviews = journal or {}, reviews or {}
     entries = rprov.active_entries(store)
     index = rmatch.ReferenceIndex(entries)
@@ -233,14 +250,17 @@ def build_tag_audit(scan: Optional[dict], cache: dict, store: dict, journal: Opt
         if analysis["status"] not in _UNCERTAIN:
             continue
         ref_row = rsvc.reference_row(track, entry, store, index, entries, second_methods.get(track["rel"]))
-        audited = _audit_row(track, row, ref_row, journal.get(track["rel"]), reviews.get(track["rel"]))
+        audited = _audit_row(track, row, ref_row, journal.get(track["rel"]), reviews.get(track["rel"]),
+                             entry.get("fine"))
         groups[audited["audit_level"]] += 1
         origins[audited["origin"]["state"]] += 1
         rows.append(audited)
     totals["audited"] = len(rows)
+    decisions = {state: sum(r["verdict"]["state"] == state and not r["reviewed"] for r in rows) for state in tag_verdict.STATES}
+    decisions["REVIEWED"] = sum(r["reviewed"] for r in rows)
     rows.sort(key=lambda r: (_PRIORITY_ORDER[r["priority"]], LEVELS.index(r["audit_level"]), r["rel"]))
     return {"scanned": True, "scan_id": scan.get("scan_id"), "scanned_at": scan.get("scanned_at"),
-            "rows": rows, "groups": groups, "origins": origins, "totals": totals}
+            "rows": rows, "groups": groups, "origins": origins, "decisions": decisions, "totals": totals}
 
 
 def correction_checker():
@@ -259,7 +279,7 @@ def correction_checker():
                 or row["analysis"]["status"] not in _UNCERTAIN):
             return []
         ref_row = rsvc.reference_row(track, cache_entry, store, index, entries, second_methods.get(track["rel"]))
-        audited = _audit_row(track, row, ref_row, None, reviews.get(track["rel"]))
+        audited = _audit_row(track, row, ref_row, None, reviews.get(track["rel"]), cache_entry.get("fine"))
         if not bulk:
             return [o["bpm"] for o in audited["options"]]
         if audited["reviewed"] or audited["bulk_value"] is None:
@@ -279,8 +299,8 @@ def current_tag_audit() -> dict:
                            tag_reviews.load_reviews())
 
 
-def confirm_supported(track_ids: list, scan_id: str, user: str) -> dict:
-    """Vermerkt Tags gesammelt als richtig, wenn die Referenz mit ihnen uebereinstimmt.
+def confirm_plausible(track_ids: list, scan_id: str, user: str) -> dict:
+    """Vermerkt plausible Tags gesammelt als richtig (Takt passt, Zaehlweise nicht ganz sicher).
 
     Rechnet je Track neu und uebernimmt nichts vom Client. Schreibt nur den Pruefvermerk, nie eine
     Audiodatei. ValueError, wenn der Scan nicht mehr der angezeigte ist."""

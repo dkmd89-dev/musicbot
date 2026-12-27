@@ -312,15 +312,15 @@ async def review_tag(payload: BpmTagReviewRequest, user_id: int = Depends(get_cu
 
 
 @router.post("/tag-review/bulk", response_model=BpmTagReviewBulkResponse, dependencies=[Depends(verify_same_origin)])
-async def review_supported_tags(
+async def review_plausible_tags(
     payload: BpmTagReviewBulkRequest, user_id: int = Depends(get_current_user_id),
 ) -> BpmTagReviewBulkResponse:
-    """Vermerkt Tags, mit denen die Referenz uebereinstimmt. Aendert keine Audiodatei."""
+    """Vermerkt Tags, deren Takt gemessen ist und passt. Aendert keine Audiodatei."""
     if not payload.confirmed:
         raise _err(422, "CONFIRMATION_REQUIRED", "Der Sammelvermerk wurde nicht ausdrücklich bestätigt.")
     try:
         result = await asyncio.to_thread(
-            tag_audit.confirm_supported, payload.track_ids, payload.scan_id, f"control_center:{user_id}")
+            tag_audit.confirm_plausible, payload.track_ids, payload.scan_id, f"control_center:{user_id}")
     except ValueError as e:
         raise _err(409, "BPM_SCAN_CHANGED", str(e)) from e
     return BpmTagReviewBulkResponse(**result)

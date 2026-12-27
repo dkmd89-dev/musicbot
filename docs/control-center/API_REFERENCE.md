@@ -153,7 +153,7 @@ Stand: 198 API-Endpunkte, davon 98 schreibend.
 | `POST /api/v1/music-intelligence/bpm/analyze` | `start_analyze()` | ADMIN | ja | body `payload: BpmAnalyzeRequest` | `JobSchema` | dynamisch<br>409 BPM_JOB_RUNNING<br>409 BPM_SCAN_REQUIRED<br>422 BPM_NO_TRACKS<br>503 BPM_ENGINE_UNAVAILABLE |
 | `GET /api/v1/music-intelligence/bpm/segment-check` | `get_segment_check()` | ADMIN | — | query `scope: tags\|open` = `tags` | `BpmSegmentCheckResponse` | — |
 | `POST /api/v1/music-intelligence/bpm/segment-check` | `start_segment_check()` | ADMIN | ja | body `payload: BpmSegmentStartRequest` | `JobSchema` | dynamisch<br>409 BPM_JOB_RUNNING<br>409 BPM_SCAN_CHANGED<br>409 BPM_SEGMENT_SELECTION_CHANGED<br>422 CONFIRMATION_REQUIRED<br>503 BPM_ENGINE_UNAVAILABLE |
-| `POST /api/v1/music-intelligence/bpm/tag-review/bulk` | `review_supported_tags()` | ADMIN | ja | body `payload: BpmTagReviewBulkRequest` | `BpmTagReviewBulkResponse` | 409 BPM_SCAN_CHANGED<br>422 CONFIRMATION_REQUIRED |
+| `POST /api/v1/music-intelligence/bpm/tag-review/bulk` | `review_plausible_tags()` | ADMIN | ja | body `payload: BpmTagReviewBulkRequest` | `BpmTagReviewBulkResponse` | 409 BPM_SCAN_CHANGED<br>422 CONFIRMATION_REQUIRED |
 | `POST /api/v1/music-intelligence/bpm/tag-review` | `review_tag()` | ADMIN | ja | body `payload: BpmTagReviewRequest` | `—` | dynamisch<br>409 BPM_SCAN_CHANGED<br>422 BPM_NO_TRACKS |
 | `POST /api/v1/music-intelligence/bpm/apply` | `start_apply()` | ADMIN | ja | body `payload: BpmApplyRequest` | `JobSchema` | dynamisch<br>409 BPM_JOB_RUNNING<br>409 BPM_SCAN_CHANGED<br>409 REPAIR_ALREADY_RUNNING<br>422 BPM_APPLY_INVALID<br>422 CONFIRMATION_REQUIRED |
 
