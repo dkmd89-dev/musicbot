@@ -206,6 +206,7 @@ Nur Darstellung. Auswahl, Reihenfolge, Statusregeln und Speicherformat sind unve
 | Banner | Türkis-Verlauf ohne Rahmen, Cover zum Text hin ausgeblendet, „Warum?“ als leiser Knopf | ERWEITERT |
 | Navigation | Marken mit aktivem Abschnitt; Auslaufen am rechten Rand nur, wenn dort noch etwas kommt | ERWEITERT |
 | Zeitraum 7/30/90 | eigene Segmentleiste, getrennt von den Marken | ERWEITERT |
+| Schlanke Startseite (2026-12-27) | ersetzt die Sprungmarken: vier große Einstiege, die übrigen Abschnitte als Ansichten `&view=`; Auswahl und Reihenfolge unverändert | ERWEITERT |
 | Laden | Platzhalter in Bannergröße, die Seite springt nicht | NEU IMPLEMENTIERT |
 | Direktes Abspielen auf Discover | — | seit Phase 4, siehe Abschnitt 6 |
 

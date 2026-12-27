@@ -129,7 +129,7 @@ async function _dmInit() {
   ["dm-bpm-min", "dm-bpm-max"].forEach((id) => _dmEl(id).addEventListener("change", () => _dmLoad()));
   try {
     const data = await ccApi("GET", `${_DM_API}/moods`);
-    if (!data.available) return;
+    if (!data.available) return false;
     _dmEl("dm-moods").innerHTML = data.moods.map((mood) => '<button type="button" class="btn btn-pill"'
       + ` data-dm-mood="${_escapeHtml(mood.key)}" aria-pressed="false">${_escapeHtml(mood.label)}</button>`).join("");
     _dmEl("dm-terms").innerHTML = data.groups.map((group, i) => `<div class="subheader mb-1" id="dm-group-${i}">${_escapeHtml(group.label)}</div>`
@@ -137,8 +137,9 @@ async function _dmInit() {
         + ` data-dm-term="${_escapeHtml(term.key)}" data-dm-group="${_escapeHtml(group.terms.map((t) => t.key).join(" "))}"`
         + ` aria-pressed="false">${_escapeHtml(term.label)}</button>`).join("") + "</div>").join("");
     _dmEl("dc-card-moods").hidden = false;
-    _dmEl("dc-chip-moods").hidden = false;
+    return true;
   } catch (err) {
     // Zusatzbereich: Die übrigen Empfehlungen melden eine Störung selbst.
+    return false;
   }
 }

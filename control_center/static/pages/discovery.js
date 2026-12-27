@@ -9,6 +9,16 @@ const _DC_ARTISTS_VISIBLE = 6;
 const _DC_CHOSEN_MAX = 5;
 const _DC_GROUP_PER_ARTIST = 4; // damit kein Künstler die gemeinsame Playlist füllt
 const _DC_PERIODS = [7, 30, 90];
+// Ansichten von Entdecken (&view=, ohne Angabe die Startseite) und was jede zeigt.
+const _DC_VIEWS = {
+  start: ["search", "hero", "tiles", "for-you"],
+  "fuer-dich": ["for-you"],
+  ungehoert: ["ungehoert"],
+  neu: ["neu"],
+  kuenstler: ["kuenstler"],
+  stoebern: ["stoebern"],
+};
+const _DC_PARTS = [...new Set(Object.values(_DC_VIEWS).flat())];
 const _DC_GENRE_SOURCES = {
   mapping: "Genres laut Artist-Mapping",
   tracks: "Genres laut Track-Tags",
@@ -20,6 +30,9 @@ let _dcRequest = 0; // verwirft überholte Antworten der Künstlerauswahl
 let _dcArtistsReady = false; // der Zeitraum ändert die Künstlerauswahl nicht
 let _dcChosen = []; // Künstler, zu denen ähnliche gesucht werden
 let _dcPreset = false; // vorgegeben statt gewählt: die erste eigene Wahl ersetzt ihn
+let _dcView = ""; // gezeigte Ansicht, leer = noch keine
+let _dcReleases = false; // "Neue Musik" lädt erst beim ersten Öffnen ...
+let _dcMoods = null; // ... die Stimmungen ebenso
 
 function _dcEl(id) { return document.getElementById(id); }
 
@@ -135,6 +148,61 @@ function _dcShelf(cards, visible, cls) {
     + `<button type="button" class="btn btn-sm btn-ghost-secondary mt-2" data-st-more="${label}" aria-expanded="false">${label}</button></div>`;
 }
 
+// Die eigene Ansicht zeigt alle Titel, die Startseite nur die erste Reihe. Die
+// übrigen stehen auch dort im Dokument, damit die Warteschlange vollständig ist.
+function _dcExpand() {
+  [["dc-for-you", "fuer-dich"], ["dc-unheard", "ungehoert"]].forEach(([id, view]) => {
+    const more = _dcEl(id).querySelector("[data-st-more]");
+    if (more && more.previousElementSibling) more.previousElementSibling.hidden = _dcView !== view;
+  });
+}
+
+// Ohne Genres und ohne AudioMuse bliebe "Stöbern" leer und unerklärt.
+async function _dcBrowseNote() {
+  const moods = _dcMoods;
+  if (!moods) return;
+  const shown = await moods;
+  _dcEl("dc-browse-empty").hidden = shown || !_dcEl("dc-card-genres").hidden;
+}
+
+// Adressen der Kacheln und Schalter: Ansicht und Zeitraum bleiben erhalten.
+function _dcHref(view) {
+  const params = {};
+  if (view !== "start") params.view = view;
+  if (_dcDays !== 30) params.days = _dcDays;
+  return _dsUrl("recommendations", params);
+}
+
+function _dcShowView(view) {
+  const changed = view !== _dcView, entered = changed && !!_dcView;
+  _dcView = view;
+  _DC_PARTS.forEach((part) => { _dcEl(`dc-view-${part}`).hidden = !_DC_VIEWS[view].includes(part); });
+  const start = view === "start";
+  _dcEl("dc-view-for-you").classList.toggle("cc-dc-full", view === "fuer-dich");
+  _dcEl("dc-view-ungehoert").classList.toggle("cc-dc-full", view === "ungehoert");
+  _dcEl("dc-back").hidden = start;
+  _dcEl("dc-period").hidden = start || view === "neu";
+  _dcEl("dc-all").hidden = !start;
+  _dcEl("dc-back").href = _dcHref("start");
+  _dcEl("dc-all").href = _dcHref("fuer-dich");
+  Object.keys(_DC_VIEWS).filter((name) => _dcEl(`dc-tile-${name}`)).forEach((name) => { _dcEl(`dc-tile-${name}`).href = _dcHref(name); });
+  _DC_PERIODS.forEach((n) => {
+    _dcEl(`dc-days-${n}`).href = _dsUrl("recommendations", { ...(start ? {} : { view }), days: n });
+  });
+  if (view === "neu" && !_dcReleases) {
+    _dcReleases = true;
+    _drInit();
+  }
+  if (view === "stoebern") {
+    _dcMoods = _dcMoods || _dmInit();
+    _dcBrowseNote();
+  }
+  _dcExpand();
+  if (changed) _dxLogShown();
+  // Der angeklickte Einstieg ist ausgeblendet, der Fokus bliebe sonst ohne Ziel.
+  if (entered && !start) _dcEl("dc-back").focus({ preventScroll: true });
+}
+
 function _dcTracks(tracks) { return _dcShelf(tracks.map(_dcTrack), _DC_TRACKS_VISIBLE, "cc-dc-tracks"); }
 function _dcArtists(entries, cardFn) { return _dcShelf(entries.map(cardFn), _DC_ARTISTS_VISIBLE, "cc-dc-people"); }
 
@@ -196,6 +264,7 @@ function _dcOnSimilarClick(event) {
     return;
   }
   const card = _dcEl("dc-card-similar");
+  if (_dcView !== "kuenstler") _dsGo(_dcHref("kuenstler"));
   _dcChoose([target.dataset.dcSimilar]);
   card.tabIndex = -1;
   card.focus({ preventScroll: true });
@@ -251,7 +320,8 @@ function _dcPeriodNote(period) {
 async function _dcLoad(quiet) {
   const status = _dcEl("dc-status"), select = _dcEl("dc-artist"), days = _dcDays;
   const areas = ["dc-for-you", "dc-unheard", "dc-new", "dc-rediscover", "dc-long"];
-  const opened = quiet ? areas.filter((id) => _dcEl(id).querySelector('[data-st-more][aria-expanded="true"]')) : [];
+  // Die Titelreihen öffnet die Ansicht selbst, siehe _dcExpand.
+  const opened = quiet ? areas.slice(2).filter((id) => _dcEl(id).querySelector('[data-st-more][aria-expanded="true"]')) : [];
   if (!quiet) {
     status.innerHTML = "";
     _dcEl("dc-period-note").textContent = "";
@@ -279,6 +349,7 @@ async function _dcLoad(quiet) {
       _dcEl("dc-unheard-sub").textContent = `Passend ausgewählt aus ${_stNum(data.unheard_total)} nie abgespielten Titeln`;
     }
     _dcGenres(data.genres || []);
+    _dcBrowseNote();
     status.innerHTML = data.state_available === false ? _DX_DAMAGED : "";
     if (!data.history_available) {
       status.innerHTML += `<div class="alert alert-info mb-3">${ccIcon("info", "me-2")}`
@@ -292,6 +363,7 @@ async function _dcLoad(quiet) {
       `Jeder Künstler, den du oft gehört hast, lief in den letzten ${days} Tagen.`);
     _dpSync();
     opened.forEach((id) => { const more = _dcEl(id).querySelector("[data-st-more]"); if (more) more.click(); });
+    _dcExpand();
     _dxLogShown();
     if (_dcArtistsReady) {
       _stHydrateImages();
@@ -321,48 +393,10 @@ function _dcStateChanged(reload) {
   Object.keys(_dsDiscoveryRequests).forEach((days) => { delete _dsDiscoveryRequests[days]; });
   if (reload) _dpForget();
   if (!reload || !_dcDays) return null;
-  return Promise.all([_dcLoad(true), _dcLoadSimilar(), _drLoad(true), _dmLoad(true)]);
+  return Promise.all([_dcLoad(true), _dcLoadSimilar(), _dcReleases ? _drLoad(true) : null, _dmLoad(true)]);
 }
 
-// --- Sprungmarken und Erklärungen ---------------------------------------------------
-
-// Hervorgehoben ist der Abschnitt, der oben im Bild steht. Nebeneinander stehende
-// Abschnitte sind gleichzeitig sichtbar, dann bleibt die bisherige Markierung.
-function _dcInitChips() {
-  const chips = _dcEl("dc-chips"), links = [...chips.querySelectorAll("a")], visible = new Set();
-  if (!links.length) return;
-  let hold = 0; // nach einem Klick zählt der gewählte Abschnitt, nicht der Sprung dorthin
-  const mark = (id) => links.forEach((link) => {
-    const active = link.hash === `#${id}`;
-    link.classList.toggle("active", active);
-    if (!active) link.removeAttribute("aria-current");
-    else {
-      link.setAttribute("aria-current", "true");
-      chips.scrollTo({ left: link.offsetLeft - (chips.clientWidth - link.offsetWidth) / 2 });
-    }
-  });
-  const fade = () => chips.classList.toggle("cc-dc-more", chips.scrollLeft + chips.clientWidth < chips.scrollWidth - 1);
-  const ids = links.map((link) => link.hash.slice(1));
-  // Der Banner zeigt einen Vorschlag aus dem ersten Abschnitt und zählt zu ihm.
-  const seen = (id) => visible.has(id) || (id === ids[0] && visible.has("dc-hero"));
-  const spy = new IntersectionObserver((entries) => {
-    entries.forEach((e) => { if (e.isIntersecting) visible.add(e.target.id); else visible.delete(e.target.id); });
-    const active = links.find((link) => link.classList.contains("active"));
-    if (Date.now() < hold || (active && seen(active.hash.slice(1)))) return;
-    const next = ids.find(seen);
-    if (next) mark(next);
-  }, { rootMargin: "-15% 0px -55% 0px" });
-  ["dc-hero", ...ids].forEach((id) => spy.observe(_dcEl(id)));
-  chips.addEventListener("click", (event) => {
-    const link = event.target.closest("a");
-    if (!link) return;
-    hold = Date.now() + 500;
-    mark(link.hash.slice(1));
-  });
-  chips.addEventListener("scroll", fade, { passive: true });
-  new ResizeObserver(fade).observe(chips);
-  mark(ids[0]);
-}
+// --- Erklärungen und Ansichten ------------------------------------------------------
 
 // Text aus dem Knopf selbst: Vorlesegeräte lesen ihn immer, alle anderen beim
 // Überfahren, Antippen oder Ansteuern mit der Tastatur.
@@ -374,27 +408,26 @@ function _dcInitInfo() {
   });
 }
 
-// Der Zeitraum steht als &days= in der Adresse, die Schalter sind Links.
+// Ansicht und Zeitraum stehen in der Adresse (&view=, &days=).
 function showRecommendations(params) {
   const wanted = Number(params.get("days"));
   const days = _DC_PERIODS.includes(wanted) ? wanted : 30;
-  if (days === _dcDays) return;
-  const first = !_dcDays;
+  const view = Object.hasOwn(_DC_VIEWS, params.get("view")) ? params.get("view") : "start";
+  const first = !_dcDays, reload = days !== _dcDays;
   _dcDays = days;
+  if (first) {
+    _dcEl("dc-artist").addEventListener("change", (e) => _dcAddArtist(e.target.value));
+    document.addEventListener("click", _dcOnSimilarClick);
+    _dcLoadSimilar();
+    _dcInitInfo();
+  }
+  _dcShowView(view);
+  if (!reload) return;
   _DC_PERIODS.forEach((n) => {
     const link = _dcEl(`dc-days-${n}`);
     link.classList.toggle("active", n === days);
     if (n === days) link.setAttribute("aria-current", "true");
     else link.removeAttribute("aria-current");
   });
-  if (first) {
-    _dcEl("dc-artist").addEventListener("change", (e) => _dcAddArtist(e.target.value));
-    document.addEventListener("click", _dcOnSimilarClick);
-    _dcLoadSimilar();
-    _dcInitChips();
-    _dcInitInfo();
-    _drInit();
-    _dmInit();
-  }
   _dcLoad();
 }

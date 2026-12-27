@@ -449,12 +449,60 @@ async def test_sections_have_no_card_frames_and_explanations_are_buttons(client)
     html = (await client.get("/discover")).text
     part = html[html.index('id="discover-recommendations"'):html.index('id="dx-panel"')]
     assert not re.search(r'class="card\b', part) and part.count('class="cc-dc-section') == 8
-    # Sprungmarken und Zeitraum sind getrennte Bedienelemente.
-    chips = part[part.index('id="dc-chips"'):part.index("</nav>")]
-    assert chips.count("btn-pill") == 7 and "days=" not in chips
     assert part.count("data-dc-info") == part.count('class="visually-hidden" id="dc-') == 10
-    for target in re.findall(r'href="#([^"]+)"', chips):
-        assert f'id="{target}"' in part
+
+
+_VIEWS = ("neu", "kuenstler", "stoebern", "ungehoert")
+_PARTS = ("search", "hero", "tiles", "for-you", "ungehoert", "neu", "kuenstler", "stoebern")
+
+
+@pytest.mark.asyncio
+async def test_start_page_is_lean_and_every_section_has_a_view(client):
+    html = (await client.get("/discover")).text
+    part = html[html.index('id="discover-recommendations"'):html.index('id="dx-panel"')]
+    tiles = part[part.index('id="dc-view-tiles"'):part.index("</nav>", part.index('id="dc-view-tiles"'))]
+    assert re.findall(r'view=([a-z-]+)', tiles) == list(_VIEWS)
+    starts = [part.index(f'id="dc-view-{name}"') for name in _PARTS]
+    assert starts == sorted(starts)
+    bodies = dict(zip(_PARTS, (part[a:b] for a, b in zip(starts, [*starts[1:], len(part)]))))
+    cards = {name: re.findall(r'id="(dc-card-[a-z-]+)"', body) for name, body in bodies.items()}
+    assert cards == {"search": [], "hero": [], "tiles": [], "for-you": ["dc-card-for-you"], "ungehoert": ["dc-card-unheard"],
+                     "neu": ["dc-card-releases"], "kuenstler": ["dc-card-artists", "dc-card-long", "dc-card-similar"],
+                     "stoebern": ["dc-card-genres", "dc-card-moods"]}
+
+
+@needs_node
+@pytest.mark.parametrize("view, shown", [
+    ("", ["search", "hero", "tiles", "for-you"]), ("falsch", ["search", "hero", "tiles", "for-you"]),
+    ("fuer-dich", ["for-you"]), ("ungehoert", ["ungehoert"]), ("neu", ["neu"]), ("kuenstler", ["kuenstler"]), ("stoebern", ["stoebern"]),
+])
+def test_the_view_comes_from_the_address(view, shown):
+    out = _run(f"?view={view}&days=7" if view else "", **_moods(), **_releases(_release()))
+    assert [name for name in _PARTS if not out["hidden"][f"dc-view-{name}"]] == shown
+    start = shown[0] == "search"
+    assert out["hidden"]["dc-back"] is start and out["hidden"]["dc-period"] is (start or view == "neu")
+    # Neue Musik und Stimmungen werden erst beim Öffnen geholt.
+    asked = [url.split("?")[0].rsplit("/", 1)[1] for _, url, _ in out["calls"]]
+    assert ("new-releases" in asked) == (view == "neu") and ("moods" in asked) == (view == "stoebern")
+
+
+@needs_node
+def test_tiles_keep_the_period_and_a_view_loads_only_once():
+    flow = """const links = () => ["dc-tile-neu", "dc-back", "dc-all"].map((id) => document.getElementById(id).href);
+      const before = links(); _dsGo("/cc/discover?tab=recommendations&view=neu&days=7"); await tick();
+      _dsGo("/cc/discover?tab=recommendations&days=7"); await tick(); _dsGo("/cc/discover?tab=recommendations&view=neu&days=7"); await tick();
+      return [before, links(), calls.filter((c) => c[1].endsWith("/new-releases")).length];"""
+    before, after, loads = _run(then=flow, **_releases(_release()))["probe"]
+    assert before == ["/cc/discover?tab=recommendations&view=neu", "/cc/discover?tab=recommendations",
+                      "/cc/discover?tab=recommendations&view=fuer-dich"]
+    assert after == [f"{link}&days=7" if "?" in link else link for link in before] and loads == 1
+
+
+@needs_node
+def test_browsing_without_genres_and_audiomuse_says_why():
+    flow = 'return document.getElementById("dc-browse-empty").hidden;'
+    assert _run("?view=stoebern", then=flow, **_moods(available=False))["probe"] is False
+    assert _run("?view=stoebern", then=flow, **_moods())["probe"] is True
 
 
 def test_mobile_menu_scrolls_instead_of_wrapping():
@@ -802,14 +850,14 @@ def _moods(available=True, status="ok", tracks=(), label="Ruhig", searched="slow
 
 @needs_node
 def test_moods_are_hidden_without_audiomuse():
-    flow = _MOOD + 'return [_dmEl("dc-card-moods").hidden, _dmEl("dc-chip-moods").hidden, _dmEl("dm-moods").innerHTML, asked()];'
+    flow = _MOOD + 'return [_dmEl("dc-card-moods").hidden, _dmEl("dm-moods").innerHTML, asked()];'
     page = (CC_DIR / "templates" / "_discover_recommendations.html").read_text(encoding="utf-8")
-    assert re.search(r'id="dc-card-moods"[^>]* hidden>', page) and re.search(r'id="dc-chip-moods" hidden>', page)
-    off = _run(then=flow, **_moods(available=False))["probe"]
-    assert off[2:] == ["", []]
-    shown = _run(then=flow, **_moods())["probe"]
-    assert shown[:2] == [False, False] and shown[3] == [], "ohne Wahl wird nicht gesucht"
-    assert shown[2].count("data-dm-mood=") == 2 and "&lt;i&gt;Ruhig" in shown[2]
+    assert re.search(r'id="dc-card-moods"[^>]* hidden>', page)
+    off = _run("?view=stoebern", then=flow, **_moods(available=False))["probe"]
+    assert off[1:] == ["", []]
+    shown = _run("?view=stoebern", then=flow, **_moods())["probe"]
+    assert shown[0] is False and shown[2] == [], "ohne Wahl wird nicht gesucht"
+    assert shown[1].count("data-dm-mood=") == 2 and "&lt;i&gt;Ruhig" in shown[1]
 
 
 @needs_node
@@ -852,7 +900,7 @@ def test_terms_combine_with_one_per_group():
       const empty = [box.innerHTML, _dmEl("dm-take").hidden, _dmEl("dm-searched").hidden];
       await _dmChoose({ mood: "calm" }); await tap("sad", mood);
       return [asked(), empty, _dmEl("dm-terms").innerHTML];"""
-    asked, empty, terms = _run(then=flow, **_moods(tracks=[_track("m1")]))["probe"]
+    asked, empty, terms = _run("?view=stoebern", then=flow, **_moods(tracks=[_track("m1")]))["probe"]
     assert asked == ["term=sad", "term=sad&term=techno", "term=techno&term=happy", "term=techno", "mood=calm", "term=sad"]
     assert empty == ["", True, True], "ohne Begriff bleibt keine alte Liste stehen"
     assert terms.count("data-dm-term=") == 3 and "&lt;b&gt;Techno" in terms and 'data-dm-group="sad happy"' in terms
@@ -1053,7 +1101,7 @@ def _checks(out):
 
 @needs_node
 def test_releases_show_origin_and_only_lead_to_a_search():
-    out = _run(**_releases(_release(), _release("r2", title="Bald", kind="album", note="Live", date="2999-01-05")))
+    out = _run("?view=neu", **_releases(_release(), _release("r2", title="Bald", kind="album", note="Live", date="2999-01-05")))
     html = out["html"]["dc-releases"]
     assert "<b>Neu" not in html and "A &amp; B" in html and "· Single ·" in html and "ab 5.1.2999" in html
     assert 'href="https://music.youtube.com/search?q=A%20%26%20B%20%3Cb%3ENeu%3C%2Fb%3E" target="_blank" rel="noopener noreferrer"' in html
@@ -1064,7 +1112,7 @@ def test_releases_show_origin_and_only_lead_to_a_search():
 
 @needs_node
 def test_old_data_is_checked_once_and_a_silent_server_is_named():
-    out = _run(**_releases(_release(), stale=True, complete=False))
+    out = _run("?view=neu", **_releases(_release(), stale=True, complete=False))
     assert len(_checks(out)) == 1 and out["html"]["dr-note"].startswith("MusicBrainz antwortet gerade nicht · Stand ")
     assert "data-dx-item" in out["html"]["dc-releases"] and out["html"]["dr-refresh-label"] == "Jetzt prüfen"
 
@@ -1076,20 +1124,20 @@ def test_filters_apply_to_kind_and_artists():
         seen.push(_drFiltered().map((r) => r.id).join("")); };
       pick("", ""); pick("long", ""); pick("single", ""); pick("long", "often"); pick("single", "favorite"); _drRender();
       return seen;"""
-    out = _run(then=flow, **_releases(*items))
+    out = _run("?view=neu", then=flow, **_releases(*items))
     assert out["probe"] == ["sea", "ea", "s", "a", ""] and "Nichts für diese Auswahl" in out["html"]["dc-releases"]
 
 
 @needs_node
 def test_empty_states_say_why():
-    assert "Noch nicht geprüft" in _run(**_releases(checked_at=None))["html"]["dc-releases"]
-    assert "Nichts Neues" in _run(**_releases())["html"]["dc-releases"]
+    assert "Noch nicht geprüft" in _run("?view=neu", **_releases(checked_at=None))["html"]["dc-releases"]
+    assert "Nichts Neues" in _run("?view=neu", **_releases())["html"]["dc-releases"]
 
 
 @needs_node
 def test_release_menu_and_panel_have_no_track_actions():
     flow = 'return [_dxMenuItems("releases|release:r1"), _dxPanelHtml("releases|release:r1"), _dxPanelActions("releases|release:r1")];'
-    menu, panel, actions = _run(then=flow, **_releases(_release()))["probe"]
+    menu, panel, actions = _run("?view=neu", then=flow, **_releases(_release()))["probe"]
     assert 'data-dx-set="later"' in menu and "Warteschlange" not in menu and "Navidrome" not in menu and "<b>Neu" not in menu + panel
     assert "Erschienen am" in panel and "5.1.2026" in panel and 'href="/cc/downloads"' in panel and "release-group/r1" in panel
     assert "music.youtube.com" in actions and 'data-dx-set="not_interested"' in actions
@@ -1103,7 +1151,7 @@ def test_status_reaches_releases_that_were_shown_first():
       const all = document.querySelectorAll;
       document.querySelectorAll = (q) => (q === "[data-dx-badge]" ? [badge] : all(q));
       _dxStates = {}; delete _dsDiscoveryRequests[_dcDays]; await _dcLoad(true); return badge.innerHTML;"""
-    out = _run(then=flow, **{**_releases(_release()), f"{_API}/discovery": {"body": {**data, "states": states}}})
+    out = _run("?view=neu", then=flow, **{**_releases(_release()), f"{_API}/discovery": {"body": {**data, "states": states}}})
     assert "Vorgemerkt" in out["probe"]
 
 

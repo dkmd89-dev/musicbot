@@ -6,6 +6,25 @@
 {%- endmacro %}
 <div id="dc-status"></div>
 
+{# Zurück, Zeitraum und Auswahl: Was davon zu sehen ist, hängt von der Ansicht ab. #}
+<div class="cc-dc-bar">
+  <a class="btn btn-ghost-secondary" id="dc-back" href="{{ base_path }}/discover?tab=recommendations" hidden><svg class="icon me-1"><use href="#i-arrow-left"/></svg>Entdecken</a>
+  <div class="cc-dc-tools ms-auto">
+    <div class="cc-dc-tools" id="dc-period" hidden>
+      <nav class="nav nav-segmented cc-dc-days" aria-label="Zeitraum, aus dem dein Geschmack abgeleitet wird">
+        {% for days in (7, 30, 90) %}
+        <a class="nav-link" id="dc-days-{{ days }}" href="{{ base_path }}/discover?tab=recommendations&amp;days={{ days }}">{{ days }} Tage</a>
+        {% endfor %}
+      </nav>
+      {{ info("dc-period-note", "") }}
+    </div>
+    <button type="button" class="btn" id="dl-open" title="Auswahl als Playlist" hidden><svg class="icon me-1"><use href="#i-playlist"/></svg><span class="cc-dl-word me-1">Auswahl</span><span id="dl-count">0</span></button>
+  </div>
+</div>
+
+{# Ansichten über &view= (static/pages/discovery.js). Die Startseite bleibt bewusst schlank. #}
+<div class="cc-dc-page">
+  <div id="dc-view-search">
 {# Suche: static/pages/discover_search.js #}
 <form id="dq-form" class="mb-3" role="search" autocomplete="off">
   <div class="input-icon">
@@ -15,82 +34,29 @@
   <div class="visually-hidden" id="dq-status" role="status"></div>
 </form>
 <div class="mb-4" id="dq-results" data-dp-queue hidden></div>
-
-<div class="cc-dc-bar">
-  <div class="cc-dc-nav">
-    <nav class="cc-dc-chips" id="dc-chips" aria-label="Zu Abschnitt springen">
-      <a class="btn btn-pill" href="#dc-card-for-you">Für dich</a>
-      <a class="btn btn-pill" href="#dc-card-unheard">Ungehört</a>
-      <a class="btn btn-pill" href="#dc-card-moods" id="dc-chip-moods" hidden>Stimmung</a>
-      <a class="btn btn-pill" href="#dc-card-artists">Künstler</a>
-      <a class="btn btn-pill" href="#dc-card-releases">Neue Musik</a>
-      <a class="btn btn-pill" href="#dc-card-long">Wiederentdecken</a>
-      <a class="btn btn-pill" href="#dc-card-similar">Ähnliche</a>
-    </nav>
   </div>
-  <div class="cc-dc-tools">
-    <nav class="nav nav-segmented cc-dc-days" aria-label="Zeitraum, aus dem dein Geschmack abgeleitet wird">
-      {% for days in (7, 30, 90) %}
-      <a class="nav-link" id="dc-days-{{ days }}" href="{{ base_path }}/discover?tab=recommendations&amp;days={{ days }}">{{ days }} Tage</a>
-      {% endfor %}
-    </nav>
-    {{ info("dc-period-note", "") }}
-    <button type="button" class="btn ms-auto" id="dl-open" title="Auswahl als Playlist" hidden><svg class="icon me-1"><use href="#i-playlist"/></svg><span class="cc-dl-word me-1">Auswahl</span><span id="dl-count">0</span></button>
-  </div>
-</div>
-
-<div class="row cc-dc-page">
-  <div class="col-xxl-8">
+  <div id="dc-view-hero">
     <section id="dc-hero" aria-label="Dein Vorschlag für heute" hidden></section>
+  </div>
+  <nav class="cc-dc-tiles" id="dc-view-tiles" aria-label="Weiter entdecken">
+    <a class="cc-dc-tile cc-dc-tile-neu" id="dc-tile-neu" href="{{ base_path }}/discover?tab=recommendations&amp;view=neu"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span class="cc-dc-tile-title">Neue Musik</span><span class="cc-dc-tile-sub">Von deinen Künstlern</span></a>
+    <a class="cc-dc-tile cc-dc-tile-kuenstler" id="dc-tile-kuenstler" href="{{ base_path }}/discover?tab=recommendations&amp;view=kuenstler"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg><span class="cc-dc-tile-title">Künstler</span><span class="cc-dc-tile-sub">Entdecken und wiederentdecken</span></a>
+    <a class="cc-dc-tile cc-dc-tile-stoebern" id="dc-tile-stoebern" href="{{ base_path }}/discover?tab=recommendations&amp;view=stoebern"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg><span class="cc-dc-tile-title">Stöbern</span><span class="cc-dc-tile-sub">Nach Genre und Stimmung</span></a>
+    <a class="cc-dc-tile cc-dc-tile-ungehoert" id="dc-tile-ungehoert" href="{{ base_path }}/discover?tab=recommendations&amp;view=ungehoert"><svg class="icon" aria-hidden="true"><use href="#i-headphones"/></svg><span class="cc-dc-tile-title">Noch nicht gehört</span><span class="cc-dc-tile-sub">Passend zu deinem Geschmack</span></a>
+  </nav>
+  <div id="dc-view-for-you">
     <section class="cc-dc-section" id="dc-card-for-you" aria-labelledby="dc-title-for-you">
-      <div class="cc-dc-head"><h3 id="dc-title-for-you">Für dich</h3>{{ info("dc-for-you-sub", "Passt zu dem, was du im Zeitraum gehört hast, lief dort aber nicht") }}<button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" data-dl-row="dc-for-you" data-dl-name="Für dich"><svg class="icon me-1"><use href="#i-playlist"/></svg>Als Playlist</button></div>
+      <div class="cc-dc-head"><h3 id="dc-title-for-you">Für dich</h3>{{ info("dc-for-you-sub", "Passt zu dem, was du im Zeitraum gehört hast, lief dort aber nicht") }}<a class="btn btn-sm btn-ghost-secondary ms-auto" id="dc-all" href="{{ base_path }}/discover?tab=recommendations&amp;view=fuer-dich">Alle anzeigen</a><button type="button" class="btn btn-sm btn-ghost-secondary" data-dl-row="dc-for-you" data-dl-name="Für dich"><svg class="icon me-1"><use href="#i-playlist"/></svg>Als Playlist</button></div>
       <div class="cc-dc-shelf-body" id="dc-for-you" data-dp-queue></div>
     </section>
+  </div>
+  <div id="dc-view-ungehoert" hidden>
     <section class="cc-dc-section" id="dc-card-unheard" aria-labelledby="dc-title-unheard">
       <div class="cc-dc-head"><h3 id="dc-title-unheard">Noch nicht gehört</h3>{{ info("dc-unheard-sub", "") }}<button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" data-dl-row="dc-unheard" data-dl-name="Noch nicht gehört"><svg class="icon me-1"><use href="#i-playlist"/></svg>Als Playlist</button></div>
       <div class="cc-dc-shelf-body" id="dc-unheard" data-dp-queue></div>
     </section>
   </div>
-  <div class="col-xxl-4">
-    <section class="cc-dc-section cc-dc-first" id="dc-card-artists" aria-labelledby="dc-title-artists">
-      <div class="cc-dc-head"><h3 id="dc-title-artists">Künstler für dich entdecken</h3></div>
-      <div class="row gy-4">
-        <div class="col-xl-6 col-xxl-12">
-          <div class="cc-dc-head"><h4>Künstler nach deinem Geschmack</h4>{{ info("dc-rediscover-sub", "Ähnlich wie deine Favoriten, kaum gehört") }}</div>
-          <div id="dc-rediscover"></div>
-        </div>
-        <div class="col-xl-6 col-xxl-12">
-          <div class="cc-dc-head"><h4>Neue Künstler für dich</h4>{{ info("dc-new-sub", "Bisher vor allem Gast auf deinen Tracks") }}</div>
-          <div id="dc-new"></div>
-        </div>
-      </div>
-    </section>
-  </div>
-  <div class="col-12">
-    {# Nach Stimmung: static/pages/discover_moods.js; sichtbar nur mit eingerichtetem AudioMuse #}
-    <section class="cc-dc-section" id="dc-card-moods" aria-labelledby="dc-title-moods" hidden>
-      <div class="cc-dc-head"><h3 id="dc-title-moods">Nach Stimmung</h3>{{ info("dc-moods-sub", "Titel aus deiner Library, deren Klang zur Stimmung passt, höchstens drei je Künstler. Den Klang vergleicht AudioMuse, das Tempo kommt aus deinen Tags") }}<button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" id="dm-take" data-dl-row="dm-results" data-dl-name="" hidden><svg class="icon me-1"><use href="#i-playlist"/></svg>Als Playlist</button></div>
-      <div class="cc-dc-chosen" id="dm-moods" role="group" aria-label="Stimmung wählen"></div>
-      <button type="button" class="btn btn-ghost-secondary mb-3" id="dm-more" data-bs-toggle="collapse" data-bs-target="#dm-terms" aria-expanded="false" aria-controls="dm-terms"><svg class="icon me-1"><use href="#i-adjustments"/></svg>Begriffe kombinieren</button>
-      <div class="collapse" id="dm-terms"></div>
-      <form class="row g-2 mb-3" id="dm-form" autocomplete="off">
-        <div class="col-6 col-md-2"><label class="form-label" for="dm-bpm-min">BPM von</label><input type="number" min="0" max="400" class="form-control" id="dm-bpm-min"></div>
-        <div class="col-6 col-md-2"><label class="form-label" for="dm-bpm-max">BPM bis</label><input type="number" min="0" max="400" class="form-control" id="dm-bpm-max"></div>
-        <div class="col-12 col-md-8">
-          <label class="form-label" for="dm-text">Oder den Klang beschreiben</label>
-          <div class="input-group">
-            <input type="text" class="form-control" id="dm-text" maxlength="200" placeholder="z. B. trauriger Hip-Hop mit Frauenstimme" aria-describedby="dm-hint">
-            <button type="submit" class="btn"><svg class="icon me-1"><use href="#i-search"/></svg>Suchen</button>
-          </div>
-          <div class="form-hint" id="dm-hint">Die Begriffe von oben gehen auch auf Deutsch, alles andere auf Englisch. Das Tempo stellst du über BPM ein.</div>
-        </div>
-      </form>
-      <div class="visually-hidden" id="dm-status" role="status"></div>
-      <p class="text-secondary small" id="dm-searched" hidden></p>
-      <div id="dm-results" data-dp-queue></div>
-    </section>
-  </div>
-  <div class="col-12">
+  <div id="dc-view-neu" hidden>
     <section class="cc-dc-section" id="dc-card-releases" aria-labelledby="dc-title-releases">
       <div class="cc-dc-head">
         <h3 id="dc-title-releases">Neue Musik</h3>{{ info("dc-releases-sub", "Veröffentlichungen deiner Künstler aus den letzten sechs Monaten und Angekündigtes, das in deiner Library fehlt. Quelle: MusicBrainz") }}
@@ -115,14 +81,29 @@
       </div>
     </section>
   </div>
-  <div class="col-xl-6">
-    <section class="cc-dc-section" id="dc-card-long" aria-labelledby="dc-title-long">
+  <div id="dc-view-kuenstler" hidden>
+    <section class="cc-dc-section" id="dc-card-artists" aria-labelledby="dc-title-artists">
+      <div class="cc-dc-head"><h3 id="dc-title-artists">Künstler für dich entdecken</h3></div>
+      <div class="row gy-4">
+        <div class="col-xl-6">
+          <div class="cc-dc-head"><h4>Künstler nach deinem Geschmack</h4>{{ info("dc-rediscover-sub", "Ähnlich wie deine Favoriten, kaum gehört") }}</div>
+          <div id="dc-rediscover"></div>
+        </div>
+        <div class="col-xl-6">
+          <div class="cc-dc-head"><h4>Neue Künstler für dich</h4>{{ info("dc-new-sub", "Bisher vor allem Gast auf deinen Tracks") }}</div>
+          <div id="dc-new"></div>
+        </div>
+      </div>
+    </section>
+    <div class="row">
+      <div class="col-xl-6">
+        <section class="cc-dc-section" id="dc-card-long" aria-labelledby="dc-title-long">
       <div class="cc-dc-head"><h3 id="dc-title-long">Wiederentdecken</h3>{{ info("dc-long-sub", "") }}</div>
       <div id="dc-long"></div>
     </section>
-  </div>
-  <div class="col-xl-6">
-    <section class="cc-dc-section" id="dc-card-similar" aria-labelledby="dc-title-similar">
+      </div>
+      <div class="col-xl-6">
+        <section class="cc-dc-section" id="dc-card-similar" aria-labelledby="dc-title-similar">
       <div class="cc-dc-head">
         <h3 id="dc-title-similar">Ähnliche Künstler</h3>{{ info("dc-similar-sub", "Wähle bis zu fünf Künstler. Ab zwei erscheinen nur Künstler, die zu mindestens zweien davon passen") }}
         <select class="form-select ms-auto" id="dc-artist" aria-label="Künstler hinzufügen, zu dem ähnliche gesucht werden"><option value="">Künstler wählen</option></select>
@@ -131,12 +112,37 @@
       <div id="dc-similar"></div>
       <div class="mt-3" id="dc-similar-actions" hidden></div>
     </section>
+      </div>
+    </div>
   </div>
-  <div class="col-12">
+  <div id="dc-view-stoebern" hidden>
     <section class="cc-dc-section" id="dc-card-genres" aria-labelledby="dc-title-genres" hidden>
       <div class="cc-dc-head"><h3 id="dc-title-genres">Genre entdecken</h3>{{ info("dc-genres-sub", "Genres, die du im Zeitraum oft gehört hast. Ein Klick stellt daraus nie abgespielte Titel zusammen") }}</div>
       <div class="cc-sp-presets" id="dc-genres"></div>
     </section>
+    {# Nach Stimmung: static/pages/discover_moods.js; sichtbar nur mit eingerichtetem AudioMuse #}
+    <section class="cc-dc-section" id="dc-card-moods" aria-labelledby="dc-title-moods" hidden>
+      <div class="cc-dc-head"><h3 id="dc-title-moods">Nach Stimmung</h3>{{ info("dc-moods-sub", "Titel aus deiner Library, deren Klang zur Stimmung passt, höchstens drei je Künstler. Den Klang vergleicht AudioMuse, das Tempo kommt aus deinen Tags") }}<button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" id="dm-take" data-dl-row="dm-results" data-dl-name="" hidden><svg class="icon me-1"><use href="#i-playlist"/></svg>Als Playlist</button></div>
+      <div class="cc-dc-chosen" id="dm-moods" role="group" aria-label="Stimmung wählen"></div>
+      <button type="button" class="btn btn-ghost-secondary mb-3" id="dm-more" data-bs-toggle="collapse" data-bs-target="#dm-terms" aria-expanded="false" aria-controls="dm-terms"><svg class="icon me-1"><use href="#i-adjustments"/></svg>Begriffe kombinieren</button>
+      <div class="collapse" id="dm-terms"></div>
+      <form class="row g-2 mb-3" id="dm-form" autocomplete="off">
+        <div class="col-6 col-md-2"><label class="form-label" for="dm-bpm-min">BPM von</label><input type="number" min="0" max="400" class="form-control" id="dm-bpm-min"></div>
+        <div class="col-6 col-md-2"><label class="form-label" for="dm-bpm-max">BPM bis</label><input type="number" min="0" max="400" class="form-control" id="dm-bpm-max"></div>
+        <div class="col-12 col-md-8">
+          <label class="form-label" for="dm-text">Oder den Klang beschreiben</label>
+          <div class="input-group">
+            <input type="text" class="form-control" id="dm-text" maxlength="200" placeholder="z. B. trauriger Hip-Hop mit Frauenstimme" aria-describedby="dm-hint">
+            <button type="submit" class="btn"><svg class="icon me-1"><use href="#i-search"/></svg>Suchen</button>
+          </div>
+          <div class="form-hint" id="dm-hint">Die Begriffe von oben gehen auch auf Deutsch, alles andere auf Englisch. Das Tempo stellst du über BPM ein.</div>
+        </div>
+      </form>
+      <div class="visually-hidden" id="dm-status" role="status"></div>
+      <p class="text-secondary small" id="dm-searched" hidden></p>
+      <div id="dm-results" data-dp-queue></div>
+    </section>
+    <p class="text-secondary mt-4" id="dc-browse-empty" hidden>Zum Stöbern fehlen noch Daten: Genres kommen aus deinem Hörverlauf, Stimmungen brauchen AudioMuse.</p>
   </div>
 </div>
 
