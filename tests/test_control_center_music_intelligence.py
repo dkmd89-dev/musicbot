@@ -12,7 +12,7 @@ import pytest_asyncio
 
 from config import Config
 from services.clients.navidrome_api import NavidromeAPI
-from services.clients.audiomuse_client import AudioMuseError, SimilarHit, TrackNotAnalyzed
+from services.clients.audiomuse_client import AudioMuseError, SimilarHit, TextSearchOff, TrackNotAnalyzed
 from services.music_intelligence import audio_similarity
 from services.music_intelligence import catalog as cat
 
@@ -402,6 +402,9 @@ class _FakeAudio:
     def radius(self, track_id, n):
         return self._answer("radius", track_id, n)
 
+    def matching_text(self, text, n):
+        return self._answer("text", text, n)
+
 
 async def _similar(client, **params):
     res = await client.get(f"{_BASE}/similar-tracks", params={"track": "a0", **params})
@@ -678,3 +681,52 @@ async def test_remembered_release_can_be_reset_after_it_left_the_list(client, mu
     assert (await _put(client, "release", "g0", None)).status_code == 200
     events = (await client.get(f"{_BASE}/discovery/state")).json()["events"]
     assert {e["name"] for e in events} == {"Veröffentlichung"}
+
+
+# --- Nach Stimmung ------------------------------------------------------------------------
+
+async def _sound(client, **params):
+    res = await client.get(f"{_BASE}/sound-search", params=params)
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+@pytest.mark.asyncio
+async def test_moods_say_whether_audiomuse_is_set_up(client, monkeypatch):
+    body = (await client.get(f"{_BASE}/moods")).json()
+    assert body["available"] is False and {"key": "calm", "label": "Ruhig"} in body["moods"]
+    assert "prompt" not in str(body)
+    audio = _FakeAudio(["1"])
+    _use_audio(monkeypatch, audio)
+    assert (await client.get(f"{_BASE}/moods")).json()["available"] is True and audio.calls == []
+
+
+@pytest.mark.asyncio
+async def test_mood_uses_its_prompt_and_the_tempo_from_the_tags(client, monkeypatch):
+    audio = _FakeAudio(["1", "2"])
+    _use_audio(monkeypatch, audio)
+    found = await _sound(client, mood="sad")
+    assert (found["status"], found["label"], [t["id"] for t in found["tracks"]]) == ("ok", "Traurig", ["1", "2"])
+    assert found["tracks"][0]["reasons"][0] == "Klingt nach „Traurig“, Platz 1 von 3"
+    slow = await _sound(client, mood="sad", bpm_min=70, bpm_max=100)
+    assert [(t["id"], t["bpm"]) for t in slow["tracks"]] == [("2", 80)]
+    assert slow["tracks"][0]["reasons"][0].endswith("Platz 2 von 3"), "der Platz gilt ohne Filter"
+    assert audio.calls[0] == ("text", "sad melancholic song", 300)
+    own = await _sound(client, q="  warm piano ", limit=1)
+    assert own["label"] == "warm piano" and audio.calls[-1][1] == "warm piano" and len(own["tracks"]) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error, status", [(TextSearchOff(), "search_off"), (AudioMuseError("timeout", "x"), "unavailable"), (None, "not_configured")])
+async def test_sound_search_never_guesses(client, monkeypatch, error, status):
+    _use_audio(monkeypatch, _FakeAudio(error=error) if error else None)
+    assert await _sound(client, mood="calm") == {"status": status, "label": "Ruhig", "tracks": []}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("params", [{}, {"mood": "calm", "q": "sad"}, {"mood": "zauberei"}, {"q": " x "}, {"q": "x" * 201},
+                                    {"mood": "calm", "bpm_min": 120, "bpm_max": 90}, {"mood": "calm", "bpm_min": -1}])
+async def test_sound_search_rejects_unclear_requests(client, monkeypatch, params):
+    audio = _FakeAudio(["1"])
+    _use_audio(monkeypatch, audio)
+    assert (await client.get(f"{_BASE}/sound-search", params=params)).status_code == 422 and audio.calls == []

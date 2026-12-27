@@ -16,13 +16,16 @@ from functools import lru_cache
 from typing import Callable, List, Literal, Optional, Sequence, Tuple
 
 from logger import get_module_logger
-from services.clients.audiomuse_client import AudioMuseClient, AudioMuseError, SimilarHit, TrackNotAnalyzed
+from services.clients.audiomuse_client import AudioMuseClient, AudioMuseError, SimilarHit, TextSearchOff, TrackNotAnalyzed
 from services.music_intelligence.catalog import Track
 from services.music_intelligence.play_matching import MatchStatus, PlayMatcher
 
 SourceStatus = Literal["ok", "not_configured", "not_analyzed", "unavailable"]
+SearchStatus = Literal["ok", "not_configured", "search_off", "unavailable"]
 
 SIMILAR_HITS, RADIUS_HITS = 100, 60
+# Weiter hinten beschreibt der Suchtext die Titel kaum noch, auch wenn ein Filter viel aussortiert.
+TEXT_HITS = 300
 # So lange wird nach einer Störung nicht gefragt. Sonst wartete jeder Klick bis zur Zeitgrenze.
 OUTAGE_PAUSE = 60.0
 
@@ -41,24 +44,39 @@ class AudioSource:
         return self._client is not None
 
     def fetch(self, track_id: str, *, radius: bool) -> Tuple[SourceStatus, List[SimilarHit]]:
+        try:
+            status, hits = self._ask(lambda client: client.radius(track_id, RADIUS_HITS) if radius
+                                     else client.similar(track_id, SIMILAR_HITS))
+        except TrackNotAnalyzed:
+            status, hits = "ok", []
+        if status == "ok" and not hits:
+            _logger.info(f"AudioMuse hat nichts zu Titel {track_id}")
+            return "not_analyzed", []
+        return status, hits
+
+    def search(self, text: str) -> Tuple[SearchStatus, List[SimilarHit]]:
+        """Titel, deren Klang zu `text` passt. Eine abgeschaltete Textsuche hält den Klangvergleich nicht an."""
+        try:
+            return self._ask(lambda client: client.matching_text(text, TEXT_HITS))
+        except TextSearchOff as err:
+            _logger.warning(f"⚠️ {err}")
+            return "search_off", []
+
+    def _ask(self, call: Callable[[AudioMuseClient], List[SimilarHit]]) -> tuple:
         if self._client is None:
             return "not_configured", []
         start = self._clock()
         if self._paused_until is not None and start < self._paused_until:
             return "unavailable", []
         try:
-            hits = self._client.radius(track_id, RADIUS_HITS) if radius else self._client.similar(track_id, SIMILAR_HITS)
-        except TrackNotAnalyzed:
-            hits = []
+            return "ok", call(self._client)
+        except (TrackNotAnalyzed, TextSearchOff):
+            raise
         except AudioMuseError as err:
             self._paused_until = self._clock() + OUTAGE_PAUSE
             _logger.warning(f"⚠️ {err} (Grund: {err.reason}, nach {self._clock() - start:.1f} s), "
                             f"nächster Versuch in {OUTAGE_PAUSE:.0f} s")
             return "unavailable", []
-        if not hits:
-            _logger.info(f"AudioMuse hat nichts zu Titel {track_id}")
-            return "not_analyzed", []
-        return "ok", hits
 
 
 @lru_cache(maxsize=1)

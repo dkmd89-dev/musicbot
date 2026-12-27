@@ -110,8 +110,9 @@ function _dpForget() {
   if (item && item.type === "track" && _dxPanelOpen()) _dpFillSimilar(document.getElementById("dp-similar"), item.id);
 }
 
-function _dpRow(track) {
-  const ref = _dcRegisterTrack("similar-tracks", track);
+// `area`: Fundstelle, an der die Gründe dieses Titels gelten.
+function _dpRow(track, area) {
+  const ref = _dcRegisterTrack(area, track);
   const sources = track.sources || []; // leer: ohne Klangvergleich, dann ist Platz für den langen Text
   const facts = [sources.includes("audiomuse") ? "Klang" : "",
     !track.shared_genres ? "" : sources.length ? _dcCount(track.shared_genres, "Genre", "Genres")
@@ -141,7 +142,7 @@ async function _dpFillSimilar(el, trackId) {
     const note = data.fallback_reason ? `<p class="text-secondary" role="status">${ccIcon("info-circle", "icon-sm me-1")}`
       + `${_DP_FALLBACK[data.fallback_reason] || _DP_FALLBACK.unavailable} Gezeigt wird die Auswahl nach Genre und Tempo.</p>` : "";
     const empty = data.strategy && data.strategy !== "local" ? "Keine passenden Titel gefunden." : "Kein Titel teilt genug Genres mit diesem.";
-    el.innerHTML = note + (data.tracks.length ? _stMore(data.tracks.map(_dpRow), _DP_SIMILAR_VISIBLE)
+    el.innerHTML = note + (data.tracks.length ? _stMore(data.tracks.map((track) => _dpRow(track, "similar-tracks")), _DP_SIMILAR_VISIBLE)
       : `<p class="text-secondary mb-0">${empty}</p>`);
     _stHydrateImages();
     _dpSync();

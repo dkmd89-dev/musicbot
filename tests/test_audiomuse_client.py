@@ -51,6 +51,14 @@ class _Server:
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 outer.calls.append(("POST", self.path, body, dict(self.headers)))
+                if self.path != "/auth":
+                    if outer.need_login and (not outer.token or outer.token not in (self.headers["Cookie"] or "")):
+                        self._reply(401, {"error": "Unauthorized"})
+                        return
+                    if outer.gate:
+                        outer.gate.wait(5)
+                    self._reply(*(outer.answers.popleft() if outer.answers else outer.default))
+                    return
                 status, cookie = outer.login
                 headers = []
                 if cookie:
@@ -138,6 +146,48 @@ def test_duplicates_appear_once_and_unusable_rows_are_left_out():
 def test_broken_answers_are_reported(client, server, body):
     server.default = (200, body)
     assert _reason(lambda: client.similar("x", 10)) == "bad_response"
+
+
+# --- Textsuche --------------------------------------------------------------------------
+
+def _found(*pairs):
+    return {"query": "x", "count": len(pairs), "results": [
+        {"item_id": i, "title": f"Titel {i}", "author": "Künstler", "similarity": value} for i, value in pairs]}
+
+
+def test_text_search_logs_in_and_turns_similarity_into_distance(client, server):
+    server.default = (200, _found(("b", 0.25), ("a", 0.5), ("c", 1.0000001)))
+    hits = client.matching_text(" sad song ", 9999)
+    assert [(h.item_id, h.distance) for h in hits] == [("c", 0.0), ("a", 0.5), ("b", 0.75)]
+    assert [(c[1], c[2]) for c in server.calls if c[1] != "/auth"] == [
+        ("/api/clap/search", {"query": "sad song", "limit": 500})] * 2  # vor und nach der Anmeldung
+    with pytest.raises(ValueError):
+        client.matching_text("  ", 10)
+
+
+def test_text_search_leaves_out_unusable_rows():
+    rows = [{"item_id": "a", "title": "T", "author": "K", "similarity": v} for v in (None, True, "0.5", float("nan"))]
+    good = {"item_id": "g", "title": "T", "author": "K", "similarity": 0.4}
+    assert [h.item_id for h in am.parse_text_hits({"results": [*rows, None, good]})] == ["g"]
+    assert am.parse_text_hits({"results": []}) == []
+    for broken in ({"results": rows[:2]}, {"results": "x"}, {}, [], None):
+        with pytest.raises(am.AudioMuseError):
+            am.parse_text_hits(broken)
+
+
+@pytest.mark.parametrize("status, reason", [
+    (400, "search_off"), (404, "search_off"), (503, "search_off"), (403, "auth"), (500, "server_error"), (302, "bad_response")])
+def test_text_search_status_codes(client, server, status, reason):
+    server.need_login, server.default = False, (status, {"error": "x"})
+    assert _reason(lambda: client.matching_text("sad", 10)) == reason
+
+
+def test_text_search_may_take_longer_than_the_comparison(client, server, monkeypatch):
+    monkeypatch.setattr(am, "READ_TIMEOUT", 0.05)
+    server.need_login, server.default = False, (200, _found(("a", 0.5)))
+    server.gate = threading.Event()
+    threading.Timer(0.3, server.gate.set).start()
+    assert len(client.matching_text("sad", 10)) == 1
 
 
 # --- Störungen --------------------------------------------------------------------------

@@ -1,12 +1,14 @@
 # services/clients/audiomuse_client.py
 # -*- coding: utf-8 -*-
 """
-Adapter für AudioMuse-AI: klanglich ähnliche Titel zu einem Titel.
+Adapter für AudioMuse-AI: klanglich ähnliche Titel zu einem Titel und Titel,
+deren Klang zu einem Text passt.
 
 Nur Netzwerk: Anmeldung, Abruf und Prüfung der Antwort. Ob ein gelieferter Titel
 in der Library steht und ob er gezeigt wird, entscheidet der Aufrufer.
 
-Es gibt genau zwei erreichbare Pfade, POST /auth und GET /api/similar_tracks.
+Es gibt genau drei erreichbare Pfade: POST /auth, GET /api/similar_tracks und
+POST /api/clap/search. Der letzte sucht nur und ändert in AudioMuse nichts.
 Der API-Token von AudioMuse wird bewusst nicht unterstützt: Er hat immer
 Administratorrechte, ein eigenes Konto mit der Rolle "user" genügt.
 
@@ -30,6 +32,8 @@ from config import get_config
 from logger import get_module_logger
 
 CONNECT_TIMEOUT, READ_TIMEOUT = 1.0, 3.0
+# Nach einer Pause lädt AudioMuse für die Textsuche erst das Sprachmodell.
+TEXT_READ_TIMEOUT = 10.0
 MAX_HITS = 500
 _MAX_BYTES = 2 * 1024 * 1024
 _RETRY_PAUSE = 0.3
@@ -44,7 +48,8 @@ _logger = get_module_logger("audiomuse_client")
 class AudioMuseError(RuntimeError):
     """AudioMuse hat keine brauchbare Antwort geliefert.
 
-    `reason`: "config", "unreachable", "timeout", "auth", "server_error" oder "bad_response"."""
+    `reason`: "config", "unreachable", "timeout", "auth", "server_error", "bad_response",
+    "not_analyzed" oder "search_off"."""
 
     def __init__(self, reason: str, message: str):
         super().__init__(message)
@@ -58,9 +63,16 @@ class TrackNotAnalyzed(AudioMuseError):
         super().__init__("not_analyzed", "AudioMuse hat zu diesem Titel nichts")
 
 
+class TextSearchOff(AudioMuseError):
+    """Die Textsuche ist abgeschaltet (DCLAP) oder noch nicht bereit. Der Rest von AudioMuse läuft."""
+
+    def __init__(self) -> None:
+        super().__init__("search_off", "AudioMuse bietet die Suche nach Klangbeschreibung gerade nicht an")
+
+
 @dataclass(frozen=True)
 class SimilarHit:
-    """Ein Treffer. `distance` ist immer der Abstand zum Ausgangstitel, kleiner ist ähnlicher."""
+    """Ein Treffer. `distance` ist immer der Abstand zum Ausgangstitel oder Suchtext, kleiner passt besser."""
 
     item_id: str
     title: str
@@ -118,6 +130,21 @@ def parse_hits(payload: object) -> List[SimilarHit]:
     return list(hits.values())
 
 
+def parse_text_hits(payload: object) -> List[SimilarHit]:
+    """Wie `parse_hits`, die Textsuche nennt aber Ähnlichkeit (höchstens 1) statt Abstand."""
+    rows = payload.get("results") if isinstance(payload, dict) else None
+    if not isinstance(rows, list):
+        raise AudioMuseError("bad_response", "AudioMuse hat keine Liste geliefert")
+    converted = []
+    for row in rows[:MAX_HITS]:
+        value = row.get("similarity") if isinstance(row, dict) else None
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+            converted.append({**row, "distance": max(0.0, 1.0 - value)})
+    if rows and not converted:
+        raise AudioMuseError("bad_response", "AudioMuse hat keinen brauchbaren Eintrag geliefert")
+    return parse_hits(converted)
+
+
 class AudioMuseClient:
     """Eine Instanz je Prozess genügt, sie hält die Sitzung.
 
@@ -155,6 +182,22 @@ class AudioMuseClient:
         """Titel als Klangverlauf. Die Reihenfolge ist das Ergebnis und nicht nach Abstand sortiert."""
         return self._search(track_id, n, radius=True)
 
+    def matching_text(self, text: str, n: int) -> List[SimilarHit]:
+        """Titel, deren Klang zu `text` passt, passendste zuerst. Verstanden wird vor allem Englisch.
+
+        @example client.matching_text("sad melancholic song", 100)
+        """
+        if not text.strip():
+            raise ValueError("Suchtext fehlt")
+        status, body = self._request(
+            "POST", "/api/clap/search", read_timeout=TEXT_READ_TIMEOUT,
+            json={"query": text.strip(), "limit": max(1, min(n, MAX_HITS))},
+        )
+        # 400: DCLAP ist aus, 503: noch kein Index, 404: AudioMuse ohne diese Suche.
+        if status in (400, 404, 503):
+            raise TextSearchOff()
+        return sorted(parse_text_hits(self._payload(status, body)), key=lambda h: (h.distance, h.item_id))
+
     def _search(self, track_id: str, n: int, *, radius: bool) -> List[SimilarHit]:
         if not track_id:
             raise ValueError("Titel-ID fehlt")
@@ -164,13 +207,22 @@ class AudioMuseClient:
             "item_id": track_id, "n": max(1, min(n, MAX_HITS)), "radius_similarity": flag,
             "eliminate_duplicates": flag, "mood_similarity": "false",
         }
-        logins = self._logins
-        status, body = self._get(params)
-        if status == 401:
-            self._login(logins)
-            status, body = self._get(params)
+        status, body = self._request("GET", "/api/similar_tracks", params=params)
         if status == 404:
             raise TrackNotAnalyzed()
+        return parse_hits(self._payload(status, body))
+
+    def _request(self, method: str, path: str, **options) -> tuple:
+        """Meldet an, wenn AudioMuse es verlangt."""
+        logins = self._logins
+        status, body = self._try(method, path, **options)
+        if status == 401:
+            self._login(logins)
+            status, body = self._try(method, path, **options)
+        return status, body
+
+    @staticmethod
+    def _payload(status: int, body: bytes) -> object:
         if status in (401, 403):
             raise AudioMuseError("auth", "AudioMuse verweigert dem Konto den Zugriff")
         if status >= 500:
@@ -178,10 +230,9 @@ class AudioMuseClient:
         if status != 200:
             raise AudioMuseError("bad_response", f"AudioMuse antwortet unerwartet (HTTP {status})")
         try:
-            payload = json.loads(body)
+            return json.loads(body)
         except (ValueError, RecursionError):
             raise AudioMuseError("bad_response", "AudioMuse hat kein gültiges JSON geliefert") from None
-        return parse_hits(payload)
 
     def _login(self, seen_logins: int) -> None:
         """Meldet an, außer ein anderer Thread hat es seit der abgelehnten Anfrage getan."""
@@ -205,25 +256,26 @@ class AudioMuseClient:
             self._login_blocked_until = None
             self._logins += 1
 
-    def _get(self, params: dict) -> tuple:
+    def _try(self, method: str, path: str, **options) -> tuple:
         """Eine Wiederholung, wenn die Verbindung scheitert oder der Dienst kurz fehlt.
         Nach einer Zeitüberschreitung nicht: Dann wartete der Nutzer doppelt."""
         try:
-            status, body = self._send("GET", "/api/similar_tracks", params=params)
+            status, body = self._send(method, path, **options)
             if status not in _RETRY_STATUS:
                 return status, body
         except AudioMuseError as err:
             if err.reason != "unreachable":
                 raise
         self._sleep(_RETRY_PAUSE)
-        return self._send("GET", "/api/similar_tracks", params=params)
+        return self._send(method, path, **options)
 
-    def _send(self, method: str, path: str, **options) -> tuple:
+    def _send(self, method: str, path: str, *, read_timeout: Optional[float] = None, **options) -> tuple:
         """(HTTP-Status, Inhalt). Weiterleitungen werden nie verfolgt."""
-        deadline = self._clock() + CONNECT_TIMEOUT + READ_TIMEOUT
+        read_timeout = read_timeout or READ_TIMEOUT
+        deadline = self._clock() + CONNECT_TIMEOUT + read_timeout
         try:
             with self._http.request(
-                method, self._url + path, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT),
+                method, self._url + path, timeout=(CONNECT_TIMEOUT, read_timeout),
                 allow_redirects=False, stream=True, **options,
             ) as response:
                 body = bytearray()
