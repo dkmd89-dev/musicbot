@@ -31,7 +31,7 @@ Status: CURRENT, soweit nicht anders vermerkt.
 | **[Music Pipeline](MUSIC_PIPELINE.md)** | [Download](music-pipeline/DOWNLOAD.md) · [Metadaten](music-pipeline/METADATA.md) · [Artist & Titel](music-pipeline/ARTIST_TITLE.md) · [Duplikate](music-pipeline/DUPLICATE_DETECTION.md) · [Cover, Lyrics, Audio](music-pipeline/COVER_LYRICS_AUDIO.md) · [Discogs](music-pipeline/DISCOGS_INTEGRATION.md) |
 | **[Library-Pflege](LIBRARY_MANAGEMENT.md)** | [Health](library/LIBRARY_HEALTH.md) · [Repair](library/LIBRARY_REPAIR.md) · Regelbasis der Duplikat-Bereinigung: [Audit 2026-09-01](audits/DUPLICATE_RESOLUTION_ARCHITECTURE_2026-09-01.md) |
 | **[Genre-System](GENRE_SYSTEM.md)** | [Discogs](music-pipeline/DISCOGS_INTEGRATION.md) · [Mappings im Control Center](control-center/MAPPINGS.md) · [Auto Learn](control-center/AUTO_LEARN.md) |
-| **[Music Intelligence](MUSIC_INTELLIGENCE.md)** | [Discovery 2.0](music-intelligence/DISCOVERY_2_0.md) · [BPM Analyzer](music-intelligence/BPM_ANALYZER.md) · [BPM-Konsistenztest](music-intelligence/BPM_CONSISTENCY_CHECK.md) |
+| **[Music Intelligence](MUSIC_INTELLIGENCE.md)** | [Discovery 2.0](music-intelligence/DISCOVERY_2_0.md) · [Hybrid Discovery Blueprint](music-intelligence/HYBRID_DISCOVERY_BLUEPRINT_1_0.md) (geplant) · [BPM Analyzer](music-intelligence/BPM_ANALYZER.md) · [BPM-Konsistenztest](music-intelligence/BPM_CONSISTENCY_CHECK.md) |
 | **[Infrastruktur](INFRASTRUCTURE.md)** | [Konfiguration](infrastructure/CONFIGURATION.md) · [Reverse Proxy](infrastructure/REVERSE_PROXY.md) |
 
 ## Engineering

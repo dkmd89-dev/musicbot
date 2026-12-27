@@ -1,0 +1,743 @@
+# Hybrid Discovery — Blueprint 1.0
+
+[Music Intelligence](../MUSIC_INTELLIGENCE.md) · [Discovery 2.0](DISCOVERY_2_0.md) · [Index](../INDEX.md)
+
+**Status:** Geplant (Entwurf vom 2026-12-27). Nichts davon ist umgesetzt, jede Phase braucht eine eigene Freigabe.
+**Geprüfter Stand:** MusicBot `main` `c25ec61`, AudioMuse-AI 3.8.3 (Quellcode der laufenden Installation).
+
+Kennzeichnung der Aussagen:
+
+| Zeichen | Bedeutung |
+|---|---|
+| **[Code]** | im Quellcode gelesen |
+| **[Messung]** | am 2026-12-27 nur lesend an der echten Library gemessen (1.409 Titel) |
+| **[Annahme]** | Startwert oder Schätzung, in der genannten Phase zu prüfen |
+
+## 1. Executive Summary
+
+Hybrid Discovery ergänzt die „Ähnlichen Titel“ auf Discover um den Klang. MusicBot vergleicht bisher Genre, Tempo
+und Künstler. AudioMuse-AI vergleicht die Aufnahmen selbst und findet damit auch Titel ohne gemeinsames Genre.
+
+| Entscheidung | Kurzfassung |
+|---|---|
+| Einstieg | Der vorhandene Endpunkt `similar-tracks` bekommt den Parameter `strategy`. Ohne ihn bleibt alles wie heute. |
+| Zusammenführung | Über Ränge (RRF), nie über Rohwerte |
+| Radius Similarity | Liefert eine Reihenfolge, kein Relevanzsignal. Eigener Modus, nicht Teil von RRF. |
+| Hoheit | Angezeigt wird nur, was im Katalog von MusicBot steht. Ausschlüsse und Playlists bleiben bei MusicBot. |
+| Ausfall | Ohne AudioMuse kommt die lokale Liste, als solche gekennzeichnet |
+| Umfang | Ein Client, zwei neue Service-Module, additive Schemafelder. Keine neue Datenbank, keine neue Abhängigkeit. |
+
+**Drei Befunde, die den Entwurf prägen:**
+
+1. **Der API-Token von AudioMuse hat immer Admin-Rechte** und es gibt nur einen **[Code]**. Empfohlen ist deshalb ein
+   eigenes AudioMuse-Benutzerkonto mit der Rolle `user` (Abschnitt 5.2).
+2. **Mit `k = 60` gewinnt fast jede Übereinstimmung.** Ein Titel, der in beiden Listen auf Rang 61 steht, liegt
+   noch vor einem Titel auf Platz 1 nur einer Liste. Bei Listen bis 100 prägt das das Ergebnis (Abschnitt 6.4).
+3. **Die Radius-Antwort enthält keine Übergangsabstände**, nur den Abstand zum Ausgangstitel **[Code]**. Fällt ein Titel
+   heraus, kann MusicBot den Klangübergang an dieser Stelle nicht neu berechnen (Abschnitt 7.2).
+
+## 2. Ist-Architektur
+
+### 2.1 Vorhandene Bausteine
+
+| Baustein | Heute | Rolle in Hybrid Discovery |
+|---|---|---|
+| `services/music_intelligence/catalog.py` | alle Titel aus Navidrome, 120 s zwischengespeichert | maßgeblicher Bestand, unverändert |
+| `services/music_intelligence/track_picks.py` | `similar_tracks()`: 60 % Genre, 25 % Tempo, 15 % Künstler | Quelle A, Rangliste wird zugänglich gemacht |
+| `services/music_intelligence/discovery.py` | Künstlerprofile, Ähnlichkeit, `Dismissed` | unverändert |
+| `services/music_intelligence/play_matching.py` | `PlayMatcher`, `song_name()` | Zuordnung der Kandidaten, Versionen, Dubletten |
+| `services/music_intelligence/discovery_state.py` | Status und Verlauf je Nutzer | Ausschlüsse und Verlauf, unverändert |
+| `control_center/routers/music_intelligence.py` | `GET /similar-tracks` | bekommt `strategy` |
+| `control_center/schemas/music_intelligence.py` | `SimilarTracksResponse`, `TrackSuggestion` | additive Felder |
+| `discover_player.js` | lädt und zeigt ähnliche Titel im Detailpanel, Player | bekommt die Auswahl der Strategie |
+| `discover_selection.js`, `smart_playlists.js` | Auswahl, Vorschau, Speichern | unverändert |
+
+### 2.2 Verhalten der lokalen Empfehlung
+
+- Voraussetzung ist ein gemeinsames, nicht sehr verbreitetes Genre oder ein gemeinsamer Künstler **[Code]**.
+- Abgelehntes und Titel mit ein oder zwei Sternen entfallen **[Code]**.
+- Höchstens zwei Titel je Künstler, jedes Stück einmal, höchstens 30 Treffer je Anfrage **[Code]**.
+- Aus dem Discovery-Verlauf wirkt nur „Nicht interessiert“. Angesehenes und Entdecktes wird angezeigt, ändert die
+  Reihenfolge aber nicht **[Code]**.
+- Die Gewichte 60/25/15 gelten nur hier. „Für dich“ rechnet anders (45/25/20/10) und ist nicht Teil dieses Vorhabens.
+
+### 2.3 Messwerte der lokalen Seite [Messung]
+
+| Messwert | Ergebnis |
+|---|---|
+| Katalog laden (ohne Zwischenspeicher) | 0,45 s |
+| `similar_tracks()` je Titel | 45 bis 60 ms |
+| Treffer bei Limit 30 (40 zufällige Titel) | im Median 30, mindestens 3 |
+| Treffer bei Limit 100 | im Median 63: Die Grenze von zwei Titeln je Künstler kürzt die Liste |
+| Titel mit mehreren Künstlern | 422 |
+| Stücke mit mehreren Versionen | 12 |
+| Gleicher Künstler und Titel in mehreren Dateien | 1 |
+
+Die lokale Liste ist also schon ausgedünnt, wenn sie ankommt. Für die Zusammenführung braucht es die Rangliste **vor**
+dieser Auswahl (Abschnitt 6.2).
+
+### 2.4 Hinweis zu H0
+
+Das H0-Audit liegt nicht im Repository. Der Bestand wurde deshalb für dieses Dokument erneut am Code geprüft.
+
+## 3. Zielarchitektur
+
+```text
+control_center/routers/music_intelligence.py      nur Aufruf und Antwort
+        │
+        ├── strategy fehlt / local ──► track_picks.similar_tracks()            wie heute
+        │
+        └── similarity | flow | hybrid
+                 │
+                 ├── services/music_intelligence/track_picks.py   lokale Rangliste (Quelle A)
+                 ├── services/music_intelligence/audio_similarity.py   NEU
+                 │        Zwischenspeicher, Ausfallpause, Zuordnung zum Katalog
+                 │        └── services/clients/audiomuse_client.py     NEU
+                 │                 nur HTTP: Anmeldung, Abruf, Prüfung der Antwort
+                 └── services/music_intelligence/hybrid.py             NEU
+                          rein: Ausschlüsse, RRF, Vielfalt, Reihenfolge
+```
+
+| Modul | Verantwortung | Ausdrücklich nicht |
+|---|---|---|
+| `audiomuse_client.py` | HTTP, Anmeldung, Zeitgrenzen, Validierung | Katalog, Ränge, Nutzer |
+| `audio_similarity.py` | Zwischenspeicher, Ausfallpause, Matching-Status | Gewichtung, Nutzerdaten |
+| `hybrid.py` | rechnen, ohne I/O und ohne Uhrzeit | Netzwerk, Dateien |
+| Router | Strategie wählen, Rückfall kennzeichnen | Fachlogik |
+
+`services/clients/audiomuse_client.py` entspricht der Konvention für Netzwerkadapter (`CLAUDE.md` §4 und §17).
+
+### Trennung der Modi
+
+| Modus | Auswahl | Reihenfolge | Künstlergrenze |
+|---|---|---|---|
+| `local` (Standard) | lokale Regeln | lokaler Wert | 2, wie heute |
+| `similarity` | RRF aus lokal und AudioMuse Standard | RRF | keine zusätzliche |
+| `flow` | Radius-Lauf | Lauf mit kleiner Anpassung (Abschnitt 7) | macht AudioMuse, danach Prüfung auf direkte Wiederholung |
+| `hybrid` | RRF aus lokal und AudioMuse Standard | RRF nach Künstlerauswahl, Flow-Schritt vorbereitet und aus | 2 |
+
+`similarity` und `hybrid` unterscheiden sich in Version 1.0 nur durch die Künstlergrenze. Ob das zwei Einträge in der
+Oberfläche rechtfertigt, entscheidet die Messung in H6 (offene Frage O-4).
+
+## 4. Datenfluss
+
+```text
+Browser: GET /similar-tracks?track=<ID>&limit=30&strategy=hybrid
+   │
+   ▼
+Router ── Rolle USER prüfen, Katalog, Verlauf, Merkliste laden
+   │
+   ├─► Quelle A: lokale Rangliste (höchstens 100)
+   │
+   ├─► Quelle B: Zwischenspeicher? ──ja──► Rohliste
+   │        └─nein─► AudioMuse (radius_similarity=false, n=100) ─► prüfen ─► speichern
+   │
+   ▼
+Zuordnung zum Katalog:  exact | matched | ambiguous | unmatched
+   │                                   └────────────┴──► nur gezählt, nie angezeigt
+   ▼
+Ausschlüsse: Ausgangstitel und seine Versionen, „Nicht interessiert“, schlechte Bewertung
+   ▼
+Dubletten je Quelle entfernen ─► Ränge neu zählen ─► RRF ─► Künstlergrenze ─► limit
+   ▼
+Antwort mit Herkunft, wahren Gründen und Zustand der Quellen
+```
+
+Nutzerbezogenes (Ablehnungen, Bewertungen, Plays) wirkt immer **nach** dem Zwischenspeicher. Er enthält deshalb keine
+Nutzerdaten, und eine Ablehnung gilt sofort.
+
+## 5. AudioMuse-Integration
+
+### 5.1 Vertrag von `GET /api/similar_tracks` [Code, 3.8.3]
+
+| Parameter | Verhalten | MusicBot sendet |
+|---|---|---|
+| `item_id` | ID des Medienservers; AudioMuse übersetzt sie selbst in seine interne ID und zurück | Navidrome-ID |
+| `n` | Standard 50, keine Obergrenze im Endpunkt | 100 (Standard), 60 (Radius) |
+| `radius_similarity` | **fehlt der Parameter, gilt die Servereinstellung, ab Werk `true`**; im API-Kommentar von AudioMuse nicht beschrieben | immer ausdrücklich |
+| `eliminate_duplicates` | begrenzt Titel je Künstler (ab Werk an, höchstens 3) | `false` für Standard, `true` für Radius |
+| `mood_similarity` | filtert nach Stimmung, ab Werk aus | `false` |
+| `title` und `artist` | Alternative zur ID | nicht verwendet |
+
+Alle Schalter werden gesendet, damit eine Änderung in AudioMuse das Ergebnis nicht unbemerkt verschiebt.
+
+**Antwort:** ein JSON-Array. Verwendet werden `item_id`, `title`, `author`, `album`, `distance`. Weitere Felder
+(`mood_vector`, `other_features`, `top_genre`, `top_mood`, `album_artist`) werden verworfen. Eine Dauer fehlt.
+
+**Weitere Eigenschaften:**
+
+- `distance` ist in beiden Modi der Abstand zum Ausgangstitel, ab Werk Kosinus-Abstand. Kleiner heißt ähnlicher.
+- Titel mit gleichem Namen und Künstler sowie fast identische Aufnahmen filtert AudioMuse schon selbst.
+- Ergebnisse hält AudioMuse 300 s vor.
+- Es läuft mit einem Prozess und vier Threads. MusicBot fragt deshalb nie mit mehr als zwei Anfragen zugleich.
+- Ist die ID-Übersetzung gestört, können interne IDs (`fp_…`) in der Antwort stehen. Sie finden im Katalog keine
+  Entsprechung und werden dann über den Namen zugeordnet oder verworfen.
+
+| Antwort | Bedeutung | Reaktion |
+|---|---|---|
+| 200, Array | Treffer | verwenden |
+| 401 | nicht angemeldet oder Sitzung abgelaufen | einmal neu anmelden, dann Rückfall |
+| 403 | Rolle reicht nicht | Rückfall, Konfigurationsfehler protokollieren |
+| 404 | Titel nicht im Index oder keine Treffer | Rückfall `not_analyzed`, keine Störung |
+| 400 | Anfrage ungültig | Rückfall, Programmfehler protokollieren |
+| 5xx | Index leer, Datenbank- oder Suchfehler | Rückfall, Ausfallpause |
+| 3xx | Einrichtung oder Anmeldeseite | nie folgen, als Fehler werten |
+
+Ohne Anmeldung antwortet `/api/health` mit 200 und `/api/similar_tracks` mit 401 **[Messung]**.
+
+**Messung am echten AudioMuse** (2026-12-27, vom Betreiber ausgeführt, 50 zufällige Titel, Konto mit Rolle `user`):
+
+| Messwert | Ergebnis |
+|---|---|
+| Anmeldung und Abfrage mit Rolle `user` | funktionieren |
+| Ausgangstitel analysiert | 44 von 50; laut Betreiber zu diesem Zeitpunkt rund 1.200 von 1.409, ein Durchlauf für den Rest war gestartet |
+| Gelieferte IDs im Katalog | 1.112 von 1.120 (99,3 %) |
+| Unbekannte IDs | 8; die fünf angezeigten Titel stehen unter neuer ID im Katalog (Dateien vom 24. und 25.12.) und werden über Künstler und Titel gefunden |
+| Bekannte ID, anderer Titel | 8; die fünf angezeigten sind dasselbe Stück mit anderem Titelzusatz („feat.“, „extended version“) |
+| Antwortzeit Standard (`n=100`) | Median 62 ms, höchstens 90 ms |
+| Antwortzeit Radius (`n=60`) | Median 107 ms, höchstens 124 ms |
+
+Bei bekannter ID gilt deshalb immer der Katalog, auch wenn AudioMuse einen anderen Titel nennt.
+
+### 5.2 Anmeldung
+
+| | A: eigenes Konto, Rolle `user` (**empfohlen**) | B: `API_TOKEN` |
+|---|---|---|
+| Rechte | kein Zugriff auf Einrichtung, Analyse, Sicherung, Migration, Plugins | immer Administrator |
+| Anzahl | beliebig viele Konten | genau einer für alle Programme |
+| Widerruf | Konto löschen, sonst nichts betroffen | trifft jedes andere Programm mit |
+| Ablauf | `POST /auth` mit Kopfzeile `X-Requested-With: XMLHttpRequest`, danach Cookie für 8 Stunden | Kopfzeile `Authorization: Bearer …` |
+| Aufwand | Sitzung halten, bei 401 einmal erneuern | gering |
+
+Ohne die Kopfzeile `X-Requested-With` beantwortet AudioMuse eine falsche Anmeldung mit HTTP 200 und einer HTML-Seite
+**[Code]**. Der Client muss sie senden und zusätzlich prüfen, dass das Cookie gesetzt wurde.
+
+Auch ein Konto mit Rolle `user` darf mehr als lesen. Der Client kennt deshalb nur zwei fest eingetragene Pfade:
+`POST /auth` und `GET /api/similar_tracks`.
+
+Der Token des Navidrome-Plugins wird weder gelesen noch mitbenutzt. MusicBot greift nicht auf die Datenbanken von
+Navidrome oder AudioMuse zu, um an Zugangsdaten zu kommen.
+
+### 5.3 Client
+
+```python
+@dataclass(frozen=True)
+class SimilarHit:
+    item_id: str
+    title: str
+    artist: str
+    album: str
+    distance: float
+
+class AudioMuseError(RuntimeError):
+    reason: str   # "unreachable" | "timeout" | "auth" | "bad_response" | "server_error"
+
+class TrackNotAnalyzed(AudioMuseError): ...
+
+class AudioMuseClient:
+    def similar(self, track_id: str, n: int) -> list[SimilarHit]: ...
+    def radius(self, track_id: str, n: int) -> list[SimilarHit]: ...
+```
+
+| Punkt | Festlegung |
+|---|---|
+| Bibliothek | `requests`, schon vorhanden |
+| Zeitgrenzen | 1 s Verbindung, 3 s Antwort; gemessen höchstens 0,13 s, Reserve für das Laden des Index und laufende Analysen |
+| Wiederholung | eine, nur bei Verbindungsfehler, 502, 503, 504, nach 0,3 s; nie nach Zeitüberschreitung oder 4xx |
+| Weiterleitungen | ausgeschaltet |
+| Größe | höchstens 2 MB und 500 Einträge |
+| Prüfung | Array; Zeile braucht `item_id`, `title`, `author` und eine endliche, nicht negative `distance`; ungültige Zeilen entfallen und werden gezählt; sind alle ungültig, gilt `bad_response` |
+| Reihenfolge | Standard: nach `distance`, dann `item_id` sortieren. Radius: **nie** sortieren |
+| Meldungen | eigene Texte, keine URL, kein Antwortinhalt, `from None` wie in `navidrome_api.py` |
+
+### 5.4 Konfiguration
+
+| Variable | Zweck | Ohne Wert |
+|---|---|---|
+| `AUDIOMUSE_URL` | Adresse, etwa `http://127.0.0.1:8000` | Funktion aus |
+| `AUDIOMUSE_USER` | eigenes Konto | Funktion aus |
+| `AUDIOMUSE_PASSWORD` | **geheim** | Funktion aus |
+
+Ein gesonderter Schalter ist unnötig. Ohne vollständige Angaben gibt es keine Anfrage, keinen Fehler im Log und keine
+Strategieauswahl in der Oberfläche.
+
+## 6. RRF-Ranking
+
+### 6.1 Formel
+
+```text
+RRF(track) = Σ  weight(source) / (k + rank(source, track))
+```
+
+Fehlt ein Titel in einer Quelle, ist ihr Beitrag 0. Ränge beginnen bei 1.
+
+### 6.2 Schritte
+
+1. **Lokale Rangliste** vor der Künstlerauswahl holen. Dafür wird der bewertende Teil von `similar_tracks()` als
+   `rank_similar()` herausgelöst; `similar_tracks()` ruft ihn auf und liefert dasselbe wie heute.
+2. **AudioMuse-Liste** zuordnen (Abschnitt 8).
+3. **Ausschlüsse** auf beide Listen anwenden.
+4. **Dubletten** je Liste entfernen, der beste Rang bleibt.
+5. **Ränge neu zählen**, ohne Lücken. Ein Titel verliert so nicht, weil vor ihm etwas Unbrauchbares stand.
+6. Listen auf 100 kürzen, RRF rechnen.
+7. Sortieren nach Wert, dann bestem Einzelrang, dann `Track.key`. Das Ergebnis ist damit immer gleich.
+8. Künstlergrenze (nur `hybrid`), dann `limit`.
+
+### 6.3 Einstellungen
+
+| Einstellung | Startwert | Grund |
+|---|---|---|
+| `k` | 60 | Vorgabe |
+| Gewicht lokal / AudioMuse | 1,0 / 1,0 | kein Beleg für eine Bevorzugung |
+| Kandidaten je Quelle | 100 | Verhältnis zur Library, siehe Abschnitt 18 |
+| Titel je Künstler (`hybrid`) | 2 | wie `SIMILAR_PER_ARTIST` |
+
+Sie stehen in einer unveränderlichen Klasse `FusionSettings` mit Prüfung (`k > 0`, Gewichte ≥ 0, mindestens eines > 0).
+`HYBRID_RRF_K`, `HYBRID_WEIGHT_LOCAL` und `HYBRID_WEIGHT_AUDIOMUSE` können sie überschreiben. Ein ungültiger Wert führt
+zum Startwert und einer Warnung, nie zum Abbruch. Über die API sind sie nicht änderbar.
+
+### 6.4 Wirkung von `k`
+
+| Titel | lokal | AudioMuse | `k = 60` | `k = 20` |
+|---|---|---|---|---|
+| X | 1 | – | 0,0164 | **0,0476** |
+| Y | 30 | 40 | **0,0211** | 0,0367 |
+
+Bei gleichen Gewichten zieht ein Titel, der in beiden Listen auf demselben Rang steht, mit einem ersten Platz in nur
+einer Liste gleich: bei `k = 60` auf Rang 62, bei `k = 20` auf Rang 22, bei `k = 10` auf Rang 12. Mit `k = 60` und Listen
+bis 100 stehen Übereinstimmungen also meist vorn, und einzelne sehr gute Klangtreffer rutschen nach hinten. Start bleibt
+`k = 60`; H6 vergleicht mit 20 und 10.
+
+### 6.5 Warum Ränge
+
+| | Rangfusion (**gewählt**) | Rohwerte addieren |
+|---|---|---|
+| Vergleichbarkeit | braucht keine | lokaler Wert (höher ist besser) und Kosinus-Abstand (kleiner ist besser) haben keine gemeinsame Skala |
+| Ausreißer | wirkungslos | verschieben alles |
+| Nachteil | der Abstand zwischen zwei Rängen geht verloren: Platz 1 kann knapp oder deutlich vorn liegen | – |
+| Nachteil | schwache Listen zählen so viel wie starke, etwa bei Titeln mit nur 3 lokalen Treffern | – |
+
+Gegenmaßnahme zum zweiten Nachteil: Herkunft und Zahl der Kandidaten stehen in der Antwort und in der Auswertung von H6.
+
+## 7. Radius-Flow
+
+### 7.1 Was AudioMuse tut [Code]
+
+1. Es holt rund viermal so viele Kandidaten wie verlangt und sortiert sie nach Abstand zum Ausgangstitel.
+2. Es teilt sie in Gruppen zu 50, von nah nach fern.
+3. In jeder Gruppe wählt es Schritt für Schritt den nächsten Titel mit dem kleinsten Wert aus
+   `0,7 × Abstand zum vorigen Titel + 0,3 × Abstand zum Ausgangstitel`.
+4. Mit `eliminate_duplicates=true` steht je Künstler höchstens ein Titel in einer Gruppe.
+
+Die Reihenfolge ist also das eigentliche Ergebnis. Der Lauf beginnt in der nächsten Gruppe und geht erst weiter, wenn sie
+nichts mehr hergibt. Wie weit eine Liste vom Ausgangstitel wegführt, hängt deshalb von `n` und den Künstlern darin ab.
+
+### 7.2 Ablauf in MusicBot
+
+1. Radius-Liste mit `n = 60` holen, Reihenfolge behalten.
+2. Zuordnen, Ausschlüsse und Dubletten entfernen. Die übrigen Titel behalten ihre Folge.
+3. **Kleine Anpassung:** Für den nächsten Platz kommen nur die drei vordersten verbliebenen Titel infrage. Es gewinnt der
+   mit den geringsten Übergangskosten, bei Gleichstand der frühere im Lauf. Wer zweimal übergangen wurde, ist als
+   Nächster dran.
+4. Auf `limit` kürzen.
+
+```text
+Übergangskosten = 0,5 × Tempoabstand (0 bis 1, voll ab 40 BPM)
+                + 0,3 × (1 − Anteil gemeinsamer Genres)
+                + 0,2 × (gleicher Hauptkünstler wie der vorige Titel)
+```
+
+Gewichte und Fensterbreite sind Startwerte **[Annahme, H6]**. Fehlt ein Tempo oder Genre, zählt der Teil neutral mit 0,5.
+Das Fenster hält die Anpassung klein: Kein Titel rückt um mehr als zwei Plätze vor und keiner wird immer weiter nach hinten geschoben, der Klangverlauf bleibt die
+Hauptgrundlage.
+
+**Grenze:** Entfällt ein Titel, waren seine Nachbarn nicht füreinander gewählt. Weil Übergangsabstände fehlen, lässt sich
+das nicht ausgleichen. Deshalb werden 60 statt 30 geholt, und die Oberfläche behauptet einen Klangübergang nur, wo beide
+Titel im Lauf direkt aufeinander folgten.
+
+### 7.3 Warum Radius nicht in RRF einfließt
+
+| | Getrennt (**gewählt**) | Als dritte RRF-Quelle |
+|---|---|---|
+| Bedeutung des Rangs | Platz im Verlauf | würde als Relevanz gelesen, was er nicht ist |
+| Doppelzählung | keine | Standard und Radius beruhen auf denselben Klangdaten, AudioMuse zählte faktisch doppelt |
+| Nachteil | Titel, die nur Radius findet, erscheinen nicht in `hybrid` | – |
+| Nachteil | ein weiterer Weg im Code | – |
+
+### 7.4 Flow-Schritt in `hybrid`
+
+Er würde die fertige Auswahl nach den Übergangskosten ordnen. Die Reihenfolge wäre dann keine Rangliste mehr, die
+Begründung „Platz 1“ also falsch. In 1.0 bleibt er aus und wird erst nach einer Hörprobe in H6 entschieden.
+
+## 8. Candidate Matching
+
+Zugeordnet wird mit dem vorhandenen `PlayMatcher`, denn die Aufgabe ist dieselbe: ein fremder Eintrag mit ID, Künstler,
+Titel und Album soll auf einen Track der Library zeigen. Er bekommt eine Methode, die zusätzlich die Stufe nennt;
+`match()` bleibt unverändert.
+
+| Stufe | Regel | Status |
+|---|---|---|
+| 1 | Navidrome-ID steht im Katalog | `exact` |
+| 2 | Künstler und Titel stimmen in Kleinschreibung überein | `matched` |
+| 3 | gleicher Hauptkünstler, Basistitel und **gleiche Version** | `matched`, wenn genau einer passt |
+| 4 | mehrere passen | `ambiguous` |
+| 5 | keiner passt | `unmatched` |
+
+| Fall | Verhalten |
+|---|---|
+| Featuring | „Song (feat. X)“ und „Song“ sind derselbe Titel; Gäste im Künstlerfeld zählen nicht |
+| Remix, Live, Akustik | andere Version, wird nicht mit dem Original gleichgesetzt |
+| Album- und Single-Fassung | bei gleichem Künstler und Titel gilt der erste im Katalog; bei Namensgleichheit in Stufe 3 bleibt es `ambiguous`, weil AudioMuse keine Dauer liefert |
+| „Intro“, „Outro“ | nur über die ID; Stufe 2 und 3 gelten hier nicht, der Name sagt zu wenig |
+| Komma und „&“ | trennen keine Künstler („Earth, Wind & Fire“) |
+
+`ambiguous` und `unmatched` werden gezählt und protokolliert, aber nie angezeigt und nie für Playlists freigegeben. Die
+Freigabe hängt nicht an der Oberfläche: `/playlists/save` prüft jede ID gegen den Katalog.
+
+**Messung:** Ordnet man alle 1.409 Titel nur über Künstler, Titel und Album zu, sind 1.408 richtig; einer trifft eine
+zweite Datei desselben Titels. Es gibt keine falsche und keine unklare Zuordnung **[Messung]**. Das prüft die Regeln an
+eigenen Schreibweisen, nicht an denen von AudioMuse. An den
+Antworten von AudioMuse griff Stufe 1 in 99,3 % der Fälle; der Rest sind überwiegend veraltete IDs, für die Stufe 2
+gebraucht wird (Abschnitt 5.1).
+
+## 9. Dublettenstrategie
+
+| Ebene | Schlüssel | Wirkung |
+|---|---|---|
+| gleiche Datei mehrfach in einer Quelle | Track-ID | bester Rang bleibt |
+| gleicher Titel aus zwei Quellen | Track-ID nach der Zuordnung | ein Eintrag, Beiträge addiert, Herkunft beide |
+| gleicher Titel, andere Datei | `Track.key` | ein Eintrag |
+| gleiches Stück, andere Version | `song_name().song` | ein Eintrag, wie heute in `_pick()` |
+| Versionen des Ausgangstitels | `song_name().song` | entfallen |
+
+Die erste passende Version bleibt, also die mit dem besseren Wert. In `flow` bleibt die im Lauf frühere.
+
+## 10. Discovery-Status
+
+| Status | Verhalten in allen neuen Modi | Änderung nötig |
+|---|---|---|
+| `not_interested` | entfällt, bei Titeln in jeder Version, bei Künstlern samt allen Titeln | keine, `dismissed()` wird übergeben |
+| `later`, `discovered`, `in_playlist` | bleiben sichtbar, mit dem vorhandenen Badge | keine |
+| `shown`, `viewed` | werden wie bisher über `/discovery/events` festgehalten | keine |
+
+- Der Ausschluss passiert im Server vor der Rangzählung, für jede Quelle. Es gibt keinen Weg an ihm vorbei.
+- Es entsteht keine zweite Verlaufsdatei. Welche Strategie einen Titel gezeigt hat, wird nicht gespeichert. Dafür
+  müsste das Dateiformat wachsen, und ältere Fassungen hielten die Einträge für beschädigt.
+- `in_playlist` setzt weiterhin nur der Server nach dem Speichern.
+
+## 11. API-Vertrag
+
+### Anfrage
+
+`GET /api/v1/music-intelligence/similar-tracks?track=<ID>&limit=30&strategy=hybrid`
+
+| Parameter | Werte | Standard |
+|---|---|---|
+| `track` | 1 bis 100 Zeichen, unverändert | Pflicht |
+| `limit` | 1 bis 30, unverändert | 12 |
+| `strategy` | `local`, `similarity`, `flow`, `hybrid` | `local` |
+
+`local` ergänzt die drei vorgeschlagenen Werte. Ohne ihn ließe sich das heutige Verhalten nicht benennen, und ein
+Rückfall wäre in der Antwort nicht eindeutig.
+
+### Fehler
+
+| Fall | Antwort |
+|---|---|
+| unbekannte Strategie oder `limit` außerhalb | 422 |
+| Titel nicht im Katalog | 404 `TRACK_NOT_FOUND`, wie heute |
+| Navidrome nicht erreichbar | 502 `NAVIDROME_REQUEST_FAILED`, wie heute |
+| AudioMuse gestört, nicht eingerichtet oder Titel nicht analysiert | **200** mit lokaler Liste und `fallback_reason` |
+
+### Verträglichkeit
+
+- Ohne `strategy` bleiben Auswahl, Reihenfolge und alle vorhandenen Felder gleich. Neu sind nur zusätzliche Felder.
+- Einziger Aufrufer im Repository ist `discover_player.js`.
+- Rolle bleibt `USER`. Es ist weiterhin ein lesender Aufruf, ohne Änderung an MusicBot-Daten oder Musikdateien.
+- Der Endpunkt bleibt synchron und läuft damit im Threadpool, wie die übrigen mit Netzwerkzugriff.
+
+## 12. Datenmodelle
+
+### Antwort (additiv)
+
+```python
+Strategy = Literal["local", "similarity", "flow", "hybrid"]
+
+class SimilarSource(BaseModel):
+    name: Literal["local", "audiomuse"]
+    status: Literal["ok", "not_configured", "not_analyzed", "unavailable"]
+    candidates: int = 0      # geliefert
+    matched: int = 0         # eindeutig zugeordnet (exact oder matched)
+    ambiguous: int = 0
+    unmatched: int = 0
+
+class SimilarTracksResponse(BaseModel):
+    track: TrackSuggestion
+    tracks: list[TrackSuggestion]
+    requested: Strategy = "local"
+    strategy: Strategy = "local"             # tatsächlich angewendet
+    fallback_reason: Optional[Literal["not_configured", "not_analyzed", "unavailable"]] = None
+    strategies: list[Strategy] = ["local"]   # derzeit wählbar
+    sources: list[SimilarSource] = []
+
+class TrackSuggestion(BaseModel):
+    ...                                      # vorhandene Felder unverändert
+    sources: list[Literal["local", "audiomuse"]] = []
+    match: Optional[Literal["exact", "matched"]] = None   # nur mit AudioMuse
+```
+
+### Intern
+
+```python
+@dataclass(frozen=True)
+class Candidate:
+    track: Optional[Track]
+    status: Literal["exact", "matched", "ambiguous", "unmatched"]
+    position: int            # Platz in der Antwort von AudioMuse
+
+@dataclass(frozen=True)
+class Ranked:
+    track: Track
+    score: float             # nur zum Sortieren, verlässt den Server nicht
+    ranks: Mapping[str, int] # {"local": 3, "audiomuse": 7}
+```
+
+RRF-Wert und `distance` stehen nicht in der Antwort. Sie wären ohne Erklärung nur Zahlen und verleiten zur Anzeige.
+
+## 13. Frontend
+
+Alles bleibt im Bereich „Ähnliche Titel“ des vorhandenen Detailpanels. Keine neue Navigation, kein zweiter Player.
+
+| Element | Umsetzung |
+|---|---|
+| Strategieauswahl | ein Auswahlfeld über der Liste; Tasten in einer Reihe wären bei 320 px zu breit |
+| Bezeichnungen | „Genre und Tempo“ (`local`), „Ähnlicher Klang“ (`similarity`), „Fließende Reihenfolge“ (`flow`), „Gemischt“ (`hybrid`) |
+| Nicht eingerichtet | die Auswahl fehlt, das Panel sieht aus wie heute |
+| Herkunft | kurzer Text in der Detailzeile: „Library“, „Klang“ oder „Library und Klang“; kein Badge, denn Badges zeigen nur den Status |
+| Gründe | im Detailpanel des Titels, wie heute |
+| Zuordnung | Hinweis nur bei `matched`: „Über Künstler und Titel zugeordnet“ |
+| Rückfall | eine Zeile über der Liste, etwa „Klangvergleich gerade nicht erreichbar, gezeigt wird Genre und Tempo“ |
+| Auswahl | vorhandene Menüpunkte und „Als Playlist“ |
+
+**Gründe, die gezeigt werden dürfen:**
+
+| Grund | Voraussetzung |
+|---|---|
+| vorhandene lokale Gründe | Titel wurde lokal bewertet |
+| „Klingt ähnlich, Platz 4 von 97“ | Rang der bereinigten AudioMuse-Liste |
+| „Folgt im Klangverlauf direkt auf …“ | beide standen im Lauf direkt hintereinander und tun es noch |
+
+Prozentwerte oder „Übereinstimmung“ gibt es nicht, weil keine Quelle so etwas liefert.
+
+**Technik:** `_dpSimilarRequests` merkt sich Antworten bisher je Titel und braucht künftig Titel und Strategie als
+Schlüssel. Die gewählte Strategie gilt für die geöffnete Seite. Bestehende Zustände (Laden, leer, Fehler), Verwerfen
+veralteter Antworten und 44-px-Flächen gelten weiter.
+
+Vor der Umsetzung gelten der Skill `musicbot-control-center-ui` und `docs/control-center/UI_STANDARD.md`.
+
+## 14. Playlist-Workflow
+
+Der Schreibweg ändert sich nicht:
+
+1. Empfehlungen ansehen.
+2. Titel einzeln oder als Reihe auswählen (`discover_selection.js`).
+3. In der Vorschau von Smart Playlists prüfen und abwählen.
+4. Ziel wählen, `/playlists/plan` zeigt Neues und schon Enthaltenes.
+5. Rückfrage bestätigen.
+6. `/playlists/save` schreibt nach Navidrome und vermerkt `in_playlist`.
+
+- Die Obergrenze von 200 Titeln gilt in Browser und Server.
+- `hybrid.py` und `audio_similarity.py` bekommen keinen Zugriff auf Playlist-Funktionen.
+- Bei `flow` ist die Reihenfolge der Nutzen. Auswahl und Vorschau hängen Titel in Klickfolge an; „Als Playlist“ übernimmt
+  die Folge der Reihe **[Code]**. H5 sichert das bis zur gespeicherten Playlist mit einem Test ab.
+
+## 15. Fehler und Rückfall
+
+| Störung | Verhalten | Protokoll |
+|---|---|---|
+| nicht eingerichtet | lokale Liste, `not_configured` | nichts |
+| Verbindung scheitert | eine Wiederholung, dann lokal, `unavailable` | Warnung mit Grund |
+| Zeitüberschreitung | sofort lokal, `unavailable` | Warnung mit Dauer |
+| 401 | einmal neu anmelden, sonst lokal; danach 10 Minuten keine Anmeldung | Fehler „Anmeldung abgelehnt“ |
+| 404 | lokal, `not_analyzed` | Info |
+| ungültige Antwort | lokal, `unavailable` | Fehler mit Zahl ungültiger Zeilen |
+| alle Kandidaten unklar | lokal, `unavailable` | Warnung mit den Zahlen je Status |
+
+- **Ausfallpause:** Nach einer Störung fragt MusicBot 60 s nicht erneut. Sonst wartete jeder Klick auf die Zeitgrenze.
+- **Rückfall heißt lokal:** Auch `flow` liefert dann die normale lokale Liste, `strategy` nennt `local`. Einen Klangverlauf
+  aus Tempo und Genre nachzubauen und so zu nennen wäre eine Täuschung.
+- **Alte Ergebnisse** aus dem Zwischenspeicher gelten bis zu ihrem Ablauf auch während einer Störung; es sind echte Daten.
+- **Nur eine Quelle leer:** Hat die lokale Seite keine Treffer, AudioMuse aber schon, ist das kein Rückfall, sondern ein
+  normales Ergebnis mit einer Quelle.
+
+## 16. Sicherheit
+
+| Thema | Regel |
+|---|---|
+| Zugangsdaten | nur in `.env`, eigenes Konto mit kleinster Rolle; nie in Log, Fehlermeldung, Antwort oder Browser |
+| Sitzung | Cookie nur im Speicher des Prozesses |
+| Adresse | nur aus der Konfiguration, nie aus einer Anfrage; nur `http` und `https`; Weiterleitungen aus |
+| Eingaben | `track` muss im Katalog stehen, bevor AudioMuse gefragt wird; Übergabe als kodierter Parameter |
+| Fremde Texte | Titel und Namen von AudioMuse dienen nur der Zuordnung; angezeigt werden die des Katalogs |
+| Logs | Track-ID, Modus, Dauer, Zahlen; keine Kopfzeilen, keine Antworten; `repr()` des Clients ohne Geheimnisse |
+| Transport | AudioMuse lauscht nur auf `127.0.0.1` **[Messung]**, unverschlüsselt ist dort vertretbar; bei einer anderen Maschine nur `https` |
+| Lizenz | AudioMuse steht unter AGPL-3.0. MusicBot spricht nur per HTTP mit ihm und übernimmt keinen Code |
+
+Nicht nötig für den Betrieb und nicht vorgesehen: Zugriff auf den Docker-Dienst, auf PostgreSQL oder auf Navidromes SQLite.
+
+## 17. Teststrategie
+
+Alle Tests laufen ohne AudioMuse, mit gespeicherten und bereinigten Beispielantworten. Uhrzeit und Wartezeiten werden
+übergeben, nicht abgewartet.
+
+| Bereich | Datei | Fälle |
+|---|---|---|
+| Client | `tests/test_audiomuse_client.py` | 200; 401 mit und ohne erfolgreiche Neuanmeldung; 403; 404; 500; Zeitüberschreitung; Verbindungsfehler mit genau einer Wiederholung; 3xx nicht gefolgt; kein JSON; Objekt statt Array; leeres Array; fehlende Felder; `NaN` und negative Abstände; doppelte Einträge; zu viele Einträge; Anmeldeseite mit HTTP 200; Standard sortiert, Radius nicht; alle Schalter gesendet; Geheimnisse weder in Log noch Ausnahme noch `repr()` |
+| Zuordnung | `tests/test_music_intelligence_audio_similarity.py` | ID; Name; Featuring; Remix; Live; „Intro“; mehrdeutig; unbekannt; interne `fp_`-ID; Zwischenspeicher: Treffer, Ablauf, Obergrenze; Ausfallpause; keine Nutzerdaten im Speicher |
+| Rechnen | `tests/test_music_intelligence_hybrid.py` | RRF gegen von Hand gerechnete Werte; Gewichte; Gewicht 0; fehlende Quelle; identische Kandidaten; ungleiche Längen; Dubletten; Versionen; Ausschlüsse vor der Rangzählung; Gleichstand immer gleich; Künstlergrenze; ungültige Einstellungen; Radius nie nach Abstand sortiert; Fenster rückt höchstens zwei Plätze vor, zweimal Übergangene kommen dran; fehlendes Tempo |
+| Bestand | `tests/test_music_intelligence_track_picks.py` | vor dem Herauslösen: Ergebnis von `similar_tracks()` an einem festen Katalog festhalten, danach unverändert |
+| API | `tests/test_control_center_music_intelligence.py` | jede Strategie; ungültige 422; ohne Parameter gleich wie bisher; Rolle; Rückfall mit 200 und Grund; lokale Liste bei jeder Störung; kein Playlist-Schreibzugriff |
+| Oberfläche | `tests/test_control_center_discover_page.py` | Auswahl nur bei mehreren Strategien; Wechsel lädt neu, Rückkehr nicht; Herkunft; Rückfallhinweis; maskierte Texte; Auswahl und Reihe „Als Playlist“ |
+| Browser | manuell je Phase | 1440, 390, 320 px; Tastatur; keine JavaScript-Fehler |
+
+Zusätzlich ein **von Hand** gestartetes, nur lesendes Prüfskript gegen das echte AudioMuse. Es gehört nicht zur Testsuite.
+
+## 18. Performance
+
+| Punkt | Festlegung |
+|---|---|
+| Anfragen je Klick | eine an AudioMuse (`similarity` und `hybrid`: Standard, `flow`: Radius) |
+| Beim Laden von Discover | keine; erst beim Öffnen ähnlicher Titel mit gewählter Strategie |
+| Parallelität | höchstens zwei Anfragen zugleich; weitere warten bis 1 s, dann Rückfall |
+| Gleiche Anfrage gleichzeitig | nur eine geht hinaus, die andere nutzt ihr Ergebnis |
+| Zwischenspeicher | im Speicher, Schlüssel: Titel, Modus, `n`; 15 Minuten; höchstens 256 Einträge; „nicht analysiert“ 5 Minuten |
+| Speicherbedarf | grob 256 × 100 kurze Zeilen, unter 20 MB **[Annahme, H1]** |
+| Browser | Antworten je Titel und Strategie bis zum Neuladen oder bis zu einer Statusänderung |
+| Zusatzaufwand lokal | Rangfusion über höchstens 200 Einträge, vernachlässigbar gegenüber 45 bis 60 ms Bewertung |
+
+**Ungültig werden:** Die Zuordnung läuft bei jeder Anfrage gegen den aktuellen Katalog. Gelöschte Titel verschwinden daher
+nach spätestens 120 s. Eine neue Analyse in AudioMuse wirkt nach höchstens 15 Minuten.
+
+**Größere Libraries:** Die lokale Bewertung wächst mit der Zahl der Titel; bei 15.000 wären es grob 0,5 s **[Annahme]**.
+Dann würde es sich lohnen, Künstlerprofile mit dem Katalog zwischenzuspeichern. Heute ist das unnötig. Bei 1.409 Titeln
+decken 100 Kandidaten schon 7 % der Library ab, mehr würde die Rangliste nur verwässern.
+
+**AudioMuse:** Im Median 62 ms (Standard) und 107 ms (Radius), siehe Abschnitt 5.1. Der Zwischenspeicher ist damit für das
+Tempo nicht nötig. Er bleibt, weil er AudioMuse bei Mehrfachabrufen entlastet und kurze Ausfälle überbrückt; H1 prüft, ob
+eine einfachere Fassung genügt.
+
+## 19. Risiken und offene Fragen
+
+### Risiken
+
+| Nr. | Risiko | Wirkung | Gegenmaßnahme |
+|---|---|---|---|
+| R-1 | AudioMuse ändert die Schnittstelle; `radius_similarity` ist dort nicht dokumentiert | falsche oder keine Ergebnisse | strenge Prüfung, Prüfskript nach jedem Update, Rückfall |
+| R-2 | Admin-Token statt eigenem Konto | Fehler oder Leck betrifft ganz AudioMuse | Variante A |
+| R-3 | `k = 60` drängt gute Einzeltreffer nach hinten | Hybrid wirkt wie die lokale Liste | Vergleich in H6 |
+| R-4 | viele Titel noch nicht analysiert | häufige Rückfälle | Grund anzeigen; Anteil zuletzt rund 85 % und steigend |
+| R-5 | Lücken im Radius-Lauf | holpriger Übergang | 60 statt 30 holen, keine falsche Behauptung |
+| R-6 | Klangtreffer ohne Genrebezug wirken unpassend | Vertrauensverlust | Herkunft zeigen, Hörprobe in H6 |
+| R-7 | Herauslösen von `rank_similar()` ändert Bestand | andere Empfehlungen | vorher festhaltende Tests |
+| R-8 | AudioMuse rechnet auf derselben Maschine (7,3 GB RAM) | langsame Antworten während einer Analyse | Zeitgrenze, Ausfallpause, höchstens zwei Anfragen |
+
+### Offene Fragen
+
+| Nr. | Frage | Empfehlung | Bis |
+|---|---|---|---|
+| O-1 | Eigenes Konto oder Token? | **entschieden:** eigenes Konto mit Rolle `user`, angelegt und erprobt | erledigt |
+| O-2 | Liefert AudioMuse wirklich dieselben IDs wie der Katalog? | **ja**, 99,3 % | erledigt |
+| O-3 | Wie viele der 1.409 Titel sind analysiert? | rund 1.200 (85 %), über der Schwelle von 80 %; nach dem laufenden Durchlauf erneut zählen | H1 |
+| O-4 | Reichen zwei statt drei Modi in der Oberfläche? | nach Überschneidung entscheiden | H6 |
+| O-5 | Sollen 70 und 140 BPM im Flow als nah gelten? | vorerst nein, wie in Discovery 2.0 | H6 |
+| O-6 | Soll die lokale Liste Standard bleiben? | ja, bis H6 eine Verbesserung belegt | H6 |
+
+## 20. Roadmap
+
+Jede Phase ist für sich nutzbar oder unsichtbar, einzeln rückgängig zu machen und wird einzeln freigegeben. Nach jeder
+Phase folgen gezielte und thematische Tests; die vollständige Suite führt der Nutzer aus oder gibt sie frei.
+
+### H0 – Architektur-Audit
+
+Abgeschlossen. Der Bestand ist in Abschnitt 2 erneut belegt.
+
+### H1 – AudioMuse Client
+
+| | |
+|---|---|
+| **Ziel** | AudioMuse sicher abfragen; für Nutzer unsichtbar |
+| **Dateien** | neu `services/clients/audiomuse_client.py`, `tests/test_audiomuse_client.py`, Prüfskript in `scripts/`; geändert `config.py`, `docs/infrastructure/CONFIGURATION.md` |
+| **Änderungen** | Abschnitt 5, drei Variablen |
+| **Abhängigkeiten** | Konto in AudioMuse (vorhanden), Zugangsdaten in `.env` |
+| **Risiken** | R-1, R-2 |
+| **Abnahme** | kein Geheimnis in Log und Ausnahme; ohne Einrichtung keine Anfrage; Anteil analysierter Titel nach dem Durchlauf dokumentiert |
+| **Tests** | Zeile „Client“ |
+
+### H2 – Hybrid Ranking Engine
+
+| | |
+|---|---|
+| **Ziel** | Zuordnung, RRF, Vielfalt und Flow als reine Funktionen |
+| **Dateien** | neu `audio_similarity.py`, `hybrid.py` in `services/music_intelligence/` samt Tests; geändert `track_picks.py` (Herauslösen), `play_matching.py` (Stufe nennen) |
+| **Änderungen** | Abschnitte 6 bis 9 |
+| **Abhängigkeiten** | Datentypen aus H1 |
+| **Risiken** | R-3, R-5, R-7 |
+| **Abnahme** | `similar_tracks()` liefert an der echten Library dasselbe wie vorher; gleiche Eingabe, gleiche Ausgabe; `hybrid.py` ohne I/O |
+| **Tests** | Zeilen „Zuordnung“, „Rechnen“, „Bestand“ |
+
+### H3 – Integration in die Discovery API
+
+| | |
+|---|---|
+| **Ziel** | `strategy` verfügbar, Rückfall zuverlässig |
+| **Dateien** | geändert Router und Schema aus Abschnitt 2.1, API-Tests, `API_REFERENCE.md`, `API_RESPONSES.md` |
+| **Änderungen** | Abschnitte 11, 12 und 15 |
+| **Abhängigkeiten** | H1, H2 |
+| **Risiken** | R-4, R-8 |
+| **Abnahme** | ohne Parameter dieselben Titel in derselben Folge; bei jeder Störung 200 mit lokaler Liste; Ablehnung wirkt sofort in allen Modi |
+| **Tests** | Zeile „API“ |
+
+### H4 – Frontend
+
+| | |
+|---|---|
+| **Ziel** | Strategie wählen und Herkunft verstehen |
+| **Dateien** | geändert `discover_player.js`, bei Bedarf `discovery_state.js` und `common.css`, Seitentests, `UI_STANDARD.md`, `MUSIC_INTELLIGENCE.md` |
+| **Änderungen** | Abschnitt 13 |
+| **Abhängigkeiten** | H3 |
+| **Risiken** | R-6, Platz auf schmalen Bildschirmen |
+| **Abnahme** | ohne AudioMuse unverändertes Panel; kein Überlauf ab 320 px; Tastatur bedienbar; keine erfundenen Werte |
+| **Tests** | Zeilen „Oberfläche“ und „Browser“ |
+
+### H5 – Playlist-Integration
+
+| | |
+|---|---|
+| **Ziel** | Auswahl aus allen Modi über den vorhandenen Weg speichern |
+| **Dateien** | voraussichtlich nur Tests; `discover_selection.js` nur, falls die Reihenfolge verloren geht |
+| **Änderungen** | Abschnitt 14 |
+| **Abhängigkeiten** | H4 |
+| **Risiken** | gering |
+| **Abnahme** | Flow-Reihenfolge bleibt bis Navidrome erhalten; 200er-Grenze greift; `in_playlist` wird vermerkt; kein neuer Schreibweg |
+| **Tests** | Auswahl, Reihe, Grenze, Reihenfolge mit nachgebautem Navidrome |
+
+### H6 – Qualitätssicherung und Optimierung
+
+| | |
+|---|---|
+| **Ziel** | Nutzen belegen und Startwerte festlegen |
+| **Dateien** | `hybrid.py` (nur Werte), dieses Dokument, Findings-Index |
+| **Änderungen** | Vergleich an 50 festen Ausgangstiteln: Überschneidung der Modi, Künstlervielfalt, Rückfallquote, Antwortzeiten, `k` 60/20/10; Hörprobe von zehn Listen ohne Nennung des Modus |
+| **Abhängigkeiten** | H1 bis H5 |
+| **Risiken** | Geschmack eines einzelnen Hörers |
+| **Abnahme** | O-4 bis O-6 entschieden und begründet; Antwort aus dem Zwischenspeicher unter 200 ms, sonst unter 2 s **[Annahme]**; keine neuen Fehler in der vollständigen Suite |
+| **Tests** | Regressionstest für jeden geänderten Startwert |
+
+**Reihenfolge:** H1 bis H6 wie aufgeführt. Die Voraussetzungen sind gemessen: Die IDs passen, genug Titel sind analysiert
+und AudioMuse antwortet schnell. Offen bleibt der Nutzen für den Hörer, den erst H6 belegt.
+
+## Zugehörige Dokumentationen
+
+[Music Intelligence](../MUSIC_INTELLIGENCE.md) · [Discovery 2.0](DISCOVERY_2_0.md) ·
+[API-Referenz](../control-center/API_REFERENCE.md) · [UI-Standard](../control-center/UI_STANDARD.md) ·
+[Konfiguration](../infrastructure/CONFIGURATION.md) · [Findings-Index](../FINDINGS_INDEX.md)
