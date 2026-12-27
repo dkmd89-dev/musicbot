@@ -128,8 +128,7 @@ function _baudKind(r, o) {
 function _baudActions(r) {
   const id = _escapeHtml(r.track_id);
   if (r.reviewed) return `<button type="button" class="btn btn-sm baud-review" data-id="${id}" data-reviewed="false">Markierung entfernen</button>`;
-  const change = r.verdict.state === "CHANGE" ? `<button type="button" class="btn btn-sm btn-outline-primary bpm-act baud-apply" data-id="${id}"
-      data-bpm="${_escapeHtml(String(r.verdict.bpm))}">${_escapeHtml(String(r.verdict.bpm))} BPM übernehmen</button>` : "";
+  const change = r.verdict.state === "CHANGE" ? _bcorPickButton(r, r.verdict.bpm, "btn-sm baud-apply") : "";
   const keep = r.verdict.state === "CONFIRMED" ? "" : `<button type="button" class="btn btn-sm baud-review" data-id="${id}" data-reviewed="true">Tag ist richtig</button>`;
   return change + keep;
 }

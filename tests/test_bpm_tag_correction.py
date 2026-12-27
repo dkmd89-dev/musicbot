@@ -109,9 +109,13 @@ class TestWrite:
         assert res.rejected and res.success == 0
         assert (env.root / "A" / f"{name}.m4a").read_bytes() == before
 
-    def test_no_bulk_overwrite(self, env):
+    def test_several_tracks_need_a_choice_for_each_one(self, env):
         with pytest.raises(svc.BpmApplyError):
-            apply(env, item(env, "half", 85), item(env, "weak", 60))
+            apply(env, item(env, "half", 85), item(env, "weak", 60, individually=False))
+
+    def test_every_chosen_value_is_still_checked_on_its_own(self, env):
+        res = apply(env, item(env, "half", 85), item(env, "weak", 60), item(env, "sure", 50))
+        assert res.success == 1 and len(res.rejected) == 2 and tmpo(env, "half") == [85]
 
     def test_changed_file_is_not_written(self, env):
         f = env.root / "A" / "half.m4a"
@@ -192,6 +196,7 @@ _EXTRA = r"""
       document.getElementById("bpm-apply-check").checked = true;
       fire("bpm-apply-body", "change", { target: { classList: { contains: () => false } } });
     }
+    if (op.op === "picks") fire("bpm-tag-collect-review", "click");
     if (op.op === "click") fire("bpm-audit-content", "click", { target: { closest: (s) => (s === op.sel ? { dataset: op.data } : null) } });
     await tick(); await tick();
 """
@@ -211,7 +216,7 @@ def run_ui(tmp_path, audit_rows, ops=(), confirm=True):
               'fs.readFileSync(jsPath, "utf-8") + "\\n" + fs.readFileSync(' + json.dumps(str(RELEASE_JS))
               + ', "utf-8") + "\\n" + fs.readFileSync(' + json.dumps(str(CORRECT_JS)) + ', "utf-8");')
     harness = harness.replace("JSON.stringify({ calls,",
-                              "JSON.stringify({ bulk: (els['bpm-audit-bulk'] || {}).innerHTML,"
+                              "JSON.stringify({ picked: (els['bpm-tag-collect-count'] || {}).textContent, bulk: (els['bpm-audit-bulk'] || {}).innerHTML,"
                               " panel: (els['bpm-apply-body'] || {}).innerHTML, posts, jobs, calls,")
     # common.js bringt ein eigenes ccConfirm mit: nach dem Laden durch die Attrappe ersetzen
     harness = harness.replace("return { _baud, _baudLoad, _baudRenderRows };",
@@ -233,11 +238,11 @@ def audit_rows():
 @requires_node
 class TestUi:
     CLICK = {"op": "click", "sel": ".baud-apply", "data": {"id": "id001", "bpm": "86"}}
-    WRITE = [CLICK, {"op": "check"}, {"op": "confirm"}]
+    WRITE = [CLICK, {"op": "picks"}, {"op": "confirm"}]
 
     def test_buttons_and_default_hides_reviewed(self, tmp_path):
         out = run_ui(tmp_path, audit_rows())
-        assert "86 BPM übernehmen" in out["content"] and "Tag ist richtig" in out["content"]
+        assert "86 BPM vormerken" in out["content"] and "Tag ist richtig" in out["content"]
         assert "Beta" not in out["content"] and out["posts"] == []
         assert "Beta" in run_ui(tmp_path, audit_rows(), [{"op": "filter", "value": "REVIEWED"}])["content"]
 
@@ -251,10 +256,18 @@ class TestUi:
     def test_declined_dialog_sends_nothing(self, tmp_path):
         assert run_ui(tmp_path, audit_rows(), self.WRITE, confirm=False)["posts"] == []
 
-    def test_preview_needs_the_checkbox_before_the_confirmation(self, tmp_path):
-        out = run_ui(tmp_path, audit_rows(), [self.CLICK, {"op": "confirm"}])
-        assert "172 BPM" in out["panel"] and "86 BPM" in out["panel"] and "Ja, 172 durch 86 ersetzen." in out["panel"]
-        assert out["posts"] == []
+    def test_marking_a_value_sends_nothing_and_can_be_undone(self, tmp_path):
+        out = run_ui(tmp_path, audit_rows(), [self.CLICK])
+        assert out["picked"] == "1 Wert vorgemerkt" and out["posts"] == [] and not out["panel"]
+        assert run_ui(tmp_path, audit_rows(), [self.CLICK, self.CLICK])["picked"] == ""
+
+    def test_preview_shows_old_and_new_value_before_the_confirmation(self, tmp_path):
+        out = run_ui(tmp_path, audit_rows(), [self.CLICK, {"op": "picks"}])
+        assert "172 BPM" in out["panel"] and "86 BPM" in out["panel"] and out["posts"] == []
+
+    def test_saying_the_tag_is_right_drops_the_mark(self, tmp_path):
+        note = {"op": "click", "sel": ".baud-review", "data": {"id": "id001", "reviewed": "true"}}
+        assert run_ui(tmp_path, audit_rows(), [self.CLICK, note])["picked"] == ""
 
     def test_marking_hides_the_row(self, tmp_path):
         out = run_ui(tmp_path, audit_rows(), [{"op": "click", "sel": ".baud-review",
@@ -323,6 +336,13 @@ class TestBulk:
 
     def test_overwrite_confirmation_is_still_required(self, bulk_env):
         assert apply(bulk_env, bulk_item(bulk_env, "half", 85, overwrite=False)).rejected
+
+    def test_chosen_values_are_written_in_one_run(self, bulk_env):
+        res = apply(bulk_env, item(bulk_env, "half", 85), item(bulk_env, "onlyref", 67))
+        assert res.status == "SUCCESS" and res.success == 2
+        assert tmpo(bulk_env, "half") == [85] and tmpo(bulk_env, "onlyref") == [67]
+        entries = [json.loads(x) for x in rt.journal_path().read_text().splitlines()]
+        assert len(entries) == 2 and all(e["backup_path"] and e["after"]["decision"]["individually_confirmed"] for e in entries)
 
     def test_mixed_sources_keep_the_single_overwrite_rule(self, bulk_env):
         with pytest.raises(svc.BpmApplyError):

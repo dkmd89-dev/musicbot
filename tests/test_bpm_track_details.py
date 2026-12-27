@@ -37,9 +37,11 @@ const mk = (id) => { const L = {};
     querySelector: () => null, addEventListener: (t, f) => { (L[t] = L[t] || []).push(f); }, appendChild() {}, append() {}, remove() {},
     focus() {}, _l: L }; };
 const el = (id) => (els[id] = els[id] || mk(id));
+// Reiter aus der Adresse: von Tabler schon geöffnet, bevor die Skripte zuhören
+const tabLink = { ...mk("tab"), classList: { contains: (c) => c === "active" } }; tabLink.dispatchEvent = (e) => (tabLink._l[e.type] || []).forEach((f) => f(e));
 const store = sc.store || {};
 global.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
-global.document = { activeElement: null, querySelector: (s) => (s === ".offcanvas.show" ? Object.values(els).find((e) => e._oc && e._oc.open) || null : null), querySelectorAll: () => [], getElementById: el, createElement: () => mk("c"),
+global.document = { activeElement: null, querySelector: (s) => (sc.hash && s === `a[href="${sc.hash}"]` ? tabLink : s === ".offcanvas.show" ? Object.values(els).find((e) => e._oc && e._oc.open) || null : null), querySelectorAll: () => [], getElementById: el, createElement: () => mk("c"),
   addEventListener: (t, f) => { (docL[t] = docL[t] || []).push(f); }, removeEventListener: (t, f) => { docL[t] = (docL[t] || []).filter((x) => x !== f); }, dispatchEvent: (e) => (docL[e.type] || []).forEach((f) => f(e)),
   documentElement: { getAttribute: () => "dark", setAttribute() {} }, body: { appendChild() {}, classList: { toggle() {}, remove() {}, contains: () => false } } };
 const fire = (id, type, ev) => (el(id)._l[type] || []).map((f) => f(ev || {}));
@@ -47,7 +49,7 @@ class Offcanvas { constructor(e) { this.e = e; this.open = false; }
   static getOrCreateInstance(e) { return (e._oc = e._oc || new Offcanvas(e)); }
   show() { this.open = true; shown.push(this.e.id); }
   hide() { if (this.open) { this.open = false; fire(this.e.id, "hidden.bs.offcanvas"); } } }
-global.window = { addEventListener() {}, location: { pathname: "/bpm-analyzer", hash: "", search: "" }, tabler: { Offcanvas } };
+global.window = { addEventListener() {}, location: { pathname: "/bpm-analyzer", hash: sc.hash || "", search: "" }, tabler: { Offcanvas } };
 global.setInterval = () => 0;
 global.fetch = async (url, opts) => {
   const method = (opts && opts.method) || "GET";
@@ -73,6 +75,7 @@ const button = (cls, dataset) => ({ disabled: false, dataset, classList: { conta
     if (op.op === "precise") fire("bpm-precision", "click", { target: { closest: (s) => (s === op.cls ? {} : null) } });
     if (op.op === "stale") fire("bpm-stale-content", "click", { target: { closest: () => ({}) } });
     if (op.op === "audit") await api.audit();
+    if (op.op === "picks") fire("bpm-tag-collect-review", "click");
     if (op.op === "beatless") fire("bpm-audit-bulk", "click", { target: { closest: (s) => (s === ".bcor-beatless" ? {} : null) } });
     if (op.op === "supported") fire("bpm-audit-bulk", "click", { target: { closest: (s) => (s === ".bcor-plausible" ? {} : null) } });
     if (op.op === "seg") { await api.seg(op.scope); if (op.start) fire(op.host, "click", { target: { closest: () => ({}) } }); }
@@ -98,7 +101,7 @@ const button = (cls, dataset) => ({ disabled: false, dataset, classList: { conta
     steps.push({ ...api.state(), details_open: Boolean(el("bpm-details-panel")._oc?.open), release_open: Boolean(el("bpm-apply-panel")._oc?.open),
       disabled: el("bpm-apply-confirm").disabled, position: el("bpm-details-position").textContent, next_off: el("bpm-details-next").disabled });
   }
-  console.log(JSON.stringify({ store, collected: el("bpm-collect-count").textContent, steps, calls, toasts, confirms, shown, details: el("bpm-details-body").innerHTML, release: el("bpm-apply-body").innerHTML,
+  console.log(JSON.stringify({ store, collected: el("bpm-collect-count").textContent, tag_picks: el("bpm-tag-collect-count").textContent, steps, calls, toasts, confirms, shown, details: el("bpm-details-body").innerHTML, release: el("bpm-apply-body").innerHTML,
     overview: el("bpm-overview-content").innerHTML, counts: [el("bpm-count-preview").innerHTML, el("bpm-count-audit").innerHTML], stale: el("bpm-stale-content").innerHTML,
     audit: el("bpm-audit-content").innerHTML, audit_pills: el("bpm-audit-pills").innerHTML, audit_bulk: el("bpm-audit-bulk").innerHTML, precision: el("bpm-precision").innerHTML, segments: [el("bpm-segment-start").innerHTML, el("bpm-segment-open").innerHTML],
     guide: el("bpm-ref-guide").innerHTML, run: el("bpm-run-body").innerHTML, undo: el("bpm-run-undo").textContent, run_open: Boolean(el("bpm-run-panel")._oc?.open), history: el("bpm-history-content").innerHTML, list: el("bpm-preview-content").innerHTML, pills: el("bpm-preview-pills").innerHTML, reasons: el("bpm-preview-reason").innerHTML }));
@@ -199,7 +202,7 @@ class TestContent:
         html = run(tmp_path, [open_("id001")], responses={f"GET {API}/tag-audit": {"status": 200, "body": payload([row])}})["details"]
         assert "Anderes Tempo empfohlen" in html and "Der Takt liegt bei 86 BPM" in html
         assert "gleicher Takt, halb gezählt" in html and "2 von 3 Abschnitten treffen den Takt" in html
-        assert html.count("btn-primary") == 1 and html.index("86 BPM prüfen") < html.index("80 BPM prüfen") < html.index("172 BPM ist richtig")
+        assert html.count("btn-primary") == 1 and html.index("86 BPM vormerken") < html.index("80 BPM vormerken") < html.index("172 BPM ist richtig")
         assert "halb gezählt)" in html and "(Referenz)" in html
 
     def test_failed_track_offers_nothing_to_write(self, tmp_path):
@@ -236,7 +239,7 @@ class TestRelease:
             {"track_id": tid, "new_bpm": bpm, "individually_confirmed": flags[0], "overwrite_confirmed": flags[1]}]}}]
         assert not out["steps"][-1]["release_open"] and not out["steps"][-1]["details_open"]
 
-    @pytest.mark.parametrize("tid,name", [("review", "review"), ("over", "overwrite"), ("id001", "audit")])
+    @pytest.mark.parametrize("tid,name", [("review", "review"), ("over", "overwrite")])
     def test_uncertain_and_overwriting_need_the_checkbox_first(self, tmp_path, tid, name):
         out = run(tmp_path, [open_(tid), act(name, 86), CONFIRM])
         assert out["steps"][-1]["disabled"] and out["confirms"] == [] and posts(out) == []
@@ -250,8 +253,11 @@ class TestRelease:
         assert out["steps"][-1] == {**out["steps"][-1], "details": "ready", "details_open": True, "release_open": False, "release": False}
         assert posts(out) == []
 
-    def test_audit_correction_sends_the_known_request(self, tmp_path):
-        out = run(tmp_path, [open_("id001"), act("audit", 86), CHECK, CONFIRM])
+    def test_audit_correction_is_marked_first_and_sends_the_known_request(self, tmp_path):
+        out = run(tmp_path, [open_("id001"), act("audit", 86)])
+        assert posts(out) == [] and "86 BPM vorgemerkt" in out["details"] and "1 Wert vorgemerkt: prüfen und schreiben" in out["details"]
+        out = run(tmp_path, [open_("id001"), act("audit", 86), act("picks", None), CONFIRM])
+        assert len(out["confirms"]) == 1
         assert posts(out)[0]["body"]["items"] == [{"track_id": "id001", "new_bpm": 86, "individually_confirmed": True,
                                                    "overwrite_confirmed": True, "source": "tag_audit"}]
 
@@ -307,6 +313,49 @@ class TestNavigation:
         ops = [{"op": "audit"}, {"op": "audit_group", "group": "REVIEWED" if reviewed else "todo"}, {**open_("id001"), "host": "#bpm-audit-content"}, act("note")]
         out = run(tmp_path, ops, responses=resp)
         assert out["steps"][-1]["details"] == after and posts(out)[0]["body"]["reviewed"] is not reviewed
+
+    ROWS = [ui_row(1, options=[{"bpm": 86, "kinds": ["MEASURED"]}]), ui_row(2, options=[{"bpm": 90, "kinds": ["MEASURED"]}])]
+    IN_LIST = [{"op": "audit"}, {**open_("id001"), "host": "#bpm-audit-content"}]
+
+    def tags(self, rows):
+        return {f"GET {API}/tag-audit": {"status": 200, "body": payload(rows)}}
+
+    def test_marked_values_move_on_and_are_written_with_one_confirmation(self, tmp_path):
+        ops = [*self.IN_LIST, act("audit", 86), act("audit", 90)]
+        out = run(tmp_path, ops, responses=self.tags(self.ROWS))
+        assert out["steps"][2]["details"] == "id002" and out["tag_picks"] == "2 Werte vorgemerkt" and posts(out) == []
+        out = run(tmp_path, ops + [act("picks", None), CONFIRM], responses=self.tags(self.ROWS))
+        assert len(out["confirms"]) == 1 and [(i["track_id"], i["new_bpm"]) for i in posts(out)[0]["body"]["items"]] == [("id001", 86), ("id002", 90)]
+        assert all(i["individually_confirmed"] and i["source"] == "tag_audit" for i in posts(out)[0]["body"]["items"])
+
+    def test_tab_from_the_address_loads_after_a_page_reload(self, tmp_path):
+        out = run(tmp_path, [{"op": "dom"}], responses=self.tags(self.ROWS), hash="#bpm-tab-audit",
+                  store={"cc-bpm-tag-picks": json.dumps({"id001": 86})})
+        assert "86 BPM vorgemerkt" in out["audit"] and out["tag_picks"] == "1 Wert vorgemerkt"
+
+    def test_only_the_marked_value_is_highlighted(self, tmp_path):
+        rows = [ui_row(1, options=[{"bpm": 86, "kinds": ["MEASURED"]}, {"bpm": 80, "kinds": ["LEVEL_LOW"]}])]
+        html = run(tmp_path, [*self.IN_LIST, act("audit", 80)], responses=self.tags(rows))["details"]
+        filled = re.findall(r'btn-primary[^>]*data-act="audit" data-bpm="(\d+)"', html)
+        assert filled == ["80"]
+
+    def test_unpicked_track_is_not_sent_and_stays_marked(self, tmp_path):
+        store = {"cc-bpm-tag-picks": json.dumps({"id001": 86, "id002": 90})}
+        out = run(tmp_path, [{"op": "audit"}, {"op": "picks"}, {"op": "unpick", "id": "id002"}, CONFIRM], responses=self.tags(self.ROWS), store=store)
+        assert [i["track_id"] for i in posts(out)[0]["body"]["items"]] == ["id001"]
+        assert "id002" in json.loads(out["store"]["cc-bpm-tag-picks"])
+
+    def test_outdated_marks_are_dropped_and_only_surprises_are_reported(self, tmp_path):
+        rows = [ui_row(1, tag_bpm=86, options=[]), ui_row(2, options=[]), ui_row(3, reviewed=True)]
+        store = {"cc-bpm-tag-picks": json.dumps({"id001": 86, "id002": 90, "id003": 70, "weg": 100})}
+        out = run(tmp_path, [{"op": "audit"}], responses=self.tags(rows), store=store)
+        assert out["tag_picks"] == "" and "warning|2 Vormerkungen entfallen" in out["toasts"]
+
+    def test_small_deviation_is_not_called_another_beat(self, tmp_path):
+        v = ui_verdict(bpm=82, basis="IMPRECISE")
+        v["evidence"]["measured"] = {"bpm": 164.0, "relation": "OTHER"}
+        html = run(tmp_path, self.IN_LIST, responses=self.tags([ui_row(1, tag_bpm=85, options=[{"bpm": 82, "kinds": ["MEASURED"]}], verdict=v)]))["details"]
+        assert "wenige BPM daneben" in html and "genauer gemessen" in html
 
     NEXT = {"op": "next_after"}
 

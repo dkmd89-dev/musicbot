@@ -111,7 +111,7 @@ function _bdetSegments(d) {
 function _bdetDecision(d) {
   const p = d.preview;
   const parts = [];
-  const button = (act, bpm, label, extra, first) => `<button type="button" class="btn ${first ? "btn-primary" : "btn-outline-primary"} bpm-act bdet-act" data-act="${act}" data-bpm="${_escapeHtml(String(bpm))}"
+  const button = (act, bpm, label, extra, first, pressed) => `<button type="button" class="btn ${first ? "btn-primary" : "btn-outline-primary"} bpm-act bdet-act" data-act="${act}" data-bpm="${_escapeHtml(String(bpm))}" ${pressed == null ? "" : `aria-pressed="${pressed}"`}
       ${parts.length < 9 ? `aria-keyshortcuts="${parts.length + 1}"` : ""}>${_escapeHtml(label)}${extra ? `<span class="${first ? "" : "text-secondary "}ms-1">(${_escapeHtml(extra)})</span>` : ""}</button>`;
   if (p && p.bulk_eligible) parts.push(button("ready", p.proposed_bpm, `${p.proposed_bpm} BPM prüfen …`, "Vorschlag"));
   else if (p && p.action === "REVIEW_REQUIRED") p.candidates.forEach((c) => parts.push(button("review", c, `${c} BPM prüfen …`, "Kandidat")));
@@ -124,17 +124,24 @@ function _bdetDecision(d) {
       d.audit.reviewed ? "Markierung entfernen" : `${_escapeHtml(String(d.tag))} BPM ist richtig`}</button>`;
     if (!change) parts.push(note);
     [...(d.audit.options || [])].sort((x, y) => (y.bpm === best) - (x.bpm === best))
-      .forEach((o) => parts.push(button("audit", o.bpm, `${o.bpm} BPM prüfen …`, _baudKind(d.audit, o), change && o.bpm === best)));
+      .forEach((o) => {
+        const pick = _bcor.picks.get(d.audit.track_id);
+        const on = pick === o.bpm;
+        parts.push(button("audit", o.bpm, _bcorPickLabel(o.bpm, on), _baudKind(d.audit, o), on || (pick == null && change && o.bpm === best), on));
+      });
     if (change) parts.push(note);
   }
   const intro = parts.length && _bpm.busy ? "Ein Auftrag läuft. Danach lässt sich hier ein Wert wählen."
+    : d.audit && (d.audit.options || []).length ? "Vormerken schreibt noch nichts und öffnet gleich den nächsten Titel. Am Ende bestätigen Sie alle Werte gemeinsam."
     : parts.length ? "Ein neuer Wert öffnet zuerst die Vorschau. Geschrieben wird erst nach Ihrer Bestätigung."
     : d.analysis && d.analysis.failed ? "Es gibt keinen verwertbaren Wert. Hier ist nichts freizugeben."
       : !d.analysis ? "Erst nach einer Analyse gibt es etwas zu entscheiden." : "Es ist keine Änderung nötig oder möglich.";
   const collect = p && p.action === "REVIEW_REQUIRED" && p.candidates.length
     ? `<div class="mb-3"><div class="subheader mb-1">Vormerken und später gemeinsam schreiben</div><div class="btn-list">${p.candidates.map((c) => _bcolButton(p, c)).join("")}</div></div>
        <div class="subheader mb-1">Sofort schreiben</div>` : "";
-  return `${_brecDetails(p, d.reference)}${collect}<div class="btn-list">${parts.join("")}</div><div class="text-secondary small mt-2">${intro}</div>`;
+  const picked = d.audit ? _bcor.picks.size : 0;
+  const review = picked ? `<button type="button" class="btn btn-sm mt-2 bpm-act bdet-act" data-act="picks">${picked} ${picked === 1 ? "Wert" : "Werte"} vorgemerkt: prüfen und schreiben …</button>` : "";
+  return `${_brecDetails(p, d.reference)}${collect}<div class="btn-list">${parts.join("")}</div><div class="text-secondary small mt-2">${intro}</div>${review}`;
 }
 
 function _bdetRender() {
@@ -225,9 +232,9 @@ function _bdetOpen(id, back, list) {
 
 // Zwei offene Seitenpanels würden sich den Fokus streitig machen: Details erst schließen, dann die
 // Freigabe öffnen. „Zurück“ in der Freigabe führt wieder hierher.
-function _bdetHandOver(open) {
+function _bdetHandOver(open, goOn = true) {
   const { id, back, list } = _bdet;
-  const following = _bdetNeighbour(1);
+  const following = goOn && _bdetNeighbour(1);
   _bdet.next = () => {
     const reopen = () => _bdetOpen(id, back, list);
     _brelReturnTo(reopen, back, following && (() => _bdetOpen(following, back, list)));
@@ -279,12 +286,18 @@ async function _bdetAct(act, bpm) {
     if (_bdet.id === id) { _bdetRender(); _bdetEl("bpm-details-body").querySelector('[data-act="note"]')?.focus(); }
     return;
   }
+  if (act === "audit") {
+    if (_bcorToggle(d.audit.track_id, bpm) && _bdetNeighbour(1)) { _bdetGo(1); return; }
+    _bdetRender();
+    _bdetEl("bpm-details-body").querySelector(`[data-act="audit"][data-bpm="${bpm}"]`)?.focus();
+    return;
+  }
+  if (act === "picks") { _bdetHandOver(_bcorOpenPicks, false); return; }
   const open = {
     ready: () => _bpmOpenApply("bulk", [{ row: d.preview, bpm }]),
     review: () => _bpmOpenApply("review", [{ row: d.preview, bpm }]),
     overwrite: () => _bpmOpenApply("overwrite", [{ row: d.preview, bpm }]),
     reference: () => _brefWrite([d.reference]),
-    audit: () => _bcorApply(d.audit, bpm),
   }[act];
   if (open) _bdetHandOver(open);
 }

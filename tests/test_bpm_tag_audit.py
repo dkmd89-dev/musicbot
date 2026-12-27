@@ -416,7 +416,10 @@ def payload(rows, scanned=True):
 
 def run_ui(tmp_path, body, ops=None, status=200):
     script, spec = tmp_path / "h.js", tmp_path / "s.json"
-    script.write_text(_HARNESS, encoding="utf-8")
+    # Die Knöpfe der Zeilen stammen aus bpm_tag_correct.js
+    correct = json.dumps(str(JS.with_name("bpm_tag_correct.js")))
+    harness = _HARNESS.replace('fs.readFileSync(jsPath, "utf-8");', f'fs.readFileSync(jsPath, "utf-8") + "\\nconst _bpm = {{ busy: false }};\\n" + fs.readFileSync({correct}, "utf-8");')
+    script.write_text(harness, encoding="utf-8")
     spec.write_text(json.dumps({"response": {"status": status, "body": body}, "ops": ops or []}), encoding="utf-8")
     res = subprocess.run([_NODE, str(script), str(COMMON_JS), str(JS), str(spec)], capture_output=True, text=True,
                          timeout=60, check=True)
@@ -430,7 +433,7 @@ class TestUi:
         assert out["calls"] == ["GET " + API]
         html = out["content"]
         assert "Anderes Tempo empfohlen" in html and "172 →" in html and "<strong>86</strong>" in html
-        assert "86 BPM übernehmen" in html and "Tag ist richtig" in html
+        assert "86 BPM vormerken" in html and "Tag ist richtig" in html
         for detail in ("Confidence", "PRIMARY", "Percival", "Protokolliert", "Ebenen:"):
             assert detail not in html  # Messwerte stehen in den Track-Details
         assert "0 von 1 Tags erledigt" in out["summary"] and "1 offen" in out["summary"]

@@ -127,7 +127,7 @@ Es wird nie rekodiert. Das Journal wird nach jeder Datei geschrieben.
 | Cache-Identität | Schnellcheck Größe/mtime_ns/Engine/Revision; erfolgreicher Eintrag ohne SHA-256 nie aktuell; Inhalt per SHA-256 geprüft bei Cache-Wiederverwendung, nach der Analyse (Abweichung → Ergebnis verworfen) und bei der Freigabe (Abweichung → „Analyse veraltet“). Die Vorschau nutzt nur den Schnellcheck. Nach einem erfolgreichen Schreiben stellt der Apply-Service den Eintrag des geschriebenen Tracks auf die neue Datei um (Größe, mtime, SHA-256), aber nur wenn der Eintrag genau den analysierten Hash trägt; das Audio bleibt laut Audio-Essence-Prüfung unverändert, die Analyse bleibt gültig |
 | Serverseitige Validierung | Wert muss in `allowed_new_values` für den Track liegen; max. 500 Items |
 | Einzelbestätigung | unsichere Ergebnisse und Abweichungen nie im Stapel |
-| Überschreiben | nur genau ein Track pro Anfrage, `individually_confirmed` **und** `overwrite_confirmed`; im UI zwei unabhängige Schritte (Checkbox im Panel, danach Bestätigungsdialog unmittelbar vor dem Job-Start); Sammelfreigabe überschreibt nie. Ausnahmen: klare Fälle (13.3), ungenaue Tags (13.4) und Rückgängig (7.3), deren Werte der Server selbst bestimmt |
+| Überschreiben | `individually_confirmed` **und** `overwrite_confirmed` je Track; mehrere Tracks pro Anfrage nur aus der Tag-Prüfung (13.3, 13.4), sonst genau einer; im UI zwei unabhängige Schritte (Checkbox im Panel, danach Bestätigungsdialog unmittelbar vor dem Job-Start); Sammelfreigabe überschreibt nie. Ausnahmen: klare Fälle (13.3), ungenaue Tags (13.4) und Rückgängig (7.3), deren Werte der Server selbst bestimmt |
 | Freigabe in zwei Schritten (UI) | jeder Schreibweg läuft über das gemeinsame Freigabe-Panel (`bpm_release.js`, Abschnitt 7.1); die Serverprüfungen gelten unabhängig davon |
 | Journal | alter/neuer Wert, Analyse, Benutzerentscheidung (`after.decision`) |
 | CSRF / Rolle | `verify_same_origin`, `AccessLevel.ADMIN` |
@@ -151,7 +151,7 @@ Es wird nie rekodiert. Das Journal wird nach jeder Datei geschrieben.
 | GET | `/tag-audit` | Tag-Prüfung, rein lesend (13) |
 | GET | `/tag-precision` | ungenaue Tags mit bisherigem und gemessenem Wert, rein lesend (13.4) |
 | POST | `/tag-review` | Prüfvermerk „Tag ist richtig“ (13.3) |
-| POST | `/tag-review/bulk` | Sammelvermerk (`scan_id`, `track_ids`, `confirmed: true`) nur für Tags, mit denen die Referenz übereinstimmt (13.3) |
+| POST | `/tag-review/bulk` | Sammelvermerk (`scan_id`, `track_ids`, `confirmed: true`) nur für plausible Tags und Tags ohne messbaren Takt (13.3) |
 
 ### 6.1 Erklärung der Analyse (`analysis.reasons`, `agreement`, `quality`, `levels`)
 
@@ -294,7 +294,7 @@ einmal hebt die Vormerkung auf, ein anderer ersetzt sie. Die Leiste am unteren R
 - Vormerkungen liegen in `localStorage["cc-bpm-collected"]`, also nur in diesem Browser, und überstehen ein Neuladen.
 - Nach jedem Laden fallen geschriebene Tracks heraus. Ist ein Wert nicht mehr wählbar, entfällt er mit einer Meldung.
   Abgewählte und nicht geschriebene Tracks bleiben vorgemerkt.
-- Vorhandene gültige Werte („Abweichung“) lassen sich nicht vormerken; Überschreiben bleibt einzeln.
+- Vorhandene gültige Werte („Abweichung“) lassen sich nicht vormerken; Überschreiben bleibt dort einzeln. Die Tag-Prüfung hat eine eigene Vormerkung (13.3).
 
 ### 7.6 Empfehlung bei mehreren möglichen Werten
 
@@ -651,7 +651,7 @@ Die Prüfansicht selbst liest nur und ändert weder Analyse noch Schwellenwerte.
 |---|---|
 | Segmentlauf (13.1), Tags genau messen (13.4) | nur den Analyse-Cache |
 | Prüfvermerk, einzeln oder gesammelt (13.3) | nur `data/bpm_tag_reviews.json` |
-| Einzelkorrektur und klare Fälle (13.3), ungenaue Tags (13.4) | das Tag `tmpo`, erst nach Vorschau und Bestätigung, mit Backup und Journal |
+| Vorgemerkte Werte und klare Fälle (13.3), ungenaue Tags (13.4) | das Tag `tmpo`, erst nach Vorschau und Bestätigung, mit Backup und Journal |
 
 ### 13.1 Segmentlauf für unsichere Analysen
 
@@ -714,13 +714,15 @@ Je Zeile der Tag-Prüfung (`bpm_tag_correct.js`):
 
 | Aktion | Wirkung |
 |---|---|
-| „N BPM übernehmen“ (nur beim Urteil `CHANGE`; weitere Werte in den Track-Details) | `POST /apply` mit `source: "tag_audit"`, genau ein Track, nach Vorschau mit Pflicht-Häkchen und Bestätigung (7.1). Schreibt `tmpo` über den Executor (Repair-Lock, Backup, Journal, SHA-256, Audio-Essence). |
+| „N BPM vormerken“ (nur beim Urteil `CHANGE`; weitere Werte in den Track-Details) | sendet nichts; die Auswahl liegt im Browser. In den Track-Details öffnet sich danach der nächste Titel. |
+| „Prüfen und schreiben …“ | ein `POST /apply` für alle vorgemerkten Werte mit `source: "tag_audit"` und je Track `individually_confirmed: true`, nach Vorschau (einzeln abwählbar) und einer Bestätigung (7.1). Schreibt `tmpo` über den Executor (Repair-Lock, Backup, Journal, SHA-256, Audio-Essence). |
 | „Tag ist richtig“ / „Markierung entfernen“ | `POST /tag-review`; schreibt nur `data/bpm_tag_reviews.json`. Gilt, solange der Tag diesen Wert trägt. |
 
 Angeboten werden nur die üblichen Tempoebenen des genau gemessenen Takts (ohne Messung die hohe und tiefe Ebene der Schätzer)
 und eine eindeutige oder bestätigte ganzzahlige Referenz, jeweils ohne den jetzigen Wert. Der Server berechnet die Werte beim Schreiben selbst neu; andere
 Werte lehnt er ab. Im Journal steht der Befund `BPM_DISAGREEMENT` mit der Herkunft
-`tag_audit`; korrigierte Tracks gelten als geprüft. Während Scan oder Analyse ist das Schreiben gesperrt.
+`tag_audit`; korrigierte Tracks gelten als geprüft. Abgewählte oder abgelehnte Tracks bleiben vorgemerkt; bietet der Server einen Wert
+nicht mehr an, entfällt die Vormerkung mit einem Hinweis. Während Scan oder Analyse ist das Schreiben gesperrt.
 
 **Sammelvermerk** (`POST /tag-review/bulk`): „Gemeinsam als richtig vermerken …“ listet die Tags mit dem Urteil `PLAUSIBLE` samt
 anderer Zählweise, einzeln abwählbar im Panel aus 7.1. Tags, die der Referenz entsprechen, brauchen keinen Vermerk mehr. Der Server rechnet
@@ -729,8 +731,8 @@ je Track nach und meldet Übersprungenes. Geschrieben wird nur `data/bpm_tag_rev
 Dieselbe Aktion gibt es für Tags ohne messbaren Takt („Tags gemeinsam behalten …“). Ob ein solcher Tag stimmt, ist nicht belegt; der
 Vermerk hält nur fest, dass er so bleiben soll.
 
-**Sammelübernahme der klaren Fälle** (`source: "tag_audit_bulk"`): eine von zwei Ausnahmen (13.4) von der Regel, dass vorhandene
-Werte nur einzeln überschrieben werden. Klar ist ein Fall, wenn der Tag auf dem doppelten Tempo der verwendbaren ganzzahligen
+**Sammelübernahme der klaren Fälle** (`source: "tag_audit_bulk"`): eine Ausnahme (wie 13.4) von der Regel, dass vorhandene
+Werte einzeln gewählt werden. Klar ist ein Fall, wenn der Tag auf dem doppelten Tempo der verwendbaren ganzzahligen
 Referenz steht **und** Percival die Referenz bestätigt, oder ohne Referenz, wenn die strenge Feinmessung den Takt belegt **und** die
 Empfehlung für die andere Zählweise sicher ist. Als richtig vermerkte Tags zählen nie dazu. „Werte gemeinsam ändern …“ öffnet
 die Liste alt → neu im Freigabe-Panel (7.1), einzeln abwählbar; der Server rechnet je Track nach, der Executor legt je Datei Backup
@@ -749,7 +751,7 @@ neben der Feinmessung (7.7). Die Karte „Genauigkeit der Tags“ (`bpm_precisio
 - Vorgeschlagen wird nur mit allen vier Belegen der Feinmessung. Halb- und Doppeltempo wird nie geändert, als richtig vermerkte Tags
   bleiben außen vor. Liegt der Messwert genau zwischen zwei ganzen Zahlen (82,5), gelten beide als richtig.
 - Der Server rechnet den Wert je Track neu. Das ist neben den klaren Fällen (13.3) die zweite Ausnahme von der Regel, dass
-  vorhandene Werte nur einzeln überschrieben werden. Höchstens 500 Tracks je Freigabe; rückgängig über den Verlauf.
+  vorhandene Werte einzeln gewählt werden. Höchstens 500 Tracks je Freigabe; rückgängig über den Verlauf.
 - Messung an der ganzen Bibliothek (2026-12-26): 1304 gültige Tags gemessen, 1081 davon eindeutig, 108 ungenau (62 um 1 BPM, 42 um 2,
   4 um 3 bis 4). Bei 107 von 108 passte der Feinwert in jedem Drittel des Tracks besser als der Tag, bei einem in zwei von dreien.
 - Eine frühere Stichprobe enthielt 18 Tags, die genau der Referenz entsprachen; auch dort passte der Feinwert in jedem Drittel besser.
