@@ -1,0 +1,10 @@
+{# Discover → Sammlung: alles Markierte und der Verlauf. IDs sind Vertrag mit
+   static/pages/discovery_state.js; der Filter steht in der Adresse (&status=…). #}
+<nav class="cc-dc-chips mb-3" aria-label="Sammlung filtern">
+  {% for key, label in (("later", "Vorgemerkt"), ("discovered", "Entdeckt"), ("in_playlist", "In Playlist"), ("not_interested", "Nicht interessiert"), ("history", "Verlauf")) %}
+  <a class="btn btn-pill" id="dx-filter-{{ key }}" href="{{ base_path }}/discover?tab=collection&amp;status={{ key }}">{{ label }}<span class="ms-1 text-secondary" id="dx-count-{{ key }}"></span></a>
+  {% endfor %}
+</nav>
+<div class="row">
+  <div class="col-xl-8" id="dx-collection"><div id="dx-collection-body"></div></div>
+</div>

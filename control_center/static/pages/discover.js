@@ -1,5 +1,5 @@
 // control_center/static/pages/discover.js
-// Rahmen von /discover: Reiter, Adresse und gemeinsame Bausteine der drei
+// Rahmen von /discover: Reiter, Adresse und gemeinsame Bausteine der
 // Bereiche (discovery.js mit discovery_state.js , discover_player.js, discover_selection.js und discover_releases.js, smart_playlists.js, artist_intelligence.js). Reiter
 // und Künstler stehen in der Adresse, damit Zurück, Vorwärts, Neu laden und
 // kopierte Links funktionieren. Wird zuletzt geladen.
@@ -7,6 +7,7 @@
 const _DS_TABS = {
   "recommendations": (params) => showRecommendations(params),
   "smart-playlists": (params) => showSmartPlaylists(params),
+  "collection": (params) => showCollection(params),
   "artist-intelligence": (params) => showArtistIntelligence(params),
 };
 

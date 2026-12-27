@@ -23,13 +23,15 @@ davon wird zusätzlich gespeichert; der Katalog liegt 120 s im Speicher.
 | Seite | API | Rechte |
 |---|---|---|
 | `/discover?tab=smart-playlists` | `GET /api/v1/music-intelligence/playlists/options`, `POST …/playlists/preview`, `POST …/playlists/plan`, `POST …/playlists/save` | ab USER |
-| `/discover?tab=recommendations` | `GET …/discovery?days=7\|30\|90`, `GET …/similar-artists?artist=` (bis zu fünfmal), `GET …/similar-tracks?track=&strategy=`, `GET …/moods`, `GET …/sound-search`, `GET /api/v1/navidrome/search` (Titelsuche), `GET`/`PUT …/discovery/state`, `POST …/discovery/events`, `GET …/new-releases`, `POST …/new-releases/refresh` | ab USER, eigene Merkliste |
+| `/discover?tab=recommendations` | `GET …/discovery?days=7\|30\|90`, `GET …/similar-artists?artist=` (bis zu fünfmal), `GET …/similar-tracks?track=&strategy=`, `GET …/moods`, `GET …/sound-search`, `GET /api/v1/navidrome/search` (Titelsuche), `PUT …/discovery/state`, `POST …/discovery/events`, `GET …/new-releases`, `POST …/new-releases/refresh` | ab USER, eigene Merkliste |
+| `/discover?tab=collection&status=` | `GET`/`PUT …/discovery/state` | ab USER, eigene Merkliste |
 | `/discover?tab=artist-intelligence&artist=` | `GET …/artist-profile?artist=`, `GET …/discovery` (Auswahl) | ab USER |
 | `/` (Block „Bibliothek“) | `GET …/library-summary` | ab USER |
 | `/statistics` (Reiter „Rückblick“) | `GET /api/v1/statistics/me/recap?year=&month=` | ab USER, eigener Verlauf |
 
-Discover ist eine Seite mit drei Reitern; Reiter und Künstler stehen in der
-Adresse (`static/pages/discover.js`). `/discovery` und `/smart-playlists` leiten
+Discover ist eine Seite mit den drei Reitern Entdecken, Playlists und Sammlung. Die Künstleransicht ist kein
+Reiter; sie öffnet sich aus den Empfehlungen oder über „Künstlerprofile“ im Seitenkopf. Reiter, Filter und Künstler
+stehen in der Adresse (`static/pages/discover.js`). `/discovery` und `/smart-playlists` leiten
 mit ihren Parametern dorthin weiter (307). Discover liest nur, verwaltet
 Navidrome-Playlists und führt die eigene Merkliste: Genres, Aliase, Mappings und Metadaten werden weiterhin
 ausschließlich in Library und Maintenance gepflegt.
@@ -61,7 +63,8 @@ ausschließlich in Library und Maintenance gepflegt.
   `navidrome_player.js`). Im Menü (⋮) zusätzlich „Als Nächstes spielen“, „Zur Warteschlange“ und bei Künstlern
   „Ähnliche Künstler finden“, außerdem: „Für später“, „Bereits entdeckt“, „Nicht interessiert“,
   „Weitere Informationen“ (Panel mit allen Gründen) und die passende Playlist.
-- „Merkliste“ zeigt alles Markierte und den Verlauf; dort lässt sich jeder Status zurücksetzen.
+- „Sammlung“ zeigt alles Markierte nach Status gefiltert und den Verlauf; dort lässt sich jeder Status zurücksetzen
+  und das Zurücksetzen rückgängig machen.
 - Das Suchfeld über den Empfehlungen findet jeden eigenen Titel. Sein Panel zeigt ähnliche Titel, mit AudioMuse
   wahlweise auch nach Klang oder als Klangverlauf, siehe [Hybrid Discovery](music-intelligence/HYBRID_DISCOVERY_BLUEPRINT_1_0.md).
 - „Nach Stimmung“ findet Titel über acht Stimmungen, kombinierte deutsche Begriffe oder eine eigene

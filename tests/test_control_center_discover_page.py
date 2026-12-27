@@ -1208,3 +1208,84 @@ def test_reset_discards_a_pending_preview():
       """ + _SLOW.removeprefix(_PICK) + """_spPreview(); await tick(); await on.click(); await release(0, "alt");
       return [ids(), _spEl("sp-save").hidden];"""
     assert _run(then=flow)["probe"] == [[], True]
+
+
+# --- Drei Bereiche und Sammlung --------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_main_areas_and_the_way_to_artist_profiles(client):
+    html = (await client.get("/discover", headers=_PREFIX)).text
+    tabs = html[html.index('id="discover-tabs"'):html.index("</ul>", html.index('id="discover-tabs"'))]
+    assert re.findall(r'data-discover-tab="([^"]+)"', tabs) == ["recommendations", "smart-playlists", "collection"]
+    assert re.findall(r"</svg>([^<]+)</a>", tabs) == ["Entdecken", "Playlists", "Sammlung"]
+    assert 'href="/controlcenter/discover?tab=artist-intelligence" data-discover-tab="artist-intelligence"' in html
+    for status in ("later", "discovered", "in_playlist", "not_interested", "history"):
+        assert f'href="/controlcenter/discover?tab=collection&amp;status={status}"' in html
+    assert 'id="dx-marks' not in html  # die Sammlung ersetzt das Seitenpanel
+
+
+def _marked(content_type, content_id, name, status):
+    return {"recommendation_id": name, "content_type": content_type, "content_id": content_id, "name": name,
+            "artist": "A", "status": status, "updated_at": "2026-12-26T10:00:00"}
+
+
+def _collection(**extra):
+    items = [_marked("track", "s1", "Lied", "later"), _marked("artist", "Nina", "Nina", "later"),
+             _marked("release", "r1", "Album", "discovered"), _marked("track", "s2", "Drin", "in_playlist"),
+             _marked("artist", None, "Weg", "not_interested")]
+    body = {"items": items, "shown_total": 12, "state_available": True,
+            "events": [{"event_type": "later", "name": "Lied", "content_type": "track", "timestamp": "2026-12-26T10:00:00"}], **extra}
+    return {f"{_API}/discovery/state": {"body": body}}
+
+
+@needs_node
+@pytest.mark.parametrize("search, names, count", [
+    ("", ["Lied", "Nina"], 2), ("&status=constructor", ["Lied", "Nina"], 2), ("&status=discovered", ["Album"], 1),
+    ("&status=in_playlist", ["Drin"], 1), ("&status=not_interested", ["Weg"], 1),
+])
+def test_collection_filter_comes_from_the_address(search, names, count):
+    out = _run("?tab=collection" + search, **_collection())
+    html = out["html"]["dx-collection-body"]
+    assert re.findall(r'fw-semibold text-truncate">([^<]+)<', html) == names and f"({count})" in html
+    assert "Anzeigen festgehalten" not in html
+    assert out["hidden"]["discover-collection"] is False and out["hidden"]["discover-recommendations"] is True
+    # Nur der sichtbare Bereich lädt Daten.
+    assert not [url for _, url, _ in out["calls"] if url.endswith("/discovery?days=30")]
+    assert out["html"]["dx-count-later"] == "2" and out["html"]["dx-count-discovered"] == "1"
+
+
+@needs_node
+def test_collection_history_shows_the_events():
+    html = _run("?tab=collection&status=history", **_collection())["html"]["dx-collection-body"]
+    assert "Vorgemerkt: Lied" in html and "12 Anzeigen festgehalten" in html and "data-dx-set" not in html
+
+
+@needs_node
+@pytest.mark.parametrize("status", ["later", "discovered", "history"])
+def test_collection_warns_about_a_damaged_file(status):
+    html = _run(f"?tab=collection&status={status}", **_collection(state_available=False, items=[], events=[]))["html"]
+    assert "nicht vollständig lesbar" in html["dx-collection-body"]
+
+
+@needs_node
+def test_reset_in_the_collection_can_be_undone_without_loaded_recommendations():
+    flow = """let undo; ccToast = (kind, title, text, action) => { undo = action; };
+      await _dxSet("marks|track:s1", null); await tick(); undo.run(); await tick(); await tick(); return 1;"""
+    answers = _collection()
+    body = answers[f"{_API}/discovery/state"]["body"]
+    answers[f"{_API}/discovery/state"] = {"body": {**body, "success": True, "keys": ["track:s1"], "state": None}}
+    out = _run("?tab=collection", then=flow, **answers)
+    assert [sent["status"] for method, _, sent in out["calls"] if method == "PUT"] == [None, "later"]
+    assert not [url for _, url, _ in out["calls"] if "days=" in url]
+
+
+@needs_node
+def test_a_late_collection_answer_does_not_replace_a_newer_one():
+    flow = """const real = global.fetch, waiting = [];
+      global.fetch = async (url, options) => new Promise((done) => waiting.push((shown) => {
+        const body = { items: [], events: [], state_available: true, shown_total: shown };
+        done({ status: 200, ok: true, text: async () => JSON.stringify(body), json: async () => body });
+      }));
+      _dsGo("/cc/discover?tab=collection&status=history"); _dsGo("/cc/discover?tab=collection&status=history&x=1"); await tick();
+      waiting[1](2); await tick(); waiting[0](1); await tick(); return _dxEl("dx-collection-body").innerHTML;"""
+    assert "2 Anzeigen festgehalten" in _run(then=flow)["probe"]

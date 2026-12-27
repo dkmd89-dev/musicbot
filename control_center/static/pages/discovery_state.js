@@ -1,5 +1,5 @@
 // control_center/static/pages/discovery_state.js
-// Discover → Umgang mit Empfehlungen: Aktionsmenü, Detailpanel, Merkliste und
+// Discover → Umgang mit Empfehlungen: Aktionsmenü, Detailpanel, Sammlung und
 // das Festhalten von Anzeigen (GET/PUT …/discovery/state, POST …/discovery/events).
 // Der Status liegt auf dem Server; hier entsteht nur die Anzeige.
 
@@ -24,6 +24,8 @@ const _dxItems = new Map(); // "new|artist:nina" -> Angaben für Menü und Panel
 const _dxLogged = new Set();
 const _dxBusy = new Set();
 let _dxPanelRef = "";
+let _dxFilter = "later"; // gewählter Filter der Sammlung
+let _dxRequest = 0;      // verwirft überholte Antworten der Sammlung
 
 function _dxEl(id) { return document.getElementById(id); }
 
@@ -208,14 +210,14 @@ function _dxRefresh(keys) {
   if (_dxPanelRef && keys.includes(_dxItems.get(_dxPanelRef).key)) _dxFillPanel(_dxPanelRef);
 }
 
-function _dxPanelOpen() { return ["dx-panel", "dx-marks"].some((id) => _dxEl(id).classList.contains("show")); }
+function _dxPanelOpen() { return _dxEl("dx-panel").classList.contains("show"); }
 
 function _dxToast(ref, status, before) {
   const item = _dxItems.get(ref);
   const text = !status ? "Status zurückgesetzt." : status === "not_interested"
     ? { artist: "Der Künstler und seine Titel werden nicht mehr vorgeschlagen.", track: "Der Titel wird nicht mehr vorgeschlagen.",
       release: "Die Veröffentlichung wird nicht mehr angezeigt." }[item.type]
-    : status === "later" ? "Du findest es in der Merkliste." : "Der Status ist gespeichert.";
+    : status === "later" ? "Du findest es in der Sammlung." : "Der Status ist gespeichert.";
   // "In Playlist" vergibt nur der Server, dorthin gibt es kein Zurück.
   const undo = before === "in_playlist" ? null : { label: "Rückgängig", run: () => { _dxSet(ref, before, true); } };
   ccToast("ok", status ? `${_DX_STATUS[status].label}: ${item.name}` : item.name, text, undo);
@@ -237,11 +239,11 @@ async function _dxSet(ref, status, isUndo) {
     const keys = [...new Set([item.key, ...result.keys])];
     keys.forEach((k) => { if (result.state) _dxStates[k] = result.state; else delete _dxStates[k]; });
     _dxRefresh(keys);
-    // Panel und Merkliste zeigen den neuen Status selbst, ein Hinweis läge über ihren Knöpfen.
+    // Das Panel zeigt den neuen Status selbst, ein Hinweis läge über seinen Knöpfen.
     if (!isUndo && !_dxPanelOpen()) _dxToast(ref, status, before);
     // Abgelehntes verschwindet und macht Platz für den nächsten Vorschlag.
     await _dcStateChanged(status === "not_interested" || before === "not_interested");
-    if (_dxEl("dx-marks").classList.contains("show")) await _dxLoadMarks();
+    if (!_dxEl("discover-collection").hidden) await _dxLoadCollection();
   } catch (err) {
     if (err.status !== 401) ccToast("error", "Nicht gespeichert", err.message);
   } finally {
@@ -250,7 +252,8 @@ async function _dxSet(ref, status, isUndo) {
   }
 }
 
-// --- Merkliste und Verlauf -----------------------------------------------------------
+// --- Sammlung: Markiertes und Verlauf -------------------------------------------------
+const _DX_FILTERS = ["later", "discovered", "in_playlist", "not_interested", "history"];
 
 function _dxMarkRow(item) {
   const ago = _dxAgo(item.updated_at);
@@ -269,34 +272,67 @@ function _dxMarkRow(item) {
     + ` title="Zurücksetzen" aria-label="Zurücksetzen: ${_escapeHtml(item.name)}">${ccIcon("x")}</button></div>`;
 }
 
-function _dxMarksHtml(data) {
-  const groups = ["later", "discovered", "in_playlist", "not_interested"].map((status) => {
+// Ohne `filter` alle Gruppen samt Verlauf.
+function _dxMarksHtml(data, filter) {
+  const wanted = (name) => !filter || filter === name;
+  const groups = _DX_FILTERS.filter((status) => status !== "history" && wanted(status)).map((status) => {
     const rows = data.items.filter((i) => i.status === status).map(_dxMarkRow);
     return rows.length ? `<section class="mb-4"><h3 class="subheader mb-1">${_DX_STATUS[status].label} (${rows.length})</h3>${_stMore(rows, 8)}</section>` : "";
   }).join("");
+  return (data.state_available ? "" : _DX_DAMAGED) + groups + (wanted("history") ? _dxHistoryHtml(data) : "");
+}
+
+function _dxHistoryHtml(data) {
   const events = data.events.map((e) => '<div class="d-flex gap-2 small mb-1">'
     + `<span class="flex-fill min-w-0 text-truncate">${_escapeHtml(_DX_EVENTS[e.event_type] || e.event_type)}: ${_escapeHtml(e.name)}</span>`
     + `<span class="text-secondary text-nowrap">${_dxAgo(e.timestamp)}</span></div>`);
-  return (data.state_available ? "" : _DX_DAMAGED) + groups
-    + `<section><h3 class="subheader mb-1">Verlauf</h3>${events.length ? _stMore(events, 8) : '<p class="text-secondary mb-1">Noch keine Aktionen.</p>'}`
+  return `<section><h3 class="subheader mb-1">Verlauf</h3>${events.length ? _stMore(events, 8) : '<p class="text-secondary mb-1">Noch keine Aktionen.</p>'}`
     + `<div class="text-secondary small mt-2">${_stNum(data.shown_total)} Anzeigen festgehalten, je Vorschlag und Tag eine. `
     + "Dein Hörverlauf bleibt davon getrennt.</div></section>";
 }
 
-const _DX_DAMAGED = '<div class="alert alert-warning mb-3">Deine Merkliste ist nicht vollständig lesbar. '
+const _DX_DAMAGED = '<div class="alert alert-warning mb-3">Deine Sammlung ist nicht vollständig lesbar. '
   + "Die Datei bleibt erhalten, abgelehnte Vorschläge können wieder erscheinen.</div>";
 
-async function _dxLoadMarks() {
-  const el = _dxEl("dx-marks-body");
+function _dxRenderCollection(data) {
+  const el = _dxEl("dx-collection-body");
+  _DX_FILTERS.filter((name) => name !== "history").forEach((status) => {
+    const count = data.items.filter((i) => i.status === status).length;
+    _dxEl(`dx-count-${status}`).textContent = count ? String(count) : "";
+  });
+  // Der Status steht auch ohne vorher geladene Empfehlungen fest, sonst ginge "Rückgängig" ins Leere.
+  data.items.filter((i) => i.content_id !== null).forEach((i) => {
+    _dxStates[_dxContentKey(i.content_type, i.content_id)] = { status: i.status, updated_at: i.updated_at };
+  });
+  const empty = _dxFilter !== "history" && data.state_available && !data.items.some((i) => i.status === _dxFilter);
+  if (empty) ccState.empty(el, "Hier ist noch nichts", "Über das Menü neben einer Empfehlung merkst du sie für später.");
+  else el.innerHTML = _dxMarksHtml(data, _dxFilter);
+  _stHydrateImages();
+  _dpSync();
+}
+
+async function _dxLoadCollection() {
+  const request = ++_dxRequest;
   try {
     const data = await ccApi("GET", `${_DX_API}/state`);
-    if (data.items.length || data.events.length || !data.state_available) el.innerHTML = _dxMarksHtml(data);
-    else ccState.empty(el, "Noch nichts gemerkt", "Über das Menü neben einer Empfehlung merkst du sie für später.");
-    _stHydrateImages();
-    _dpSync();
+    if (request === _dxRequest) _dxRenderCollection(data);
   } catch (err) {
-    _dsError(el, err, _dxLoadMarks);
+    if (request === _dxRequest) _dsError(_dxEl("dx-collection-body"), err, _dxLoadCollection);
   }
+}
+
+// Bei jedem Öffnen frisch: Der Stand ändert sich auch in den anderen Bereichen.
+function showCollection(params) {
+  const wanted = params.get("status");
+  _dxFilter = _DX_FILTERS.includes(wanted) ? wanted : "later";
+  _DX_FILTERS.forEach((name) => {
+    const link = _dxEl(`dx-filter-${name}`);
+    link.classList.toggle("active", name === _dxFilter);
+    if (name === _dxFilter) link.setAttribute("aria-current", "true");
+    else link.removeAttribute("aria-current");
+  });
+  ccState.loading(_dxEl("dx-collection-body"));
+  return _dxLoadCollection();
 }
 
 // --- Ereignisse ------------------------------------------------------------------------
@@ -324,7 +360,7 @@ function _dxLogShown() {
 
 // Der angeklickte Eintrag kann verschwinden; der Fokus bleibt dann in seinem Bereich.
 async function _dxSetFrom(target) {
-  const menu = target.closest(".dropdown"), area = target.closest("[id^='dc-card-'], #dc-hero, .offcanvas");
+  const menu = target.closest(".dropdown"), area = target.closest("[id^='dc-card-'], #dc-hero, #dx-collection, .offcanvas");
   const next = menu ? menu.querySelector("[data-dx-menu]") : null;
   const actions = target.closest("#dx-panel-actions");
   const position = actions ? [...actions.querySelectorAll("[data-dx-ref]")].indexOf(target) : -1;
@@ -334,19 +370,15 @@ async function _dxSetFrom(target) {
     return;
   }
   if (document.activeElement !== document.body && !(next && next.isConnected)) return;
-  const focus = next && next.isConnected ? next : area && !area.hidden ? area : _dxEl("dx-marks-open");
+  const focus = next && next.isConnected ? next : area && !area.hidden ? area : _dxEl("dx-collection");
   if (focus === area) area.tabIndex = -1;
   focus.focus({ preventScroll: true });
 }
 
 function _dxOnClick(event) {
-  const target = event.target.closest && event.target.closest("[data-dx-set], [data-dx-open], #dx-marks-open, [data-st-more], .offcanvas a[href]");
+  const target = event.target.closest && event.target.closest("[data-dx-set], [data-dx-open], [data-st-more], .offcanvas a[href]");
   if (!target) return;
-  if (target.id === "dx-marks-open") {
-    ccState.loading(_dxEl("dx-marks-body"));
-    _dxShowOffcanvas("dx-marks", target);
-    _dxLoadMarks();
-  } else if (target.dataset.dxRef && "dxOpen" in target.dataset) {
+  if (target.dataset.dxRef && "dxOpen" in target.dataset) {
     const menu = target.closest(".dropdown");
     _dxOpen(target.dataset.dxRef, menu ? menu.querySelector("[data-dx-menu]") : target);
   } else if (target.dataset.dxRef) {

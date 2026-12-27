@@ -1,5 +1,5 @@
 {# Discover → Empfehlungen. IDs sind Vertrag mit static/pages/discovery.js,
-   Panel und Merkliste mit static/pages/discovery_state.js.
+   Panel mit static/pages/discovery_state.js.
    Offene Abschnitte ohne Kartenrahmen; Erklärungen stehen hinter dem Info-Symbol. #}
 {% macro info(id, text) -%}
 <button type="button" class="btn btn-icon btn-sm btn-ghost-secondary cc-dc-info" data-dc-info><svg class="icon"><use href="#i-info-circle"/></svg><span class="visually-hidden" id="{{ id }}">{{ text }}</span></button>
@@ -36,7 +36,6 @@
     </nav>
     {{ info("dc-period-note", "") }}
     <button type="button" class="btn ms-auto" id="dl-open" title="Auswahl als Playlist" hidden><svg class="icon me-1"><use href="#i-playlist"/></svg><span class="cc-dl-word me-1">Auswahl</span><span id="dl-count">0</span></button>
-    <button type="button" class="btn" id="dx-marks-open" title="Merkliste"><svg class="icon"><use href="#i-clock"/></svg><span class="ms-1">Merkliste</span></button>
   </div>
 </div>
 
@@ -148,12 +147,4 @@
   </div>
   <div class="offcanvas-body" id="dx-panel-body"></div>
   <div class="border-top p-3" id="dx-panel-actions"></div>
-</div>
-
-<div class="offcanvas offcanvas-end" tabindex="-1" id="dx-marks" role="dialog" aria-modal="true" aria-labelledby="dx-marks-title">
-  <div class="offcanvas-header">
-    <h2 class="offcanvas-title" id="dx-marks-title">Merkliste und Verlauf</h2>
-    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Schließen"></button>
-  </div>
-  <div class="offcanvas-body" id="dx-marks-body"></div>
 </div>

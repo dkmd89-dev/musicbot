@@ -34,7 +34,7 @@ function _dpButton(ref, cls, content) {
 function _dpIcon(cls) { return `<span class="cc-dp-icon ${cls || ""}">${ccIcon("player-play", "m-0")}</span>`; }
 
 // Die ganze Reihe wird zur Warteschlange, der angeklickte Titel beginnt.
-// Außerhalb einer Reihe (Banner, Panel, Merkliste) spielt nur dieser Titel.
+// Außerhalb einer Reihe (Banner, Panel, Sammlung) spielt nur dieser Titel.
 function _dpPlay(target) {
   const item = _dxItems.get(target.dataset.dpPlay), current = NavPlayer.current();
   if (!item) return;
