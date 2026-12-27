@@ -12,9 +12,9 @@
 
 | Feld | Wert |
 |---|---|
-| Baseline | v16 (DRAFT, angelegt 2026-12-24, Stand 2026-12-26) |
+| Baseline | v16 (DRAFT, angelegt 2026-12-24, Stand 2026-12-27) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | 10245 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-26, Stand Discovery 2.0 Phase 3a.1, in drei gleichzeitigen Teilen) |
+| Letzte Full-Suite-Zahl | 10477 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-27, Stand Hybrid Discovery H6, `71189f9`, in drei Teilen) |
 
 ---
 
@@ -50,6 +50,8 @@
 | Artist/Metadaten | PR #494, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Eigene Einträge und Library-Ordner bestimmen auch den Zielordner; ein Album landet nicht mehr in zwei Ordnern |
 | Artist/Metadaten | PR #496, [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Gast-Artists kommen auch aus der Artist-Liste von YouTube Music, aus MusicBrainz und aus Titeln ohne Artist; „Stay With Me“ wird nicht mehr zu „Stay“ mit Gast „Me“ |
 | Metadaten | [Artist & Titel](../music-pipeline/ARTIST_TITLE.md) | Hinweise auf die Tonqualität („BEST QUALITY“, „(HQ Audio)“) fallen aus Titel und MusicBrainz-Suche weg |
+| Music Intelligence | PR #525 bis #530 und #532, [Hybrid Discovery](../music-intelligence/HYBRID_DISCOVERY_BLUEPRINT_1_0.md) H1–H6 | Ähnliche Titel auch nach Klang (AudioMuse-AI, optional): vier Arten zur Auswahl, Klangverlauf mit geglättetem Tempo und höchstens drei Titeln je Künstler, ohne AudioMuse die lokale Liste; Stücke unter 45 Sekunden entfallen |
+| Control Center | PR #531, [Discovery 2.0](../music-intelligence/DISCOVERY_2_0.md) | Titelsuche auf Discover; statische Dateien mit `Cache-Control: no-cache`, damit Browser nach Updates keine alten Skripte verwenden |
 | Music Intelligence | [Discovery 2.0](../music-intelligence/DISCOVERY_2_0.md) Phase 6 | „Neue Musik“: Veröffentlichungen der eigenen Künstler aus MusicBrainz, die in der Library fehlen, mit Merkliste und zwei Filtern; kein Download |
 | Music Intelligence | [Discovery 2.0](../music-intelligence/DISCOVERY_2_0.md) Phase 5 | Empfehlungen, Künstlergruppen und Genres lassen sich als Playlist übernehmen; bestehende Playlists werden ergänzt, Dubletten und zwischenzeitliche Änderungen vor dem Schreiben erkannt |
 | Music Intelligence | [Discovery 2.0](../music-intelligence/DISCOVERY_2_0.md) Phase 4 | Discover spielt Titel direkt über den Player der Navidrome-Seite, zeigt ähnliche Titel und sucht Künstler, die zu mehreren gewählten passen; sehr verbreitete Genres verbinden Künstler nicht mehr allein |

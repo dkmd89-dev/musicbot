@@ -1,6 +1,6 @@
 # Music Intelligence — Smart Playlists, Discovery, Artist-Profil, Rückblick
 
-**Status:** CURRENT (2026-12-26). Herleitung: `docs/audits/MUSIC_INTELLIGENCE_AUDIT_2026-12-21.md`.
+**Status:** CURRENT (2026-12-27). Herleitung: `docs/audits/MUSIC_INTELLIGENCE_AUDIT_2026-12-21.md`.
 
 ## Datenbasis
 
@@ -23,7 +23,7 @@ davon wird zusätzlich gespeichert; der Katalog liegt 120 s im Speicher.
 | Seite | API | Rechte |
 |---|---|---|
 | `/discover?tab=smart-playlists` | `GET /api/v1/music-intelligence/playlists/options`, `POST …/playlists/preview`, `POST …/playlists/plan`, `POST …/playlists/save` | ab USER |
-| `/discover?tab=recommendations` | `GET …/discovery?days=7\|30\|90`, `GET …/similar-artists?artist=` (bis zu fünfmal), `GET …/similar-tracks?track=`, `GET`/`PUT …/discovery/state`, `POST …/discovery/events`, `GET …/new-releases`, `POST …/new-releases/refresh` | ab USER, eigene Merkliste |
+| `/discover?tab=recommendations` | `GET …/discovery?days=7\|30\|90`, `GET …/similar-artists?artist=` (bis zu fünfmal), `GET …/similar-tracks?track=&strategy=`, `GET /api/v1/navidrome/search` (Titelsuche), `GET`/`PUT …/discovery/state`, `POST …/discovery/events`, `GET …/new-releases`, `POST …/new-releases/refresh` | ab USER, eigene Merkliste |
 | `/discover?tab=artist-intelligence&artist=` | `GET …/artist-profile?artist=`, `GET …/discovery` (Auswahl) | ab USER |
 | `/` (Block „Bibliothek“) | `GET …/library-summary` | ab USER |
 | `/statistics` (Reiter „Rückblick“) | `GET /api/v1/statistics/me/recap?year=&month=` | ab USER, eigener Verlauf |
@@ -62,6 +62,8 @@ ausschließlich in Library und Maintenance gepflegt.
   „Ähnliche Künstler finden“, außerdem: „Für später“, „Bereits entdeckt“, „Nicht interessiert“,
   „Weitere Informationen“ (Panel mit allen Gründen) und die passende Playlist.
 - „Merkliste“ zeigt alles Markierte und den Verlauf; dort lässt sich jeder Status zurücksetzen.
+- Das Suchfeld über den Empfehlungen findet jeden eigenen Titel. Sein Panel zeigt ähnliche Titel, mit AudioMuse
+  wahlweise auch nach Klang oder als Klangverlauf, siehe [Hybrid Discovery](music-intelligence/HYBRID_DISCOVERY_BLUEPRINT_1_0.md).
 - Artist Intelligence → „Ähnliche Playlist“, „Discovery“, „In der Library öffnen“.
 - Library-Artist-Seite → „In Discover öffnen“.
 - Deep-Links: `/discover?tab=smart-playlists&similar_to=<Artist>`, `&artist=<Artist>` (mehrfach möglich)

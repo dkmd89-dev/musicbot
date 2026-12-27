@@ -2,7 +2,7 @@
 
 [Music Intelligence](../MUSIC_INTELLIGENCE.md) · [Discovery 2.0](DISCOVERY_2_0.md) · [Index](../INDEX.md)
 
-**Status:** H1 bis H6 umgesetzt (2026-12-27). Jede Phase braucht eine eigene Freigabe.
+**Status:** abgeschlossen, H1 bis H6 umgesetzt (2026-12-27).
 **Geprüfter Stand:** MusicBot `main` `c25ec61`, AudioMuse-AI 3.8.3 (Quellcode der laufenden Installation).
 
 Kennzeichnung der Aussagen:
@@ -118,7 +118,7 @@ control_center/routers/music_intelligence.py      nur Aufruf und Antwort
 | `hybrid` | RRF aus lokal und AudioMuse Standard | RRF nach Künstlerauswahl, Flow-Schritt vorbereitet und aus | 2 |
 
 `similarity` und `hybrid` unterscheiden sich in Version 1.0 nur durch die Künstlergrenze. Ob das zwei Einträge in der
-Oberfläche rechtfertigt, entscheidet die Messung in H6 (offene Frage O-4).
+Oberfläche rechtfertigt, hat die Messung in H6 entschieden (O-4: alle Arten bleiben).
 
 ## 4. Datenfluss
 
@@ -757,7 +757,8 @@ und AudioMuse antwortet schnell.
 
 **Ergebnis von H6:** Tempo geglättet, höchstens drei Titel je Künstler im Klangverlauf und keine Stücke unter 45 Sekunden,
 jeweils vom Betreiber nach dem Hören entschieden. 41 Ausgangstitel mit allen vier Arten: kein Rückfall, Antwort im Median
-47 bis 157 ms. Nicht gemacht: die Hörprobe von zehn Listen ohne Nennung des Modus. Die vollständige Suite steht aus.
+47 bis 157 ms. Nicht gemacht: die Hörprobe von zehn Listen ohne Nennung des Modus. Vollständige Suite am Stand
+`71189f9`: 10.477 bestanden, 1 übersprungen, kein Fehler.
 
 ## Zugehörige Dokumentationen
 
