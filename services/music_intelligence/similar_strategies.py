@@ -6,7 +6,8 @@
   local       gemeinsame Genres, Tempo und Artist (wie immer)
   similarity  lokale Liste und Klang von AudioMuse zusammengeführt
   hybrid      wie similarity, höchstens zwei Tracks je Artist
-  flow        Klangverlauf von AudioMuse, die Reihenfolge ist das Ergebnis
+  flow        Klangverlauf von AudioMuse, im Tempo leicht geglättet, höchstens drei Tracks
+              mit demselben Artist; die Reihenfolge ist das Ergebnis
 
 Ohne brauchbare Antwort von AudioMuse kommt immer die lokale Liste, und
 `fallback_reason` sagt es. Gründe nennen nur, was in die Auswahl eingegangen ist.
@@ -79,7 +80,7 @@ def similar_tracks(
     if strategy == "flow":
         by_key = _by_key(matched)
         tracks, previous = [], base
-        for step in order_flow(matched.candidates, base, **options)[:limit]:
+        for step in order_flow(matched.candidates, base, limit, **options):
             reason = f"Folgt im Klangverlauf direkt auf „{previous.title}“" if step.direct \
                 else f"Teil des Klangverlaufs ab „{base.title}“"
             tracks.append(entry(step.track, [reason], ["audiomuse"], by_key[step.track.key]))

@@ -29,6 +29,7 @@ from services.music_intelligence.play_matching import HeardSongs, LinkedHistory,
 FOR_YOU_LIMIT, FOR_YOU_PER_ARTIST = 18, 2
 UNHEARD_LIMIT, UNHEARD_PER_ARTIST = 18, 2
 SIMILAR_LIMIT, SIMILAR_PER_ARTIST = 12, 2
+SIMILAR_MIN_SECONDS = 45
 GENRE_LIMIT = 7
 
 _ARTIST_WEIGHT, _GENRE_WEIGHT, _LIKED_WEIGHT, _BPM_WEIGHT = 0.45, 0.25, 0.2, 0.1
@@ -59,6 +60,11 @@ def song_of(track: Track) -> Tuple[str, str]:
 def is_refused(track: Track, dismissed: Dismissed, use_likes: bool) -> bool:
     """Vom Nutzer abgelehnt oder schlecht bewertet."""
     return dismissed.track(track) or (use_likes and 0 < track.rating <= _BAD_RATING)
+
+
+def is_short(track: Track) -> bool:
+    """Skit, Interlude oder Hörprobe. Eine unbekannte Länge (0) zählt nicht als kurz."""
+    return 0 < track.duration < SIMILAR_MIN_SECONDS
 
 
 @dataclass
@@ -259,6 +265,7 @@ def rank_similar(
 ) -> List[RankedTrack]:
     """Alle Tracks mit Bezug zu `base`, die ähnlichsten zuerst. Enthält auch `base`
     selbst und mehrere Versionen eines Stücks, die Auswahl trifft der Aufrufer.
+    Sehr kurze Stücke fehlen.
 
     Voraussetzung ist ein gemeinsames Genre, das nicht fast alle haben, oder eine
     Verbindung über den Artist. Tempo allein macht zwei Tracks nicht ähnlich."""
@@ -277,7 +284,7 @@ def rank_similar(
 
     rated = []
     for track in catalog.tracks:
-        if is_refused(track, dismissed, use_likes):
+        if is_refused(track, dismissed, use_likes) or (track is not base and is_short(track)):
             continue
         shared = genres & set(track.genres)
         same_artist = track.primary_artist.casefold() == artist.casefold()

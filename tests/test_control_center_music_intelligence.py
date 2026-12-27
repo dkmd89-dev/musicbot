@@ -261,6 +261,14 @@ def taste(monkeypatch):
     return history
 
 
+@pytest.fixture
+def mixed(taste, monkeypatch):
+    """Wie `taste`, aber jeder Titel von einem anderen Künstler."""
+    songs = [{"id": f"a{i}", "title": f"A{i}", "artist": "ABCD"[i], "genres": [{"name": "Rap"}]} for i in range(4)]
+    monkeypatch.setattr(cat, "fetch_tracks", lambda api: [cat._to_track(s) for s in songs])
+    cat.clear_cache()
+
+
 async def _put(client, content_type, content_id, status, headers=_SAME_ORIGIN):
     body = {"content_type": content_type, "content_id": content_id, "status": status}
     return await client.put(f"{_BASE}/discovery/state", json=body, headers=headers)
@@ -433,7 +441,7 @@ async def test_combined_strategies_name_sources_and_true_reasons(client, taste, 
 
 
 @pytest.mark.asyncio
-async def test_flow_keeps_the_order_and_claims_transitions_only_when_true(client, taste, monkeypatch):
+async def test_flow_keeps_the_order_and_claims_transitions_only_when_true(client, mixed, monkeypatch):
     audio = _FakeAudio(["a3", "a1", "a2"])
     _use_audio(monkeypatch, audio)
     flow = await _similar(client, strategy="flow")
@@ -445,6 +453,12 @@ async def test_flow_keeps_the_order_and_claims_transitions_only_when_true(client
     flow = await _similar(client, strategy="flow")
     assert [t["id"] for t in flow["tracks"]] == ["a3", "a2"]
     assert flow["tracks"][1]["reasons"][0] == f"Teil des Klangverlaufs ab „{titles['a0']}“"
+
+
+@pytest.mark.asyncio
+async def test_flow_holds_three_tracks_of_an_artist_with_the_start(client, taste, monkeypatch):
+    _use_audio(monkeypatch, _FakeAudio(["a3", "a1", "a2"]))
+    assert [t["id"] for t in (await _similar(client, strategy="flow"))["tracks"]] == ["a3", "a1"]
 
 
 @pytest.mark.asyncio
@@ -474,7 +488,7 @@ async def test_every_problem_leads_to_the_local_list(client, taste, monkeypatch,
 
 
 @pytest.mark.asyncio
-async def test_order_of_the_flow_reaches_navidrome(client, taste, monkeypatch, _setup):
+async def test_order_of_the_flow_reaches_navidrome(client, mixed, monkeypatch, _setup):
     _use_audio(monkeypatch, _FakeAudio(["a3", "a1", "a2"]))
     flow = await _similar(client, strategy="flow")
     ids = [t["id"] for t in [flow["track"], *flow["tracks"]]]
