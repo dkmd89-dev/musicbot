@@ -1359,6 +1359,14 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 .cc-dc-tile-sub { color: var(--tblr-secondary); font-size: 0.875rem; }
 /* Auf der Startseite bleibt es bei einer Reihe; die ganze Liste hat ihre Ansicht. */
 #dc-for-you [data-st-more], #dc-unheard [data-st-more] { display: none; }
+/* Eigene Ansicht: ein gemeinsames Raster mit so vielen Spalten, wie passen. Die
+   beiden Reihen aus dem Dokument lösen sich darin auf, sonst bliebe eine Lücke. */
+.cc-dc-full .cc-dc-shelf-body:has(.cc-dc-track) {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); align-content: start; gap: 1.25rem 0.75rem;
+}
+.cc-dc-full .cc-dc-shelf-body .cc-dc-gallery,
+.cc-dc-full .cc-dc-shelf-body > div,
+.cc-dc-full .cc-dc-shelf-body > div:not(.cc-dc-gallery) > div:not([hidden]) { display: contents; }
 @media (max-width: 991.98px) {
   .cc-dc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
   .cc-dc-tile { min-height: 9rem; padding: 1rem; }
@@ -1408,7 +1416,6 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   .cc-dc-gallery { display: flex; gap: 0.5rem; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 0.5rem; }
   .cc-dc-person, .cc-dc-track { flex: 0 0 9.5rem; scroll-snap-align: start; }
   .cc-dc-artist { flex: 0 0 9.5rem; scroll-snap-align: start; }
-  .cc-dc-full .cc-dc-tracks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
   .cc-dc-row .btn { min-width: 44px; min-height: 44px; }
   #dp-strategy .form-select, #dq-input, #dq-results .btn { min-height: 44px; }
   /* Die Marken bleiben beim Scrollen stehen, der Zeitraum nicht. */
