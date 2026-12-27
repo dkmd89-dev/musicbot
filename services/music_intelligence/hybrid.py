@@ -15,17 +15,17 @@ from __future__ import annotations
 import math
 from collections import Counter
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from services.music_intelligence.audio_similarity import Candidate
 from services.music_intelligence.catalog import Track
 from services.music_intelligence.discovery import NOTHING_DISMISSED, Dismissed
-from services.music_intelligence.track_picks import SIMILAR_PER_ARTIST, is_refused, song_of
+from services.music_intelligence.track_picks import SIMILAR_LIMIT, SIMILAR_PER_ARTIST, is_refused, is_short, song_of
 
-_FLOW_MAX_SKIPS = 2
-_FLOW_BPM, _FLOW_GENRE, _FLOW_ARTIST = 0.5, 0.3, 0.2
-_FLOW_BPM_SPREAD = 40.0
-_UNKNOWN = 0.5  # fehlt Tempo oder Genre, zählt der Teil weder für noch gegen den Track
+FLOW_PER_ARTIST = 3
+_FLOW_MAX_SHIFT = 2
+_UNKNOWN_BPM_GAP = 20  # fehlt ein Tempo, zählt der Übergang wie ein mittlerer
 
 
 @dataclass(frozen=True)
@@ -71,11 +71,11 @@ class FlowStep:
 def usable(
     tracks: Sequence[Track], base: Track, *, use_likes: bool = False, dismissed: Dismissed = NOTHING_DISMISSED,
 ) -> List[Track]:
-    """Ohne den Ausgangstrack, ohne Abgelehntes, jedes Stück nur in der vordersten Version."""
+    """Ohne den Ausgangstrack, ohne Abgelehntes und sehr Kurzes, jedes Stück nur in der vordersten Version."""
     seen, result = {song_of(base)}, []
     for track in tracks:
         song = song_of(track)
-        if song not in seen and not is_refused(track, dismissed, use_likes):
+        if song not in seen and not is_short(track) and not is_refused(track, dismissed, use_likes):
             seen.add(song)
             result.append(track)
     return result
@@ -129,42 +129,63 @@ def limit_per_artist(ranked: Sequence[FusedTrack], per_artist: int = SIMILAR_PER
     return result
 
 
-def transition_cost(previous: Track, following: Track) -> float:
-    """0 (fließend) bis 1 (harter Wechsel) nach Tempo, Genres und Artist."""
-    tempo = genre = _UNKNOWN
+def limit_participation(tracks: Sequence[Track], base: Track, per_artist: int = FLOW_PER_ARTIST) -> List[Track]:
+    """Höchstens `per_artist` Tracks mit demselben Artist, auch als Gast. `base` zählt mit,
+    denn eine Playlist aus dem Klangverlauf beginnt mit ihm."""
+    counts = Counter({artist.casefold() for artist in base.artists})
+    result = []
+    for track in tracks:
+        artists = {artist.casefold() for artist in track.artists}
+        if all(counts[artist] < per_artist for artist in artists):
+            counts.update(artists)
+            result.append(track)
+    return result
+
+
+def _tempo_gap(previous: Track, following: Track) -> int:
     if previous.bpm and following.bpm:
-        tempo = min(1.0, abs(previous.bpm - following.bpm) / _FLOW_BPM_SPREAD)
-    if previous.genres and following.genres:
-        first, second = set(previous.genres), set(following.genres)
-        genre = 1 - len(first & second) / len(first | second)
-    same_artist = previous.primary_artist.casefold() == following.primary_artist.casefold()
-    return _FLOW_BPM * tempo + _FLOW_GENRE * genre + _FLOW_ARTIST * same_artist
+        return abs(previous.bpm - following.bpm)
+    return _UNKNOWN_BPM_GAP
+
+
+def smooth_tempo(tracks: Sequence[Track], base: Track, max_shift: int = _FLOW_MAX_SHIFT) -> List[Track]:
+    """Dieselben Tracks mit der kleinsten Summe der Temposprünge ab `base`.
+
+    Kein Track rückt um mehr als `max_shift` Plätze, so bleibt der Verlauf erkennbar.
+    Bei gleicher Summe gewinnt die Folge, die näher am Original beginnt."""
+    count = len(tracks)
+
+    @lru_cache(maxsize=None)
+    def best(place: int, used: int, last: int) -> Optional[Tuple[int, Tuple[int, ...]]]:
+        if place == count:
+            return 0, ()
+        overdue = place - max_shift
+        if overdue >= 0 and not used >> overdue & 1:
+            choices = [overdue]  # darf nicht weiter nach hinten
+        else:
+            choices = [i for i in range(max(0, overdue), min(count, place + max_shift + 1)) if not used >> i & 1]
+        previous, options = base if last < 0 else tracks[last], []
+        for i in choices:
+            rest = best(place + 1, used | 1 << i, i)
+            if rest is not None:
+                options.append((_tempo_gap(previous, tracks[i]) + rest[0], (i, *rest[1])))
+        return min(options, default=None)
+
+    return [tracks[i] for i in best(0, 0, -1)[1]]
 
 
 def order_flow(
-    walk: Sequence[Candidate], base: Track, *, window: int = 1, use_likes: bool = False,
+    walk: Sequence[Candidate], base: Track, limit: int = SIMILAR_LIMIT, *, use_likes: bool = False,
     dismissed: Dismissed = NOTHING_DISMISSED,
 ) -> List[FlowStep]:
-    """Klangverlauf von AudioMuse, bereinigt und sonst in unveränderter Reihenfolge.
-
-    Mit `window` > 1 darf für jeden Platz einer der vordersten Tracks mit dem
-    weichsten Übergang vorrücken. Wer zweimal übergangen wurde, ist als Nächster dran."""
-    first: Dict[tuple, Candidate] = {}
+    """Die ersten `limit` Tracks des Klangverlaufs von AudioMuse, bereinigt und im Tempo
+    leicht geglättet. Das Glätten ändert nur die Folge, nicht die Auswahl."""
+    position: Dict[tuple, int] = {}
     for candidate in walk:
-        first.setdefault(candidate.track.key, candidate)
+        position.setdefault(candidate.track.key, candidate.position)
     kept = usable([c.track for c in walk], base, use_likes=use_likes, dismissed=dismissed)
-    waiting = [[first[track.key], 0] for track in kept]  # [Kandidat, wie oft übergangen]
-
-    steps: List[FlowStep] = []
-    previous, position = base, -1
-    while waiting:
-        front = waiting[:window]
-        index = next((i for i, (_, skips) in enumerate(front) if skips >= _FLOW_MAX_SKIPS), None)
-        if index is None:
-            index = min(range(len(front)), key=lambda i: transition_cost(previous, front[i][0].track))
-        for entry in waiting[:index]:
-            entry[1] += 1
-        candidate = waiting.pop(index)[0]
-        steps.append(FlowStep(candidate.track, candidate.position == position + 1))
-        previous, position = candidate.track, candidate.position
+    steps, previous = [], -1
+    for track in smooth_tempo(limit_participation(kept, base)[:limit], base):
+        steps.append(FlowStep(track, position[track.key] == previous + 1))
+        previous = position[track.key]
     return steps

@@ -308,6 +308,7 @@ für 7, 30 und 90 Tage: kein einziger Fall. Falsch war die Darstellung:
 **Grenzen**
 
 - Doppeltes oder halbes Tempo (70 zu 140 BPM) gilt nicht als ähnlich.
+- Stücke unter 45 Sekunden (Skits, Interludes) fehlen bei den ähnlichen Titeln. Als Ausgangstitel gehen sie.
 - Vergessene Einzeltitel erscheinen nur, wenn sie zum Geschmack des Zeitraums passen, höchstens zwei je Künstler.
 
 ## 7. Phase 5: Discovery-Playlists (2026-12-27)

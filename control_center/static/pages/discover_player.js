@@ -11,7 +11,7 @@ const _DP_STRATEGIES = {
   local: ["Genre und Tempo", "Gemeinsame Genres, ähnliches Tempo, verwandte Künstler"],
   similarity: ["Mit Klang", "Genre und Tempo, dazu Titel, die ähnlich klingen"],
   hybrid: ["Mit Klang, mehr Künstler", "Wie „Mit Klang“, höchstens zwei Titel je Künstler"],
-  flow: ["Klangverlauf", "Nur nach Klang, in einer Reihenfolge zum Durchhören ab diesem Titel"],
+  flow: ["Klangverlauf", "Zum Durchhören ab diesem Titel: nach Klang gewählt, ohne unnötige Temposprünge, höchstens drei Titel je Künstler"],
 };
 const _DP_FALLBACK = {
   not_analyzed: "Zu diesem Titel gibt es noch keinen Klangvergleich.",

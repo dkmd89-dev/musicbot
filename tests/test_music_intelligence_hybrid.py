@@ -12,7 +12,7 @@ from services.music_intelligence.audio_similarity import Candidate
 from services.music_intelligence.catalog import Track
 from services.music_intelligence.discovery import Dismissed
 from services.music_intelligence.hybrid import (
-    FusionSettings, fuse, limit_per_artist, order_flow, transition_cost, usable,
+    FusionSettings, fuse, limit_per_artist, order_flow, smooth_tempo, usable,
 )
 from services.music_intelligence.play_matching import MatchStatus
 
@@ -110,28 +110,26 @@ def _walk(*tracks):
     return [Candidate(t, 0.9 - i / 100, MatchStatus.EXACT, i) for i, t in enumerate(tracks)]
 
 
-def test_transition_cost():
-    slow = _track("1", "X", bpm=100, genres=("Trap", "Rap"))
-    fast = _track("2", "Y", bpm=120, genres=("Trap", "Pop"))
-    assert transition_cost(slow, fast) == pytest.approx(0.5 * 0.5 + 0.3 * (1 - 1 / 3))
-    assert transition_cost(slow, slow) == pytest.approx(0.2)
-    assert transition_cost(slow, _track("3", "Z", bpm=200, genres=("Pop",))) == pytest.approx(0.8)
-    assert transition_cost(slow, _track("4", "Z")) == pytest.approx(0.4)  # Tempo und Genre unbekannt
-
-
 def test_walk_is_kept_and_never_sorted_by_distance():
-    for window in (1, 3):  # gleiche Kosten: auch mit Anpassung bleibt die Folge
-        steps = order_flow(_walk(D, A, C, B), BASE, window=window)  # Abstände fallen, die Folge zählt
-        assert _ids(steps) == ["d", "a", "c", "b"] and all(s.direct for s in steps)
-    rough = [_track(str(i), bpm=bpm) for i, bpm in enumerate((180, 60, 175, 65))]
-    assert _ids(order_flow(_walk(*rough), _track("s", bpm=60))) == ["0", "1", "2", "3"]
+    steps = order_flow(_walk(D, A, C, B), BASE)  # Abstände fallen, ohne Tempo zählt nur die Folge
+    assert _ids(steps) == ["d", "a", "c", "b"] and all(s.direct for s in steps)
+    even = [_track(str(i), bpm=100) for i in range(12)]
+    assert _ids(order_flow(_walk(*even), _track("s", bpm=100))) == [str(i) for i in range(12)]
 
 
 def test_smoother_transition_moves_up_and_is_not_called_direct():
     base = _track("s", bpm=100)
     fast, near = _track("fast", bpm=180), _track("near", bpm=102)
-    steps = order_flow(_walk(fast, near), base, window=3)
+    steps = order_flow(_walk(fast, near), base)
     assert [(s.track.id, s.direct) for s in steps] == [("near", False), ("fast", False)]
+
+
+def test_real_flow_loses_its_largest_jump():
+    """„7 Mädchen“ mit der Folge vom 2026-12-27: 79 auf 140 BPM verschwindet."""
+    tempos = (112, 135, 153, 79, 140, 79, 120, 117, 140, 90, 124, 144)
+    pool = [_track(str(i), bpm=bpm) for i, bpm in enumerate(tempos)]
+    smooth = [t.bpm for t in smooth_tempo(pool, _track("s", bpm=136))]
+    assert smooth == [112, 135, 153, 140, 120, 79, 79, 90, 117, 124, 140, 144]
 
 
 def test_a_removed_track_breaks_the_direct_link():
@@ -141,14 +139,36 @@ def test_a_removed_track_breaks_the_direct_link():
     assert order_flow([], BASE) == []
 
 
-def test_nobody_jumps_far_or_waits_forever():
+def _jumps(base, tracks):
+    return sum(abs(a.bpm - b.bpm) for a, b in zip([base, *tracks], tracks))
+
+
+def test_smoothing_is_the_best_order_within_two_places():
     base = _track("s", bpm=100)
-    pool = [_track(str(i), bpm=bpm) for i, bpm in enumerate((180, 170, 100, 101, 102, 103))]
-    assert _ids(order_flow(_walk(*pool), base, window=3)) == ["2", "3", "0", "1", "4", "5"]  # 0 und 1 je zweimal übergangen
-    for order in itertools.permutations(pool):
-        result = [s.track for s in order_flow(_walk(*order), base, window=3)]
+    pool = [_track(str(i), bpm=bpm) for i, bpm in enumerate((180, 170, 100, 101, 140, 103))]
+    for order in itertools.islice(itertools.permutations(pool), 0, None, 7):
+        result = smooth_tempo(order, base)
         assert sorted(t.id for t in result) == sorted(t.id for t in order)
-        assert all(order.index(t) - place <= 2 for place, t in enumerate(result))
+        allowed = [p for p in itertools.permutations(order) if all(abs(order.index(t) - i) <= 2 for i, t in enumerate(p))]
+        assert result in [list(p) for p in allowed] and _jumps(base, result) == min(_jumps(base, p) for p in allowed)
+
+
+def test_smoothing_changes_the_order_but_not_the_choice():
+    pool = [_track(str(i), bpm=bpm) for i, bpm in enumerate((180, 60, 175, 65, 120, 100))]
+    assert sorted(_ids(order_flow(_walk(*pool), _track("s", bpm=100), 4))) == ["0", "1", "2", "3"]
+
+
+def test_flow_has_at_most_three_tracks_with_an_artist_including_the_start():
+    base = Track(id="s", title="Start", artist="Paula • Gast", artists=("Paula", "Gast"))
+    guest = Track(id="gast", title="Als Gast", artist="Haft • PAULA", artists=("Haft", "PAULA"))
+    walk = _walk(_track("p1", "Paula"), guest, _track("p2", "Paula"), A, *[_track(f"x{i}", "X") for i in range(4)], B)
+    assert _ids(order_flow(walk, base)) == ["p1", "gast", "a", "x0", "x1", "x2", "b"]
+
+
+def test_very_short_tracks_are_left_out_unknown_length_stays():
+    tracks = [_track("skit", duration=44), _track("lied", duration=45), _track("offen", duration=0)]
+    assert [t.id for t in usable(tracks, BASE)] == ["lied", "offen"]
+    assert _ids(order_flow(_walk(*tracks), BASE)) == ["lied", "offen"]
 
 
 def test_versions_and_repeats_appear_once_at_their_first_place():

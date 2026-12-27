@@ -2,7 +2,7 @@
 
 [Music Intelligence](../MUSIC_INTELLIGENCE.md) · [Discovery 2.0](DISCOVERY_2_0.md) · [Index](../INDEX.md)
 
-**Status:** H1 bis H5 umgesetzt (2026-12-27), H6 geplant. Jede Phase braucht eine eigene Freigabe.
+**Status:** H1 bis H6 umgesetzt (2026-12-27). Jede Phase braucht eine eigene Freigabe.
 **Geprüfter Stand:** MusicBot `main` `c25ec61`, AudioMuse-AI 3.8.3 (Quellcode der laufenden Installation).
 
 Kennzeichnung der Aussagen:
@@ -346,7 +346,7 @@ Gegenmaßnahme zum zweiten Nachteil: Herkunft und Zahl der Kandidaten stehen in 
 
 Im Median bleiben 10,5 der 12 Titel gleich, vor allem die Reihenfolge ändert sich.
 
-Hybrid verändert die Empfehlungen also stark. Ob sie besser sind, sagt diese Zahl nicht, das klärt H6.
+Hybrid verändert die Empfehlungen also stark. Ob sie besser sind, sagt diese Zahl nicht, das zeigt nur das Hören.
 
 ## 7. Radius-Flow
 
@@ -365,28 +365,27 @@ nichts mehr hergibt. Wie weit eine Liste vom Ausgangstitel wegführt, hängt des
 
 1. Radius-Liste mit `n = 60` holen, Reihenfolge behalten.
 2. Zuordnen, Ausschlüsse und Dubletten entfernen. Die übrigen Titel behalten ihre Folge.
-3. **Anpassung, in 1.0 ausgeschaltet** (`window = 1`): Für den nächsten Platz kommen nur die drei vordersten verbliebenen Titel infrage. Es gewinnt der
-   mit den geringsten Übergangskosten, bei Gleichstand der frühere im Lauf. Wer zweimal übergangen wurde, ist als
-   Nächster dran.
-4. Auf `limit` kürzen.
-
-```text
-Übergangskosten = 0,5 × Tempoabstand (0 bis 1, voll ab 40 BPM)
-                + 0,3 × (1 − Anteil gemeinsamer Genres)
-                + 0,2 × (gleicher Hauptkünstler wie der vorige Titel)
-```
-
-Gewichte und Fensterbreite sind Startwerte **[Annahme, H6]**. Fehlt ein Tempo oder Genre, zählt der Teil neutral mit 0,5.
-Das Fenster hält die Anpassung klein: Kein Titel rückt um mehr als zwei Plätze vor und keiner wird immer weiter nach hinten geschoben, der Klangverlauf bleibt die
-Hauptgrundlage.
+3. Höchstens drei Titel mit demselben Künstler, auch als Gast. Der Ausgangstitel zählt mit, weil die Playlist mit ihm beginnt.
+4. Auf `limit` kürzen. Damit steht die Auswahl fest.
+5. **Tempo glätten** (seit H6): Dieselben Titel kommen in die Folge mit der kleinsten Summe der Temposprünge. Kein Titel
+   rückt um mehr als zwei Plätze, so bleibt der Klangverlauf erkennbar. Fehlt ein Tempo, zählt der Übergang wie 20 BPM.
 
 **Grenze:** Entfällt ein Titel, waren seine Nachbarn nicht füreinander gewählt. Weil Übergangsabstände fehlen, lässt sich
 das nicht ausgleichen. Deshalb werden 60 statt 30 geholt, und die Oberfläche behauptet einen Klangübergang nur, wo beide
 Titel im Lauf direkt aufeinander folgten.
 
 **Messung nach H2** (60 zufällige Ausgangstitel, echte Antworten): Im Median folgen unter den ersten zwölf Titeln nur drei
-so aufeinander, wie AudioMuse sie gesetzt hat. Die Anpassung griffe also deutlich stärker ein als beabsichtigt. Deshalb
-bleibt der Lauf seit H3 unverändert, bis H6 einen hörbaren Gewinn belegt.
+so aufeinander, wie AudioMuse sie gesetzt hat.
+
+**Messung in H6** (51 feste Ausgangstitel, Mittelwerte je Liste):
+
+| Verfahren | Sprung in BPM | größter Sprung | Sprünge ab 40 BPM | Verschiebung in Plätzen |
+|---|---|---|---|---|
+| Folge von AudioMuse | 26,8 | 66 | 3,6 | 0 |
+| früherer Entwurf: Tempo, Genre und Künstler, Fenster 3 | 19,2 | 62 | 2,0 | 1,2 |
+| **nur Tempo, höchstens zwei Plätze** | **16,4** | **52** | **1,4** | **0,9** |
+
+Das gewählte Verfahren hat die kleinsten größten Sprünge und verändert die Folge am wenigsten.
 
 ### 7.3 Warum Radius nicht in RRF einfließt
 
@@ -399,8 +398,8 @@ bleibt der Lauf seit H3 unverändert, bis H6 einen hörbaren Gewinn belegt.
 
 ### 7.4 Flow-Schritt in `hybrid`
 
-Er würde die fertige Auswahl nach den Übergangskosten ordnen. Die Reihenfolge wäre dann keine Rangliste mehr, die
-Begründung „Platz 1“ also falsch. In 1.0 bleibt er aus und wird erst nach einer Hörprobe in H6 entschieden.
+Er würde die fertige Auswahl nach Übergängen ordnen. Die Reihenfolge wäre dann keine Rangliste mehr, die
+Begründung „Platz 1“ also falsch. Er bleibt deshalb aus.
 
 ## 8. Candidate Matching
 
@@ -667,10 +666,10 @@ Zusammenlegen gleicher Anfragen.
 | O-1 | Eigenes Konto oder Token? | **entschieden:** eigenes Konto mit Rolle `user`, angelegt und erprobt | erledigt |
 | O-2 | Liefert AudioMuse wirklich dieselben IDs wie der Katalog? | **ja**, 99,3 % | erledigt |
 | O-3 | Wie viele der 1.409 Titel sind analysiert? | in der Nachmessung 50 von 50, über der Schwelle von 80 %; genaue Zahl mit `scripts/audiomuse_check.py --titel 0` | erledigt |
-| O-4 | Reichen zwei statt drei Modi in der Oberfläche? | nach Überschneidung entscheiden | H6 |
-| O-5 | Sollen 70 und 140 BPM im Flow als nah gelten? | vorerst nein, wie in Discovery 2.0 | H6 |
-| O-6 | Soll die lokale Liste Standard bleiben? | ja, bis H6 eine Verbesserung belegt | H6 |
-| O-7 | Wie stark darf MusicBot den Klangverlauf umordnen? | **entschieden:** vorerst gar nicht; nur bei hörbarem Gewinn einschalten | H6 |
+| O-4 | Reichen zwei statt drei Modi in der Oberfläche? | **entschieden:** alle bleiben. Im Median gleichen sich „Mit Klang“ und „Mit Klang, mehr Künstler“ nur in 6 von 12 Titeln; bei „Mit Klang“ stammen im Median 8 von 12 von einem Künstler | erledigt |
+| O-5 | Sollen 70 und 140 BPM im Flow als nah gelten? | **entschieden:** nein, wie in Discovery 2.0 | erledigt |
+| O-6 | Soll die lokale Liste Standard bleiben? | **entschieden:** ja, bis der Betreiber es ändert; eine Hörprobe ohne Nennung des Modus fand nicht statt | erledigt |
+| O-7 | Wie stark darf MusicBot den Klangverlauf umordnen? | **entschieden** vom Betreiber nach dem Hören: Tempo leicht glätten, höchstens zwei Plätze (Abschnitt 7.2) | erledigt |
 
 ## 20. Roadmap
 
@@ -741,7 +740,7 @@ Abgeschlossen. Der Bestand ist in Abschnitt 2 erneut belegt.
 | **Abnahme** | Flow-Reihenfolge bleibt bis Navidrome erhalten; 200er-Grenze greift; `in_playlist` wird vermerkt; kein neuer Schreibweg |
 | **Tests** | Auswahl, Reihe, Grenze, Reihenfolge mit nachgebautem Navidrome |
 
-### H6 – Qualitätssicherung und Optimierung
+### H6 – Qualitätssicherung und Optimierung (umgesetzt 2026-12-27)
 
 | | |
 |---|---|
@@ -754,7 +753,11 @@ Abgeschlossen. Der Bestand ist in Abschnitt 2 erneut belegt.
 | **Tests** | Regressionstest für jeden geänderten Startwert |
 
 **Reihenfolge:** H1 bis H6 wie aufgeführt. Die Voraussetzungen sind gemessen: Die IDs passen, genug Titel sind analysiert
-und AudioMuse antwortet schnell. Offen bleibt der Nutzen für den Hörer, den erst H6 belegt.
+und AudioMuse antwortet schnell.
+
+**Ergebnis von H6:** Tempo geglättet, höchstens drei Titel je Künstler im Klangverlauf und keine Stücke unter 45 Sekunden,
+jeweils vom Betreiber nach dem Hören entschieden. 41 Ausgangstitel mit allen vier Arten: kein Rückfall, Antwort im Median
+47 bis 157 ms. Nicht gemacht: die Hörprobe von zehn Listen ohne Nennung des Modus. Die vollständige Suite steht aus.
 
 ## Zugehörige Dokumentationen
 

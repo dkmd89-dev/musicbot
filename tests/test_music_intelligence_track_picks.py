@@ -165,6 +165,14 @@ def test_similar_tracks_skip_other_versions_refused_ones_and_repeat_artists_rare
     assert len(_similar(catalog, "s", limit=1)["tracks"]) == 1
 
 
+def test_similar_tracks_leave_out_very_short_ones_but_can_start_from_them():
+    catalog = _wide(*[_track(i, f"Von {i}", ("Trap",), duration=seconds) for i, seconds in
+                      (("start", 200), ("skit", 27), ("lied", 45), ("offen", 0))])
+    assert sorted(_ids(_similar(catalog, "start")["tracks"])) == ["lied", "offen"]
+    from_skit = _similar(catalog, "skit")
+    assert from_skit["track"]["id"] == "skit" and sorted(_ids(from_skit["tracks"])) == ["lied", "offen", "start"]
+
+
 def test_similar_tracks_cope_with_missing_data():
     assert _similar(_catalog(), "fehlt") is None
     catalog = cat.Catalog((cat.Track("1", "A", "", ()), cat.Track("2", "B", "", ())), {})
