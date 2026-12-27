@@ -537,9 +537,11 @@ async def get_song(song_id: str) -> SongDetailResponse:
 async def search(
     q: str = Query(..., min_length=1),
     type: str = Query("all"),
+    limit: Optional[int] = Query(None, ge=1, le=200),
 ) -> SearchResponse:
+    """`limit` gilt für Songs; ohne Angabe entscheidet Navidrome (20)."""
     api = NavidromeAPI()
-    result = await api.search(q)
+    result = await api.search(q, song_count=limit)
     artists = [_map_artist(a) for a in _as_list(result.get("artist"))] if type in ("all", "artists") else []
     albums = [_map_album(a) for a in _as_list(result.get("album"))] if type in ("all", "albums") else []
     songs = [_map_song(s) for s in _as_list(result.get("song"))] if type in ("all", "songs") else []

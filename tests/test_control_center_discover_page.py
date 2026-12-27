@@ -24,7 +24,7 @@ CC_DIR = Path(__file__).resolve().parent.parent / "control_center"
 PAGES = CC_DIR / "static" / "pages"
 SCRIPTS = [CC_DIR / "static" / "common.js"] + [
     PAGES / f"{name}.js"
-    for name in ("statistics_widgets", "navidrome_player", "discover_player", "discover_selection", "discover_releases", "discovery_state", "discovery", "smart_playlists", "artist_intelligence", "discover")
+    for name in ("statistics_widgets", "navidrome_player", "discover_player", "discover_search", "discover_selection", "discover_releases", "discovery_state", "discovery", "smart_playlists", "artist_intelligence", "discover")
 ]
 _API = "/api/v1/music-intelligence"
 _PREFIX = {"X-Forwarded-Prefix": "/controlcenter"}
@@ -104,7 +104,7 @@ def test_library_link_carries_the_artist_from_the_path():
 
 
 def test_discover_is_read_only_for_mappings_and_metadata():
-    for name in ("discover", "discovery", "artist_intelligence"):
+    for name in ("discover", "discovery", "discover_search", "artist_intelligence"):
         js = (PAGES / f"{name}.js").read_text(encoding="utf-8")
         assert not re.search(r'"(POST|PUT|PATCH|DELETE)"', js), name
     writes = re.findall(r'ccApi\("(?:POST|PUT|PATCH|DELETE)", ([`"][^,)]+)',
@@ -719,6 +719,70 @@ async def test_discover_uses_the_existing_player(client):
     for name in ("discover_player", "discovery", "discovery_state"):
         js = (PAGES / f"{name}.js").read_text(encoding="utf-8")
         assert "new Audio" not in js and "/stream/" not in js, name
+
+
+# --- Suche ----------------------------------------------------------------------------
+
+_FIND = "/api/v1/navidrome/search"
+_SEARCH = """const box = _dqEl("dq-results"), find = async (text) => { _dqEl("dq-input").value = text; await _dqSearch(); };
+  const asked = () => calls.filter((c) => c[1].includes("/navidrome/search")).map((c) => c[1].split("?")[1]);
+"""
+
+
+def _found(*songs):
+    return {_FIND: {"body": {"artists": [], "albums": [], "songs": list(songs)}}}
+
+
+def _song(song_id, **extra):
+    return {"id": song_id, "title": "<b>T</b>", "artist": "Paula & Co", "album": "X", "duration": 100, "starred": False, **extra}
+
+
+@needs_node
+def test_search_lists_titles_that_open_similar_ones():
+    flow = _SEARCH + """const hidden = _dqEl("dq-results").hidden; await find(" Paula & Co "); await find("Paula & Co");
+      window.tabler = { Offcanvas: { getInstance: () => null } };
+      const opened = []; _dxOpen = (ref) => opened.push([ref, _dxItems.get(ref).name]);
+      await _dpOpenCurrent({ id: "p0" }, null);
+      return [asked(), box.innerHTML, _dqEl("dq-results").hidden, opened, _dqEl("dq-status").textContent];"""
+    out = _run(then=flow, **_found(*[_song(f"p{i}") for i in range(8)], _song("ohne", artist=None, album=None)), **_similar_answer())
+    asked, html, hidden, opened, status = out["probe"]
+    assert asked == ["q=Paula%20%26%20Co&type=songs&limit=100"], "derselbe Text wird nicht doppelt gesucht"
+    assert html.count("data-dq-open=") == html.count("data-dp-play=") == 9 and "Alle 9 anzeigen" in html
+    assert "<b>T" not in html and "Paula &amp; Co · X" in html and "Unbekannter Künstler" in html
+    assert "data-dx-item" not in html, "Treffer zählen nicht als gezeigte Empfehlung"
+    assert hidden is False and status == "9 Titel gefunden"
+    assert opened == [["player|track:u0", "<b>T</b>"]]
+
+
+@needs_node
+def test_search_short_empty_and_failed():
+    flow = _SEARCH + """await find("P"); const short = [asked().length, _dqEl("dq-results").hidden];
+      await find("nichts"); const none = box.innerHTML; await find("  "); return [short, none, box.innerHTML, _dqEl("dq-results").hidden];"""
+    short, none, cleared, hidden = _run(then=flow, **_found())["probe"]
+    assert short == [0, True] and "Kein Titel in deiner Library" in none
+    assert (cleared, hidden) == ("", True)
+    failed = _run(then=_SEARCH + 'await find("abc"); const n = asked().length; await _dqSearch(); return [n, asked().length, box.innerHTML];',
+                  **{_FIND: {"status": 502, "body": {"error": {"message": "weg"}}}})["probe"]
+    assert failed[:2] == [1, 2] and "Kein Titel" not in failed[2]
+
+
+@needs_node
+def test_late_search_answer_is_dropped():
+    flow = _SEARCH + """const open = {}; ccApi = (method, url) => new Promise((done) => { open[url.match(/q=(\\w+)/)[1]] = done; });
+      const song = (id) => ({ songs: [{ id, title: id, artist: "A" }] });
+      const first = find("alt"), second = find("neu"); open.neu(song("neu1")); await second; open.alt(song("alt1")); await first;
+      return box.innerHTML;"""
+    html = _run(then=flow)["probe"]
+    assert 'data-dq-open="neu1"' in html and "alt1" not in html
+
+
+@pytest.mark.asyncio
+async def test_static_files_are_checked_for_updates(client):
+    for path in ("/static/pages/discover_search.js", "/static/common.css"):
+        res = await client.get(path)
+        assert res.status_code == 200 and res.headers["cache-control"] == "no-cache"
+        again = await client.get(path, headers={"If-None-Match": res.headers["etag"]})
+        assert (again.status_code, again.content, again.headers["cache-control"]) == (304, b"", "no-cache")
 
 
 # --- Empfehlungen als Playlist ---------------------------------------------------------

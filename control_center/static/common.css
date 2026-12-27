@@ -1231,6 +1231,11 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 /* Discover: Künstler-Galerie, Listenzeilen und Playlist-Vorlagen. */
 .cc-dc-row + .cc-dc-row { border-top: 1px solid var(--tblr-border-color-translucent); }
 .cc-dc-row { padding: 0.4rem 0; }
+.cc-dq-open {
+  display: flex; flex: 1 1 auto; align-items: center; gap: 0.5rem; min-width: 0; min-height: 44px; padding: 0;
+  color: inherit; text-align: left; background: none; border: 0; border-radius: var(--tblr-border-radius);
+}
+.cc-dq-open:hover .icon, .cc-dq-open:focus-visible .icon { color: var(--tblr-primary) !important; }
 .cc-dc-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1rem 0.75rem; }
 .cc-dc-person {
   display: flex; flex-direction: column; align-items: center; gap: 0.15rem; min-width: 0; padding: 0.5rem;
@@ -1369,7 +1374,7 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   .cc-dc-person, .cc-dc-track { flex: 0 0 9.5rem; scroll-snap-align: start; }
   .cc-dc-artist { flex: 0 0 9.5rem; scroll-snap-align: start; }
   .cc-dc-row .btn { min-width: 44px; min-height: 44px; }
-  #dp-strategy .form-select { min-height: 44px; }
+  #dp-strategy .form-select, #dq-input, #dq-results .btn { min-height: 44px; }
   /* Die Marken bleiben beim Scrollen stehen, der Zeitraum nicht. */
   .cc-dc-bar { display: contents; }
   .cc-dc-nav { position: sticky; top: 0; z-index: 10; margin-bottom: 0.5rem; background: var(--tblr-body-bg); }

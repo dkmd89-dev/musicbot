@@ -198,3 +198,25 @@ async def test_cover_can_leave_out_the_default_artist_image(client, monkeypatch,
     response = await client.get(f"/api/v1/navidrome/cover/abc{query}")
     assert response.status_code == status
     assert response.content == (b"" if status == 204 else default if is_default else photo)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("query, sent", [
+    ("", {"query": "Paula"}),
+    ("&limit=100", {"query": "Paula", "songCount": 100}),
+    ("&limit=0", None),
+    ("&limit=201", None),
+])
+async def test_search_passes_the_song_limit(client, monkeypatch, query, sent):
+    seen = []
+
+    def _search(self, endpoint, params=None):
+        seen.append(params)
+        return {"subsonic-response": {"searchResult3": {"song": [{"id": "s1", "title": "T", "artist": "A"}]}}}
+
+    monkeypatch.setattr(NavidromeAPI, "make_request", _search)
+    res = await client.get(f"/api/v1/navidrome/search?q=Paula&type=songs{query}")
+    if sent is None:
+        assert res.status_code == 422 and not seen
+    else:
+        assert seen == [sent] and [s["id"] for s in res.json()["songs"]] == ["s1"]

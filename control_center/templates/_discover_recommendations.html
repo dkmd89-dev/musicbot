@@ -6,6 +6,16 @@
 {%- endmacro %}
 <div id="dc-status"></div>
 
+{# Suche: static/pages/discover_search.js #}
+<form id="dq-form" class="mb-3" role="search" autocomplete="off">
+  <div class="input-icon">
+    <span class="input-icon-addon"><svg class="icon"><use href="#i-search"/></svg></span>
+    <input type="search" id="dq-input" class="form-control" placeholder="Titel oder Künstler suchen" aria-label="Titel oder Künstler suchen, um ähnliche Titel zu finden">
+  </div>
+  <div class="visually-hidden" id="dq-status" role="status"></div>
+</form>
+<div class="mb-4" id="dq-results" data-dp-queue hidden></div>
+
 <div class="cc-dc-bar">
   <div class="cc-dc-nav">
     <nav class="cc-dc-chips" id="dc-chips" aria-label="Zu Abschnitt springen">
