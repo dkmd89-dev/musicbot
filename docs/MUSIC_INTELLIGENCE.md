@@ -65,7 +65,10 @@ ausschließlich in Library und Maintenance gepflegt.
   „Weitere Informationen“ (Panel mit allen Gründen) und die passende Playlist.
 - „Sammlung“ zeigt alles Markierte nach Status gefiltert und den Verlauf; dort lässt sich jeder Status zurücksetzen
   und das Zurücksetzen rückgängig machen.
-- Das Suchfeld über den Empfehlungen findet jeden eigenen Titel. Sein Panel zeigt ähnliche Titel, mit AudioMuse
+- Die Startseite von „Entdecken“ zeigt Suche, Tagesvorschlag, vier Einstiege und „Für dich“. „Neue Musik“, „Künstler“
+  (mit Wiederentdecken und ähnlichen Künstlern), „Stöbern“ (Genre und Stimmung) und „Noch nicht gehört“ sind eigene
+  Ansichten mit eigener Adresse (`&view=`).
+- Das Suchfeld oben auf der Startseite findet jeden eigenen Titel. Sein Panel zeigt ähnliche Titel, mit AudioMuse
   wahlweise auch nach Klang oder als Klangverlauf, siehe [Hybrid Discovery](music-intelligence/HYBRID_DISCOVERY_BLUEPRINT_1_0.md).
 - „Nach Stimmung“ findet Titel über acht Stimmungen, kombinierte deutsche Begriffe oder eine eigene
   Beschreibung des Klangs, auf Wunsch mit BPM-Bereich, und übernimmt sie als Playlist. Sichtbar nur mit eingerichtetem AudioMuse, siehe

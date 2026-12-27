@@ -49,7 +49,10 @@ function _dsOnClick(event) {
   const url = new URL(link.href, window.location.href);
   if (url.pathname !== window.location.pathname || url.origin !== window.location.origin || url.hash) return;
   event.preventDefault();
-  _dsGo((link.dataset.discoverTab && _dsLast[link.dataset.discoverTab]) || url.pathname + url.search);
+  // Aus einem anderen Bereich zurück = zurück zur Auswahl; der Reiter des offenen Bereichs führt an dessen Anfang.
+  const tab = link.dataset.discoverTab;
+  const current = new URLSearchParams(window.location.search).get("tab") || "recommendations";
+  _dsGo((tab && tab !== current && _dsLast[tab]) || url.pathname + url.search);
 }
 
 // --- gemeinsame Bausteine -------------------------------------------------------

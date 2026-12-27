@@ -1332,17 +1332,38 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 .cc-dc-media .cc-dx-badge:empty { display: none; }
 /* Sprungmarken und Zeitraum: zwei verschiedene Dinge, daher getrennte Bedienelemente. */
 .cc-dc-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
-.cc-dc-nav { min-width: 0; }
 .cc-dc-chips { position: relative; display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; padding: 0.25rem; }
 .cc-dc-chips .btn { flex-shrink: 0; }
 /* Heller Text auf vollem Türkis wäre zu kontrastarm: getönter Grund und kräftiger Rand. */
 .cc-dc-chips .btn.active, #dm-moods .btn.active, #dm-terms .btn.active { color: var(--tblr-body-color); background: rgba(var(--tblr-primary-rgb), 0.25); box-shadow: inset 0 0 0 2px var(--tblr-primary); }
-.cc-dc-chips.cc-dc-more {
-  -webkit-mask-image: linear-gradient(90deg, currentcolor calc(100% - 3rem), transparent);
-  mask-image: linear-gradient(90deg, currentcolor calc(100% - 3rem), transparent);
-}
 .cc-dc-tools { display: flex; align-items: center; gap: 0.5rem; }
 .cc-dc-days { flex-wrap: nowrap; }
+/* Auf der Startseite steht oben höchstens die Auswahl; ohne sie bleibt kein Leerraum. */
+.cc-dc-bar:has(> #dc-back[hidden]) { margin-bottom: 0; }
+.cc-dc-bar:has(> #dc-back[hidden]) #dl-open:not([hidden]) { margin-bottom: 1rem; }
+/* Große Einstiege der Startseite. */
+.cc-dc-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-top: 1.25rem; }
+.cc-dc-tiles[hidden] { display: none; }
+.cc-dc-tile {
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 0.25rem; min-height: 11rem; padding: 1.25rem;
+  border: 1px solid var(--tblr-border-color); border-radius: 14px; color: var(--tblr-body-color);
+  background: linear-gradient(150deg, rgba(var(--tblr-primary-rgb), 0.30), rgba(var(--tblr-primary-rgb), 0.04) 70%);
+}
+.cc-dc-tile-kuenstler { background: linear-gradient(150deg, rgba(var(--tblr-azure-rgb), 0.30), rgba(var(--tblr-azure-rgb), 0.04) 70%); }
+.cc-dc-tile-stoebern { background: linear-gradient(150deg, rgba(var(--tblr-purple-rgb), 0.30), rgba(var(--tblr-purple-rgb), 0.04) 70%); }
+.cc-dc-tile-ungehoert { background: linear-gradient(150deg, rgba(var(--tblr-orange-rgb), 0.30), rgba(var(--tblr-orange-rgb), 0.04) 70%); }
+.cc-dc-tile:hover { color: var(--tblr-body-color); text-decoration: none; border-color: var(--tblr-primary); }
+.cc-dc-tile:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
+.cc-dc-tile .icon { width: 2.5rem; height: 2.5rem; margin-bottom: auto; }
+.cc-dc-tile-title { font-size: 1.25rem; font-weight: 600; line-height: 1.25; }
+.cc-dc-tile-sub { color: var(--tblr-secondary); font-size: 0.875rem; }
+/* Auf der Startseite bleibt es bei einer Reihe; die ganze Liste hat ihre Ansicht. */
+#dc-for-you [data-st-more], #dc-unheard [data-st-more] { display: none; }
+@media (max-width: 991.98px) {
+  .cc-dc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .cc-dc-tile { min-height: 9rem; padding: 1rem; }
+  .cc-dc-tile-title { font-size: 1.05rem; }
+}
 .cc-dc-days .nav-link.active { border-color: var(--tblr-primary); }
 .cc-dc-days .nav-link:focus-visible, .cc-dc-chips .btn:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 1px; }
 /* Banner: Cover rechts, zum Text hin ausgeblendet. */
@@ -1387,12 +1408,10 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   .cc-dc-gallery { display: flex; gap: 0.5rem; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 0.5rem; }
   .cc-dc-person, .cc-dc-track { flex: 0 0 9.5rem; scroll-snap-align: start; }
   .cc-dc-artist { flex: 0 0 9.5rem; scroll-snap-align: start; }
+  .cc-dc-full .cc-dc-tracks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
   .cc-dc-row .btn { min-width: 44px; min-height: 44px; }
   #dp-strategy .form-select, #dq-input, #dq-results .btn { min-height: 44px; }
   /* Die Marken bleiben beim Scrollen stehen, der Zeitraum nicht. */
-  .cc-dc-bar { display: contents; }
-  .cc-dc-nav { position: sticky; top: 0; z-index: 10; margin-bottom: 0.5rem; background: var(--tblr-body-bg); }
-  .cc-dc-tools { margin-bottom: 1rem; }
   /* Schmal: Cover als Hintergrund, darüber ein dunkler Verlauf von links. */
   .cc-dc-hero > .avatar { width: 100%; aspect-ratio: auto; -webkit-mask-image: none; mask-image: none; }
   .cc-dc-hero::after {
@@ -1420,14 +1439,13 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   .cc-dc-days { --tblr-nav-link-padding-x: 0.25rem; }
 }
 /* Künstlerspalte neben dem Banner: beginnt auf gleicher Höhe. */
-@media (min-width: 1400px) { .cc-dc-first { margin-top: 0; } }
 @media (min-width: 1200px) { .cc-dc-page { --tblr-gutter-x: 2rem; } }
 /* Große Tablets: schmale Spalten und zugleich große Menüknöpfe, daher kleinere Bilder. */
 @media (hover: none) and (min-width: 1200px) { .cc-dc-round { width: 52%; } }
 /* Fingerbreite Ziele auf schmalen Bildschirmen und auf jedem Gerät ohne Maus. */
 @media (max-width: 991.98px), (hover: none) {
   .cc-dc-days { --tblr-nav-height: 3rem; }
-  .cc-dc-chips .btn, .cc-dc-hero .btn, .cc-dc-head .btn, .cc-dc-head .form-select, .cc-dc-tools .btn, .cc-dc-page .cc-dc-row .btn, .cc-dc-track .btn,
+  .cc-dc-chips .btn, #dc-back, #dc-all, .cc-dc-hero .btn, .cc-dc-head .btn, .cc-dc-head .form-select, .cc-dc-tools .btn, .cc-dc-page .cc-dc-row .btn, .cc-dc-track .btn,
   .cc-dc-artist .btn, .cc-dc-page [data-st-more], #dr-refresh, .cc-dc-chosen .btn, #dx-panel .cc-dc-row .btn, .offcanvas [data-st-more], #sp-card-preview [data-st-more], #sp-save .btn, #sp-save .form-select, #sp-save .form-control, #dc-similar-actions .btn, #dm-more, #dm-form .btn, #dm-form .form-control, #dx-panel-actions .btn, #dx-panel .btn-close, #discover-artists-link, #discover-tabs .nav-link, #dx-collection .cc-dc-row .btn, #dx-collection [data-st-more] { min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 767.98px) {
