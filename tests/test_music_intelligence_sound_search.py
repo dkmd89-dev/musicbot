@@ -10,7 +10,7 @@ import pytest
 
 from services.clients.audiomuse_client import AudioMuseError, SimilarHit, TextSearchOff
 from services.music_intelligence import sound_search
-from services.music_intelligence.audio_similarity import OUTAGE_PAUSE, TEXT_HITS, AudioSource
+from services.music_intelligence.audio_similarity import COMBINED_HITS, OUTAGE_PAUSE, TEXT_HITS, AudioSource
 from services.music_intelligence.catalog import Catalog, Track, link_history
 
 
@@ -84,6 +84,34 @@ def test_outage_pauses_both():
 def test_only_unknown_titles_count_as_an_outage_and_no_hit_does_not():
     assert _search([_track("1")], _Client("weg"))["status"] == "unavailable"
     assert _search([_track("1")], _Client()) == {"status": "ok", "label": "Traurig", "tracks": []}
+
+
+class _TwoLists(_Client):
+    """Je Suchtext eine eigene Liste."""
+
+    def __init__(self, **lists):
+        super().__init__()
+        self.lists = lists
+
+    def matching_text(self, text, n):
+        self.calls.append((text, n))
+        if isinstance(self.lists[text], Exception):
+            raise self.lists[text]
+        return [SimilarHit(i, "x", "x", "", 0.5) for i in self.lists[text]]
+
+
+def test_combined_terms_must_also_fit_the_mood():
+    client = _TwoLists(sad=["1", "2", "3"], stimmung=["3", "1", "9"])
+    found = _search([_track("1"), _track("2"), _track("3")], client, mood_prompt="stimmung")
+    assert _ids(found) == ["1", "3"] and client.calls == [("sad", COMBINED_HITS), ("stimmung", TEXT_HITS)]
+    assert found["tracks"][1]["reasons"][0].endswith("Platz 3 von 3")
+
+
+def test_failing_mood_check_gives_no_half_checked_list():
+    client = _TwoLists(sad=["1"], stimmung=AudioMuseError("timeout", "x"))
+    assert _search([_track("1")], client, mood_prompt="stimmung") == {"status": "unavailable", "label": "Traurig", "tracks": []}
+    nothing = _TwoLists(sad=["1"], stimmung=["9"])
+    assert _search([_track("1")], nothing, mood_prompt="stimmung") == {"status": "ok", "label": "Traurig", "tracks": []}
 
 
 def test_moods_are_unique_and_described_in_english():

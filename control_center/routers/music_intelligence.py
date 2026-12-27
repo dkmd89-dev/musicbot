@@ -34,7 +34,7 @@ from services.music_intelligence import discovery as discovery_service
 from services.music_intelligence import discovery_state
 from services.music_intelligence import playlists as playlist_service
 from services.music_intelligence import profile as profile_service
-from services.music_intelligence import releases, similar_strategies, sound_search, track_picks
+from services.music_intelligence import releases, similar_strategies, sound_search, sound_terms, track_picks
 from services.music_intelligence.audio_similarity import get_source
 from services.music_intelligence.covers import CoverIndex
 from services.user_data import get_navidrome_user, load_user_data
@@ -71,6 +71,7 @@ from ..schemas.music_intelligence import (
     SimilarStrategy,
     SimilarTracksResponse,
     SoundSearchResponse,
+    SoundTermGroup,
     TrackSuggestion,
 )
 
@@ -483,6 +484,10 @@ def moods() -> MoodsResponse:
     return MoodsResponse(
         available=get_source().configured,
         moods=[MoodOption(key=mood.key, label=mood.label) for mood in sound_search.MOODS],
+        groups=[
+            SoundTermGroup(label=label, terms=[MoodOption(key=t.key, label=t.label) for t in sound_terms.TERMS if t.group == group])
+            for group, label in sound_terms.GROUPS
+        ],
     )
 
 
@@ -490,25 +495,39 @@ def moods() -> MoodsResponse:
 def sound_tracks(
     mood: Optional[str] = Query(default=None, max_length=40),
     q: Optional[str] = Query(default=None, max_length=200),
+    term: list[str] = Query(default=[], max_length=len(sound_terms.GROUPS)),
     bpm_min: Optional[int] = Query(default=None, ge=0, le=400),
     bpm_max: Optional[int] = Query(default=None, ge=0, le=400),
     limit: int = Query(default=sound_search.SOUND_LIMIT, ge=1, le=100),
     user_id: int = Depends(get_current_user_id),
 ) -> SoundSearchResponse:
-    """Entweder `mood` oder `q`. Antwortet AudioMuse nicht, steht der Grund in `status`."""
+    """Genau eines von `mood`, `q` und `term` (je Gruppe höchstens ein Begriff). Antwortet AudioMuse nicht, steht der Grund in `status`."""
     text = (q or "").strip()
     chosen = sound_search.find_mood(mood) if mood else None
-    if bool(mood) == bool(text) or (mood and not chosen) or (text and len(text) < 2):
-        raise _error(422, "INVALID_SOUND_SEARCH", "Bitte eine Stimmung wählen oder den Klang beschreiben")
+    terms = [sound_terms.find_term(key) for key in term]
+    if (
+        bool(mood) + bool(text) + bool(term) != 1
+        or (mood and not chosen)
+        or (text and len(text) < 2)
+        or None in terms
+        or len({t.group for t in terms if t}) != len(terms)
+    ):
+        raise _error(422, "INVALID_SOUND_SEARCH", "Bitte eine Stimmung oder Begriffe wählen oder den Klang beschreiben")
     if bpm_min is not None and bpm_max is not None and bpm_min > bpm_max:
         raise _error(422, "INVALID_SOUND_SEARCH", "„BPM von“ darf nicht über „BPM bis“ liegen")
+    if chosen:
+        query = sound_terms.SoundQuery(chosen.prompt, chosen.label)
+    else:
+        query = sound_terms.read_text(text) if text else sound_terms.combine(terms)
+    if not query.text:
+        return SoundSearchResponse(status="not_understood", label=query.label, searched="", unknown=query.unknown, tracks=[])
     catalog = _catalog()
     username = _own_username(user_id)
     history = catalog_service.load_user_history(username)
     linked = catalog_service.link_history(catalog, history)
-    return SoundSearchResponse(**sound_search.search(
+    return SoundSearchResponse(searched=query.text, unknown=query.unknown, **sound_search.search(
         catalog, catalog_service.play_counts(catalog, history, username, linked=linked), linked, get_source(),
-        prompt=chosen.prompt if chosen else text, label=chosen.label if chosen else text,
+        prompt=query.text, label=query.label, mood_prompt=query.mood,
         bpm_min=bpm_min, bpm_max=bpm_max, limit=limit,
         use_likes=catalog_service.is_configured_account(username),
         dismissed=discovery_state.dismissed(_state_store(user_id).read()[0]),

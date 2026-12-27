@@ -309,18 +309,29 @@ class MoodOption(BaseModel):
     label: str
 
 
+class SoundTermGroup(BaseModel):
+    """Begriffe zum Kombinieren, je Gruppe höchstens einer."""
+
+    label: str
+    terms: list[MoodOption]
+
+
 class MoodsResponse(BaseModel):
     """`available`: AudioMuse ist eingerichtet. Ob es antwortet, zeigt erst die Suche."""
 
     available: bool
     moods: list[MoodOption]
+    groups: list[SoundTermGroup]
 
 
 class SoundSearchResponse(BaseModel):
-    """Bei jedem `status` außer "ok" ist `tracks` leer."""
+    """Bei jedem `status` außer "ok" ist `tracks` leer. `searched`: Suchtext, den AudioMuse bekam.
+    `unknown`: Wörter, die MusicBot nicht übersetzen konnte und weggelassen hat."""
 
-    status: Literal["ok", "not_configured", "search_off", "unavailable"]
+    status: Literal["ok", "not_configured", "search_off", "unavailable", "not_understood"]
     label: str
+    searched: str
+    unknown: list[str]
     tracks: list[TrackSuggestion]
 
 

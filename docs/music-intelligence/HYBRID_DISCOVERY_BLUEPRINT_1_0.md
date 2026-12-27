@@ -770,6 +770,7 @@ lokalen Rückfall: Genres und Tempo allein sagen nichts über die Stimmung.
 | Textsuche in AudioMuse | `audiomuse_client.py`, `matching_text()` |
 | Störungen und Pause | `audio_similarity.py`, `AudioSource.search()` |
 | Stimmungen, BPM-Bereich, Auswahl | `sound_search.py` |
+| Deutsche Begriffe und Übersetzung | `sound_terms.py` |
 | Endpunkte | `GET …/moods`, `GET …/sound-search` |
 | Oberfläche | `discover_moods.js`, Abschnitt `#dc-card-moods` |
 
@@ -780,9 +781,31 @@ in AudioMuse nichts und ist mit der Rolle `user` erlaubt. 400 heißt DCLAP aus, 
 als `search_off`, ohne den Klangvergleich anzuhalten. Nach einer Pause lädt AudioMuse erst das Modell (gemessen 2,2 s, danach
 0,1 bis 0,2 s), deshalb darf diese eine Anfrage 10 s dauern.
 
+### Deutsche Begriffe
+
+AudioMuse versteht Deutsch kaum: „trauriger Hip-Hop mit Frauenstimme“ und „female vocal sad hip-hop“ hatten unter den ersten 30
+keinen gemeinsamen Titel. MusicBot übersetzt daher selbst.
+
+- **Antippen:** 18 Begriffe in den Gruppen Stimmung, Stil, Stimme und Klang, je Gruppe höchstens einer.
+- **Eintippen:** Bekannte deutsche Wörter werden übersetzt, auch gebeugt. Unbekannte und verneinte („ohne Klavier“) werden
+  weggelassen und genannt. Text ohne erkennbares Deutsch geht unverändert an AudioMuse. Ist nichts bekannt, wird nicht
+  gesucht (`not_understood`).
+- **Kombinieren:** ein gemeinsamer englischer Suchtext, dazu die Stimmung als Prüfung: Jeder Titel muss auch bei der Stimmung
+  allein unter den ersten 300 sein. Ohne diese Prüfung ging sie unter.
+
+| Verfahren (Mittel über Kombinationen aus Stimmung und Stil) | Platz in der Stimmung | mit „Frauenstimme“: bekannte Sängerinnen |
+|---|---|---|
+| nur gemeinsamer Text | 264 | 89 % |
+| Ranglisten zusammengeführt | 87 | 55 % |
+| gewählt: Text und Prüfung der Stimmung | 99 | 73 % |
+
+In der Library sind 13 % der Titel von diesen Sängerinnen. Die letzte Zeile ist an der fertigen Suche gemessen, also mit höchstens
+drei Titeln je Künstler und auch mit Klang-Begriffen; die Werte sind deshalb nur grob vergleichbar. Weggelassen wegen schwacher
+Treffer: R&B, House, Autotune, Saxophon, Trompete, Chor, Reggae, Männerstimme und tiefe Stimme.
+
 ### Regeln
 
-- **Suchtexte:** fest hinterlegt und auf Englisch. „ruhige traurige Klavierballade“ erreichte nur 0,19, englische Texte
+- **Suchtexte der Stimmungen:** fest hinterlegt und auf Englisch. „ruhige traurige Klavierballade“ erreichte nur 0,19, englische Texte
   meist 0,4 bis 0,55. Gewählt aus je drei Formulierungen an der eigenen Library. Bei Party und Aggressiv hängt das Ergebnis
   stärker an der Formulierung als bei den übrigen.
 - **Tempo:** nur aus den eigenen Tags. Von 1.408 Titeln stimmte die Messung von AudioMuse bei 73 % überein (±4 %), 12 % lagen
@@ -790,7 +813,7 @@ als `search_off`, ohne den Klangvergleich anzuhalten. Nach einer Pause lädt Aud
 - **Stimmungswerte von AudioMuse** werden nicht genutzt: Die sechs Werte liegen eng beieinander, traurig und fröhlich
   steigen sogar gemeinsam (Korrelation 0,76).
 - **Auswahl:** höchstens drei Titel je Künstler, eine Fassung je Lied, nichts unter 45 Sekunden, nichts Abgelehntes.
-  Betrachtet werden die 300 passendsten Treffer, gezeigt bis zu 30.
+  Betrachtet werden die 300 passendsten Treffer (kombiniert 500), gezeigt bis zu 30.
 - **Platz:** Der genannte Platz gilt in der Liste von AudioMuse, also vor Filter und Auswahl.
 
 ## Zugehörige Dokumentationen

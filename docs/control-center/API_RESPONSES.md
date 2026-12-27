@@ -346,8 +346,8 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `PreviewTrack` | `id: str`, `title: str`, `artist: str`, `album: str`, `year: int`?, `bpm: int`?, `genres: list[str]`, `plays: int`, `duration: int` |
 | `RecentTrack` | `title: str`, `artist: str`, `added: str` |
 | `SimilarTracksResponse` | `track: TrackSuggestion`, `tracks: list[SimilarTrack]`, `requested` und `strategy: Literal['local', 'similarity', 'flow', 'hybrid']` (verlangt und angewendet), `fallback_reason: Literal['not_configured', 'not_analyzed', 'unavailable']`?, `strategies: list[…]` (derzeit wählbar), `sources: list[SimilarSource]` |
-| `MoodsResponse` | `available: bool` (AudioMuse ist eingerichtet), `moods: list[{key: str, label: str}]` |
-| `SoundSearchResponse` | `status: Literal['ok', 'not_configured', 'search_off', 'unavailable']`, `label: str`, `tracks: list[TrackSuggestion]` (leer, wenn `status` nicht `ok` ist) |
+| `MoodsResponse` | `available: bool` (AudioMuse ist eingerichtet), `moods: list[{key: str, label: str}]`, `groups: list[{label: str, terms: list[{key: str, label: str}]}]` |
+| `SoundSearchResponse` | `status: Literal['ok', 'not_configured', 'search_off', 'unavailable', 'not_understood']`, `label: str`, `searched: str` (Suchtext an AudioMuse), `unknown: list[str]` (weggelassene Wörter), `tracks: list[TrackSuggestion]` (leer, wenn `status` nicht `ok` ist) |
 | `SimilarArtistsResponse` | `artist: str`, `artists: list[str]`, `similar: list[ArtistSuggestion]` |
 
 ### `control_center/schemas/navidrome.py`

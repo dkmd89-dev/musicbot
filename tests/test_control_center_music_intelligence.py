@@ -720,13 +720,38 @@ async def test_mood_uses_its_prompt_and_the_tempo_from_the_tags(client, monkeypa
 @pytest.mark.parametrize("error, status", [(TextSearchOff(), "search_off"), (AudioMuseError("timeout", "x"), "unavailable"), (None, "not_configured")])
 async def test_sound_search_never_guesses(client, monkeypatch, error, status):
     _use_audio(monkeypatch, _FakeAudio(error=error) if error else None)
-    assert await _sound(client, mood="calm") == {"status": status, "label": "Ruhig", "tracks": []}
+    assert await _sound(client, mood="calm") == {
+        "status": status, "label": "Ruhig", "searched": "slow gentle peaceful song", "unknown": [], "tracks": []}
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("params", [{}, {"mood": "calm", "q": "sad"}, {"mood": "zauberei"}, {"q": " x "}, {"q": "x" * 201},
+@pytest.mark.parametrize("params", [{}, {"mood": "calm", "q": "sad"}, {"term": "sad", "q": "sad"}, {"term": "zauberei"}, {"term": ["sad", "happy"]},
+                                    {"term": ["sad", "sad"]}, {"term": ["sad", "techno", "female", "piano", "bass"]}, {"mood": "zauberei"}, {"q": " x "}, {"q": "x" * 201},
                                     {"mood": "calm", "bpm_min": 120, "bpm_max": 90}, {"mood": "calm", "bpm_min": -1}])
 async def test_sound_search_rejects_unclear_requests(client, monkeypatch, params):
     audio = _FakeAudio(["1"])
     _use_audio(monkeypatch, audio)
     assert (await client.get(f"{_BASE}/sound-search", params=params)).status_code == 422 and audio.calls == []
+
+
+@pytest.mark.asyncio
+async def test_terms_are_offered_in_groups_and_searched_together(client, monkeypatch):
+    groups = (await client.get(f"{_BASE}/moods")).json()["groups"]
+    assert [g["label"] for g in groups] == ["Stimmung", "Stil", "Stimme", "Klang"] and all(g["terms"] for g in groups)
+    audio = _FakeAudio(["1", "2"])
+    _use_audio(monkeypatch, audio)
+    found = await _sound(client, term=["hiphop", "sad", "female"])
+    assert (found["searched"], found["label"]) == ("female vocal sad hip-hop", "Frauenstimme, Traurig, Hip-Hop")
+    assert audio.calls == [("text", "female vocal sad hip-hop", 500), ("text", "sad melancholic song", 300)]
+    assert [t["id"] for t in found["tracks"]] == ["1", "2"]
+
+
+@pytest.mark.asyncio
+async def test_german_words_are_translated_and_unknown_ones_named(client, monkeypatch):
+    audio = _FakeAudio(["1"])
+    _use_audio(monkeypatch, audio)
+    found = await _sound(client, q="ruhiges Klavier mit Dudelsack")
+    assert (found["searched"], found["unknown"], found["label"]) == ("relaxed piano", ["Dudelsack"], "ruhiges Klavier mit Dudelsack")
+    asked = len(audio.calls)
+    lost = await _sound(client, q="Lieder für Kinder")
+    assert (lost["status"], lost["unknown"], lost["tracks"], len(audio.calls)) == ("not_understood", ["Kinder"], [], asked)

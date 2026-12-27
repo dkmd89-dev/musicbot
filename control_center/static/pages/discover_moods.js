@@ -1,6 +1,6 @@
 // control_center/static/pages/discover_moods.js
-// Discover → Nach Stimmung: Titel über eine Stimmung oder eine Beschreibung des
-// Klangs finden (GET …/moods und …/sound-search). Ohne eingerichtetes AudioMuse
+// Discover → Nach Stimmung: Titel über eine Stimmung, kombinierte Begriffe oder
+// eine Beschreibung des Klangs finden (GET …/moods und …/sound-search). Ohne eingerichtetes AudioMuse
 // bleibt der Abschnitt verborgen. Zeilen, Abspielen und Playlist wie bei den
 // ähnlichen Titeln (discover_player.js, discover_selection.js).
 
@@ -8,10 +8,11 @@ const _DM_API = "/api/v1/music-intelligence";
 const _DM_VISIBLE = 8;
 const _DM_PROBLEM = {
   not_configured: "AudioMuse ist nicht eingerichtet.",
+  not_understood: "Davon ist kein Begriff bekannt. Nimm die Begriffe von oben oder beschreibe den Klang auf Englisch.",
   search_off: "Die Klangsuche ist in AudioMuse nicht bereit. Dafür muss dort DCLAP eingeschaltet und die Analyse einmal durchgelaufen sein.",
   unavailable: "AudioMuse ist gerade nicht erreichbar. Bitte in einer Minute noch einmal versuchen.",
 };
-let _dmAsk = null;    // {mood} oder {q}: was gerade gezeigt wird
+let _dmAsk = null;    // {mood}, {q} oder {terms: [je Gruppe höchstens einer]}: was gerade gezeigt wird
 let _dmRequest = 0;   // verwirft überholte Antworten
 
 function _dmEl(id) { return document.getElementById(id); }
@@ -22,6 +23,29 @@ function _dmMark() {
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-pressed", String(active));
   });
+  document.querySelectorAll("[data-dm-term]").forEach((btn) => {
+    const active = _dmTerms().includes(btn.dataset.dmTerm);
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+}
+
+function _dmTerms() { return (_dmAsk && _dmAsk.terms) || []; }
+
+// Ein Begriff ersetzt den bisherigen seiner Gruppe, ein zweites Antippen nimmt ihn weg.
+function _dmToggleTerm(key, group) {
+  const rest = _dmTerms().filter((term) => !group.includes(term));
+  const terms = _dmTerms().includes(key) ? rest : [...rest, key];
+  return _dmChoose(terms.length ? { terms } : null);
+}
+
+// Wonach wirklich gesucht wurde; die Stimmungsknöpfe erklären sich selbst.
+function _dmSearched(data) {
+  const el = _dmEl("dm-searched"), parts = [];
+  if (data && data.searched && !_dmAsk.mood) parts.push(`Gesucht: ${data.searched}`);
+  if (data && data.unknown.length) parts.push(`Nicht verstanden und weggelassen: ${data.unknown.join(", ")}`);
+  el.textContent = parts.join(" · ");
+  el.hidden = !parts.length;
 }
 
 function _dmTempo() {
@@ -38,11 +62,12 @@ function _dmShow(html, status) {
 async function _dmLoad(quiet) {
   if (!_dmAsk) return;
   const request = ++_dmRequest, el = _dmEl("dm-results"), take = _dmEl("dm-take"), tempo = _dmTempo();
-  const query = new URLSearchParams(_dmAsk);
+  const query = new URLSearchParams(_dmAsk.terms ? _dmAsk.terms.map((term) => ["term", term]) : _dmAsk);
   if (tempo.min) query.set("bpm_min", tempo.min);
   if (tempo.max) query.set("bpm_max", tempo.max);
   if (!quiet) {
     take.hidden = true;
+    _dmSearched(null);
     _dmEl("dm-status").textContent = "";
     ccState.loading(el);
   }
@@ -50,6 +75,7 @@ async function _dmLoad(quiet) {
     const data = await ccApi("GET", `${_DM_API}/sound-search?${query}`);
     if (request !== _dmRequest) return;
     take.hidden = true;
+    _dmSearched(data);
     if (data.status !== "ok") {
       const text = _DM_PROBLEM[data.status] || _DM_PROBLEM.unavailable;
       _dmShow(`<p class="text-secondary mb-0">${ccIcon("info-circle", "icon-sm me-1")}${text}</p>`, text);
@@ -74,9 +100,14 @@ async function _dmLoad(quiet) {
 
 function _dmChoose(ask) {
   _dmAsk = ask;
-  if (ask.mood) _dmEl("dm-text").value = "";
+  if (!ask || !ask.q) _dmEl("dm-text").value = "";
   _dmMark();
-  return _dmLoad();
+  if (ask) return _dmLoad();
+  _dmRequest++;
+  _dmEl("dm-take").hidden = true;
+  _dmSearched(null);
+  _dmShow("", "");
+  return null;
 }
 
 function _dmSubmit(event) {
@@ -90,6 +121,10 @@ async function _dmInit() {
     const btn = event.target.closest("[data-dm-mood]");
     if (btn) _dmChoose({ mood: btn.dataset.dmMood });
   });
+  _dmEl("dm-terms").addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-dm-term]");
+    if (btn) _dmToggleTerm(btn.dataset.dmTerm, btn.dataset.dmGroup.split(" "));
+  });
   _dmEl("dm-form").addEventListener("submit", _dmSubmit);
   ["dm-bpm-min", "dm-bpm-max"].forEach((id) => _dmEl(id).addEventListener("change", () => _dmLoad()));
   try {
@@ -97,6 +132,10 @@ async function _dmInit() {
     if (!data.available) return;
     _dmEl("dm-moods").innerHTML = data.moods.map((mood) => '<button type="button" class="btn btn-pill"'
       + ` data-dm-mood="${_escapeHtml(mood.key)}" aria-pressed="false">${_escapeHtml(mood.label)}</button>`).join("");
+    _dmEl("dm-terms").innerHTML = data.groups.map((group, i) => `<div class="subheader mb-1" id="dm-group-${i}">${_escapeHtml(group.label)}</div>`
+      + `<div class="cc-dc-chosen" role="group" aria-labelledby="dm-group-${i}">` + group.terms.map((term) => '<button type="button" class="btn btn-pill"'
+        + ` data-dm-term="${_escapeHtml(term.key)}" data-dm-group="${_escapeHtml(group.terms.map((t) => t.key).join(" "))}"`
+        + ` aria-pressed="false">${_escapeHtml(term.label)}</button>`).join("") + "</div>").join("");
     _dmEl("dc-card-moods").hidden = false;
     _dmEl("dc-chip-moods").hidden = false;
   } catch (err) {

@@ -64,8 +64,8 @@ ausschließlich in Library und Maintenance gepflegt.
 - „Merkliste“ zeigt alles Markierte und den Verlauf; dort lässt sich jeder Status zurücksetzen.
 - Das Suchfeld über den Empfehlungen findet jeden eigenen Titel. Sein Panel zeigt ähnliche Titel, mit AudioMuse
   wahlweise auch nach Klang oder als Klangverlauf, siehe [Hybrid Discovery](music-intelligence/HYBRID_DISCOVERY_BLUEPRINT_1_0.md).
-- „Nach Stimmung“ findet Titel über acht Stimmungen oder eine eigene Beschreibung des Klangs, auf Wunsch mit
-  BPM-Bereich, und übernimmt sie als Playlist. Sichtbar nur mit eingerichtetem AudioMuse, siehe
+- „Nach Stimmung“ findet Titel über acht Stimmungen, kombinierte deutsche Begriffe oder eine eigene
+  Beschreibung des Klangs, auf Wunsch mit BPM-Bereich, und übernimmt sie als Playlist. Sichtbar nur mit eingerichtetem AudioMuse, siehe
   [Hybrid Discovery](music-intelligence/HYBRID_DISCOVERY_BLUEPRINT_1_0.md) §21.
 - Artist Intelligence → „Ähnliche Playlist“, „Discovery“, „In der Library öffnen“.
 - Library-Artist-Seite → „In Discover öffnen“.
