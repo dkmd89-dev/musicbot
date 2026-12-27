@@ -1362,7 +1362,7 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 /* Eigene Ansicht: ein gemeinsames Raster mit so vielen Spalten, wie passen. Die
    beiden Reihen aus dem Dokument lösen sich darin auf, sonst bliebe eine Lücke. */
 .cc-dc-full .cc-dc-shelf-body:has(.cc-dc-track) {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); align-content: start; gap: 1.25rem 0.75rem;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); align-content: start; gap: 2rem 1.25rem;
 }
 .cc-dc-full .cc-dc-shelf-body .cc-dc-gallery,
 .cc-dc-full .cc-dc-shelf-body > div,
@@ -1373,6 +1373,21 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
   .cc-dc-tile-title { font-size: 1.05rem; }
 }
 .cc-dc-days .nav-link.active { border-color: var(--tblr-primary); }
+/* Stöbern: kompakte Genre-Kacheln in festen Farben, weiße Schrift in beiden Designs. */
+#dc-genres { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.75rem; overflow: visible; }
+#dc-genres .cc-sp-preset { justify-content: center; min-height: 4.75rem; padding: 0.6rem 0.75rem; color: #fff; background: #0b7a5a; border: 0; }
+#dc-genres .cc-sp-preset:nth-child(7n+2) { background: #2f5fb3; }
+#dc-genres .cc-sp-preset:nth-child(7n+3) { background: #7b3fa0; }
+#dc-genres .cc-sp-preset:nth-child(7n+4) { background: #a5501f; }
+#dc-genres .cc-sp-preset:nth-child(7n+5) { background: #a3334f; }
+#dc-genres .cc-sp-preset:nth-child(7n+6) { background: #3d6b73; }
+#dc-genres .cc-sp-preset:nth-child(7n) { background: #66631f; }
+#dc-genres .cc-sp-preset:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 2px; }
+#dc-genres .cc-sp-art { display: none; }
+#dc-genres .text-secondary { color: rgba(255, 255, 255, 0.85) !important; }
+#dm-terms[hidden], .cc-dc-chosen[hidden] { display: none; }
+.cc-dm-summary { display: flex; align-items: center; gap: 0.25rem; min-height: 44px; color: var(--tblr-secondary); cursor: pointer; }
+#dm-mode-quick.active, #dm-mode-combine.active { color: var(--tblr-body-color); background: rgba(var(--tblr-primary-rgb), 0.25); box-shadow: inset 0 0 0 2px var(--tblr-primary); }
 .cc-dc-days .nav-link:focus-visible, .cc-dc-chips .btn:focus-visible { outline: 2px solid var(--tblr-primary); outline-offset: 1px; }
 /* Banner: Cover rechts, zum Text hin ausgeblendet. */
 .cc-dc-hero {
@@ -1453,7 +1468,7 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 @media (max-width: 991.98px), (hover: none) {
   .cc-dc-days { --tblr-nav-height: 3rem; }
   .cc-dc-chips .btn, #dc-back, #dc-all, .cc-dc-hero .btn, .cc-dc-head .btn, .cc-dc-head .form-select, .cc-dc-tools .btn, .cc-dc-page .cc-dc-row .btn, .cc-dc-track .btn,
-  .cc-dc-artist .btn, .cc-dc-page [data-st-more], #dr-refresh, .cc-dc-chosen .btn, #dx-panel .cc-dc-row .btn, .offcanvas [data-st-more], #sp-card-preview [data-st-more], #sp-save .btn, #sp-save .form-select, #sp-save .form-control, #dc-similar-actions .btn, #dm-more, #dm-form .btn, #dm-form .form-control, #dx-panel-actions .btn, #dx-panel .btn-close, #discover-artists-link, #discover-tabs .nav-link, #dx-collection .cc-dc-row .btn, #dx-collection [data-st-more] { min-width: 44px; min-height: 44px; }
+  .cc-dc-artist .btn, .cc-dc-page [data-st-more], #dr-refresh, .cc-dc-chosen .btn, #dx-panel .cc-dc-row .btn, .offcanvas [data-st-more], #sp-card-preview [data-st-more], #sp-save .btn, #sp-save .form-select, #sp-save .form-control, #dc-similar-actions .btn, #dm-mode-quick, #dm-mode-combine, #dm-form .btn, #dm-form .form-control, #dx-panel-actions .btn, #dx-panel .btn-close, #discover-artists-link, #discover-tabs .nav-link, #dx-collection .cc-dc-row .btn, #dx-collection [data-st-more] { min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 767.98px) {
   .cc-sp-presets { display: flex; gap: 0.5rem; overflow-x: auto; scroll-snap-type: x proximity; }

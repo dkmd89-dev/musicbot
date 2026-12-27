@@ -110,6 +110,19 @@ function _dmChoose(ask) {
   return null;
 }
 
+// Schnellwahl oder Kombinieren: Es steht immer nur eine Liste da, weil beide
+// teils dieselben Wörter tragen. Die Auswahl der anderen Liste fällt weg.
+function _dmMode(mode) {
+  const combine = mode === "combine";
+  _dmEl("dm-moods").hidden = combine;
+  _dmEl("dm-terms").hidden = !combine;
+  [["dm-mode-quick", !combine], ["dm-mode-combine", combine]].forEach(([id, active]) => {
+    _dmEl(id).classList.toggle("active", active);
+    _dmEl(id).setAttribute("aria-pressed", String(active));
+  });
+  if (_dmAsk && (combine ? _dmAsk.mood : _dmAsk.terms)) _dmChoose(null);
+}
+
 function _dmSubmit(event) {
   event.preventDefault();
   const text = _dmEl("dm-text").value.trim();
@@ -126,7 +139,13 @@ async function _dmInit() {
     if (btn) _dmToggleTerm(btn.dataset.dmTerm, btn.dataset.dmGroup.split(" "));
   });
   _dmEl("dm-form").addEventListener("submit", _dmSubmit);
-  ["dm-bpm-min", "dm-bpm-max"].forEach((id) => _dmEl(id).addEventListener("change", () => _dmLoad()));
+  ["quick", "combine"].forEach((mode) => _dmEl(`dm-mode-${mode}`).addEventListener("click", () => _dmMode(mode)));
+  // Das Tempo steht auch zugeklappt in der Zeile, sonst filtert es unsichtbar.
+  ["dm-bpm-min", "dm-bpm-max"].forEach((id) => _dmEl(id).addEventListener("change", () => {
+    const text = _dmTempo().text;
+    _dmEl("dm-tempo").textContent = text ? ` · ${text}` : "";
+    _dmLoad();
+  }));
   try {
     const data = await ccApi("GET", `${_DM_API}/moods`);
     if (!data.available) return false;
