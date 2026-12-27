@@ -2,7 +2,7 @@
 //
 //   Übernehmen     POST /apply        nach Vorschau und Bestätigung (bpm_release.js), mit Backup und Journal
 //   Tag ist richtig POST /tag-review  merkt den Vermerk, ändert keine Datei
-//   Sammelvermerk  POST /tag-review/bulk  nur plausible Tags: Takt gemessen, Zählweise nicht ganz sicher
+//   Sammelvermerk  POST /tag-review/bulk  Tags behalten: plausibel oder ohne messbaren Takt
 // Welche Werte erlaubt sind, entscheidet der Server.
 
 const _BCOR_API = "/api/v1/music-intelligence/bpm";
@@ -17,34 +17,39 @@ function _bcorRenderBulk() {
   const el = document.getElementById("bpm-audit-bulk");
   const rows = _bcorClear();
   const plausible = _bcorPlausible().length;
-  const card = (n, title, text, cls, label) => (!n ? "" : `<div class="col-md-6"><div class="card card-sm h-100"><div class="card-body d-flex flex-column">
+  const beatless = _bcorBeatless().length;
+  const card = (n, title, text, cls, label) => (!n ? "" : `<div class="col-md-6 col-xl"><div class="card card-sm h-100"><div class="card-body d-flex flex-column">
     <h3 class="mb-1"><strong>${n}</strong> ${title}</h3><div class="text-secondary small mb-3">${text}</div>
     <button type="button" class="btn btn-outline-primary mt-auto text-wrap bpm-act ${cls}" ${_bpm.busy ? "disabled" : ""}>${label}</button></div></div></div>`);
-  el.innerHTML = rows.length + plausible ? `<div class="row g-2">
+  el.innerHTML = rows.length + plausible + beatless ? `<div class="row g-2">
     ${card(rows.length, rows.length === 1 ? "klarer Fall" : "klare Fälle", "Halb oder doppelt gezählt; Messung oder Referenz spricht deutlich für den anderen Wert.", "bcor-review", "Werte gemeinsam ändern …")}
-    ${card(plausible, plausible === 1 ? "plausibler Tag" : "plausible Tags", "Der Takt passt zum Tag. Der Vermerk ändert keine Musikdatei.", "bcor-plausible", "Gemeinsam als richtig vermerken …")}</div>` : "";
+    ${card(plausible, plausible === 1 ? "plausibler Tag" : "plausible Tags", "Der Takt passt zum Tag. Der Vermerk ändert keine Musikdatei.", "bcor-plausible", "Gemeinsam als richtig vermerken …")}
+    ${card(beatless, beatless === 1 ? "Tag ohne messbaren Takt" : "Tags ohne messbaren Takt", "Oft Skits und Zwischenspiele. Hier hilft keine Messung mehr.", "bcor-beatless", "Tags gemeinsam behalten …")}</div>` : "";
 }
 
 function _bcorPlausible() {
   return ((_baud.data && _baud.data.rows) || []).filter((r) => r.verdict.state === "PLAUSIBLE" && !r.reviewed);
 }
 
-function _bcorOpenPlausible() {
-  const rows = _bcorPlausible();
+function _bcorBeatless() {
+  return ((_baud.data && _baud.data.rows) || []).filter((r) => r.verdict.state === "OPEN" && r.confirmable && !r.reviewed);
+}
+
+function _bcorOpenKeep(rows, reason, option) {
   if (!rows.length || _bcor.busy || _bpm.busy) return;
   _brelOpen({
     title: "Tags als geprüft vermerken",
-    notice: `<p>Bei diesen Tracks passt der Takt zum Tag. Nicht ganz sicher ist, ob er halb oder doppelt gezählt wird: Im Vergleich mit Referenzen stimmte die übliche Zählweise bei rund drei von vier Titeln. Wählen Sie Zweifelsfälle ab.</p>`,
-    note: { heads: ["Tag", "Andere Zählweise"], foot: "Der Vermerk nimmt die Tracks aus der offenen Liste und lässt sich je Track wieder entfernen. Musikdateien bleiben unverändert." },
+    notice: `<p>${reason} Wählen Sie Zweifelsfälle ab.</p>`,
+    note: { heads: ["Tag", option], foot: "Der Vermerk nimmt die Tracks aus der offenen Liste und lässt sich je Track wieder entfernen. Musikdateien bleiben unverändert." },
     items: rows.map((r) => ({ row: r, before: r.tag_bpm, after: (r.options || [])[0]?.bpm ?? "–", info: _baudWhy(r) })),
     pick: true,
     wording: (items) => ({ title: items.length === 1 ? "Tag als geprüft vermerken?" : `${items.length} Tags als geprüft vermerken?`,
       text: "Es wird keine Musikdatei geändert.", label: "Vermerken" }),
-    send: _bcorSendPlausible,
+    send: _bcorSendKeep,
   });
 }
 
-async function _bcorSendPlausible(items) {
+async function _bcorSendKeep(items) {
   if (_bcor.busy) return false;
   _bcor.busy = true;
   try {
@@ -134,7 +139,8 @@ async function _bcorReview(row, reviewed) {
 function _bcorBind() {
   document.getElementById("bpm-audit-bulk").addEventListener("click", (ev) => {
     if (ev.target.closest(".bcor-review")) _bcorOpenBulk();
-    else if (ev.target.closest(".bcor-plausible")) _bcorOpenPlausible();
+    else if (ev.target.closest(".bcor-plausible")) _bcorOpenKeep(_bcorPlausible(), "Bei diesen Tracks passt der Takt zum Tag. Nicht ganz sicher ist, ob er halb oder doppelt gezählt wird: Im Vergleich mit Referenzen stimmte die übliche Zählweise bei rund drei von vier Titeln.", "Andere Zählweise");
+    else if (ev.target.closest(".bcor-beatless")) _bcorOpenKeep(_bcorBeatless(), "Bei diesen Tracks ließ sich kein fester Takt messen. Ob der Tag stimmt, ist nicht belegt; der Vermerk hält nur fest, dass er so bleiben soll.", "Anderer Wert");
   });
   document.getElementById("bpm-audit-content").addEventListener("click", (ev) => {
     const apply = ev.target.closest(".baud-apply");

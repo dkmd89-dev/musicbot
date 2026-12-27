@@ -60,7 +60,8 @@ async def run_analysis(
                        "tracks": [{"rel": t["rel"], "size": t["size"], "mtime_ns": t["mtime_ns"],
                                   "existing_state": t.get("existing_state"),
                                   "segment_check": bool(t.get("segment_check")),
-                                  "fine_check": bool(t.get("fine_check"))} for t in tracks]}, f)
+                                  "fine_check": bool(t.get("fine_check")),
+                                  "wide_check": bool(t.get("wide_check"))} for t in tracks]}, f)
         bsvc.progress_path().unlink(missing_ok=True)
         try:
             proc = await asyncio.create_subprocess_exec(

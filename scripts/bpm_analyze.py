@@ -44,7 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from services.bpm import cache as bcache  # noqa: E402
 from services.bpm import engine  # noqa: E402
-from services.bpm.fine_tempo import FINE_REVISION, WIDE_REVISION, exact_bpm  # noqa: E402
+from services.bpm.fine_tempo import FINE_REVISION, needs_wide  # noqa: E402
 from services.library_repair import bpm_repairs as bpm  # noqa: E402
 from services.library_repair.executor import safety_check  # noqa: E402
 from services.library_repair.run_tracking import write_json_atomic  # noqa: E402
@@ -112,13 +112,15 @@ def _is_open(track: dict) -> bool:
 
 
 def _fine_is_complete(fine, track: dict) -> bool:
-    """Offene Tracks ohne genauen Wert brauchen zusaetzlich die Suche im ganzen Bereich."""
-    fine = fine or {}
-    if fine.get("revision") != FINE_REVISION:
+    """Ohne genauen Wert fehlt je nach Track noch die Suche im ganzen Bereich."""
+    if (fine or {}).get("revision") != FINE_REVISION:
         return False
-    if not _is_open(track) or fine.get("error") or exact_bpm(fine) is not None:
-        return True
-    return (fine.get("wide") or {}).get("revision") == WIDE_REVISION
+    return not (_wants_wide(track) and needs_wide(fine))
+
+
+def _wants_wide(track: dict) -> bool:
+    """Offene Tracks immer, gueltige Tags nur bei unsicherer Analyse (`wide_check` setzt der Aufrufer)."""
+    return _is_open(track) or bool(track.get("wide_check"))
 
 
 def _fine_tempo(path: Path, raw: engine.RawAnalysis, wide: bool = False) -> dict:
@@ -151,7 +153,7 @@ def _analyze_task(root: str, track: dict) -> dict:
 
         fine = (cached or {}).get("fine") if reused else None
         if _wants_fine_tempo(track) and not _fine_is_complete(fine, track):
-            fine = _fine_tempo(path, raw, wide=_is_open(track))
+            fine = _fine_tempo(path, raw, wide=_wants_wide(track))
 
         segment_quality = _kept_segment_quality(cached) if reused else None
         verdict = bpm.classify_analysis(raw.primary, raw.confidence, raw.secondary, raw.beat_cv)

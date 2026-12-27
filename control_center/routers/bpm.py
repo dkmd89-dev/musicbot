@@ -114,7 +114,7 @@ def get_next_steps() -> BpmNextStepsResponse:
     groups = bsvc.build_preview(scan, cache)["groups"] if scan else None
     return BpmNextStepsResponse(**next_steps.build_next_steps(
         bsvc.build_overview(scan, cache), groups, tag_audit.current_tag_audit(),
-        tag_precision.count_corrections(scan, cache)))
+        *tag_precision.count_work(scan, cache)))
 
 
 @router.get("/preview", response_model=BpmPreviewResponse)
@@ -315,7 +315,7 @@ async def review_tag(payload: BpmTagReviewRequest, user_id: int = Depends(get_cu
 async def review_plausible_tags(
     payload: BpmTagReviewBulkRequest, user_id: int = Depends(get_current_user_id),
 ) -> BpmTagReviewBulkResponse:
-    """Vermerkt Tags, deren Takt gemessen ist und passt. Aendert keine Audiodatei."""
+    """Vermerkt Tags, deren Takt passt oder nicht messbar ist. Aendert keine Audiodatei."""
     if not payload.confirmed:
         raise _err(422, "CONFIRMATION_REQUIRED", "Der Sammelvermerk wurde nicht ausdrücklich bestätigt.")
     try:

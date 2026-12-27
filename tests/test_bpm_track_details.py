@@ -73,6 +73,7 @@ const button = (cls, dataset) => ({ disabled: false, dataset, classList: { conta
     if (op.op === "precise") fire("bpm-precision", "click", { target: { closest: (s) => (s === op.cls ? {} : null) } });
     if (op.op === "stale") fire("bpm-stale-content", "click", { target: { closest: () => ({}) } });
     if (op.op === "audit") await api.audit();
+    if (op.op === "beatless") fire("bpm-audit-bulk", "click", { target: { closest: (s) => (s === ".bcor-beatless" ? {} : null) } });
     if (op.op === "supported") fire("bpm-audit-bulk", "click", { target: { closest: (s) => (s === ".bcor-plausible" ? {} : null) } });
     if (op.op === "seg") { await api.seg(op.scope); if (op.start) fire(op.host, "click", { target: { closest: () => ({}) } }); }
     if (op.op === "precision") await api.precision();

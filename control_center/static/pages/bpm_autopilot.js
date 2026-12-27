@@ -1,6 +1,7 @@
 // Music Intelligence › BPM Analyzer › Automatisch vorbereiten
 //
-// Ein Klick führt die vorhandenen Schritte nacheinander aus: Scan, Analyse, Segmentprüfung.
+// Ein Klick führt die vorhandenen Schritte nacheinander aus: Scan, Analyse, Segmentprüfung und die
+// Messung vorhandener Tags.
 // Danach sind alle sicheren Werte vorgemerkt und das Freigabe-Panel ist offen. Geschrieben wird
 // erst nach der Bestätigung dort; wird die Seite vorher geschlossen, passiert nichts weiter.
 
@@ -8,7 +9,8 @@ const _bauto = { step: null };
 
 function _bautoHtml() {
   const o = _bpm.overview;
-  if (!(o.missing + o.invalid) && !o.pending) return "";
+  const measure = _bov.steps && _bov.steps.steps.some((s) => s.code === "MEASURE_TAGS");
+  if (!(o.missing + o.invalid) && !o.pending && !measure) return "";
   return `<div class="card mb-3"><div class="card-body d-flex flex-wrap align-items-center gap-3">
     <div class="flex-fill"><h3 class="mb-1">Automatisch vorbereiten</h3>
       <div class="text-secondary" id="bauto-text" role="status"></div></div>
@@ -41,17 +43,18 @@ async function _bautoJob(path, body) {
 async function _bautoRun() {
   if (_bauto.step || _bpm.busy) return;
   try {
-    _bautoSay("Schritt 1 von 3: Bibliothek wird gelesen …");
+    _bautoSay("Schritt 1 von 4: Bibliothek wird gelesen …");
     await _bautoJob("/scan");
     if (_bpm.overview.missing + _bpm.overview.invalid) {
-      _bautoSay("Schritt 2 von 3: Tempo wird gemessen …");
+      _bautoSay("Schritt 2 von 4: Tempo wird gemessen …");
       await _bautoJob("/analyze", { scope: "eligible" });
-      _bautoSay("Schritt 3 von 3: Unsichere Tracks werden abschnittsweise geprüft …");
+      _bautoSay("Schritt 3 von 4: Unsichere Tracks werden abschnittsweise geprüft …");
       const seg = await ccApi("GET", `${_BPM_API}/segment-check?scope=open`);
       if (seg.startable) await _bautoJob("/segment-check", { scan_id: seg.scan_id, expected_count: seg.selected, confirmed: true, scope: "open" });
     }
+    const tags = await _bautoTags();
     _bautoSay(null);
-    _bautoFinish();
+    _bautoFinish(tags);
   } catch (e) {
     ccToast("error", "Vorbereitung angehalten", e.message);
   } finally {
@@ -59,10 +62,20 @@ async function _bautoRun() {
   }
 }
 
-function _bautoFinish() {
+// Vorhandene Tags mit unsicherer Analyse: fehlende Messungen und Abschnitte nachholen
+async function _bautoTags() {
+  _bautoSay("Schritt 4 von 4: Vorhandene Tags werden genauer gemessen …");
+  const { measurable } = await ccApi("GET", `${_BPM_API}/tag-precision`);
+  if (measurable) await _bautoJob("/analyze", { scope: "precision" });
+  const seg = await ccApi("GET", `${_BPM_API}/segment-check?scope=tags`);
+  if (seg.startable) await _bautoJob("/segment-check", { scan_id: seg.scan_id, expected_count: seg.selected, confirmed: true, scope: "tags" });
+  return measurable;
+}
+
+function _bautoFinish(tags) {
   _bcolAddRecommended(true);
   const rest = _bpm.preview.rows.filter((r) => r.action === "REVIEW_REQUIRED" && !_bcol.picks.has(r.track_id)).length;
-  if (!_bcol.picks.size) { ccToast("ok", "Vorbereitung abgeschlossen", rest ? `Keine sicheren Werte; ${rest} Tracks brauchen Ihre Entscheidung.` : "Es gibt keine offenen Tracks."); return; }
+  if (!_bcol.picks.size) { ccToast("ok", "Vorbereitung abgeschlossen", rest ? `Keine sicheren Werte; ${rest} Tracks brauchen Ihre Entscheidung.` : tags ? `${tags} ${tags === 1 ? "Tag" : "Tags"} gemessen. Die Vorschläge stehen in der Tag-Prüfung.` : "Es gibt keine offenen Tracks."); return; }
   if (rest) ccToast("ok", "Vorbereitung abgeschlossen", `${rest} Tracks brauchen noch Ihre Entscheidung.`);
   _bcolReview();
 }

@@ -9,7 +9,7 @@ import pytest
 from config import Config
 from services.access_control import AccessLevel
 from services.bpm import cache as bcache
-from services.bpm import next_steps, scanner, tag_precision, tag_reviews
+from services.bpm import fine_tempo, next_steps, scanner, tag_precision, tag_reviews
 from services.bpm import service as bsvc
 from services.library_repair import bpm_repairs as b
 from services.library_repair import bpm_service as svc
@@ -59,6 +59,15 @@ class TestMeasureScope:
         del cache["A/3.m4a"]
         got = bsvc.select_tracks({"tracks": tracks}, "precision", None, False, cache)
         assert [(t["rel"], t["fine_check"]) for t in got] == [("A/0.m4a", True)]
+
+    def test_uncertain_tags_without_exact_value_are_searched_once(self):
+        states = (b.STATUS_LOW_CONFIDENCE, b.STATUS_OK, b.STATUS_LOW_CONFIDENCE, b.STATUS_LOW_CONFIDENCE)
+        tracks = [make_track(i, f"A/{i}.m4a") for i in range(4)]
+        unclear = {**fine(120.0), "sharpness": 2.0}
+        done = {**unclear, "wide": {"revision": fine_tempo.WIDE_REVISION, "bpm": None}}
+        cache = {t["rel"]: make_entry(t, s, fine=f) for t, s, f in zip(tracks, states, (unclear, unclear, done, fine(120.0)))}
+        got = bsvc.select_tracks({"tracks": tracks}, "precision", None, False, cache)
+        assert [(t["rel"], t["wide_check"]) for t in got] == [("A/0.m4a", True)]
 
     def test_worker_measures_valid_tags_only_on_request(self):
         t = {"existing_state": b.EXISTING_VALID}
@@ -144,8 +153,8 @@ class TestUi:
 
     def test_card_names_the_next_step(self, tmp_path):
         out = ui(tmp_path, [], measurable=1266)["precision"]
-        assert "<strong>2</strong> Tags liegen" in out and "1266" in out and "ungefähr 13 Minuten" in out
-        assert "keiner braucht eine Korrektur" in ui(tmp_path, [], rows=[])["precision"]
+        assert "<strong>2</strong> Tags liegen" in out and "1266" in out and "ungefähr 32 Minuten" in out
+        assert "Alle Tags sind gemessen" in ui(tmp_path, [], rows=[])["precision"]
 
     def test_measuring_only_starts_an_analysis(self, tmp_path):
         out = ui(tmp_path, [{"op": "precise", "cls": ".bpre-measure"}], measurable=3)

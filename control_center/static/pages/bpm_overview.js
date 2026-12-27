@@ -13,15 +13,16 @@ const _bovTags = (n) => `${n} Tag${n === 1 ? "" : "s"}`;
 const _BOV_STEP = {
   SCAN: { title: () => "Bibliothek scannen", text: "Es gibt noch keinen Scan. Er liest nur vorhandene BPM-Werte und schreibt nichts.", go: "Zum Scan", tab: "bpm-tab-scan" },
   ANALYSE_OPEN: { title: (n) => `${_bovTracks(n)} ohne BPM analysieren`, text: "Für diese Tracks gibt es noch keine aktuelle Analyse.", go: "Zur Analyse", tab: "bpm-tab-scan" },
+  MEASURE_TAGS: { title: (n) => `${_bovTags(n)} genauer messen`, text: "Diesen Tags fehlt noch eine Messung. Sie schreibt nichts und verringert die offenen Fälle.", go: "Zur Tag-Prüfung", tab: "bpm-tab-audit", filter: "todo" },
   RELEASE_READY: { title: (n) => `${_bovTracks(n)} zur Freigabe bereit`, text: "Die Ergebnisse sind eindeutig. Geschrieben wird erst nach Vorschau und Bestätigung.", go: "Vorschau öffnen", tab: "bpm-tab-preview", filter: "ready" },
   TAG_CONFLICTS: { title: (n) => `${n === 1 ? "1 Widerspruch" : `${n} Widersprüche`} zur Referenz klären`, text: "Der vorhandene BPM-Tag passt nicht zur Referenz. Entschieden wird je Track.", go: "Widersprüche ansehen", tab: "bpm-tab-audit", filter: "CONFLICT" },
   DISAGREEMENTS: { title: (n) => `${n === 1 ? "1 Abweichung" : `${n} Abweichungen`} prüfen`, text: "Eine sichere Analyse weicht vom vorhandenen BPM-Tag ab. Überschrieben wird nur einzeln.", go: "Abweichungen ansehen", tab: "bpm-tab-preview", filter: "disagreement" },
   TAG_PRECISION: { title: (n) => `${n === 1 ? "1 ungenauen Tag" : `${n} ungenaue Tags`} korrigieren`, text: "Der Tag liegt wenige BPM neben dem genau gemessenen Tempo. Sie bestätigen die Liste gemeinsam.", go: "Zur Tag-Prüfung", tab: "bpm-tab-audit", filter: "todo" },
-  TAG_CHANGE: { title: (n) => `Bei ${_bovTags(n)} ist ein anderes Tempo wahrscheinlicher`, text: "Der Takt stimmt, aber halb oder doppelt gezählt passt besser. Geschrieben wird erst nach Ihrer Bestätigung.", go: "Vorschläge ansehen", tab: "bpm-tab-audit", filter: "CHANGE" },
+  TAG_CHANGE: { title: (n) => `Bei ${_bovTags(n)} ist ein anderes Tempo wahrscheinlicher`, text: "Halb oder doppelt gezählt, wenige BPM daneben oder ein anderer Takt. Geschrieben wird erst nach Ihrer Bestätigung.", go: "Vorschläge ansehen", tab: "bpm-tab-audit", filter: "CHANGE" },
   CONFIRM_PLAUSIBLE: { title: (n) => `${n} plausible${n === 1 ? "n Tag" : " Tags"} gemeinsam vermerken`, text: "Der gemessene Takt passt zum Tag. Der Vermerk ändert keine Musikdatei.", go: "Plausible Tags ansehen", tab: "bpm-tab-audit", filter: "PLAUSIBLE" },
   STALE_ANALYSES: { title: (n) => `${n === 1 ? "1 veraltete Analyse" : `${n} veraltete Analysen`} erneuern`, text: "Die Analyse passt nicht mehr zur Datei. Betroffene Tags fehlen in der Tag-Prüfung.", go: "Zur Analyse", tab: "bpm-tab-scan" },
   REVIEW_OPEN: { title: (n) => `${_bovTracks(n)} ohne BPM einzeln entscheiden`, text: "Die Analyse ist unsicher. Referenz und Segmentprüfung liefern zusätzliche Belege.", go: "Tracks ansehen", tab: "bpm-tab-preview", filter: "review" },
-  TAG_REVIEW: { title: (n) => `${_bovTags(n)} selbst entscheiden`, text: "Hier widersprechen sich die Messungen. Das hat keine Eile.", go: "Tag-Prüfung öffnen", tab: "bpm-tab-audit", filter: "OPEN" },
+  TAG_REVIEW: { title: (n) => `${_bovTags(n)} selbst entscheiden`, text: "Hier reichen die Messungen nicht für eine Empfehlung. Das hat keine Eile.", go: "Tag-Prüfung öffnen", tab: "bpm-tab-audit", filter: "OPEN" },
 };
 
 async function _bovLoadSteps() {

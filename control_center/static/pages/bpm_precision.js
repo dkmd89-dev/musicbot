@@ -26,14 +26,14 @@ function _bpreRender() {
   if (!d || !d.scanned) { el.innerHTML = ""; return; }
   const n = d.rows.length;
   const off = _bpm.busy ? "disabled" : "";
-  const minutes = Math.max(1, Math.round(d.measurable / 100));
+  const minutes = Math.max(1, Math.round(d.measurable / 40));
   const measure = !d.measurable ? "" : `<div class="mb-2"><strong>${_escapeHtml(String(d.measurable))}</strong> ${d.measurable === 1 ? "Tag ist" : "Tags sind"} noch nicht genau gemessen.
       Das dauert ungefähr ${minutes} ${minutes === 1 ? "Minute" : "Minuten"} und schreibt nichts.</div>
     <button type="button" class="btn ${n ? "" : "btn-primary "}bpm-act bpre-measure" ${off}>Vorhandene Tags genau messen</button>`;
   const fix = !n ? "" : `<div class="mb-2"><strong>${_escapeHtml(String(n))}</strong> ${n === 1 ? "Tag liegt" : "Tags liegen"} wenige BPM neben dem genau gemessenen Tempo.</div>
     <button type="button" class="btn btn-primary bpm-act bpre-fix" ${off}>Ungenaue Tags prüfen …</button>`;
   // Ohne Arbeit bleibt nur eine Zeile: Die Karte soll nicht von der Liste ablenken.
-  el.innerHTML = !measure && !fix ? `<div class="text-secondary small">${ccIcon("check", "icon-sm text-green me-1")}Alle Tags sind genau gemessen, keiner braucht eine Korrektur.</div>`
+  el.innerHTML = !measure && !fix ? `<div class="text-secondary small">${ccIcon("check", "icon-sm text-green me-1")}Alle Tags sind gemessen. Vorschläge stehen in der Liste.</div>`
     : `<div class="card"><div class="card-body"><h3 class="mb-2">Genauigkeit der Tags</h3>${fix}${fix && measure ? '<hr class="my-3">' : ""}${measure}</div></div>`;
 }
 

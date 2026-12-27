@@ -16,7 +16,7 @@ function _brelPanel() {
 }
 function _brelName(row) { return `${row.artist || "–"} – ${row.title || "–"}`; }
 function _brelBefore(v) { return v == null ? "kein gültiger Wert" : `${v} BPM`; }
-function _brelAfter(v) { return v == null ? "ohne BPM-Tag" : `${v} BPM`; }
+function _brelAfter(v) { return v == null ? "ohne BPM-Tag" : v === "–" ? v : `${v} BPM`; }
 
 // Ein Aufrufer, der selbst ein Panel war (Track-Details), kommt nach „Zurück“ wieder (reopen);
 // nach dem Absenden geht der Fokus an dessen Auslöser (back) oder, wenn gewünscht, weiter zum
