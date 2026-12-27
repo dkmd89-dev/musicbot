@@ -82,6 +82,18 @@ den Begriffen öffnen jetzt ihre Ansicht.
 **Risiken:** eingeklappte Bereiche dürfen nicht als „gezeigt“ zählen; gekürzte Reihen müssen die ganze
 Warteschlange behalten; Player-Änderungen wirken auf `/navidrome`.
 
+## Nachbesserung nach dem Test am Gerät (2026-12-27)
+
+| Bestehende Funktion | bisher | neu | Status |
+|---|---|---|---|
+| Acht Stimmungen | immer sichtbar | unter „Schnellwahl“ (Vorauswahl) | Verbessert |
+| Begriffe kombinieren | aufklappbar unter den Stimmungen | Umschalter „Kombinieren“; nie beide Listen zugleich, der Wechsel verwirft die Auswahl der anderen | Verbessert |
+| BPM-Filter und Freitext | immer sichtbar | eingeklappt unter „Tempo und eigene Beschreibung“; gesetztes Tempo steht in der Zeile | Verbessert |
+| Genre entdecken | Vorlagenkacheln | kompakte Farbkacheln | Verbessert |
+| „Für dich“ und „Noch nicht gehört“, eigene Ansicht | zwei Spalten bis 991 px | Raster mit so vielen Spalten, wie passen | Verbessert |
+
+APIs und Suchlogik unverändert.
+
 ## Entscheidungen
 
 | Nr. | Frage | Empfehlung |

@@ -1337,3 +1337,15 @@ def test_a_late_collection_answer_does_not_replace_a_newer_one():
       _dsGo("/cc/discover?tab=collection&status=history"); _dsGo("/cc/discover?tab=collection&status=history&x=1"); await tick();
       waiting[1](2); await tick(); waiting[0](1); await tick(); return _dxEl("dx-collection-body").innerHTML;"""
     assert "2 Anzeigen festgehalten" in _run(then=flow)["probe"]
+
+
+@needs_node
+def test_only_one_of_quick_moods_and_combined_terms_is_shown():
+    flow = _MOOD + """await _dmChoose({ mood: "sad" });
+      const look = () => [_dmEl("dm-moods").hidden, _dmEl("dm-terms").hidden, _dmAsk && Object.keys(_dmAsk)[0]];
+      _dmMode("combine"); const combined = look();
+      await _dmChoose({ terms: ["sad"] }); _dmMode("quick");
+      return [combined, look()];"""
+    combined, quick = _run("?view=stoebern", then=flow, **_moods(tracks=[_track("m1")]))["probe"]
+    assert combined == [True, False, None]
+    assert quick == [False, True, None]
