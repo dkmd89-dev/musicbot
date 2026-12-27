@@ -22,6 +22,7 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
+from enum import Enum
 from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
 
 from services.bpm.reference_text import norm_text, split_title
@@ -71,6 +72,13 @@ def _same_length(first: object, second: object) -> bool:
     return bool(first and second) and abs(float(first) - float(second)) <= _TOLERANCE_SECONDS
 
 
+class MatchStatus(str, Enum):
+    EXACT = "exact"          # gleiche Navidrome-ID
+    MATCHED = "matched"      # über Artist und Titel gefunden
+    AMBIGUOUS = "ambiguous"  # mehrere passen
+    UNMATCHED = "unmatched"
+
+
 @dataclass(frozen=True)
 class LinkedHistory:
     """`plays`: zugeordnet. `missing`: kein passender Track in der Library.
@@ -111,6 +119,20 @@ class PlayMatcher:
                 return None, True
             candidates = narrowed
         return (candidates[0], False) if candidates else (None, False)
+
+    def identify(self, entry: dict) -> Tuple[Optional["Track"], MatchStatus]:
+        """Wie `match()`, nennt aber die Art der Zuordnung und ist bei "Intro" und
+        Ähnlichem strenger: Hier zählt nur die ID, der Name sagt zu wenig."""
+        found = self._by_id.get(str(entry.get("id") or ""))
+        if found:
+            return found, MatchStatus.EXACT
+        name = song_name(entry.get("artist") or "", entry.get("title") or "")
+        if name and name.base in _GENERIC_TITLES:
+            return None, MatchStatus.UNMATCHED
+        track, unclear = self.match(entry)
+        if track:
+            return track, MatchStatus.MATCHED
+        return None, MatchStatus.AMBIGUOUS if unclear else MatchStatus.UNMATCHED
 
     def link(self, history: Sequence[Play]) -> LinkedHistory:
         known: Dict[tuple, Tuple[Optional["Track"], bool]] = {}

@@ -171,6 +171,18 @@ def test_similar_tracks_cope_with_missing_data():
     assert _similar(catalog, "1")["tracks"] == []
 
 
+def test_ranking_keeps_what_the_selection_removes():
+    genres = ("Trap",)
+    catalog = _wide(_track("s", "Alpha", genres, "Lied"), _track("v", "Alpha", genres, "Lied (Live)"),
+                    *[_track(f"b{i}", "Beta", genres) for i in range(5)], _track("bad", "Rho", genres, rating=1))
+    base = next(t for t in catalog.tracks if t.id == "s")
+    ranked = tp.rank_similar(catalog, Counter(), base, use_likes=True)
+    assert sorted(r.track.id for r in ranked) == ["b0", "b1", "b2", "b3", "b4", "s", "v"]
+    assert [r.score for r in ranked] == sorted((r.score for r in ranked), reverse=True)
+    chosen = _ids(_similar(catalog, "s", use_likes=True)["tracks"])
+    assert chosen == [r.track.id for r in ranked if r.track.artist == "Beta"][:2]
+
+
 @pytest.mark.parametrize("days, expected", [(7, ["c0", "b0"]), (30, ["b0"]), (90, [])])
 def test_long_unplayed_follows_the_period(days, expected):
     catalog = cat.Catalog((_track("b0", "B"), _track("c0", "C"), _track("a0", "A")), {})
