@@ -14,7 +14,7 @@ enthält Bestand, Zielbild und Reihenfolge.
 | `services/bpm/reference_text.py` | zerlegt Titel in Basistitel, Version, Gäste | Zuordnung und Versionserkennung |
 | `navidrome_player.js` | Player mit Warteschlange | seit Phase 4 auch auf `/discover`; kein zweiter Player |
 | `/api/v1/navidrome/cover/{id}` | Cover | Cover-Reihen |
-| `/discover` | drei Reiter, Zustand in der Adresse | bleibt der Rahmen |
+| `/discover` | drei Reiter, Zustand in der Adresse | bleibt der Rahmen (seit 2026-12-27: Entdecken, Playlists, Sammlung) |
 | `discovery_state.py` | Merkliste und Verlauf je Nutzer | seit Phase 3 |
 | `releases.py`, `/new-releases` | Neue Veröffentlichungen der Künstler aus der Library | seit Phase 6, Quelle MusicBrainz |
 
@@ -276,7 +276,7 @@ für 7, 30 und 90 Tage: kein einziger Fall. Falsch war die Darstellung:
 
 | Funktion | Verhalten | Status |
 |---|---|---|
-| Abspielen | Der angeklickte Titel beginnt, seine Reihe wird zur Warteschlange. Banner, Panel und Merkliste spielen nur den einen Titel. Derselbe Knopf hält an | NEU IMPLEMENTIERT |
+| Abspielen | Der angeklickte Titel beginnt, seine Reihe wird zur Warteschlange. Banner, Panel und Sammlung spielen nur den einen Titel. Derselbe Knopf hält an | NEU IMPLEMENTIERT |
 | Menü eines Titels | „Als Nächstes spielen“, „Zur Warteschlange“ | NEU IMPLEMENTIERT |
 | Ähnliche Titel | im Detailpanel jedes Titels und über das Funkeln-Symbol im Player zum laufenden Titel | NEU IMPLEMENTIERT |
 | Titelsuche | Suchfeld über den Empfehlungen, ab zwei Zeichen, Titel oder Künstler, bis zu 100 Treffer (`discover_search.js`); ein Treffer öffnet dasselbe Panel, auch ohne Empfehlung. Treffer zählen nicht als gezeigte Empfehlung | NEU IMPLEMENTIERT (2026-12-27) |

@@ -1406,13 +1406,9 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 @media (max-width: 575.98px) {
   .cc-dc-row .cc-dx-label, .cc-dl-word { display: none; }
   .cc-dc-hero-text { padding: 1.25rem; }
-  /* Zeitraum, Hinweis und Merkliste passen auch bei 340 px in eine Zeile. */
+  /* Zeitraum, Hinweis und Auswahl passen auch bei 340 px in eine Zeile. */
   .cc-dc-tools { gap: 0.15rem; }
   .cc-dc-days { --tblr-nav-link-padding-x: 0.5rem; --tblr-nav-gap: 0; }
-  #dx-marks-open { padding-inline: 0.6rem; }
-  /* Neben der Auswahl reicht der Platz nur für das Symbol, der Name bleibt vorlesbar. */
-  #dl-open:not([hidden]) + #dx-marks-open { width: 44px; flex: 0 0 44px; }
-  #dl-open:not([hidden]) + #dx-marks-open span { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
   .cc-dc-page .cc-dc-hero h3 { font-size: 1.4rem; }
   /* Auswahlfeld unter der Überschrift, damit diese nicht umbricht. */
   .cc-dc-head:has(.form-select) { flex-wrap: wrap; }
@@ -1422,8 +1418,6 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 }
 @media (max-width: 359.98px) {
   .cc-dc-days { --tblr-nav-link-padding-x: 0.25rem; }
-  #dx-marks-open { width: 44px; flex: 0 0 44px; }
-  #dx-marks-open span { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 }
 /* Künstlerspalte neben dem Banner: beginnt auf gleicher Höhe. */
 @media (min-width: 1400px) { .cc-dc-first { margin-top: 0; } }
@@ -1434,7 +1428,7 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 @media (max-width: 991.98px), (hover: none) {
   .cc-dc-days { --tblr-nav-height: 3rem; }
   .cc-dc-chips .btn, .cc-dc-hero .btn, .cc-dc-head .btn, .cc-dc-head .form-select, .cc-dc-tools .btn, .cc-dc-page .cc-dc-row .btn, .cc-dc-track .btn,
-  .cc-dc-artist .btn, .cc-dc-page [data-st-more], #dr-refresh, .cc-dc-chosen .btn, #dx-panel .cc-dc-row .btn, .offcanvas [data-st-more], #sp-card-preview [data-st-more], #sp-save .btn, #sp-save .form-select, #sp-save .form-control, #dc-similar-actions .btn, #dm-more, #dm-form .btn, #dm-form .form-control, #dx-panel-actions .btn, #dx-panel .btn-close, #dx-marks .btn-close { min-width: 44px; min-height: 44px; }
+  .cc-dc-artist .btn, .cc-dc-page [data-st-more], #dr-refresh, .cc-dc-chosen .btn, #dx-panel .cc-dc-row .btn, .offcanvas [data-st-more], #sp-card-preview [data-st-more], #sp-save .btn, #sp-save .form-select, #sp-save .form-control, #dc-similar-actions .btn, #dm-more, #dm-form .btn, #dm-form .form-control, #dx-panel-actions .btn, #dx-panel .btn-close, #discover-artists-link, #discover-tabs .nav-link, #dx-collection .cc-dc-row .btn, #dx-collection [data-st-more] { min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 767.98px) {
   .cc-sp-presets { display: flex; gap: 0.5rem; overflow-x: auto; scroll-snap-type: x proximity; }
