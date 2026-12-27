@@ -2,7 +2,7 @@
 
 [Music Intelligence](../MUSIC_INTELLIGENCE.md) · [Discovery 2.0](DISCOVERY_2_0.md) · [Index](../INDEX.md)
 
-**Status:** Geplant (Entwurf vom 2026-12-27). Nichts davon ist umgesetzt, jede Phase braucht eine eigene Freigabe.
+**Status:** H1 umgesetzt (2026-12-27), H2 bis H6 geplant. Jede Phase braucht eine eigene Freigabe.
 **Geprüfter Stand:** MusicBot `main` `c25ec61`, AudioMuse-AI 3.8.3 (Quellcode der laufenden Installation).
 
 Kennzeichnung der Aussagen:
@@ -197,6 +197,10 @@ Ohne Anmeldung antwortet `/api/health` mit 200 und `/api/similar_tracks` mit 401
 | Antwortzeit Standard (`n=100`) | Median 62 ms, höchstens 90 ms |
 | Antwortzeit Radius (`n=60`) | Median 107 ms, höchstens 124 ms |
 
+**Nachmessung mit dem Client aus H1** (50 zufällige Titel): 50 von 50 analysiert; von 1.299 gelieferten Titeln 1.291 über
+die ID und 7 über Künstler und Titel zugeordnet, einer nicht im Katalog. Median 59 ms (Standard) und 100 ms (Radius),
+höchstens 162 ms.
+
 Bei bekannter ID gilt deshalb immer der Katalog, auch wenn AudioMuse einen anderen Titel nennt.
 
 ### 5.2 Anmeldung
@@ -230,11 +234,13 @@ class SimilarHit:
     distance: float
 
 class AudioMuseError(RuntimeError):
-    reason: str   # "unreachable" | "timeout" | "auth" | "bad_response" | "server_error"
+    reason: str   # "config" | "unreachable" | "timeout" | "auth" | "bad_response" | "server_error"
 
 class TrackNotAnalyzed(AudioMuseError): ...
 
 class AudioMuseClient:
+    @classmethod
+    def from_config(cls) -> Optional["AudioMuseClient"]: ...   # None ohne Einrichtung
     def similar(self, track_id: str, n: int) -> list[SimilarHit]: ...
     def radius(self, track_id: str, n: int) -> list[SimilarHit]: ...
 ```
@@ -245,6 +251,8 @@ class AudioMuseClient:
 | Zeitgrenzen | 1 s Verbindung, 3 s Antwort; gemessen höchstens 0,13 s, Reserve für das Laden des Index und laufende Analysen |
 | Wiederholung | eine, nur bei Verbindungsfehler, 502, 503, 504, nach 0,3 s; nie nach Zeitüberschreitung oder 4xx |
 | Weiterleitungen | ausgeschaltet |
+| Umgebung | Proxy-Einstellungen und `.netrc` werden nicht beachtet |
+| Anmeldung | erst nach einer Antwort 401; nach abgelehnten Zugangsdaten zehn Minuten kein neuer Versuch |
 | Größe | höchstens 2 MB und 500 Einträge |
 | Prüfung | Array; Zeile braucht `item_id`, `title`, `author` und eine endliche, nicht negative `distance`; ungültige Zeilen entfallen und werden gezählt; sind alle ungültig, gilt `bad_response` |
 | Reihenfolge | Standard: nach `distance`, dann `item_id` sortieren. Radius: **nie** sortieren |
@@ -580,7 +588,7 @@ Der Schreibweg ändert sich nicht:
 | Eingaben | `track` muss im Katalog stehen, bevor AudioMuse gefragt wird; Übergabe als kodierter Parameter |
 | Fremde Texte | Titel und Namen von AudioMuse dienen nur der Zuordnung; angezeigt werden die des Katalogs |
 | Logs | Track-ID, Modus, Dauer, Zahlen; keine Kopfzeilen, keine Antworten; `repr()` des Clients ohne Geheimnisse |
-| Transport | AudioMuse lauscht nur auf `127.0.0.1` **[Messung]**, unverschlüsselt ist dort vertretbar; bei einer anderen Maschine nur `https` |
+| Transport | AudioMuse lauscht nur auf `127.0.0.1` **[Messung]**, unverschlüsselt ist dort vertretbar; bei einer anderen Maschine verlangt der Client `https` |
 | Lizenz | AudioMuse steht unter AGPL-3.0. MusicBot spricht nur per HTTP mit ihm und übernimmt keinen Code |
 
 Nicht nötig für den Betrieb und nicht vorgesehen: Zugriff auf den Docker-Dienst, auf PostgreSQL oder auf Navidromes SQLite.
@@ -600,7 +608,7 @@ Alle Tests laufen ohne AudioMuse, mit gespeicherten und bereinigten Beispielantw
 | Oberfläche | `tests/test_control_center_discover_page.py` | Auswahl nur bei mehreren Strategien; Wechsel lädt neu, Rückkehr nicht; Herkunft; Rückfallhinweis; maskierte Texte; Auswahl und Reihe „Als Playlist“ |
 | Browser | manuell je Phase | 1440, 390, 320 px; Tastatur; keine JavaScript-Fehler |
 
-Zusätzlich ein **von Hand** gestartetes, nur lesendes Prüfskript gegen das echte AudioMuse. Es gehört nicht zur Testsuite.
+Zusätzlich prüft `scripts/audiomuse_check.py` von Hand und nur lesend das echte AudioMuse. Es gehört nicht zur Testsuite.
 
 ## 18. Performance
 
@@ -635,7 +643,7 @@ eine einfachere Fassung genügt.
 | R-1 | AudioMuse ändert die Schnittstelle; `radius_similarity` ist dort nicht dokumentiert | falsche oder keine Ergebnisse | strenge Prüfung, Prüfskript nach jedem Update, Rückfall |
 | R-2 | Admin-Token statt eigenem Konto | Fehler oder Leck betrifft ganz AudioMuse | Variante A |
 | R-3 | `k = 60` drängt gute Einzeltreffer nach hinten | Hybrid wirkt wie die lokale Liste | Vergleich in H6 |
-| R-4 | viele Titel noch nicht analysiert | häufige Rückfälle | Grund anzeigen; Anteil zuletzt rund 85 % und steigend |
+| R-4 | viele Titel noch nicht analysiert | häufige Rückfälle | Grund anzeigen; Stichprobe zuletzt 50 von 50 |
 | R-5 | Lücken im Radius-Lauf | holpriger Übergang | 60 statt 30 holen, keine falsche Behauptung |
 | R-6 | Klangtreffer ohne Genrebezug wirken unpassend | Vertrauensverlust | Herkunft zeigen, Hörprobe in H6 |
 | R-7 | Herauslösen von `rank_similar()` ändert Bestand | andere Empfehlungen | vorher festhaltende Tests |
@@ -647,7 +655,7 @@ eine einfachere Fassung genügt.
 |---|---|---|---|
 | O-1 | Eigenes Konto oder Token? | **entschieden:** eigenes Konto mit Rolle `user`, angelegt und erprobt | erledigt |
 | O-2 | Liefert AudioMuse wirklich dieselben IDs wie der Katalog? | **ja**, 99,3 % | erledigt |
-| O-3 | Wie viele der 1.409 Titel sind analysiert? | rund 1.200 (85 %), über der Schwelle von 80 %; nach dem laufenden Durchlauf erneut zählen | H1 |
+| O-3 | Wie viele der 1.409 Titel sind analysiert? | in der Nachmessung 50 von 50, über der Schwelle von 80 %; genaue Zahl mit `scripts/audiomuse_check.py --titel 0` | erledigt |
 | O-4 | Reichen zwei statt drei Modi in der Oberfläche? | nach Überschneidung entscheiden | H6 |
 | O-5 | Sollen 70 und 140 BPM im Flow als nah gelten? | vorerst nein, wie in Discovery 2.0 | H6 |
 | O-6 | Soll die lokale Liste Standard bleiben? | ja, bis H6 eine Verbesserung belegt | H6 |
@@ -661,12 +669,12 @@ Phase folgen gezielte und thematische Tests; die vollständige Suite führt der 
 
 Abgeschlossen. Der Bestand ist in Abschnitt 2 erneut belegt.
 
-### H1 – AudioMuse Client
+### H1 – AudioMuse Client (umgesetzt 2026-12-27)
 
 | | |
 |---|---|
 | **Ziel** | AudioMuse sicher abfragen; für Nutzer unsichtbar |
-| **Dateien** | neu `services/clients/audiomuse_client.py`, `tests/test_audiomuse_client.py`, Prüfskript in `scripts/`; geändert `config.py`, `docs/infrastructure/CONFIGURATION.md` |
+| **Dateien** | neu `services/clients/audiomuse_client.py`, `tests/test_audiomuse_client.py`, `scripts/audiomuse_check.py`; geändert `config.py`, `docs/infrastructure/CONFIGURATION.md` |
 | **Änderungen** | Abschnitt 5, drei Variablen |
 | **Abhängigkeiten** | Konto in AudioMuse (vorhanden), Zugangsdaten in `.env` |
 | **Risiken** | R-1, R-2 |

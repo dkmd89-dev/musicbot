@@ -216,6 +216,21 @@ class Config:
         """Navidrome Docker Container Name"""
         return os.getenv("NAVIDROME_CONTAINER_NAME", "navidrome")
 
+    @property
+    def AUDIOMUSE_URL(self) -> str:
+        """Adresse von AudioMuse-AI (leer = Klangvergleich deaktiviert)."""
+        return os.getenv("AUDIOMUSE_URL", "")
+
+    @property
+    def AUDIOMUSE_USER(self) -> str:
+        """Eigenes AudioMuse-Konto für MusicBot, Rolle "user" genügt."""
+        return os.getenv("AUDIOMUSE_USER", "")
+
+    @property
+    def AUDIOMUSE_PASSWORD(self) -> str:
+        """AudioMuse-Passwort (SENSIBEL)"""
+        return os.getenv("AUDIOMUSE_PASSWORD", "")
+
     # ─────────────────────────────────────────────────────────────────────────
     # PODCAST_DIR als Property (liest .env zur Laufzeit, Vorrang vor Klassenwert)
     # ─────────────────────────────────────────────────────────────────────────
