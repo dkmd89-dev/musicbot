@@ -1,19 +1,111 @@
-// Music Intelligence › BPM Analyzer › Tag-Prüfung: Einzelkorrektur und Prüfvermerk
+// Music Intelligence › BPM Analyzer › Tag-Prüfung: Werte vormerken, gemeinsam schreiben, Prüfvermerk
 //
-//   Übernehmen     POST /apply        nach Vorschau und Bestätigung (bpm_release.js), mit Backup und Journal
+//   Vormerken      sendet nichts; die Auswahl liegt nur in diesem Browser und übersteht ein Neuladen
+//   Schreiben      POST /apply        nach Vorschau und Bestätigung (bpm_release.js), mit Backup und Journal
 //   Tag ist richtig POST /tag-review  merkt den Vermerk, ändert keine Datei
 //   Sammelvermerk  POST /tag-review/bulk  Tags behalten: plausibel oder ohne messbaren Takt
 // Welche Werte erlaubt sind, entscheidet der Server.
 
 const _BCOR_API = "/api/v1/music-intelligence/bpm";
 
-const _bcor = { busy: false };
+const _BCOR_KEY = "cc-bpm-tag-picks";
+const _BCOR_MAX = 500; // so viele Tracks nimmt eine Freigabe auf dem Server an
+
+const _bcor = { busy: false, picks: _bcorRead() };
+
+function _bcorRead() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(_BCOR_KEY) || "{}");
+    return new Map(Object.entries(raw || {}).filter(([, bpm]) => Number.isInteger(bpm)));
+  } catch (e) { return new Map(); }
+}
+function _bcorStore() {
+  try { localStorage.setItem(_BCOR_KEY, JSON.stringify(Object.fromEntries(_bcor.picks))); }
+  catch (e) { /* gesperrter Speicher: Die Auswahl gilt nur bis zum Neuladen */ }
+}
+
+const _bcorPickLabel = (bpm, on) => `${bpm} BPM ${on ? "vorgemerkt" : "vormerken"}`;
+
+function _bcorPickButton(row, bpm, cls) {
+  const on = _bcor.picks.get(row.track_id) === bpm;
+  return `<button type="button" class="btn ${on ? "btn-primary" : "btn-outline-primary"} ${cls}" aria-pressed="${on}"
+      data-id="${_escapeHtml(row.track_id)}" data-bpm="${_escapeHtml(String(bpm))}">${_escapeHtml(_bcorPickLabel(bpm, on))}</button>`;
+}
+
+// Derselbe Wert noch einmal hebt die Vormerkung auf, ein anderer ersetzt sie. Ergebnis: ist er jetzt vorgemerkt?
+function _bcorToggle(id, bpm) {
+  const on = _bcor.picks.get(id) !== bpm;
+  if (on) _bcor.picks.set(id, bpm); else _bcor.picks.delete(id);
+  _bcorStore();
+  _bcorRenderPicks();
+  return on;
+}
+
+// Nur die Knöpfe umschalten: Neu zeichnen würde Fokus und Scrollposition verlieren.
+function _bcorRenderPicks() {
+  document.querySelectorAll(".baud-apply").forEach((b) => {
+    const on = _bcor.picks.get(b.dataset.id) === Number(b.dataset.bpm);
+    b.classList.toggle("btn-primary", on);
+    b.classList.toggle("btn-outline-primary", !on);
+    b.setAttribute("aria-pressed", String(on));
+    b.textContent = _bcorPickLabel(b.dataset.bpm, on);
+  });
+  const n = _bcor.picks.size;
+  document.getElementById("bpm-tag-collect-bar").classList.toggle("d-none", !n);
+  document.getElementById("bpm-tag-collect-count").textContent = n ? `${n} ${n === 1 ? "Wert" : "Werte"} vorgemerkt` : "";
+}
+
+// Nach jedem Laden: Geschriebene und als richtig vermerkte Tags fallen still heraus. Bietet der Server
+// einen Wert nicht mehr an, wird das gemeldet statt still übergangen.
+function _bcorSync() {
+  if (!_baud.data || !_baud.data.scanned) return;
+  let lost = 0;
+  [..._bcor.picks].forEach(([id, bpm]) => {
+    const row = _bcorRow(id);
+    if (row && !row.reviewed && (row.options || []).some((o) => o.bpm === bpm)) return;
+    _bcor.picks.delete(id);
+    if (!row || (!row.reviewed && row.tag_bpm !== bpm)) lost += 1;
+  });
+  _bcorStore();
+  _bcorRenderPicks();
+  if (lost) ccToast("warning", `${lost} ${lost === 1 ? "Vormerkung" : "Vormerkungen"} entfallen`, "Der Stand dieser Tracks hat sich geändert. Bitte neu wählen.");
+}
+
+function _bcorOpenPicks() {
+  if (_bpm.busy) { ccToast("warning", "Ein Auftrag läuft", "Die Vormerkungen bleiben erhalten. Bitte danach erneut öffnen."); return; }
+  const all = [..._bcor.picks].map(([id, bpm]) => ({ row: _bcorRow(id), bpm })).filter(({ row }) => row);
+  if (!all.length || _bcor.busy) return;
+  const more = all.length - _BCOR_MAX;
+  _brelOpen({
+    title: "Vorgemerkte Werte schreiben",
+    notice: `<div class="alert alert-danger" role="alert">${ccIcon("alert", "alert-icon")}<div>Diese Tracks haben einen gültigen BPM-Wert, der ersetzt wird.
+      Abgewählte Tracks bleiben vorgemerkt.${more > 0 ? ` Weitere ${more} folgen in einem zweiten Durchgang.` : ""}</div></div>`,
+    items: all.slice(0, _BCOR_MAX).map(({ row, bpm }) => ({ row, before: row.tag_bpm, after: bpm,
+      info: _baudKind(row, (row.options || []).find((o) => o.bpm === bpm) || { bpm, kinds: [""] }) })),
+    pick: true,
+    send: (items) => _bcorSend(items, "tag_audit"),
+  });
+}
+
+async function _bcorClearPicks() {
+  const n = _bcor.picks.size;
+  const sure = await ccConfirm({
+    title: n === 1 ? "Vormerkung verwerfen?" : `${n} Vormerkungen verwerfen?`,
+    text: "Musikdateien bleiben unverändert.", confirmLabel: "Verwerfen", danger: true,
+  });
+  if (!sure) return;
+  _bcor.picks.clear();
+  _bcorStore();
+  _bcorRenderPicks();
+  document.getElementById("bpm-audit-search").focus();
+}
 
 function _bcorClear() {
   return ((_baud.data && _baud.data.rows) || []).filter((r) => r.bulk_value != null && !r.reviewed);
 }
 
 function _bcorRenderBulk() {
+  _bcorSync();
   const el = document.getElementById("bpm-audit-bulk");
   const rows = _bcorClear();
   const plausible = _bcorPlausible().length;
@@ -106,17 +198,6 @@ function _bcorRow(id) {
   return ((_baud.data && _baud.data.rows) || []).find((r) => r.track_id === id);
 }
 
-function _bcorApply(row, value) {
-  if (_bcor.busy || _bpm.busy) return;
-  _brelOpen({
-    title: "Vorhandenen Wert überschreiben",
-    notice: `<div class="alert alert-danger" role="alert">${ccIcon("alert", "alert-icon")}<div>Der Track hat bereits einen gültigen BPM-Wert.</div></div>`,
-    items: [{ row, before: row.tag_bpm, after: value, info: _bcorInfo(row) }],
-    check: `Ja, ${row.tag_bpm} durch ${value} ersetzen.`,
-    send: (items) => _bcorSend(items, "tag_audit"),
-  });
-}
-
 async function _bcorReview(row, reviewed) {
   if (_bcor.busy) return false;
   _bcor.busy = true;
@@ -137,6 +218,8 @@ async function _bcorReview(row, reviewed) {
 }
 
 function _bcorBind() {
+  document.getElementById("bpm-tag-collect-review").addEventListener("click", _bcorOpenPicks);
+  document.getElementById("bpm-tag-collect-clear").addEventListener("click", _bcorClearPicks);
   document.getElementById("bpm-audit-bulk").addEventListener("click", (ev) => {
     if (ev.target.closest(".bcor-review")) _bcorOpenBulk();
     else if (ev.target.closest(".bcor-plausible")) _bcorOpenKeep(_bcorPlausible(), "Bei diesen Tracks passt der Takt zum Tag. Nicht ganz sicher ist, ob er halb oder doppelt gezählt wird: Im Vergleich mit Referenzen stimmte die übliche Zählweise bei rund drei von vier Titeln.", "Andere Zählweise");
@@ -144,11 +227,7 @@ function _bcorBind() {
   });
   document.getElementById("bpm-audit-content").addEventListener("click", (ev) => {
     const apply = ev.target.closest(".baud-apply");
-    if (apply) {
-      const row = _bcorRow(apply.dataset.id);
-      if (row) _bcorApply(row, Number(apply.dataset.bpm));
-      return;
-    }
+    if (apply) { _bcorToggle(apply.dataset.id, Number(apply.dataset.bpm)); return; }
     const review = ev.target.closest(".baud-review");
     if (!review) return;
     const row = _bcorRow(review.dataset.id);

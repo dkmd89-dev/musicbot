@@ -149,7 +149,11 @@ function _bovBindTabs() {
     link.addEventListener("shown.bs.tab", () => window.history?.replaceState(null, "", link.getAttribute("href")));
   });
   const id = (window.location?.hash || "").slice(1);
-  if (/^bpm-tab-[a-z]+$/.test(id) && document.getElementById(id)) _bpmShowTab(id);
+  if (!/^bpm-tab-[a-z]+$/.test(id) || !document.getElementById(id)) return;
+  // Tabler öffnet den Reiter aus der Adresse schon vor diesen Skripten. show() meldet dann nichts mehr,
+  // und der Inhalt würde nie geladen; deshalb das Ereignis selbst auslösen.
+  const link = document.querySelector(`a[href="#${id}"]`);
+  if (link?.classList.contains("active")) link.dispatchEvent(new Event("shown.bs.tab")); else _bpmShowTab(id);
 }
 
 function _bovBind() {

@@ -26,7 +26,9 @@ function _bsumStrip(fits) {
 function _bsumAuditEvidence(audit) {
   const { evidence: e, segments: s } = audit.verdict;
   const m = e.measured, a = e.primary, b = e.secondary;
-  const said = (x) => _BSUM_RELATION[x.relation] || "kein Wert";
+  // Bis rund 4 % daneben ist derselbe Takt gemeint, der Tag nur ungenau
+  const near = (x) => x.relation === "OTHER" && [0.5, 1, 2].some((k) => Math.abs(x.bpm / (audit.tag_bpm * k) - 1) <= 0.045);
+  const said = (x) => (near(x) ? "wenige BPM daneben" : _BSUM_RELATION[x.relation] || "kein Wert");
   const both = a.relation === b.relation;
   const estimators = both ? _bsumFits(a.relation) : _bsumFits(a.relation) && _bsumFits(b.relation);
   const ref = audit.reference;

@@ -176,6 +176,11 @@
         </div>
         <div id="bpm-audit-pills" class="cc-list-pills mb-3" role="group" aria-label="Filter nach Einschätzung"></div>
         <div id="bpm-audit-content"></div>
+        <div id="bpm-tag-collect-bar" class="cc-bpm-collect mt-2 d-none">
+          <strong id="bpm-tag-collect-count" class="flex-fill" role="status"></strong>
+          <button type="button" class="btn btn-ghost-secondary" id="bpm-tag-collect-clear">Verwerfen</button>
+          <button type="button" class="btn btn-primary" id="bpm-tag-collect-review">Prüfen und schreiben …</button>
+        </div>
       </div>
 
       <div class="tab-pane" id="bpm-tab-history" role="tabpanel">
@@ -199,7 +204,7 @@
     <button type="button" class="btn" id="bpm-details-prev" aria-keyshortcuts="v">Voriger</button>
     <div class="flex-fill text-center small text-secondary">
       <span id="bpm-details-position" aria-live="polite"></span>
-      <div class="d-none d-md-block">Tasten: <kbd>V</kbd> voriger, <kbd>N</kbd> nächster, <kbd>1</kbd>–<kbd>9</kbd> Wert prüfen</div>
+      <div class="d-none d-md-block">Tasten: <kbd>V</kbd> voriger, <kbd>N</kbd> nächster, <kbd>1</kbd>–<kbd>9</kbd> Wert wählen</div>
     </div>
     <button type="button" class="btn" id="bpm-details-next" aria-keyshortcuts="n">Nächster</button>
   </div>

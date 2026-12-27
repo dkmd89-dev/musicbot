@@ -130,10 +130,12 @@ def validate_request(items: list) -> None:
             raise BpmApplyError(
                 f"Ungueltiger BPM-Wert {i.new_bpm!r} (erlaubt: ganze Zahl {bpm.BPM_MIN}-{bpm.BPM_MAX})."
             )
-    # Ausnahmen: die Sammeluebernahme der klaren Faelle aus der Tag-Pruefung und die Korrektur
-    # ungenauer Tags. In beiden rechnet der Server den Wert je Track selbst nach.
+    # Ausnahmen: die Sammeluebernahme der klaren Faelle aus der Tag-Pruefung, die Korrektur ungenauer
+    # Tags und Werte der Tag-Pruefung, die der Benutzer je Track selbst gewaehlt hat. In allen drei
+    # prueft der Server den Wert je Track selbst nach.
     bulk_audit = any(all(i.source == s for i in items) for s in (TAG_AUDIT_BULK_SOURCE, TAG_PRECISION_SOURCE))
-    if len(items) > 1 and not bulk_audit and any(i.overwrite_confirmed for i in items):
+    chosen = all(i.source == TAG_AUDIT_SOURCE and i.individually_confirmed for i in items)
+    if len(items) > 1 and not (bulk_audit or chosen) and any(i.overwrite_confirmed for i in items):
         raise BpmApplyError(
             "Das Ueberschreiben eines vorhandenen BPM-Werts ist nur einzeln moeglich "
             "(keine Sammelfreigabe)."
@@ -207,7 +209,7 @@ def _check_reference_item(item: ApplyItem, row: dict, track: dict, cache_entry: 
 
 
 def _check_tag_audit_item(item: ApplyItem, row: dict, track: dict, cache_entry: Optional[dict], checker) -> Optional[str]:
-    """Einzelkorrektur eines gueltigen, aber unsicheren Tags aus der Tag-Pruefung. Erlaubt ist nur ein Wert, den
+    """Korrektur eines gueltigen, aber unsicheren Tags aus der Tag-Pruefung. Erlaubt ist nur ein Wert, den
     der Server selbst fuer diesen Track anbietet (Tempoebene oder verwendbare Referenz)."""
     if row["cache_state"] != bsvc.CACHE_CURRENT:
         return "Analyse fehlt oder ist veraltet - bitte neu analysieren"
