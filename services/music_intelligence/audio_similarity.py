@@ -1,7 +1,7 @@
 # services/music_intelligence/audio_similarity.py
 # -*- coding: utf-8 -*-
 """
-Ordnet Treffer von AudioMuse den Tracks der Library zu.
+Klangähnliche Titel von AudioMuse: Abruf mit Ausfallpause und Zuordnung zur Library.
 
 AudioMuse nennt Navidrome-IDs, kann aber veraltete liefern, wenn eine Datei seit
 der Analyse ersetzt wurde. Was sich nicht sicher zuordnen lässt, wird nur gezählt.
@@ -9,13 +9,66 @@ der Analyse ersetzt wurde. Was sich nicht sicher zuordnen lässt, wird nur gezä
 
 from __future__ import annotations
 
+import time
 from collections import Counter
 from dataclasses import dataclass
-from typing import List, Sequence, Tuple
+from functools import lru_cache
+from typing import Callable, List, Literal, Optional, Sequence, Tuple
 
-from services.clients.audiomuse_client import SimilarHit
+from logger import get_module_logger
+from services.clients.audiomuse_client import AudioMuseClient, AudioMuseError, SimilarHit, TrackNotAnalyzed
 from services.music_intelligence.catalog import Track
 from services.music_intelligence.play_matching import MatchStatus, PlayMatcher
+
+SourceStatus = Literal["ok", "not_configured", "not_analyzed", "unavailable"]
+
+SIMILAR_HITS, RADIUS_HITS = 100, 60
+# So lange wird nach einer Störung nicht gefragt. Sonst wartete jeder Klick bis zur Zeitgrenze.
+OUTAGE_PAUSE = 60.0
+
+_logger = get_module_logger("audio_similarity")
+
+
+class AudioSource:
+    """AudioMuse aus Sicht der Empfehlungen: liefert Treffer oder den Grund, warum nicht."""
+
+    def __init__(self, client: Optional[AudioMuseClient], clock: Callable[[], float] = time.monotonic):
+        self._client, self._clock = client, clock
+        self._paused_until: Optional[float] = None
+
+    @property
+    def configured(self) -> bool:
+        return self._client is not None
+
+    def fetch(self, track_id: str, *, radius: bool) -> Tuple[SourceStatus, List[SimilarHit]]:
+        if self._client is None:
+            return "not_configured", []
+        start = self._clock()
+        if self._paused_until is not None and start < self._paused_until:
+            return "unavailable", []
+        try:
+            hits = self._client.radius(track_id, RADIUS_HITS) if radius else self._client.similar(track_id, SIMILAR_HITS)
+        except TrackNotAnalyzed:
+            hits = []
+        except AudioMuseError as err:
+            self._paused_until = self._clock() + OUTAGE_PAUSE
+            _logger.warning(f"⚠️ {err} (Grund: {err.reason}, nach {self._clock() - start:.1f} s), "
+                            f"nächster Versuch in {OUTAGE_PAUSE:.0f} s")
+            return "unavailable", []
+        if not hits:
+            _logger.info(f"AudioMuse hat nichts zu Titel {track_id}")
+            return "not_analyzed", []
+        return "ok", hits
+
+
+@lru_cache(maxsize=1)
+def get_source() -> AudioSource:
+    """Eine Quelle je Prozess, sie hält Sitzung und Ausfallpause."""
+    try:
+        return AudioSource(AudioMuseClient.from_config())
+    except AudioMuseError as err:
+        _logger.error(f"❌ AudioMuse bleibt aus: {err}")
+        return AudioSource(None)
 
 
 @dataclass(frozen=True)

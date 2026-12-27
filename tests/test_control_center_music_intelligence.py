@@ -12,6 +12,8 @@ import pytest_asyncio
 
 from config import Config
 from services.clients.navidrome_api import NavidromeAPI
+from services.clients.audiomuse_client import AudioMuseError, SimilarHit, TrackNotAnalyzed
+from services.music_intelligence import audio_similarity
 from services.music_intelligence import catalog as cat
 
 _SAME_ORIGIN = {"Origin": "http://testserver"}
@@ -21,6 +23,11 @@ _SONGS = [
     {"id": "1", "title": "Schnell", "artist": "A", "bpm": 140, "genres": [{"name": "Deutschrap"}]},
     {"id": "2", "title": "Langsam", "artist": "B", "bpm": 80, "genres": [{"name": "Pop"}]},
 ]
+
+
+def _use_audio(monkeypatch, client):
+    source = audio_similarity.AudioSource(client)
+    monkeypatch.setattr("control_center.routers.music_intelligence.get_source", lambda: source)
 
 
 @pytest.fixture(autouse=True)
@@ -37,6 +44,8 @@ def _setup(monkeypatch, tmp_path):
         return {"subsonic-response": {"status": "ok", "playlist": {"id": "p1"}}}
 
     monkeypatch.setattr(NavidromeAPI, "make_request", _fake)
+    # Auch mit eingerichtetem AudioMuse in der .env geht von hier keine Anfrage hinaus.
+    _use_audio(monkeypatch, None)
     cat.clear_cache()
     yield calls
     cat.clear_cache()
@@ -364,6 +373,117 @@ async def test_similar_tracks_endpoint(client, taste):
     assert (missing.status_code, missing.json()["error"]["code"]) == (404, "TRACK_NOT_FOUND")
     assert (await client.get(f"{_BASE}/similar-tracks")).status_code == 422
     assert (await client.get(f"{_BASE}/similar-tracks?track=a0&limit=99")).status_code == 422
+
+
+class _FakeAudio:
+    """Liefert die Titel in der angegebenen Folge, dazu einen unbekannten."""
+
+    def __init__(self, ids=(), error=None):
+        self.ids, self.error, self.calls = ids, error, []
+
+    def _answer(self, name, track_id, n):
+        self.calls.append((name, track_id, n))
+        if self.error:
+            raise self.error
+        hits = [SimilarHit(i, "Fremder Text", "Fremd", "", 0.1 * n) for n, i in enumerate(self.ids, 1)]
+        return [*hits, SimilarHit("weg", "Gibt es nicht", "Niemand", "", 0.9)] if hits else []
+
+    def similar(self, track_id, n):
+        return self._answer("similar", track_id, n)
+
+    def radius(self, track_id, n):
+        return self._answer("radius", track_id, n)
+
+
+async def _similar(client, **params):
+    res = await client.get(f"{_BASE}/similar-tracks", params={"track": "a0", **params})
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+@pytest.mark.asyncio
+async def test_without_strategy_audiomuse_is_never_asked(client, taste, monkeypatch):
+    plain = await _similar(client)
+    assert (plain["requested"], plain["strategy"], plain["fallback_reason"], plain["strategies"], plain["sources"]) == (
+        "local", "local", None, ["local"], [])
+    audio = _FakeAudio(["a1"])
+    _use_audio(monkeypatch, audio)
+    now = await _similar(client)
+    assert now["strategies"] == ["local", "similarity", "flow", "hybrid"] and audio.calls == []
+    assert {**now, "strategies": ["local"]} == plain == {**await _similar(client, strategy="local"), "strategies": ["local"]}
+
+
+@pytest.mark.asyncio
+async def test_combined_strategies_name_sources_and_true_reasons(client, taste, monkeypatch):
+    audio = _FakeAudio(["a3", "a2", "a1"])
+    _use_audio(monkeypatch, audio)
+    everything = await _similar(client, strategy="similarity")
+    assert everything["strategy"] == "similarity" and everything["fallback_reason"] is None
+    assert {t["id"] for t in everything["tracks"]} >= {"a1", "a2", "a3"}
+    first = next(t for t in everything["tracks"] if t["id"] == "a3")
+    assert first["sources"] == ["local", "audiomuse"] and first["match"] == "exact"
+    assert first["reasons"][0] == "Klingt ähnlich, Platz 1 von 3" and "Ebenfalls von A" in " ".join(first["reasons"])
+    assert "Fremd" not in str(everything) and "distance" not in str(everything) and "score" not in str(everything)
+    assert everything["sources"][1] == {"name": "audiomuse", "status": "ok", "candidates": 4, "matched": 3, "ambiguous": 0, "unmatched": 1}
+
+    few = await _similar(client, strategy="hybrid")
+    assert len([t for t in few["tracks"] if t["artist"] == "A"]) == 2
+    assert audio.calls == [("similar", "a0", 100)] * 2
+    assert len((await _similar(client, strategy="similarity", limit=1))["tracks"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_flow_keeps_the_order_and_claims_transitions_only_when_true(client, taste, monkeypatch):
+    audio = _FakeAudio(["a3", "a1", "a2"])
+    _use_audio(monkeypatch, audio)
+    flow = await _similar(client, strategy="flow")
+    assert [t["id"] for t in flow["tracks"]] == ["a3", "a1", "a2"] and audio.calls == [("radius", "a0", 60)]
+    titles = {t["id"]: t["title"] for t in [flow["track"], *flow["tracks"]]}
+    assert [t["reasons"][0] for t in flow["tracks"]] == [
+        f"Folgt im Klangverlauf direkt auf „{titles[i]}“" for i in ("a0", "a3", "a1")]
+    await _put(client, "track", "a1", "not_interested")
+    flow = await _similar(client, strategy="flow")
+    assert [t["id"] for t in flow["tracks"]] == ["a3", "a2"]
+    assert flow["tracks"][1]["reasons"][0] == f"Teil des Klangverlaufs ab „{titles['a0']}“"
+
+
+@pytest.mark.asyncio
+async def test_refused_tracks_are_gone_at_once_in_every_strategy(client, taste, monkeypatch):
+    _use_audio(monkeypatch, _FakeAudio(["a1", "a2"]))
+    await _put(client, "track", "a1", "not_interested")
+    for strategy in ("local", "similarity", "flow", "hybrid"):
+        assert "a1" not in [t["id"] for t in (await _similar(client, strategy=strategy))["tracks"]], strategy
+
+
+@pytest.mark.parametrize("audio, reason", [
+    (None, "not_configured"),
+    (_FakeAudio(error=TrackNotAnalyzed()), "not_analyzed"),
+    (_FakeAudio(), "not_analyzed"),                                  # leere Liste
+    (_FakeAudio(["fremd1", "fremd2"]), "unavailable"),               # nichts passt zur Library
+    *[(_FakeAudio(error=AudioMuseError(r, "gestört")), "unavailable")
+      for r in ("unreachable", "timeout", "auth", "server_error", "bad_response")],
+])
+@pytest.mark.asyncio
+async def test_every_problem_leads_to_the_local_list(client, taste, monkeypatch, audio, reason):
+    local = await _similar(client)
+    _use_audio(monkeypatch, audio)
+    for strategy in ("similarity", "flow", "hybrid"):
+        body = await _similar(client, strategy=strategy)
+        assert (body["requested"], body["strategy"], body["fallback_reason"]) == (strategy, "local", reason)
+        assert body["tracks"] == local["tracks"] and body["sources"][0]["status"] == reason
+
+
+@pytest.mark.asyncio
+async def test_strategy_input_and_access(client, taste, monkeypatch, _setup):
+    audio = _FakeAudio(["a1"])
+    _use_audio(monkeypatch, audio)
+    assert (await client.get(f"{_BASE}/similar-tracks?track=a0&strategy=zauberei")).status_code == 422
+    assert (await client.get(f"{_BASE}/similar-tracks?track=fehlt&strategy=hybrid")).status_code == 404
+    assert audio.calls == []  # nur Titel der Library gehen an AudioMuse
+    await _similar(client, strategy="hybrid")
+    assert not [c for c in _setup if "Playlist" in c[0]]
+    monkeypatch.setattr(Config, "CONTROL_CENTER_DEV_AUTH_BYPASS", property(lambda self: False))
+    assert (await client.get(f"{_BASE}/similar-tracks?track=a0&strategy=hybrid")).status_code == 401
 
 
 @pytest.mark.asyncio

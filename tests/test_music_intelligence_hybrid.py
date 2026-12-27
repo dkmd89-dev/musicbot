@@ -119,15 +119,18 @@ def test_transition_cost():
     assert transition_cost(slow, _track("4", "Z")) == pytest.approx(0.4)  # Tempo und Genre unbekannt
 
 
-def test_equal_costs_keep_the_walk_and_never_sort_by_distance():
-    steps = order_flow(_walk(D, A, C, B), BASE)  # Abstände fallen, die Folge zählt
-    assert _ids(steps) == ["d", "a", "c", "b"] and all(s.direct for s in steps)
+def test_walk_is_kept_and_never_sorted_by_distance():
+    for window in (1, 3):  # gleiche Kosten: auch mit Anpassung bleibt die Folge
+        steps = order_flow(_walk(D, A, C, B), BASE, window=window)  # Abstände fallen, die Folge zählt
+        assert _ids(steps) == ["d", "a", "c", "b"] and all(s.direct for s in steps)
+    rough = [_track(str(i), bpm=bpm) for i, bpm in enumerate((180, 60, 175, 65))]
+    assert _ids(order_flow(_walk(*rough), _track("s", bpm=60))) == ["0", "1", "2", "3"]
 
 
 def test_smoother_transition_moves_up_and_is_not_called_direct():
     base = _track("s", bpm=100)
     fast, near = _track("fast", bpm=180), _track("near", bpm=102)
-    steps = order_flow(_walk(fast, near), base)
+    steps = order_flow(_walk(fast, near), base, window=3)
     assert [(s.track.id, s.direct) for s in steps] == [("near", False), ("fast", False)]
 
 
@@ -141,9 +144,9 @@ def test_a_removed_track_breaks_the_direct_link():
 def test_nobody_jumps_far_or_waits_forever():
     base = _track("s", bpm=100)
     pool = [_track(str(i), bpm=bpm) for i, bpm in enumerate((180, 170, 100, 101, 102, 103))]
-    assert _ids(order_flow(_walk(*pool), base)) == ["2", "3", "0", "1", "4", "5"]  # 0 und 1 je zweimal übergangen
+    assert _ids(order_flow(_walk(*pool), base, window=3)) == ["2", "3", "0", "1", "4", "5"]  # 0 und 1 je zweimal übergangen
     for order in itertools.permutations(pool):
-        result = [s.track for s in order_flow(_walk(*order), base)]
+        result = [s.track for s in order_flow(_walk(*order), base, window=3)]
         assert sorted(t.id for t in result) == sorted(t.id for t in order)
         assert all(order.index(t) - place <= 2 for place, t in enumerate(result))
 

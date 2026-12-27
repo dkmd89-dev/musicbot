@@ -34,7 +34,8 @@ from services.music_intelligence import discovery as discovery_service
 from services.music_intelligence import discovery_state
 from services.music_intelligence import playlists as playlist_service
 from services.music_intelligence import profile as profile_service
-from services.music_intelligence import releases, track_picks
+from services.music_intelligence import releases, similar_strategies, track_picks
+from services.music_intelligence.audio_similarity import get_source
 from services.music_intelligence.covers import CoverIndex
 from services.user_data import get_navidrome_user, load_user_data
 
@@ -65,6 +66,7 @@ from ..schemas.music_intelligence import (
     RecommendationStateRequest,
     RecommendationStateResponse,
     SimilarArtistsResponse,
+    SimilarStrategy,
     SimilarTracksResponse,
     TrackSuggestion,
 )
@@ -454,14 +456,17 @@ def similar_artists(
 def similar_tracks(
     track: str = Query(min_length=1, max_length=100),
     limit: int = Query(default=track_picks.SIMILAR_LIMIT, ge=1, le=30),
+    strategy: SimilarStrategy = Query(default="local"),
     user_id: int = Depends(get_current_user_id),
 ) -> SimilarTracksResponse:
+    """Fällt AudioMuse aus, kommt die lokale Liste mit `fallback_reason` statt eines Fehlers."""
     catalog = _catalog()
     username = _own_username(user_id)
     history = catalog_service.load_user_history(username)
     linked = catalog_service.link_history(catalog, history)
-    found = track_picks.similar_tracks(
+    found = similar_strategies.similar_tracks(
         catalog, catalog_service.play_counts(catalog, history, username, linked=linked), linked, track, limit,
+        strategy=strategy, source=get_source(),
         use_likes=catalog_service.is_configured_account(username),
         dismissed=discovery_state.dismissed(_state_store(user_id).read()[0]),
     )

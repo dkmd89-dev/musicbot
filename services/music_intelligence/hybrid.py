@@ -22,7 +22,6 @@ from services.music_intelligence.catalog import Track
 from services.music_intelligence.discovery import NOTHING_DISMISSED, Dismissed
 from services.music_intelligence.track_picks import SIMILAR_PER_ARTIST, is_refused, song_of
 
-_FLOW_WINDOW = 3
 _FLOW_MAX_SKIPS = 2
 _FLOW_BPM, _FLOW_GENRE, _FLOW_ARTIST = 0.5, 0.3, 0.2
 _FLOW_BPM_SPREAD = 40.0
@@ -141,12 +140,13 @@ def transition_cost(previous: Track, following: Track) -> float:
 
 
 def order_flow(
-    walk: Sequence[Candidate], base: Track, *, use_likes: bool = False, dismissed: Dismissed = NOTHING_DISMISSED,
+    walk: Sequence[Candidate], base: Track, *, window: int = 1, use_likes: bool = False,
+    dismissed: Dismissed = NOTHING_DISMISSED,
 ) -> List[FlowStep]:
-    """Klangverlauf von AudioMuse mit kleinen Anpassungen für weichere Übergänge.
+    """Klangverlauf von AudioMuse, bereinigt und sonst in unveränderter Reihenfolge.
 
-    Für jeden Platz kommen nur die vordersten Tracks infrage, und wer zweimal
-    übergangen wurde, ist als Nächster dran. So bleibt der Verlauf erhalten."""
+    Mit `window` > 1 darf für jeden Platz einer der vordersten Tracks mit dem
+    weichsten Übergang vorrücken. Wer zweimal übergangen wurde, ist als Nächster dran."""
     first: Dict[tuple, Candidate] = {}
     for candidate in walk:
         first.setdefault(candidate.track.key, candidate)
@@ -156,10 +156,10 @@ def order_flow(
     steps: List[FlowStep] = []
     previous, position = base, -1
     while waiting:
-        window = waiting[:_FLOW_WINDOW]
-        index = next((i for i, (_, skips) in enumerate(window) if skips >= _FLOW_MAX_SKIPS), None)
+        front = waiting[:window]
+        index = next((i for i, (_, skips) in enumerate(front) if skips >= _FLOW_MAX_SKIPS), None)
         if index is None:
-            index = min(range(len(window)), key=lambda i: transition_cost(previous, window[i][0].track))
+            index = min(range(len(front)), key=lambda i: transition_cost(previous, front[i][0].track))
         for entry in waiting[:index]:
             entry[1] += 1
         candidate = waiting.pop(index)[0]

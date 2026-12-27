@@ -1,13 +1,13 @@
 # tests/test_music_intelligence_audio_similarity.py
 # -*- coding: utf-8 -*-
-"""Zuordnung der AudioMuse-Treffer: sicher oder gar nicht."""
+"""AudioMuse-Treffer: Ausfallpause und Zuordnung, sicher oder gar nicht."""
 
 from __future__ import annotations
 
 import pytest
 
-from services.clients.audiomuse_client import SimilarHit
-from services.music_intelligence.audio_similarity import match_hits
+from services.clients.audiomuse_client import AudioMuseError, SimilarHit, TrackNotAnalyzed
+from services.music_intelligence.audio_similarity import OUTAGE_PAUSE, AudioSource, get_source, match_hits
 from services.music_intelligence.catalog import Catalog, Track
 from services.music_intelligence.play_matching import MatchStatus, PlayMatcher
 
@@ -62,3 +62,45 @@ def test_order_and_positions_survive_and_the_rest_is_counted():
         ("3", 0, 0.4, MatchStatus.EXACT), ("2", 3, 0.2, MatchStatus.MATCHED)]
     assert (matched.ambiguous, matched.unmatched) == (1, 1)
     assert match_hits(_MATCHER, []).candidates == ()
+
+
+# --- Ausfallpause --------------------------------------------------------------------------
+
+class _Client:
+    def __init__(self, *answers):
+        self.answers, self.calls = list(answers), 0
+
+    def similar(self, track_id, n):
+        self.calls += 1
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def test_after_an_outage_there_is_a_pause_and_then_a_new_attempt():
+    now, hits = [100.0], [_hit("Song", "Alpha")]
+    client = _Client(AudioMuseError("timeout", "zu langsam"), hits, hits)
+    source = AudioSource(client, clock=lambda: now[0])
+    assert source.fetch("1", radius=False) == ("unavailable", [])
+    now[0] += OUTAGE_PAUSE - 1
+    assert source.fetch("2", radius=False) == ("unavailable", []) and client.calls == 1
+    now[0] += 1
+    assert source.fetch("2", radius=False) == ("ok", hits) == source.fetch("2", radius=False)
+
+
+def test_unknown_tracks_do_not_pause_the_others():
+    hits = [_hit("Song", "Alpha")]
+    source = AudioSource(_Client(TrackNotAnalyzed(), [], hits), clock=lambda: 0.0)
+    assert [source.fetch(i, radius=False)[0] for i in "123"] == ["not_analyzed", "not_analyzed", "ok"]
+
+
+@pytest.mark.parametrize("url, configured", [("", False), ("http://192.168.1.5:8000", False), ("http://127.0.0.1:8000", True)])
+def test_source_stays_off_without_a_usable_setup(monkeypatch, url, configured):
+    for name, value in (("URL", url), ("USER", "u"), ("PASSWORD", "p")):
+        monkeypatch.setenv(f"AUDIOMUSE_{name}", value)
+    get_source.cache_clear()
+    try:
+        assert get_source().configured is configured and get_source() is get_source()
+    finally:
+        get_source.cache_clear()
