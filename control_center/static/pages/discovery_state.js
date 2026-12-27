@@ -124,9 +124,9 @@ function _dxMenuItems(ref) {
 
 function _dxPanelHtml(ref) {
   const item = _dxItems.get(ref), state = _dxStates[item.key];
-  const fact = (title, html) => `<div class="datagrid-item"><div class="datagrid-title">${title}</div><div class="datagrid-content">${html}</div></div>`;
+  const fact = (title, html, cls) => `<div class="datagrid-item${cls ? ` ${cls}` : ""}"><div class="datagrid-title">${title}</div><div class="datagrid-content">${html}</div></div>`;
   const facts = [
-    item.genres && item.genres.length ? fact("Genres", ccTags(item.genres)) : "",
+    item.genres && item.genres.length ? fact("Genres", ccTags(item.genres), "cc-dx-wide") : "",
     item.bpm ? fact("BPM", _escapeHtml(String(item.bpm))) : "",
     typeof item.plays === "number" ? fact(item.type === "artist" && item.appearances > item.ownTracks ? "Plays, auch als Gast" : "Plays", _stNum(item.plays)) : "",
     item.lastPlayed ? fact("Zuletzt gehört", _dxAgo(item.lastPlayed)) : "",

@@ -1283,6 +1283,14 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 /* Titel, der gerade im Player ist. */
 .cc-dc-cover.cc-dp-current > .avatar { box-shadow: 0 0 0 3px var(--tblr-primary); }
 .cc-dp-icon { display: inline-flex; }
+/* Auf Titelcovern bleiben die Knöpfe klein, damit das Bild sichtbar ist. Beim Menü
+   ist nur der sichtbare Kreis kleiner, die Tippfläche bleibt 44 px. */
+.cc-dc-track .cc-dc-play { width: 2.25rem; height: 2.25rem; }
+/* Die Suche nutzt die volle Breite, nicht die der übrigen Textfelder. */
+#dq-input { max-width: none; }
+/* Detailpanel: kurze Angaben nebeneinander, die Genres in eigener Zeile. */
+#dx-panel .datagrid { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; }
+#dx-panel .cc-dx-wide { flex: 1 0 100%; }
 .cc-dr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); column-gap: 2rem; }
 .cc-dr-filter { display: flex; gap: 0.5rem; }
 .cc-dr-filter .form-select { max-width: none; }
@@ -1305,9 +1313,10 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 .cc-dc-round .cc-dx-badge { left: 50%; top: auto; bottom: -0.25rem; transform: translateX(-50%); }
 .cc-dc-artist > .dropdown { position: absolute; top: 0; right: 0; }
 /* Menü auf dem Cover, gegenüber dem Status; der Grund macht es auf jedem Bild lesbar. */
-.cc-dc-track > .dropdown { position: absolute; top: 0.4rem; right: 0.4rem; }
+.cc-dc-track > .dropdown { position: absolute; top: 0.1rem; right: 0.1rem; }
 .cc-dc-track > .dropdown > .btn {
   color: var(--tblr-body-color); background: color-mix(in srgb, var(--tblr-bg-surface) 80%, transparent); border-radius: 50%;
+  padding: 0.45rem; background-clip: content-box;
 }
 /* Mit Maus erscheint es beim Überfahren und bei Fokus, sonst ist es immer da. */
 @media (hover: hover) and (min-width: 992px) {
