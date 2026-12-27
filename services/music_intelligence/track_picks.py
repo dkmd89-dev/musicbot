@@ -17,7 +17,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 from statistics import median
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 from services.music_intelligence.catalog import Catalog, Track
 from services.music_intelligence.discovery import (
@@ -48,6 +48,17 @@ _MIN_GENRE_SHARE = 0.1
 
 def is_liked(track: Track) -> bool:
     return track.starred or track.rating >= _GOOD_RATING
+
+
+def song_of(track: Track) -> Tuple[str, str]:
+    """Schlüssel des Stücks, für alle Versionen gleich."""
+    name = song_name(track.primary_artist, track.title)
+    return name.song if name else track.key
+
+
+def is_refused(track: Track, dismissed: Dismissed, use_likes: bool) -> bool:
+    """Vom Nutzer abgelehnt oder schlecht bewertet."""
+    return dismissed.track(track) or (use_likes and 0 < track.rating <= _BAD_RATING)
 
 
 @dataclass
@@ -164,8 +175,7 @@ def _pick(ranked: Sequence[tuple], limit: int, per_artist: int, taken: set) -> L
     artists: Counter = Counter()
     for item in ranked:
         track = item[1]
-        name = song_name(track.primary_artist, track.title)
-        song = name.song if name else track.key
+        song = song_of(track)
         artist = track.primary_artist.casefold()
         if song in taken or artists[artist] >= per_artist:
             continue
@@ -212,9 +222,7 @@ def recommend_tracks(
     for key, track in unique.items():
         if recent[key] or (not plays[key] and key not in unheard):
             continue
-        if use_likes and 0 < track.rating <= _BAD_RATING:
-            continue
-        if dismissed.track(track):
+        if is_refused(track, dismissed, use_likes):
             continue
         score, reasons = taste.rate(track)
         if score > 0:
@@ -232,23 +240,26 @@ def recommend_tracks(
     return result
 
 
-def similar_tracks(
+class RankedTrack(NamedTuple):
+    score: float
+    track: Track
+    reasons: List[str]
+    shared_genres: int
+
+
+def rank_similar(
     catalog: Catalog,
     plays: Counter,
-    linked: LinkedHistory,
-    track_id: str,
-    limit: int = SIMILAR_LIMIT,
+    base: Track,
     *,
     use_likes: bool = False,
     dismissed: Dismissed = NOTHING_DISMISSED,
-) -> Optional[dict]:
-    """{"track", "tracks"}: der Track selbst und ähnliche; None, wenn er fehlt.
+) -> List[RankedTrack]:
+    """Alle Tracks mit Bezug zu `base`, die ähnlichsten zuerst. Enthält auch `base`
+    selbst und mehrere Versionen eines Stücks, die Auswahl trifft der Aufrufer.
 
     Voraussetzung ist ein gemeinsames Genre, das nicht fast alle haben, oder eine
     Verbindung über den Artist. Tempo allein macht zwei Tracks nicht ähnlich."""
-    base = next((t for t in catalog.tracks if t.id == track_id), None)
-    if base is None:
-        return None
     profiles = build_profiles(catalog, plays)
     weights, broad = genre_weights(profiles), broad_genres(profiles)
     default = max(weights.values(), default=1.0)
@@ -264,7 +275,7 @@ def similar_tracks(
 
     rated = []
     for track in catalog.tracks:
-        if dismissed.track(track) or (use_likes and 0 < track.rating <= _BAD_RATING):
+        if is_refused(track, dismissed, use_likes):
             continue
         shared = genres & set(track.genres)
         same_artist = track.primary_artist.casefold() == artist.casefold()
@@ -288,12 +299,27 @@ def similar_tracks(
             reasons.append(f"Ebenfalls von {artist}")
         elif closeness:
             reasons.append(f"{track.primary_artist} ist ähnlich wie {artist}")
-        rated.append((score, track, reasons, len(shared)))
-    rated.sort(key=lambda r: (-r[0], r[1].key))
+        rated.append(RankedTrack(score, track, reasons, len(shared)))
+    return sorted(rated, key=lambda r: (-r.score, r.track.key))
 
-    name = song_name(artist, base.title)
+
+def similar_tracks(
+    catalog: Catalog,
+    plays: Counter,
+    linked: LinkedHistory,
+    track_id: str,
+    limit: int = SIMILAR_LIMIT,
+    *,
+    use_likes: bool = False,
+    dismissed: Dismissed = NOTHING_DISMISSED,
+) -> Optional[dict]:
+    """{"track", "tracks"}: der Track selbst und ähnliche; None, wenn er fehlt."""
+    base = next((t for t in catalog.tracks if t.id == track_id), None)
+    if base is None:
+        return None
+    ranked = rank_similar(catalog, plays, base, use_likes=use_likes, dismissed=dismissed)
     last = _last_plays(linked)
-    chosen = _pick(rated, limit, SIMILAR_PER_ARTIST, {name.song if name else base.key})
+    chosen = _pick(ranked, limit, SIMILAR_PER_ARTIST, {song_of(base)})
     return {
         "track": _entry(base, plays[base.key], last.get(base.key), []),
         "tracks": [{**_entry(t, plays[t.key], last.get(t.key), reasons), "shared_genres": count}

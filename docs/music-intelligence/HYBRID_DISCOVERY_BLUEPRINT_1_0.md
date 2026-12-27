@@ -2,7 +2,7 @@
 
 [Music Intelligence](../MUSIC_INTELLIGENCE.md) · [Discovery 2.0](DISCOVERY_2_0.md) · [Index](../INDEX.md)
 
-**Status:** H1 umgesetzt (2026-12-27), H2 bis H6 geplant. Jede Phase braucht eine eigene Freigabe.
+**Status:** H1 und H2 umgesetzt (2026-12-27), H3 bis H6 geplant. In der Oberfläche ist davon noch nichts sichtbar. Jede Phase braucht eine eigene Freigabe.
 **Geprüfter Stand:** MusicBot `main` `c25ec61`, AudioMuse-AI 3.8.3 (Quellcode der laufenden Installation).
 
 Kennzeichnung der Aussagen:
@@ -301,7 +301,7 @@ Fehlt ein Titel in einer Quelle, ist ihr Beitrag 0. Ränge beginnen bei 1.
 | Titel je Künstler (`hybrid`) | 2 | wie `SIMILAR_PER_ARTIST` |
 
 Sie stehen in einer unveränderlichen Klasse `FusionSettings` mit Prüfung (`k > 0`, Gewichte ≥ 0, mindestens eines > 0).
-`HYBRID_RRF_K`, `HYBRID_WEIGHT_LOCAL` und `HYBRID_WEIGHT_AUDIOMUSE` können sie überschreiben. Ein ungültiger Wert führt
+`HYBRID_RRF_K`, `HYBRID_WEIGHT_LOCAL` und `HYBRID_WEIGHT_AUDIOMUSE` können sie ab H3 überschreiben. Ein ungültiger Wert führt
 zum Startwert und einer Warnung, nie zum Abbruch. Über die API sind sie nicht änderbar.
 
 ### 6.4 Wirkung von `k`
@@ -326,6 +326,18 @@ bis 100 stehen Übereinstimmungen also meist vorn, und einzelne sehr gute Klangt
 | Nachteil | schwache Listen zählen so viel wie starke, etwa bei Titeln mit nur 3 lokalen Treffern | – |
 
 Gegenmaßnahme zum zweiten Nachteil: Herkunft und Zahl der Kandidaten stehen in der Antwort und in der Auswertung von H6.
+
+### 6.6 Messung nach H2
+
+60 zufällige Ausgangstitel mit echten Antworten von AudioMuse, `k = 60`, gleiche Gewichte, höchstens zwei Titel je Künstler:
+
+| Messwert (Median je 12 Plätze) | Ergebnis |
+|---|---|
+| belegte Plätze | 12, auch im schlechtesten Fall |
+| in beiden Listen genannt | 5,5 |
+| anders als die heutige Liste | 10,5 |
+
+Hybrid verändert die Empfehlungen also stark. Ob sie besser sind, sagt diese Zahl nicht, das klärt H6.
 
 ## 7. Radius-Flow
 
@@ -362,6 +374,10 @@ Hauptgrundlage.
 **Grenze:** Entfällt ein Titel, waren seine Nachbarn nicht füreinander gewählt. Weil Übergangsabstände fehlen, lässt sich
 das nicht ausgleichen. Deshalb werden 60 statt 30 geholt, und die Oberfläche behauptet einen Klangübergang nur, wo beide
 Titel im Lauf direkt aufeinander folgten.
+
+**Messung nach H2** (60 zufällige Ausgangstitel, echte Antworten): Im Median folgen unter den ersten zwölf Titeln nur drei
+so aufeinander, wie AudioMuse sie gesetzt hat. Die Anpassung greift also deutlich stärker ein als beabsichtigt. Vor der
+Anzeige in der Oberfläche ist zu entscheiden, ob sie kleiner wird oder entfällt (offene Frage O-7).
 
 ### 7.3 Warum Radius nicht in RRF einfließt
 
@@ -659,6 +675,7 @@ eine einfachere Fassung genügt.
 | O-4 | Reichen zwei statt drei Modi in der Oberfläche? | nach Überschneidung entscheiden | H6 |
 | O-5 | Sollen 70 und 140 BPM im Flow als nah gelten? | vorerst nein, wie in Discovery 2.0 | H6 |
 | O-6 | Soll die lokale Liste Standard bleiben? | ja, bis H6 eine Verbesserung belegt | H6 |
+| O-7 | Wie stark darf MusicBot den Klangverlauf umordnen? | erst ohne Anpassung hören, dann nur bei hörbarem Gewinn einschalten | vor H4 |
 
 ## 20. Roadmap
 
@@ -681,7 +698,7 @@ Abgeschlossen. Der Bestand ist in Abschnitt 2 erneut belegt.
 | **Abnahme** | kein Geheimnis in Log und Ausnahme; ohne Einrichtung keine Anfrage; Anteil analysierter Titel nach dem Durchlauf dokumentiert |
 | **Tests** | Zeile „Client“ |
 
-### H2 – Hybrid Ranking Engine
+### H2 – Hybrid Ranking Engine (umgesetzt 2026-12-27)
 
 | | |
 |---|---|
