@@ -179,7 +179,7 @@ Abbrechen: `POST /api/v1/jobs/{id}/cancel` (nur Analyse). Der Apply-Job ist atom
 
 ## 7. Nutzung
 
-1. **Übersicht:** nennt den nächsten Schritt und führt mit einem Knopf dorthin (7.4). „Automatisch vorbereiten“ erledigt Scan, Analyse und Vormerken in einem Durchgang (7.7).
+1. **Übersicht:** nennt den nächsten Schritt und führt mit einem Knopf dorthin (7.4). „Automatisch vorbereiten“ erledigt Scan, Analyse, Vormerken und fehlende Messungen vorhandener Tags in einem Durchgang (7.7).
 2. **Scan & Analyse:** Bibliothek scannen, danach analysieren (alle geeigneten, einzelne oder nur veraltete), Fortschritt im Seitenkopf.
 3. **Vorschau & Freigabe:** „Bereit zur Freigabe“ per Auswahl → Freigabe-Panel. Unsichere Tracks: Kandidat je Track antippen, am Ende alle gemeinsam prüfen und schreiben (7.5). Abweichungen: „Überschreiben …“. Ein Klick auf den Titel öffnet die Track-Details.
 4. **Tag-Prüfung:** unsichere vorhandene Tags beurteilen (13), ungenaue Tags messen und gesammelt korrigieren (13.4).
@@ -269,15 +269,16 @@ groß, die übrigen unter „Danach“. Aufgaben ohne Arbeit entfallen. Es wird 
 |---|---|---|
 | 1 | `SCAN` (nur ohne Scan) | Scan & Analyse |
 | 2 | `ANALYSE_OPEN`: ohne BPM und ohne aktuelle Analyse | Scan & Analyse |
-| 3 | `RELEASE_READY`: zur Sammelfreigabe bereit | Vorschau, „Bereit“ |
-| 4 | `TAG_CONFLICTS`: Referenz widerspricht dem Tag | Tag-Prüfung, „Widerspruch zur Referenz“ |
-| 5 | `DISAGREEMENTS`: sichere Analyse widerspricht dem Tag | Vorschau, „Abweichung“ |
-| 6 | `TAG_PRECISION`: Tag liegt wenige BPM neben der Feinmessung | Tag-Prüfung, „Genauigkeit der Tags“ |
-| 7 | `TAG_CHANGE`: anderes Tempo (halb oder doppelt gezählt) wahrscheinlicher | Tag-Prüfung, „Anderes Tempo empfohlen“ |
-| 8 | `CONFIRM_PLAUSIBLE`: Takt passt, gemeinsam vermerkbar | Tag-Prüfung, „Plausibel“ |
-| 9 | `STALE_ANALYSES`: Analyse passt nicht mehr zur Datei | Scan & Analyse |
-| 10 | `REVIEW_OPEN`: ohne BPM, Einzelentscheidung | Vorschau, „Unsicher“ |
-| 11 | `TAG_REVIEW`: Tags ohne ausreichende Belege | Tag-Prüfung, „Selbst entscheiden“ |
+| 3 | `MEASURE_TAGS`: vorhandenen Tags fehlt eine Messung (13.4) | Tag-Prüfung |
+| 4 | `RELEASE_READY`: zur Sammelfreigabe bereit | Vorschau, „Bereit“ |
+| 5 | `TAG_CONFLICTS`: Referenz widerspricht dem Tag | Tag-Prüfung, „Widerspruch zur Referenz“ |
+| 6 | `DISAGREEMENTS`: sichere Analyse widerspricht dem Tag | Vorschau, „Abweichung“ |
+| 7 | `TAG_PRECISION`: Tag liegt wenige BPM neben der Feinmessung | Tag-Prüfung, „Genauigkeit der Tags“ |
+| 8 | `TAG_CHANGE`: ein anderer Wert ist wahrscheinlicher | Tag-Prüfung, „Anderes Tempo empfohlen“ |
+| 9 | `CONFIRM_PLAUSIBLE`: Takt passt, gemeinsam vermerkbar | Tag-Prüfung, „Plausibel“ |
+| 10 | `STALE_ANALYSES`: Analyse passt nicht mehr zur Datei | Scan & Analyse |
+| 11 | `REVIEW_OPEN`: ohne BPM, Einzelentscheidung | Vorschau, „Unsicher“ |
+| 12 | `TAG_REVIEW`: Tags ohne ausreichende Belege | Tag-Prüfung, „Selbst entscheiden“ |
 
 Zähler am Reiter: offene Tracks (Vorschau) und Widersprüche (Tag-Prüfung). Der offene Reiter steht in der Adresse
 (`#bpm-tab-…`) und bleibt beim Neuladen erhalten.
@@ -341,9 +342,11 @@ Zahl (±0,06), beide Trackhälften gleich, beide Schätzer gleich (bis auf Halb/
 sucht `measure_wide` ohne Schätzwert von 60 bis 180 BPM (Cache: `fine.wide`). `wide_bpm` gilt nur bei deutlicher Spitze, 1,5-fachem
 Vorsprung vor jedem anderen Puls und gleichen Trackhälften. Geprüft an 388 Referenzen: gleiches Ergebnis in allen 311 Fällen mit
 genauem Wert, bei den übrigen 77 Tracks 44 zusätzliche Werte, davon 42 richtig. Der Wert ergänzt die Auswahl; die Schätzwerte
-bleiben wählbar. Gültige Tags (13.4) und sichere Vorschläge ändert die weite Suche nie.
+bleiben wählbar. Sichere Vorschläge ändert die weite Suche nie. Für gültige Tags mit unsicherer Analyse läuft sie mit der Messung aus
+13.4 und fließt nur in das Urteil der Tag-Prüfung (13) ein, nicht in die Sammelkorrektur ungenauer Tags.
 
-**Automatisch vorbereiten** (Übersicht, `bpm_autopilot.js`) führt Scan, Analyse und Segmentprüfung nacheinander aus, merkt alle
+**Automatisch vorbereiten** (Übersicht, `bpm_autopilot.js`) führt Scan, Analyse und Segmentprüfung nacheinander aus, holt
+danach fehlende Messungen und Segmente vorhandener Tags nach, merkt alle
 sicheren Werte vor (7.5) und öffnet das Freigabe-Panel. Eigene Vormerkungen bleiben. Scheitert ein Schritt oder wird die Seite
 geschlossen, endet der Ablauf ohne Schreiben. In der Vorschau merken zwei Knöpfe nur die sicheren oder alle Empfehlungen vor.
 
@@ -614,13 +617,18 @@ Tempoebene nach 7.6.
 |---|---|---|---|
 | `CONFIRMED` | Automatisch bestätigt | Tag entspricht der Referenz oder der sicheren Empfehlung | gilt als erledigt; gespeichert wird nichts |
 | `PLAUSIBLE` | Plausibel | Takt passt, Zählweise (halb oder doppelt) weniger sicher | gemeinsam als richtig vermerkbar (13.3) |
-| `CHANGE` | Anderes Tempo empfohlen | gleicher Takt, andere Zählweise wahrscheinlicher | Vorschlag; Schreiben nur nach Bestätigung |
-| `OPEN` | Selbst entscheiden | Messungen uneinig, anderer Takt oder unpassende Referenz | anhören oder Referenz suchen |
+| `CHANGE` | Anderes Tempo empfohlen | andere Zählweise wahrscheinlicher, wenige BPM daneben oder anderer Takt gemessen | Vorschlag; Schreiben nur nach Bestätigung |
+| `OPEN` | Selbst entscheiden | Messungen uneinig, kein fester Takt messbar (`NO_BEAT`) oder unpassende Referenz | anhören oder Referenz suchen; ohne messbaren Takt gemeinsam behalten (13.3) |
 
 Blindtest (2026-12-27) an 378 unsicher analysierten Tracks mit Referenz, ohne Blick auf den Tag, höchstens 2 BPM Abstand: sichere
 Empfehlungen 169 von 185 richtig (91 %), mittlere 106 von 137 (77 %), der Takt selbst 329 von 338 (97 %). Rund jeder zwölfte
 automatisch bestätigte Tag kann also falsch gezählt sein; er bleibt unter „Automatisch bestätigt“ einsehbar und änderbar.
 Die Referenzquelle bestimmt dabei, was als richtige Zählweise gilt. Im Bestand sank die Zahl offener Tags von 329 auf 192.
+
+**Weite Suche** (7.7): Widersprechen sich die Schätzer, entscheidet die Suche im ganzen Tempobereich. An 75 Tracks mit Referenz, aber ohne
+genauen Messwert, lieferte sie 46 eindeutige Ergebnisse, 45 davon mit dem richtigen Takt; dafür genügt hier eine Spitze ab 5,0 statt 8,0.
+Trifft der Messwert den Tag nicht, wird der genaue Wert vorgeschlagen (`IMPRECISE`, `OTHER_PULSE`), aber **nie** für die Sammelübernahme:
+Einen ganz anderen Takt nannte sie bei den Vergleichstiteln nur einmal, und dort widersprach die Referenz.
 
 **Prüfstufen** (Feld `audit_level`) vergleichen den Tag nur mit Referenz und groben Schätzern. Die Oberfläche nutzt davon nur
 `REFERENCE_CONFLICT` als eigenen Filter; über den richtigen Wert sagen sie nichts:
@@ -718,6 +726,9 @@ Werte lehnt er ab. Im Journal steht der Befund `BPM_DISAGREEMENT` mit der Herkun
 anderer Zählweise, einzeln abwählbar im Panel aus 7.1. Tags, die der Referenz entsprechen, brauchen keinen Vermerk mehr. Der Server rechnet
 je Track nach und meldet Übersprungenes. Geschrieben wird nur `data/bpm_tag_reviews.json`, nie eine Musikdatei.
 
+Dieselbe Aktion gibt es für Tags ohne messbaren Takt („Tags gemeinsam behalten …“). Ob ein solcher Tag stimmt, ist nicht belegt; der
+Vermerk hält nur fest, dass er so bleiben soll.
+
 **Sammelübernahme der klaren Fälle** (`source: "tag_audit_bulk"`): eine von zwei Ausnahmen (13.4) von der Regel, dass vorhandene
 Werte nur einzeln überschrieben werden. Klar ist ein Fall, wenn der Tag auf dem doppelten Tempo der verwendbaren ganzzahligen
 Referenz steht **und** Percival die Referenz bestätigt, oder ohne Referenz, wenn die strenge Feinmessung den Takt belegt **und** die
@@ -732,7 +743,7 @@ neben der Feinmessung (7.7). Die Karte „Genauigkeit der Tags“ (`bpm_precisio
 
 | Schritt | Aufruf | Wirkung |
 |---|---|---|
-| Vorhandene Tags genau messen | `POST /analyze` mit `scope: "precision"` | misst gültige Tags mit aktueller Analyse nach, ergänzt nur den Cache |
+| Vorhandene Tags genau messen | `POST /analyze` mit `scope: "precision"` | misst gültige Tags mit aktueller Analyse nach, bei unsicherer Analyse ohne genauen Wert auch im ganzen Tempobereich; ergänzt nur den Cache |
 | Ungenaue Tags prüfen … | `POST /apply` mit `source: "tag_precision"` | Liste mit Vorher/Nachher, einzeln abwählbar; schreibt nach Bestätigung mit Backup und Journal |
 
 - Vorgeschlagen wird nur mit allen vier Belegen der Feinmessung. Halb- und Doppeltempo wird nie geändert, als richtig vermerkte Tags

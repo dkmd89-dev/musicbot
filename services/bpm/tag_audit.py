@@ -121,11 +121,11 @@ def _tag_level(tag: float, analysis: dict, status: str) -> Optional[str]:
 
 def _correction_options(tag: int, analysis: dict, ref: Optional[dict], fine: Optional[dict] = None) -> list:
     """Werte, die fuer diesen Tag einzeln uebernommen werden duerfen: die ueblichen
-    Tempoebenen des genau gemessenen Takts, ohne Messung die beiden Ebenen der Schaetzer, und eine
+    Tempoebenen des genau gemessenen Takts und sein Wert auf der Ebene des Tags, ohne Messung die beiden Ebenen der Schaetzer, und eine
     verwendbare ganzzahlige Referenz, ohne den jetzigen Wert."""
     candidates = []
     levels = analysis.get("levels")
-    measured = tag_verdict.measured_levels(fine)
+    measured = tag_verdict.measured_options(tag, fine)
     if measured:
         candidates += [("MEASURED", value) for value in measured]
     elif levels:
@@ -192,12 +192,15 @@ def _audit_row(track: dict, row: dict, ref_row: dict, journaled: Optional[dict],
     options = _correction_options(tag, a, ref, fine)
     if verdict["state"] == tag_verdict.CHANGE and verdict["bpm"] not in {o["bpm"] for o in options}:
         # Empfohlen wird nur, was der Schreibpfad fuer diesen Track auch annimmt.
-        verdict = {**verdict, "state": tag_verdict.OPEN, "bpm": None, "certainty": None}
+        verdict = {**verdict, "state": tag_verdict.OPEN, "bpm": None, "certainty": None,
+                   "basis": tag_verdict.BASIS_NO_PULSE}
     return {
         "options": options, "reviewed": reviewed, "verdict": verdict,
         "open": not reviewed and verdict["state"] != tag_verdict.CONFIRMED,
-        # Gesammelt als richtig vermerkbar: der Takt passt, nur die Zaehlweise ist nicht ganz sicher.
-        "confirmable": not reviewed and verdict["state"] == tag_verdict.PLAUSIBLE,
+        # Gesammelt vermerkbar: der Takt passt und nur die Zaehlweise ist nicht ganz sicher, oder es
+        # laesst sich gar kein Takt messen und der Tag bleibt, wie er ist.
+        "confirmable": not reviewed and (verdict["state"] == tag_verdict.PLAUSIBLE
+                                         or verdict["basis"] == tag_verdict.BASIS_NO_BEAT),
         "bulk_value": _bulk_value(tag, a, ref, verdict),
         "track_id": track["id"], "rel": track["rel"], "artist": track.get("artist"),
         "title": track.get("title"), "album": track.get("album"), "tag_bpm": tag,
@@ -300,7 +303,7 @@ def current_tag_audit() -> dict:
 
 
 def confirm_plausible(track_ids: list, scan_id: str, user: str) -> dict:
-    """Vermerkt plausible Tags gesammelt als richtig (Takt passt, Zaehlweise nicht ganz sicher).
+    """Vermerkt gesammelt, dass Tags bleiben: plausible und solche ohne messbaren Takt.
 
     Rechnet je Track neu und uebernimmt nichts vom Client. Schreibt nur den Pruefvermerk, nie eine
     Audiodatei. ValueError, wenn der Scan nicht mehr der angezeigte ist."""

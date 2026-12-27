@@ -72,11 +72,12 @@ def current_tag_precision() -> dict:
                                tag_reviews.load_reviews(), rstore.load_store())
 
 
-def count_corrections(scan: Optional[dict], cache: dict) -> int:
-    """Anzahl fuer die Aufgabenliste, ohne den Referenzabgleich."""
+def count_work(scan: Optional[dict], cache: dict) -> tuple:
+    """(ungenaue Tags, noch zu messende Tags) fuer die Aufgabenliste, ohne den Referenzabgleich."""
     reviews = tag_reviews.load_reviews()
-    return sum(precise_value(t, cache.get(t["rel"]), reviews.get(t["rel"])) is not None
-               for t in (scan or {}).get("tracks", []))
+    tracks = [(t, cache.get(t["rel"])) for t in (scan or {}).get("tracks", [])]
+    return (sum(precise_value(t, e, reviews.get(t["rel"])) is not None for t, e in tracks),
+            sum(bsvc.needs_precision(t, e) for t, e in tracks))
 
 
 def correction_checker() -> Callable[[dict, Optional[dict]], Optional[int]]:

@@ -145,6 +145,8 @@ class TestWide:
         is_open, valid = {"existing_state": b.EXISTING_MISSING}, {"existing_state": b.EXISTING_VALID, "fine_check": True}
         unclear = fine(sharp=2.0)
         assert script._needs_fine_tempo({"fine": unclear}, is_open) and not script._needs_fine_tempo({"fine": unclear}, valid)
+        assert script._needs_fine_tempo({"fine": unclear}, {**valid, "wide_check": True})
+        assert not script._needs_fine_tempo({"fine": wide()}, {**valid, "wide_check": True})
         assert not script._needs_fine_tempo({"fine": wide()}, is_open) and not script._needs_fine_tempo({"fine": fine()}, is_open)
         assert not script._needs_fine_tempo({"fine": {"revision": 1, "bpm": None, "error": "x"}}, is_open)
 
@@ -167,7 +169,8 @@ MAYBE = prow("maybe", bulk_eligible=False, action="REVIEW_REQUIRED", proposed_bp
              recommendation={**TIP["recommendation"], "certainty": "MEDIUM"})
 
 
-def auto(tmp_path, analyze="SUCCEEDED", startable=False, rows=(READY, TIP, MAYBE), ops=(), **kw):
+def auto(tmp_path, analyze="SUCCEEDED", startable=False, rows=(READY, TIP, MAYBE), ops=(),
+         measurable=0, tag_segments=False, **kw):
     ov = {"scanned": True, "scan_id": "s1", "scanned_at": None, "engine_available": True, "engine": "e", "analysis_running": False,
           **{k: 0 for k in ("tracks_total", "with_bpm", "invalid", "analysed", "analysis_ok", "uncertain", "failed", "disagreements",
                             "pending", "stale", "unreadable")}, "missing": 3}
@@ -176,7 +179,9 @@ def auto(tmp_path, analyze="SUCCEEDED", startable=False, rows=(READY, TIP, MAYBE
     resp = {f"GET {API}/overview": {"status": 200, "body": ov}, SCAN: job("j1", "bpm_scan"), "GET /api/v1/jobs/j1": job("j1", "bpm_scan"),
             ANALYZE: job("j2", "bpm_analyze"), "GET /api/v1/jobs/j2": job("j2", "bpm_analyze", analyze),
             f"GET {API}/segment-check?scope=open": {"status": 200, "body": {"scanned": True, "scan_id": "s1", "selected": 2, "startable": startable}},
-            SEG: job("j3", "bpm_analyze"), "GET /api/v1/jobs/j3": job("j3", "bpm_analyze")}
+            SEG: job("j3", "bpm_analyze"), "GET /api/v1/jobs/j3": job("j3", "bpm_analyze"),
+            f"GET {API}/tag-precision": {"status": 200, "body": {"scanned": True, "scan_id": "s1", "measurable": measurable, "rows": []}},
+            f"GET {API}/segment-check?scope=tags": {"status": 200, "body": {"scanned": True, "scan_id": "s1", "selected": 1, "startable": tag_segments}}}
     return run(tmp_path, [{"op": "dom"}, *(ops or [{"op": "auto"}])], rows=list(rows), responses=resp, **kw)
 
 
@@ -186,6 +191,12 @@ class TestAutopilot:
         writes = [c["call"] for c in out["calls"] if c["call"].startswith(f"POST {API}")]
         assert writes == [SCAN, ANALYZE, SEG]
         assert json.loads(out["store"]["cc-bpm-collected"]) == {"ready": 128, "review": 160}
+        assert out["steps"][-1]["release_open"] and out["confirms"] == []
+
+    def test_measures_existing_tags_after_the_open_tracks(self, tmp_path):
+        out = auto(tmp_path, measurable=3, tag_segments=True)
+        writes = [(c["call"], (c.get("body") or {}).get("scope")) for c in out["calls"] if c["call"].startswith(f"POST {API}")]
+        assert writes == [(SCAN, None), (ANALYZE, "eligible"), (ANALYZE, "precision"), (SEG, "tags")]
         assert out["steps"][-1]["release_open"] and out["confirms"] == []
 
     def test_skips_segments_when_nothing_is_left(self, tmp_path):

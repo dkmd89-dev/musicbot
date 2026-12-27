@@ -61,6 +61,11 @@ class TestOrder:
     def test_nothing_open(self):
         assert next_steps.build_next_steps(overview(), {"ready": 0}, {"rows": []})["steps"] == []
 
+    def test_measuring_comes_first_and_tags_without_a_beat_are_not_called_plausible(self):
+        beatless = {**audit_row("WEAK_QUALITY"), "confirmable": True}
+        r = next_steps.build_next_steps(overview(), {"ready": 1}, {"rows": [beatless]}, measurable=4)
+        assert [(s["code"], s["count"]) for s in r["steps"]] == [("MEASURE_TAGS", 4), ("RELEASE_READY", 1), ("TAG_REVIEW", 1)]
+
 
 # ── Veraltete Analysen ────────────────────────────────────────────────
 
@@ -313,6 +318,17 @@ class TestUi:
         assert out["confirms"][0]["danger"] is False and "Backup" not in out["confirms"][0]["text"]
         assert posts(out) == [{"call": self.BULK, "body": {"scan_id": "s", "track_ids": ["id001"], "confirmed": True}}]
         assert posts(run(tmp_path, ops + [CONFIRM], responses=resp, confirm=False)) == []
+
+    def test_tags_without_a_beat_are_kept_together_without_claiming_they_are_right(self, tmp_path):
+        beatless = ui_row(3, level="WEAK_QUALITY", title="Skit", confirmable=True, verdict=ui_verdict("OPEN", None, "NO_BEAT", None))
+        resp = {**steps(), self.BULK: {"status": 200, "body": {"reviewed": 1, "skipped": []}},
+                f"GET {API}/tag-audit": {"status": 200, "body": payload([PLAUSIBLE, beatless])}}
+        ops = [DOM, {"op": "audit"}, {"op": "beatless"}]
+        out = run(tmp_path, ops, responses=resp)
+        assert "<strong>1</strong> Tag ohne messbaren Takt" in out["audit_bulk"] and "<strong>1</strong> plausibler Tag" in out["audit_bulk"]
+        assert "Skit" in out["release"] and "Gleich" not in out["release"] and "nicht belegt" in out["release"]
+        assert posts(run(tmp_path, ops + [CONFIRM], responses=resp)) == [
+            {"call": self.BULK, "body": {"scan_id": "s", "track_ids": ["id003"], "confirmed": True}}]
 
     def test_open_segment_run_sends_its_scope(self, tmp_path):
         url = f"{API}/segment-check"

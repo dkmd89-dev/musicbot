@@ -29,9 +29,10 @@ const _BAUD_WHY = {
   LEVEL_FAST: ["schnelle Zählweise üblich", "Bei diesem Takt ist meist die schnelle Zählweise richtig, bei gut 7 von 10 Vergleichstiteln."],
   LEVEL_FAST_SEGMENTS: ["schnelle Zählweise, Abschnitte stützen sie", "Bei diesem Takt ist die schnelle Zählweise üblich, und die einzelnen Abschnitte stützen sie."],
   UNDECIDED: ["halb oder doppelt offen", "Der Takt passt. Ob er halb oder doppelt gezählt wird, lässt sich nicht messen."],
-  NO_PULSE: ["Messungen uneinig", "Die Messungen widersprechen sich. Hier hilft nur Anhören oder eine Referenz."],
-  OTHER_PULSE: ["Messung nennt anderes Tempo", "Der gemessene Takt passt weder direkt noch halb oder doppelt zum Tag."],
-  IMPRECISE: ["wenige BPM daneben", "Der Tag liegt nur wenige BPM neben der Messung. Korrigieren lässt er sich oben unter „Ungenaue Tags prüfen“."],
+  NO_PULSE: ["Messungen uneinig", "Die Schätzer widersprechen sich. „Vorhandene Tags genau messen“ sucht im ganzen Tempobereich."],
+  NO_BEAT: ["kein fester Takt messbar", "Auch die Suche im ganzen Tempobereich fand keinen eindeutigen Takt. Das ist typisch für Skits, Zwischenspiele und freies Tempo."],
+  OTHER_PULSE: ["anderer Takt gemessen", "Die Messung fand einen anderen Takt als den im Tag. Dafür gibt es kaum Vergleichstitel, bitte vorher anhören."],
+  IMPRECISE: ["wenige BPM daneben", "Genau gemessen liegt das Tempo bei {bpm} BPM, der Tag wenige BPM daneben."],
 };
 
 function _baudGroup(r) {
@@ -116,7 +117,9 @@ function _baudClock(s) {
 
 // Woher ein angebotener Wert stammt, in den Worten des Benutzers
 function _baudKind(r, o) {
-  const counted = o.bpm < r.tag_bpm ? "halb gezählt" : "doppelt gezählt";
+  const ratio = o.bpm / r.tag_bpm;
+  const near = (x) => Math.abs(ratio / x - 1) <= 0.05;
+  const counted = near(0.5) ? "halb gezählt" : near(2) ? "doppelt gezählt" : near(1) ? "genauer gemessen" : "anderer Takt";
   return o.kinds.map((k) => (k === "REFERENCE" ? "Referenz" : counted)).filter((t, i, all) => all.indexOf(t) === i).join(", ");
 }
 

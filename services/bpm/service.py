@@ -28,6 +28,8 @@ CACHE_NONE = "NONE"
 CACHE_CURRENT = "CURRENT"
 CACHE_STALE = "STALE"
 
+_UNCERTAIN = (bpm.STATUS_LOW_CONFIDENCE, bpm.STATUS_HALF_DOUBLE, bpm.STATUS_IMPLAUSIBLE)
+
 
 def scan_path() -> Path:
     return data_dir() / SCAN_FILENAME
@@ -186,16 +188,26 @@ def build_overview(scan: Optional[dict], cache: dict) -> dict:
         out["analysed"] += 1
         status = row["analysis"]["status"]
         out["analysis_ok"] += status == bpm.STATUS_OK
-        out["uncertain"] += status in (bpm.STATUS_LOW_CONFIDENCE, bpm.STATUS_HALF_DOUBLE, bpm.STATUS_IMPLAUSIBLE)
+        out["uncertain"] += status in _UNCERTAIN
         out["failed"] += status == bpm.STATUS_FAILED
         out["disagreements"] += row["issue_code"] == bpm.CODE_DISAGREEMENT
     return out
 
 
 def needs_precision(track: dict, entry: Optional[dict]) -> bool:
-    """Gueltiger Tag mit aktueller Analyse, dessen Tempo noch nicht fein gemessen wurde."""
-    return (track["existing_state"] == bpm.EXISTING_VALID and _cache_state(track, entry) == CACHE_CURRENT
-            and bool(entry.get("ok")) and (entry.get("fine") or {}).get("revision") != fine_tempo.FINE_REVISION)
+    """Gueltiger Tag mit aktueller Analyse, dessen Tempo noch nicht fein gemessen wurde oder bei
+    unsicherer Analyse ohne genauen Wert noch nicht im ganzen Bereich gesucht wurde."""
+    if (track["existing_state"] != bpm.EXISTING_VALID or _cache_state(track, entry) != CACHE_CURRENT
+            or not entry.get("ok")):
+        return False
+    fine = entry.get("fine") or {}
+    return (fine.get("revision") != fine_tempo.FINE_REVISION
+            or (_is_uncertain(entry) and fine_tempo.needs_wide(fine)))
+
+
+def _is_uncertain(entry: dict) -> bool:
+    verdict = verdict_for_entry(entry)
+    return verdict is not None and verdict.status in _UNCERTAIN
 
 
 def select_tracks(scan: dict, scope: str, track_ids: Optional[list], include_valid: bool,
@@ -203,7 +215,7 @@ def select_tracks(scan: dict, scope: str, track_ids: Optional[list], include_val
     """Tracks fuer einen Analyselauf: `eligible` (fehlend/ungueltig, optional
     auch gueltige zur Abweichungspruefung), `selected` (explizite IDs),
     `stale` (vorhandene Analyse passt nicht mehr zur Datei) oder `precision`
-    (gueltige Tags ohne Feinmessung); die beiden letzten brauchen `cache`."""
+    (gueltige Tags, denen eine Messung fehlt); die beiden letzten brauchen `cache`."""
     tracks = [t for t in scan["tracks"] if t["existing_state"] != STATE_UNREADABLE]
     if scope == "selected":
         wanted = set(track_ids or [])
@@ -211,7 +223,9 @@ def select_tracks(scan: dict, scope: str, track_ids: Optional[list], include_val
     if scope == "stale":
         return [t for t in tracks if _cache_state(t, (cache or {}).get(t["rel"])) == CACHE_STALE]
     if scope == "precision":
-        return [{**t, "fine_check": True} for t in tracks if needs_precision(t, (cache or {}).get(t["rel"]))]
+        cache = cache or {}
+        return [{**t, "fine_check": True, "wide_check": _is_uncertain(cache[t["rel"]])}
+                for t in tracks if needs_precision(t, cache.get(t["rel"]))]
     allowed = {bpm.EXISTING_MISSING, bpm.EXISTING_INVALID}
     if include_valid:
         allowed.add(bpm.EXISTING_VALID)

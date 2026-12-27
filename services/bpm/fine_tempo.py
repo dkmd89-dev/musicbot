@@ -118,12 +118,24 @@ def measure_wide(audio, sample_rate: int) -> dict:
             "lead": round(float(fit.max() / (rival + 1e-9)), 2), "halves": [round(h, 3) for h in halves]}
 
 
-def wide_bpm(fine: Optional[dict]) -> Optional[float]:
+def has_wide(fine: Optional[dict]) -> bool:
+    """Ist die weite Suche in der aktuellen Fassung gelaufen, gleich mit welchem Ergebnis?"""
+    return ((fine or {}).get("wide") or {}).get("revision") == WIDE_REVISION
+
+
+def needs_wide(fine: Optional[dict]) -> bool:
+    """Die Feinmessung lief, fand aber keinen genauen Wert, und die weite Suche fehlt noch."""
+    fine = fine or {}
+    return (fine.get("revision") == FINE_REVISION and not fine.get("error")
+            and exact_bpm(fine) is None and not has_wide(fine))
+
+
+def wide_bpm(fine: Optional[dict], min_sharpness: float = MIN_SHARPNESS) -> Optional[float]:
     """Ergebnis der weiten Suche, wenn es eindeutig ist, sonst None. Muss keine ganze Zahl sein."""
-    wide = (fine or {}).get("wide") or {}
-    if wide.get("revision") != WIDE_REVISION or not wide.get("bpm"):
+    if not has_wide(fine) or not fine["wide"].get("bpm"):
         return None
-    clear = (wide["sharpness"] >= MIN_SHARPNESS and wide["lead"] >= MIN_LEAD
+    wide = fine["wide"]
+    clear = (wide["sharpness"] >= min_sharpness and wide["lead"] >= MIN_LEAD
              and all(abs(h - wide["bpm"]) <= MAX_WIDE_HALF_DIFFERENCE for h in wide["halves"]))
     return wide["bpm"] if clear else None
 
