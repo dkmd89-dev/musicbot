@@ -320,7 +320,7 @@ def plan_bpm_action(
     # Gueltiger vorhandener Wert: nur ein verlaesslich abweichendes Ergebnis
     # begruendet einen (Einzel-)Vorschlag - Unsicheres nie.
     if verdict is None or verdict.status != STATUS_OK or existing.value is None:
-        return BpmProposal(None, ACTION_NONE, reason="Vorhandener Wert bleibt unveraendert.")
+        return BpmProposal(None, ACTION_NONE, reason="Vorhandener Wert bleibt unverändert.")
     if is_consistent(existing.value, verdict.bpm):
         return BpmProposal(None, ACTION_NONE, reason="Vorhandener Wert passt zur Analyse.")
     return BpmProposal(

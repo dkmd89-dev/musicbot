@@ -86,6 +86,11 @@ def _by_measurement(status: str, slow: int, fast: int, quality: Optional[dict]) 
     return _result(None, None, BASIS_UNDECIDED)
 
 
+def level_recommendation(slow: int, fast: int, quality: Optional[dict]) -> dict:
+    """Uebliche Tempoebene eines Takts mit zwei moeglichen Zaehlweisen (bpm None: unentschieden)."""
+    return _by_measurement(bpm.STATUS_HALF_DOUBLE, slow, fast, quality)
+
+
 def recommend(row: dict, reference_row: Optional[dict] = None) -> Optional[dict]:
     """Empfehlung fuer eine Vorschauzeile mit offener Einzelentscheidung, sonst None.
 

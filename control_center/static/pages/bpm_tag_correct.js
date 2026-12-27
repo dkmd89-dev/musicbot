@@ -2,7 +2,7 @@
 //
 //   Übernehmen     POST /apply        nach Vorschau und Bestätigung (bpm_release.js), mit Backup und Journal
 //   Tag ist richtig POST /tag-review  merkt den Vermerk, ändert keine Datei
-//   Sammelvermerk  POST /tag-review/bulk  nur Tags, mit denen die Referenz übereinstimmt
+//   Sammelvermerk  POST /tag-review/bulk  nur plausible Tags: Takt gemessen, Zählweise nicht ganz sicher
 // Welche Werte erlaubt sind, entscheidet der Server.
 
 const _BCOR_API = "/api/v1/music-intelligence/bpm";
@@ -16,35 +16,35 @@ function _bcorClear() {
 function _bcorRenderBulk() {
   const el = document.getElementById("bpm-audit-bulk");
   const rows = _bcorClear();
-  const supported = _bcorSupported().length;
-  const confirmCard = !supported ? "" : `<div class="card mb-2"><div class="card-body">
-    <div class="mb-2"><strong>${supported}</strong> ${supported === 1 ? "Tag stimmt" : "Tags stimmen"} mit der Referenz überein. Der Vermerk „geprüft“ ändert keine Musikdatei.</div>
-    <button type="button" class="btn btn-outline-primary w-100 text-wrap bpm-act bcor-supported" ${_bpm.busy ? "disabled" : ""}>Bestätigte Tags als geprüft vermerken …</button></div></div>`;
-  el.innerHTML = confirmCard + (!rows.length ? "" : `<div class="card"><div class="card-body">
-    <div class="mb-2"><strong>${rows.length}</strong> klare Fälle: Der Tag steht auf dem doppelten Tempo, Referenz und Percival sagen den halben Wert.</div>
-    <button type="button" class="btn btn-outline-primary w-100 text-wrap bpm-act bcor-review" ${_bpm.busy ? "disabled" : ""}>Klare Fälle prüfen …</button></div></div>`);
+  const plausible = _bcorPlausible().length;
+  const card = (n, title, text, cls, label) => (!n ? "" : `<div class="col-md-6"><div class="card card-sm h-100"><div class="card-body d-flex flex-column">
+    <h3 class="mb-1"><strong>${n}</strong> ${title}</h3><div class="text-secondary small mb-3">${text}</div>
+    <button type="button" class="btn btn-outline-primary mt-auto text-wrap bpm-act ${cls}" ${_bpm.busy ? "disabled" : ""}>${label}</button></div></div></div>`);
+  el.innerHTML = rows.length + plausible ? `<div class="row g-2">
+    ${card(rows.length, rows.length === 1 ? "klarer Fall" : "klare Fälle", "Halb oder doppelt gezählt; Messung oder Referenz spricht deutlich für den anderen Wert.", "bcor-review", "Werte gemeinsam ändern …")}
+    ${card(plausible, plausible === 1 ? "plausibler Tag" : "plausible Tags", "Der Takt passt zum Tag. Der Vermerk ändert keine Musikdatei.", "bcor-plausible", "Gemeinsam als richtig vermerken …")}</div>` : "";
 }
 
-function _bcorSupported() {
-  return ((_baud.data && _baud.data.rows) || []).filter((r) => r.confirmable && !r.reviewed);
+function _bcorPlausible() {
+  return ((_baud.data && _baud.data.rows) || []).filter((r) => r.verdict.state === "PLAUSIBLE" && !r.reviewed);
 }
 
-function _bcorOpenSupported() {
-  const rows = _bcorSupported();
+function _bcorOpenPlausible() {
+  const rows = _bcorPlausible();
   if (!rows.length || _bcor.busy || _bpm.busy) return;
   _brelOpen({
     title: "Tags als geprüft vermerken",
-    notice: `<p>Bei diesen Tracks stimmen vorhandener BPM-Tag und Referenz überein (Unterschied höchstens 1 BPM oder 1 %). Die Referenz ist ein Hinweis, kein Beweis: Wählen Sie Zweifelsfälle ab.</p>`,
-    note: { heads: ["Tag", "Referenz"], foot: "Der Vermerk blendet die Tracks unter „Noch offen“ aus und lässt sich je Track wieder entfernen. Musikdateien bleiben unverändert." },
-    items: rows.map((r) => ({ row: r, before: r.tag_bpm, after: _baudNum(r.reference.bpm), info: _BAUD_REF_STATUS[r.reference.status] || "" })),
+    notice: `<p>Bei diesen Tracks passt der Takt zum Tag. Nicht ganz sicher ist, ob er halb oder doppelt gezählt wird: Im Vergleich mit Referenzen stimmte die übliche Zählweise bei rund drei von vier Titeln. Wählen Sie Zweifelsfälle ab.</p>`,
+    note: { heads: ["Tag", "Andere Zählweise"], foot: "Der Vermerk nimmt die Tracks aus der offenen Liste und lässt sich je Track wieder entfernen. Musikdateien bleiben unverändert." },
+    items: rows.map((r) => ({ row: r, before: r.tag_bpm, after: (r.options || [])[0]?.bpm ?? "–", info: _baudWhy(r) })),
     pick: true,
     wording: (items) => ({ title: items.length === 1 ? "Tag als geprüft vermerken?" : `${items.length} Tags als geprüft vermerken?`,
       text: "Es wird keine Musikdatei geändert.", label: "Vermerken" }),
-    send: _bcorSendSupported,
+    send: _bcorSendPlausible,
   });
 }
 
-async function _bcorSendSupported(items) {
+async function _bcorSendPlausible(items) {
   if (_bcor.busy) return false;
   _bcor.busy = true;
   try {
@@ -63,7 +63,7 @@ async function _bcorSendSupported(items) {
   }
 }
 
-const _bcorInfo = (r) => (r.reference && r.reference.bpm != null ? `Referenz ${_baudNum(r.reference.bpm)}` : "Tempoebene der Analyse");
+const _bcorInfo = (r) => (r.reference && r.reference.bpm != null ? `Referenz ${_baudNum(r.reference.bpm)}` : _baudWhy(r));
 
 function _bcorOpenBulk() {
   const rows = _bcorClear();
@@ -71,7 +71,7 @@ function _bcorOpenBulk() {
   _brelOpen({
     title: "Klare Fälle überschreiben",
     notice: `<div class="alert alert-danger" role="alert">${ccIcon("alert", "alert-icon")}<div>Diese Tracks haben einen gültigen BPM-Wert, der ersetzt wird.
-      Referenz und Percival sind keine Ground Truth: Hören Sie vorher Stichproben an und wählen Sie Zweifelsfälle ab.</div></div>`,
+      Der Takt bleibt gleich, nur die Zählweise wechselt. Hören Sie Stichproben an und wählen Sie Zweifelsfälle ab.</div></div>`,
     items: rows.map((r) => ({ row: r, before: r.tag_bpm, after: r.bulk_value, info: _bcorInfo(r) })),
     pick: true,
     send: (items) => _bcorSend(items, "tag_audit_bulk"),
@@ -113,15 +113,19 @@ function _bcorApply(row, value) {
 }
 
 async function _bcorReview(row, reviewed) {
-  if (_bcor.busy) return;
+  if (_bcor.busy) return false;
   _bcor.busy = true;
   try {
     await ccApi("POST", `${_BCOR_API}/tag-review`, { scan_id: _baud.data.scan_id, track_id: row.track_id, reviewed });
     row.reviewed = reviewed;
+    row.open = !reviewed && row.verdict.state !== "CONFIRMED";
+    _baudRenderSummary();
     _baudRenderRows();
     if (typeof _bpmAnnounce === "function") _bpmAnnounce("bpm:reviewed");
+    return true;
   } catch (e) {
     ccToast("error", "Vermerk nicht gespeichert", e.message);
+    return false;
   } finally {
     _bcor.busy = false;
   }
@@ -130,7 +134,7 @@ async function _bcorReview(row, reviewed) {
 function _bcorBind() {
   document.getElementById("bpm-audit-bulk").addEventListener("click", (ev) => {
     if (ev.target.closest(".bcor-review")) _bcorOpenBulk();
-    else if (ev.target.closest(".bcor-supported")) _bcorOpenSupported();
+    else if (ev.target.closest(".bcor-plausible")) _bcorOpenPlausible();
   });
   document.getElementById("bpm-audit-content").addEventListener("click", (ev) => {
     const apply = ev.target.closest(".baud-apply");

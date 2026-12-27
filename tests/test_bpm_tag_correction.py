@@ -187,7 +187,6 @@ class TestReviewApi:
 # ── UI ────────────────────────────────────────────────────────────────
 
 _EXTRA = r"""
-    if (op.op === "review-filter") fire("bpm-audit-review-filter", "change", { target: { value: op.value } });
     if (op.op === "confirm") fire("bpm-apply-confirm", "click");
     if (op.op === "check") {
       document.getElementById("bpm-apply-check").checked = true;
@@ -240,7 +239,7 @@ class TestUi:
         out = run_ui(tmp_path, audit_rows())
         assert "86 BPM übernehmen" in out["content"] and "Tag ist richtig" in out["content"]
         assert "Beta" not in out["content"] and out["posts"] == []
-        assert "Beta" in run_ui(tmp_path, audit_rows(), [{"op": "review-filter", "value": "reviewed"}])["content"]
+        assert "Beta" in run_ui(tmp_path, audit_rows(), [{"op": "filter", "value": "REVIEWED"}])["content"]
 
     def test_confirmed_click_sends_exactly_one_item_and_tracks_the_job(self, tmp_path):
         out = run_ui(tmp_path, audit_rows(), self.WRITE)

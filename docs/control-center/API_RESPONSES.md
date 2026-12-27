@@ -177,14 +177,17 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `TagAuditOptionSchema` | `bpm: int`, `kinds: list[str]` |
 | `TagAuditOriginSchema` | `state: str`, `timestamp: str`?, `source: str`?, `individually_confirmed: bool` |
 | `TagAuditReferenceSchema` | `status: str`, `bpm: float`?, `quality: str`?, `tag_relation: str`?, `rejected: int` |
-| `TagAuditResponse` | `scanned: bool`, `scan_id: str`?, `scanned_at: str`?, `rows: list[TagAuditRowSchema]`, `groups: dict[str, int]`, `origins: dict[str, int]`, `totals: TagAuditTotalsSchema` |
-| `TagAuditRowSchema` | `track_id: str`, `rel: str`, `artist: str`?, `title: str`?, `album: str`?, `tag_bpm: int`, `analysis: TagAuditAnalysisSchema`, `tag_vs_primary: str`?, `tag_vs_secondary: str`?, `tag_level: str`?, `reference: TagAuditReferenceSchema`, `origin: TagAuditOriginSchema`, `segments: TagAuditSegmentsSchema`?, `audit_level: str`, `priority: str`, `options: list[TagAuditOptionSchema]`, `reviewed: bool`, `bulk_value: int`?, `confirmable: bool` |
+| `TagAuditResponse` | `scanned: bool`, `scan_id: str`?, `scanned_at: str`?, `rows: list[TagAuditRowSchema]`, `groups: dict[str, int]`, `origins: dict[str, int]`, `decisions: dict[str, int]`, `totals: TagAuditTotalsSchema` |
+| `TagAuditRowSchema` | `track_id: str`, `rel: str`, `artist: str`?, `title: str`?, `album: str`?, `tag_bpm: int`, `analysis: TagAuditAnalysisSchema`, `tag_vs_primary: str`?, `tag_vs_secondary: str`?, `tag_level: str`?, `reference: TagAuditReferenceSchema`, `origin: TagAuditOriginSchema`, `segments: TagAuditSegmentsSchema`?, `audit_level: str`, `priority: str`, `options: list[TagAuditOptionSchema]`, `reviewed: bool`, `bulk_value: int`?, `confirmable: bool`, `verdict: TagVerdictSchema`, `open: bool` |
 | `TagAuditSegmentSchema` | `index: int`, `start: float`?, `end: float`?, `primary: float`?, `percival: float`?, `ratio: float`?, `confidence: float`?, `beat_cv: float`?, `status: str` |
 | `TagAuditSegmentsSchema` | `status: str`, `segment_count: int`, `median_ratio: float`?, `details_available: bool`, `tempo: TagAuditTempoSchema`, `items: list[TagAuditSegmentSchema]` |
 | `TagAuditTempoEstimatorSchema` | `status: str`, `median: float`?, `min: float`?, `max: float`?, `spread_pct: float`?, `groups: list[TagAuditTempoGroupSchema]` |
 | `TagAuditTempoGroupSchema` | `count: int`, `bpm: float` |
 | `TagAuditTempoSchema` | `status: str`, `reason: str`?, `valid_segments: int`, `total_segments: int`, `primary: TagAuditTempoEstimatorSchema`?, `percival: TagAuditTempoEstimatorSchema`? |
 | `TagAuditTotalsSchema` | `tracks: int`, `valid_tags: int`, `audited: int`, `analysis_ok: int`, `stale: int` |
+| `TagVerdictEvidenceSchema` | `bpm: float`?, `relation: str`? |
+| `TagVerdictSchema` | `state: str`, `bpm: int`?, `certainty: str`?, `basis: str`, `pulse: str`?, `evidence: dict[str, TagVerdictEvidenceSchema]`, `segments: TagVerdictSegmentsSchema`? |
+| `TagVerdictSegmentsSchema` | `fits: list[bool?]`, `matching: int`, `valid: int` |
 
 ### `control_center/schemas/downloads.py`
 

@@ -29,7 +29,7 @@ Geschrieben wird ausschließlich durch `services/library_repair/bpm_executor.py`
 | Bewertung, Übersicht, Vorschau | `services/bpm/service.py` |
 | Feinmessung und weite Suche (7.7) | `services/bpm/fine_tempo.py` |
 | Empfehlung (7.6), nächster Schritt (7.4) | `services/bpm/recommendation.py`, `services/bpm/next_steps.py` |
-| Tag-Prüfung, Prüfvermerke, ungenaue Tags (13) | `services/bpm/tag_audit.py`, `tag_reviews.py`, `tag_precision.py`, `tempo_stability.py` |
+| Tag-Prüfung, Prüfvermerke, ungenaue Tags (13) | `services/bpm/tag_audit.py`, `tag_verdict.py`, `tag_reviews.py`, `tag_precision.py`, `tempo_stability.py` |
 | Analyse-Subprozess-Steuerung | `services/bpm/runner.py`, `scripts/bpm_analyze.py` |
 | Domänenregeln (rein) | `services/library_repair/bpm_repairs.py` |
 | Schreib-Executor | `services/library_repair/bpm_executor.py` |
@@ -187,8 +187,11 @@ Abbrechen: `POST /api/v1/jobs/{id}/cancel` (nur Analyse). Der Apply-Job ist atom
 
 ### 7.1 Track-Details und Freigabe in zwei Schritten
 
-**Track-Details** (`bpm_track_details.js`): Der Titel eines Tracks öffnet in jedem Reiter dasselbe Seitenpanel mit sechs
-Abschnitten: Kennzahlen, Tempoebenen, Analyse-Kandidaten, Referenz, Segmentanalyse, Entscheidung. Das Panel führt nur
+**Track-Details** (`bpm_track_details.js`, `bpm_track_summary.js`): Der Titel eines Tracks öffnet in jedem Reiter dasselbe
+Seitenpanel. Oben stehen Tempo, Einschätzung und die Entscheidung, der empfohlene Knopf gefüllt; darunter die Messungen als
+kurze Liste (passt, widerspricht, ohne Aussage) mit einem Feld je Abschnitt des Titels. Alle Messwerte (Kennzahlen,
+Tempoebenen, Analyse-Kandidaten, Segmentanalyse, Herkunft) stehen aufklappbar unter „Messdetails“. „N BPM ist richtig“ öffnet
+danach gleich den nächsten Titel; „Voriger“ führt zurück, dort lässt sich der Vermerk entfernen. Das Panel führt nur
 zusammen, was `/preview`, `/reference/tracks` und `/tag-audit` liefern, und lädt nur die fehlende Quelle nach. Es bewertet
 nichts selbst und bietet dieselben Aktionen unter denselben Bedingungen wie die Reiter. Fehlende Angaben stehen als solche
 da: Die Tempo-Stabilität (13.2) gibt es nur für gültige Tags mit unsicherer Analyse, einen Referenz-Abgleich nur für offene
@@ -270,10 +273,11 @@ groß, die übrigen unter „Danach“. Aufgaben ohne Arbeit entfallen. Es wird 
 | 4 | `TAG_CONFLICTS`: Referenz widerspricht dem Tag | Tag-Prüfung, „Widerspruch zur Referenz“ |
 | 5 | `DISAGREEMENTS`: sichere Analyse widerspricht dem Tag | Vorschau, „Abweichung“ |
 | 6 | `TAG_PRECISION`: Tag liegt wenige BPM neben der Feinmessung | Tag-Prüfung, „Genauigkeit der Tags“ |
-| 7 | `CONFIRM_SUPPORTED`: Referenz stimmt überein, Vermerk fehlt | Tag-Prüfung, „Referenz stützt den Tag“ |
-| 8 | `STALE_ANALYSES`: Analyse passt nicht mehr zur Datei | Scan & Analyse |
-| 9 | `REVIEW_OPEN`: ohne BPM, Einzelentscheidung | Vorschau, „Unsicher“ |
-| 10 | `TAG_REVIEW`: übrige unsichere Tags | Tag-Prüfung |
+| 7 | `TAG_CHANGE`: anderes Tempo (halb oder doppelt gezählt) wahrscheinlicher | Tag-Prüfung, „Anderes Tempo empfohlen“ |
+| 8 | `CONFIRM_PLAUSIBLE`: Takt passt, gemeinsam vermerkbar | Tag-Prüfung, „Plausibel“ |
+| 9 | `STALE_ANALYSES`: Analyse passt nicht mehr zur Datei | Scan & Analyse |
+| 10 | `REVIEW_OPEN`: ohne BPM, Einzelentscheidung | Vorschau, „Unsicher“ |
+| 11 | `TAG_REVIEW`: Tags ohne ausreichende Belege | Tag-Prüfung, „Selbst entscheiden“ |
 
 Zähler am Reiter: offene Tracks (Vorschau) und Widersprüche (Tag-Prüfung). Der offene Reiter steht in der Adresse
 (`#bpm-tab-…`) und bleibt beim Neuladen erhalten.
@@ -602,8 +606,24 @@ Analysen, fehlgeschlagene und veraltete Analysen sowie Tracks ohne gültigen Tag
 | Referenz und Beziehung des Tags zu ihr | Referenzspeicher, dieselbe Zuordnungsregel wie im Referenz-Abgleich (`reference_service.reference_row`) |
 | Herkunft des Tags | Repair-Journal: `JOURNAL` (Tag entspricht dem protokollierten Schreibvorgang, mit Quelle `reference_match` und Einzelbestätigung), `JOURNAL_CHANGED`, `UNJOURNALED` (kein Schreibvorgang protokolliert) |
 
-**Prüfstufen** (Reihenfolge der Auswertung; sie dient der Reihenfolge einer manuellen Prüfung und ist **kein Urteil** über
-den richtigen Wert):
+**Urteil** (`services/bpm/tag_verdict.py`, Feld `verdict`): wertet alle Belege und ordnet die Liste. Eine eindeutige oder bestätigte
+Referenz geht vor, sonst zählen der Takt (Feinmessung, weite Suche oder zwei Schätzer mit demselben Takt) und die übliche
+Tempoebene nach 7.6.
+
+| Urteil | Filter | Bedeutung | Folge |
+|---|---|---|---|
+| `CONFIRMED` | Automatisch bestätigt | Tag entspricht der Referenz oder der sicheren Empfehlung | gilt als erledigt; gespeichert wird nichts |
+| `PLAUSIBLE` | Plausibel | Takt passt, Zählweise (halb oder doppelt) weniger sicher | gemeinsam als richtig vermerkbar (13.3) |
+| `CHANGE` | Anderes Tempo empfohlen | gleicher Takt, andere Zählweise wahrscheinlicher | Vorschlag; Schreiben nur nach Bestätigung |
+| `OPEN` | Selbst entscheiden | Messungen uneinig, anderer Takt oder unpassende Referenz | anhören oder Referenz suchen |
+
+Blindtest (2026-12-27) an 378 unsicher analysierten Tracks mit Referenz, ohne Blick auf den Tag, höchstens 2 BPM Abstand: sichere
+Empfehlungen 169 von 185 richtig (91 %), mittlere 106 von 137 (77 %), der Takt selbst 329 von 338 (97 %). Rund jeder zwölfte
+automatisch bestätigte Tag kann also falsch gezählt sein; er bleibt unter „Automatisch bestätigt“ einsehbar und änderbar.
+Die Referenzquelle bestimmt dabei, was als richtige Zählweise gilt. Im Bestand sank die Zahl offener Tags von 329 auf 192.
+
+**Prüfstufen** (Feld `audit_level`) vergleichen den Tag nur mit Referenz und groben Schätzern. Die Oberfläche nutzt davon nur
+`REFERENCE_CONFLICT` als eigenen Filter; über den richtigen Wert sagen sie nichts:
 
 | Stufe | Priorität | Bedingung |
 |---|---|---|
@@ -614,7 +634,7 @@ den richtigen Wert):
 | `WEAK_QUALITY` | niedrig | mindestens ein Schätzer stützt den Tag, die Analyse selbst ist aber unsicher |
 
 Regeln: Eine **abgelehnte**, **mehrdeutige** oder nur vorgeschlagene Referenz wird nie verwendet (die Zahl abgelehnter Treffer
-wird je Zeile angezeigt). Eine Referenz mit anderer Version passt nicht. Referenzwerte sind keine Ground Truth; sie können
+liefert `reference.rejected`). Eine Referenz mit anderer Version passt nicht. Referenzwerte sind keine Ground Truth; sie können
 selbst auf einer anderen metrischen Ebene liegen.
 
 Die Prüfansicht selbst liest nur und ändert weder Analyse noch Schwellenwerte. Aktionen im Reiter sind davon getrennt:
@@ -686,23 +706,24 @@ Je Zeile der Tag-Prüfung (`bpm_tag_correct.js`):
 
 | Aktion | Wirkung |
 |---|---|
-| „N BPM übernehmen“ | `POST /apply` mit `source: "tag_audit"`, genau ein Track, nach Vorschau mit Pflicht-Häkchen und Bestätigung (7.1). Schreibt `tmpo` über den Executor (Repair-Lock, Backup, Journal, SHA-256, Audio-Essence). |
+| „N BPM übernehmen“ (nur beim Urteil `CHANGE`; weitere Werte in den Track-Details) | `POST /apply` mit `source: "tag_audit"`, genau ein Track, nach Vorschau mit Pflicht-Häkchen und Bestätigung (7.1). Schreibt `tmpo` über den Executor (Repair-Lock, Backup, Journal, SHA-256, Audio-Essence). |
 | „Tag ist richtig“ / „Markierung entfernen“ | `POST /tag-review`; schreibt nur `data/bpm_tag_reviews.json`. Gilt, solange der Tag diesen Wert trägt. |
 
-Angeboten werden nur die hohe und tiefe Tempoebene (bei Halb-/Doppeltempo) und eine eindeutige oder bestätigte
-ganzzahlige Referenz, jeweils ohne den jetzigen Wert. Der Server berechnet die Werte beim Schreiben selbst neu; andere
+Angeboten werden nur die üblichen Tempoebenen des genau gemessenen Takts (ohne Messung die hohe und tiefe Ebene der Schätzer)
+und eine eindeutige oder bestätigte ganzzahlige Referenz, jeweils ohne den jetzigen Wert. Der Server berechnet die Werte beim Schreiben selbst neu; andere
 Werte lehnt er ab. Im Journal steht der Befund `BPM_DISAGREEMENT` mit der Herkunft
 `tag_audit`; korrigierte Tracks gelten als geprüft. Während Scan oder Analyse ist das Schreiben gesperrt.
 
-**Sammelvermerk** (`POST /tag-review/bulk`): „Bestätigte Tags als geprüft vermerken …“ listet Tags, mit denen eine eindeutige oder
-bestätigte Referenz übereinstimmt (`MATCH`: Unterschied höchstens 1 BPM oder 1 %; größere Abweichungen nicht), einzeln abwählbar im Panel aus 7.1. Der Server rechnet
+**Sammelvermerk** (`POST /tag-review/bulk`): „Gemeinsam als richtig vermerken …“ listet die Tags mit dem Urteil `PLAUSIBLE` samt
+anderer Zählweise, einzeln abwählbar im Panel aus 7.1. Tags, die der Referenz entsprechen, brauchen keinen Vermerk mehr. Der Server rechnet
 je Track nach und meldet Übersprungenes. Geschrieben wird nur `data/bpm_tag_reviews.json`, nie eine Musikdatei.
 
 **Sammelübernahme der klaren Fälle** (`source: "tag_audit_bulk"`): eine von zwei Ausnahmen (13.4) von der Regel, dass vorhandene
-Werte nur einzeln überschrieben werden. Ein klarer Fall ist: der Tag steht auf dem doppelten Tempo der verwendbaren
-ganzzahligen Referenz **und** Percival bestätigt die Referenz. Als richtig vermerkte Tags zählen nie dazu. „Klare Fälle prüfen …“ öffnet
+Werte nur einzeln überschrieben werden. Klar ist ein Fall, wenn der Tag auf dem doppelten Tempo der verwendbaren ganzzahligen
+Referenz steht **und** Percival die Referenz bestätigt, oder ohne Referenz, wenn die strenge Feinmessung den Takt belegt **und** die
+Empfehlung für die andere Zählweise sicher ist. Als richtig vermerkte Tags zählen nie dazu. „Werte gemeinsam ändern …“ öffnet
 die Liste alt → neu im Freigabe-Panel (7.1), einzeln abwählbar; der Server rechnet je Track nach, der Executor legt je Datei Backup
-und Journal-Eintrag an. Referenz und Percival sind keine Ground Truth, vorher Stichproben anhören.
+und Journal-Eintrag an. Referenz und Messung sind keine Ground Truth, vorher Stichproben anhören.
 
 ### 13.4 Ungenaue Tags korrigieren
 

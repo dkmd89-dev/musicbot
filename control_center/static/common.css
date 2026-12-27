@@ -1156,6 +1156,20 @@ details[open] > .cc-summary::after { transform: rotate(-135deg); }
 /* BPM Analyzer: Freigabe-Panel, etwas breiter als der Bootstrap-Standard (400px)
    - Tabler bietet keine Offcanvas-Breitenklasse. */
 .offcanvas.cc-bpm-offcanvas { width: 620px; max-width: 96vw; }
+/* Track-Details: große Tempozahl und ein Feld je Abschnitt des Titels. */
+.cc-bpm-number { font-size: 2.25rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cc-bpm-strip { display: flex; gap: 3px; padding-left: 2.25rem; }
+.cc-bpm-strip span { flex: 1 1 0; height: 6px; border-radius: 3px; }
+@media (max-width: 575.98px) { .offcanvas.cc-bpm-offcanvas { max-width: 100vw; width: 100vw; } }
+/* Tag-Prüfung: auf Handy und Tablet je Titel ein kompakter Block, Tempo rechts oben. */
+@media (min-width: 992px) { .cc-bpm-verdicts .bpm-details-open { min-height: 0; line-height: 1.3; } }
+@media (max-width: 991.98px) {
+  .cc-bpm-verdicts, .cc-bpm-verdicts tbody { display: block; }
+  .cc-bpm-verdicts thead { display: none; }
+  .cc-bpm-verdicts tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--tblr-border-color); }
+  .cc-bpm-verdicts tr > td { padding: 0 !important; border: 0; }
+  .cc-bpm-verdicts tr > td:nth-child(n+3) { grid-column: 1 / -1; }
+}
 /* Confidence-Skala: Die Schwelle ist der rechte Rand eines darübergelegten Balkens;
    Tabler kennt keine Markierung im Fortschrittsbalken. */
 .cc-bpm-scale { position: relative; }

@@ -6,8 +6,6 @@ Essentia wird ersetzt; die UI laeuft echt in node.
 
 import importlib.util
 import json
-import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -20,10 +18,9 @@ from services.bpm import service as bsvc
 from services.bpm import tempo_stability as tempo
 from services.library_repair import bpm_repairs as b
 from tests.test_bpm_segment_start import library
-from tests.test_bpm_tag_audit import _HARNESS, COMMON_JS, JS, payload, requires_node, ui_row
+from tests.test_bpm_tag_audit import payload, requires_node, ui_row
 
 REPO = Path(__file__).resolve().parent.parent
-_NODE = shutil.which("node")
 
 
 def item(i, primary, percival=None, status="VALID"):
@@ -153,58 +150,30 @@ class TestRerun:
         assert row["analysis"]["segment_quality"] == old
 
 
-# ── UI ────────────────────────────────────────────────────────────────
-
-_EXTRA_OPS = r"""
-    if (op.op === "segment") fire("bpm-audit-segment-filter", "change", { target: { value: op.value } });
-    if (op.op === "toggle") fire("bpm-audit-content", "click", { target: { closest: (s) => (s === ".baud-toggle" ? { dataset: { id: op.id } } : null) } });
-    await tick();
-"""
-
-
-def run_ui(tmp_path, rows, ops=()):
-    script, spec = tmp_path / "h.js", tmp_path / "s.json"
-    script.write_text(_HARNESS.replace("    await tick();\n  }", _EXTRA_OPS + "  }"), encoding="utf-8")
-    spec.write_text(json.dumps({"response": {"status": 200, "body": payload(rows)}, "ops": list(ops)}),
-                    encoding="utf-8")
-    res = subprocess.run([_NODE, str(script), str(COMMON_JS), str(JS), str(spec)], capture_output=True, text=True,
-                         timeout=60, check=True)
-    return json.loads(res.stdout.strip().splitlines()[-1])
-
-
-def rows():
-    stable = tempo.segment_view(quality([120] * 4, [80] * 4, median_ratio=1.5))
-    multi = tempo.segment_view(quality([85, 85, 170, 170], status="MULTI_CLUSTER"))
-    return [ui_row(1, title="Alpha", segments=stable),
-            ui_row(2, title="Beta", segments=multi, level="WEAK_QUALITY"),
-            ui_row(3, title="Gamma")]
+# ── UI: Einzelwerte in den Track-Details ──────────────────────────────
 
 
 @requires_node
 class TestUi:
-    def test_compact_view_keeps_estimators_apart_and_details_are_collapsed(self, tmp_path):
-        out = run_ui(tmp_path, rows())["content"]
-        assert "PRIMARY 120.0 · PERCIVAL 80.0" in out and "Tempo stabil" in out and "Mehrere Tempogruppen" in out
-        assert "keine Segmentdaten" in out and "3 Treffer" in out and "<th>Zeit</th>" not in out
+    def panel(self, tmp_path, segments):
+        from tests.test_bpm_track_details import API, open_, run
 
-    def test_expanding_shows_segments_without_any_further_request(self, tmp_path):
-        out = run_ui(tmp_path, rows(), [{"op": "toggle", "id": "id001"}])
-        assert "<th>Zeit</th>" in out["content"] and "0:30–1:30" in out["content"] and "fehlt" in out["content"]
-        assert "Schätzerverhältnis (Median): 1.5000" in out["content"]
-        assert len(out["calls"]) == 1 and out["calls"][0].startswith("GET ")
+        body = payload([ui_row(1, segments=segments)])
+        return run(tmp_path, [open_("id001")], responses={f"GET {API}/tag-audit": {"status": 200, "body": body}})["details"]
 
-    def test_segment_filter_combines_with_level_filter(self, tmp_path):
-        out = run_ui(tmp_path, rows(), [{"op": "segment", "value": "MULTI_CLUSTER"}])["content"]
-        assert "Beta" in out and "Alpha" not in out and "1 Treffer" in out
-        out = run_ui(tmp_path, rows(), [{"op": "segment", "value": "NONE"}])["content"]
-        assert "Gamma" in out and "Beta" not in out
-        out = run_ui(tmp_path, rows(), [{"op": "segment", "value": "MULTI_CLUSTER"},
-                                        {"op": "filter", "value": "REFERENCE_CONFLICT"}])["content"]
-        assert "0 Treffer" in out
+    def test_estimators_stay_apart_and_every_segment_is_listed(self, tmp_path):
+        html = self.panel(tmp_path, tempo.segment_view(quality([120] * 4, [80] * 4, median_ratio=1.5)))
+        assert "PRIMARY: Median 120.0" in html and "PERCIVAL: Median 80.0" in html and "Tempo stabil" in html
+        assert "<th>Zeit</th>" in html and "0:30–1:30" in html and "fehlt" in html
+        assert "Schätzerverhältnis (Median): 1.5000" in html
 
-    def test_legacy_result_is_explained(self, tmp_path):
+    def test_several_tempo_groups_are_named(self, tmp_path):
+        view = tempo.segment_view(quality([85, 85, 170, 170], status="MULTI_CLUSTER"))
+        assert "Mehrere Tempogruppen" in self.panel(tmp_path, view)
+
+    def test_legacy_and_missing_results_are_explained(self, tmp_path):
         view = tempo.segment_view({"revision": engine.SEGMENT_ANALYSIS_REVISION, "status": "STABLE",
                                    "segment_count": 4, "median_ratio": 1.34})
-        out = run_ui(tmp_path, [ui_row(1, segments=view)], [{"op": "toggle", "id": "id001"}])["content"]
-        assert "Einzelwerte noch nicht gespeichert" in out and "Tempo nicht belegbar" in out
-
+        html = self.panel(tmp_path, view)
+        assert "keine Einzelwerte gespeichert" in html and "Tempo nicht belegbar" in html
+        assert "gibt es keine Segmentanalyse" in self.panel(tmp_path, None)
