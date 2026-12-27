@@ -47,7 +47,8 @@ function _dlOpen() {
   card.scrollIntoView();
 }
 
-// Ganze Reihe, auch die noch eingeklappten Titel.
+// Ganze Reihe, auch die noch eingeklappten Titel. `data-dl-lead` an der Reihe
+// nennt einen Titel, der vor ihr stehen soll.
 function _dlTakeRow(target) {
   const row = document.getElementById(target.dataset.dlRow);
   const items = [...row.querySelectorAll("[data-dp-play]")].map((el) => _dxItems.get(el.dataset.dpPlay)).filter(Boolean);
@@ -55,8 +56,8 @@ function _dlTakeRow(target) {
     ccToast("warn", "Keine Titel", "Diese Reihe ist gerade leer.");
     return;
   }
-  const before = _dlSelected().length;
-  _dlAdd(items);
+  const before = _dlSelected().length, lead = _dxItems.get(row.dataset.dlLead);
+  _dlAdd(lead ? [lead, ...items] : items);
   if (!before) _spSuggestName(target.dataset.dlName);
   _dlOpen();
 }

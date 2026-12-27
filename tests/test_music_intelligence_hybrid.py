@@ -35,7 +35,7 @@ def _ids(items):
 def test_scores_match_the_formula():
     fused = fuse([A, B], [B, C])
     assert _ids(fused) == ["b", "a", "c"]
-    assert [f.score for f in fused] == pytest.approx([1 / 62 + 1 / 61, 1 / 61, 1 / 62])
+    assert [f.score for f in fused] == pytest.approx([1 / 22 + 1 / 21, 1 / 21, 1 / 22])
     assert [(f.local_rank, f.audio_rank) for f in fused] == [(2, 1), (1, None), (None, 2)]
 
 
@@ -43,14 +43,14 @@ def test_weights_shift_the_order_and_zero_switches_a_source_off():
     assert _ids(fuse([A], [B], FusionSettings(weight_audio=2))) == ["b", "a"]
     assert _ids(fuse([A], [B], FusionSettings(weight_local=2))) == ["a", "b"]
     only_audio = fuse([A, B], [C, B], FusionSettings(weight_local=0))
-    assert _ids(only_audio) == ["c", "b"] and only_audio[1].score == pytest.approx(1 / 62)
+    assert _ids(only_audio) == ["c", "b"] and only_audio[1].score == pytest.approx(1 / 22)
 
 
 def test_smaller_k_favours_a_single_top_rank():
     fillers = [_track(f"l{i}") for i in range(28)]
     others = [_track(f"r{i}") for i in range(39)]
     local, audio = [A, *fillers, B], [*others, B]  # A: 1/–, B: 30/40
-    order = {k: _ids(fuse(local, audio, FusionSettings(k=k))) for k in (60, 20)}
+    order = {60: _ids(fuse(local, audio, FusionSettings(k=60))), 20: _ids(fuse(local, audio))}  # 20 ist Standard
     assert order[60].index("b") < order[60].index("a") and order[20].index("a") < order[20].index("b")
 
 
@@ -71,10 +71,10 @@ def test_ties_are_always_resolved_the_same_way():
 def test_same_title_in_two_files_adds_up_but_other_versions_do_not():
     album, single = _track("album", "X", "Song"), _track("single", "X", "Song")
     fused = fuse([album], [single])
-    assert _ids(fused) == ["album"] and fused[0].score == pytest.approx(2 / 61)
+    assert _ids(fused) == ["album"] and fused[0].score == pytest.approx(2 / 21)
     live = _track("live", "X", "Song (Live)")
     fused = fuse([A, album], [live])
-    assert _ids(fused) == ["a", "live"] and fused[1].score == pytest.approx(1 / 61)
+    assert _ids(fused) == ["a", "live"] and fused[1].score == pytest.approx(1 / 21)
 
 
 @pytest.mark.parametrize("values", [

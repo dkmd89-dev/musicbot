@@ -474,6 +474,19 @@ async def test_every_problem_leads_to_the_local_list(client, taste, monkeypatch,
 
 
 @pytest.mark.asyncio
+async def test_order_of_the_flow_reaches_navidrome(client, taste, monkeypatch, _setup):
+    _use_audio(monkeypatch, _FakeAudio(["a3", "a1", "a2"]))
+    flow = await _similar(client, strategy="flow")
+    ids = [t["id"] for t in [flow["track"], *flow["tracks"]]]
+    shown = {"event_type": "shown", "items": [{"content_type": "track", "content_id": "a3"}]}
+    await client.post(f"{_BASE}/discovery/events", json=shown, headers=_SAME_ORIGIN)
+    res = await client.post(f"{_BASE}/playlists/save", json={"track_ids": ids, "name": "Klangverlauf"}, headers=_SAME_ORIGIN)
+    assert res.json()["song_count"] == 4
+    assert [p for e, p in _setup if e == "createPlaylist"] == [{"songId": ["a0", "a3", "a1", "a2"], "name": "Klangverlauf"}]
+    assert (await client.get(f"{_BASE}/discovery")).json()["states"]["track:a3"]["status"] == "in_playlist"
+
+
+@pytest.mark.asyncio
 async def test_strategy_input_and_access(client, taste, monkeypatch, _setup):
     audio = _FakeAudio(["a1"])
     _use_audio(monkeypatch, audio)

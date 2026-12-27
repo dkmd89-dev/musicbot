@@ -2,7 +2,7 @@
 
 [Music Intelligence](../MUSIC_INTELLIGENCE.md) · [Discovery 2.0](DISCOVERY_2_0.md) · [Index](../INDEX.md)
 
-**Status:** H1 bis H4 umgesetzt (2026-12-27), H5 und H6 geplant. Jede Phase braucht eine eigene Freigabe.
+**Status:** H1 bis H5 umgesetzt (2026-12-27), H6 geplant. Jede Phase braucht eine eigene Freigabe.
 **Geprüfter Stand:** MusicBot `main` `c25ec61`, AudioMuse-AI 3.8.3 (Quellcode der laufenden Installation).
 
 Kennzeichnung der Aussagen:
@@ -31,8 +31,8 @@ und Künstler. AudioMuse-AI vergleicht die Aufnahmen selbst und findet damit auc
 
 1. **Der API-Token von AudioMuse hat immer Admin-Rechte** und es gibt nur einen **[Code]**. Empfohlen ist deshalb ein
    eigenes AudioMuse-Benutzerkonto mit der Rolle `user` (Abschnitt 5.2).
-2. **Mit `k = 60` gewinnt fast jede Übereinstimmung.** Ein Titel, der in beiden Listen auf Rang 61 steht, liegt
-   noch vor einem Titel auf Platz 1 nur einer Liste. Bei Listen bis 100 prägt das das Ergebnis (Abschnitt 6.4).
+2. **Mit `k = 60` gewinnt fast jede Übereinstimmung**, und die klanglich nächsten Titel rutschen nach hinten. Seit
+   2026-12-27 gilt deshalb `k = 20` (Abschnitte 6.4 und 6.6).
 3. **Die Radius-Antwort enthält keine Übergangsabstände**, nur den Abstand zum Ausgangstitel **[Code]**. Fällt ein Titel
    heraus, kann MusicBot den Klangübergang an dieser Stelle nicht neu berechnen (Abschnitt 7.2).
 
@@ -294,7 +294,7 @@ Fehlt ein Titel in einer Quelle, ist ihr Beitrag 0. Ränge beginnen bei 1.
 
 | Einstellung | Startwert | Grund |
 |---|---|---|
-| `k` | 60 | Vorgabe |
+| `k` | 20 | Entscheidung des Betreibers anhand echter Listen, vorher 60 (Vorgabe) |
 | Gewicht lokal / AudioMuse | 1,0 / 1,0 | kein Beleg für eine Bevorzugung |
 | Kandidaten je Quelle | 100 | Verhältnis zur Library, siehe Abschnitt 18 |
 | Titel je Künstler (`hybrid`) | 2 | wie `SIMILAR_PER_ARTIST` |
@@ -312,8 +312,7 @@ Umgebungsvariablen dafür gibt es nicht. Ob sie nötig sind, zeigt der Vergleich
 
 Bei gleichen Gewichten zieht ein Titel, der in beiden Listen auf demselben Rang steht, mit einem ersten Platz in nur
 einer Liste gleich: bei `k = 60` auf Rang 62, bei `k = 20` auf Rang 22, bei `k = 10` auf Rang 12. Mit `k = 60` und Listen
-bis 100 stehen Übereinstimmungen also meist vorn, und einzelne sehr gute Klangtreffer rutschen nach hinten. Start bleibt
-`k = 60`; H6 vergleicht mit 20 und 10.
+bis 100 stünden Übereinstimmungen also meist vorn, und einzelne sehr gute Klangtreffer rutschten nach hinten.
 
 ### 6.5 Warum Ränge
 
@@ -335,6 +334,17 @@ Gegenmaßnahme zum zweiten Nachteil: Herkunft und Zahl der Kandidaten stehen in 
 | belegte Plätze | 12, auch im schlechtesten Fall |
 | in beiden Listen genannt | 5,5 |
 | anders als die heutige Liste | 10,5 |
+
+**Vergleich `k = 60` und `k = 20`** (60 andere Ausgangstitel, `hybrid`, Mittelwert je 12 Plätze):
+
+| Messwert | `k = 60` | `k = 20` |
+|---|---|---|
+| unter den zehn klanglich nächsten | 6,2 | 7,4 |
+| davon auf den ersten fünf Plätzen | 2,8 | 3,5 |
+| in beiden Listen genannt | 5,5 | 3,6 |
+| nur nach Genre und Tempo genannt | 0,6 | 0,9 |
+
+Im Median bleiben 10,5 der 12 Titel gleich, vor allem die Reihenfolge ändert sich.
 
 Hybrid verändert die Empfehlungen also stark. Ob sie besser sind, sagt diese Zahl nicht, das klärt H6.
 
@@ -559,7 +569,9 @@ Der Schreibweg ändert sich nicht:
 - Die Obergrenze von 200 Titeln gilt in Browser und Server.
 - `hybrid.py` und `audio_similarity.py` bekommen keinen Zugriff auf Playlist-Funktionen.
 - Bei `flow` ist die Reihenfolge der Nutzen. Auswahl und Vorschau hängen Titel in Klickfolge an; „Als Playlist“ übernimmt
-  die Folge der Reihe **[Code]**. H5 sichert das bis zur gespeicherten Playlist mit einem Test ab.
+  die Folge der Reihe und setzt den Ausgangstitel davor, denn dort beginnt der Verlauf. In der Vorschau lässt er sich
+  abwählen. Bei den anderen Strategien und bei einem Rückfall bleibt er weg.
+- Am echten System bestätigt (2026-12-27): Eine gespeicherte Playlist hatte in Navidrome genau die Folge des Verlaufs.
 
 ## 15. Fehler und Rückfall
 
@@ -641,7 +653,7 @@ Zusammenlegen gleicher Anfragen.
 |---|---|---|---|
 | R-1 | AudioMuse ändert die Schnittstelle; `radius_similarity` ist dort nicht dokumentiert | falsche oder keine Ergebnisse | strenge Prüfung, Prüfskript nach jedem Update, Rückfall |
 | R-2 | Admin-Token statt eigenem Konto | Fehler oder Leck betrifft ganz AudioMuse | Variante A |
-| R-3 | `k = 60` drängt gute Einzeltreffer nach hinten | Hybrid wirkt wie die lokale Liste | Vergleich in H6 |
+| R-3 | gute Einzeltreffer rutschen nach hinten | Hybrid wirkt wie die lokale Liste | seit 2026-12-27 `k = 20`; Hörprobe in H6 |
 | R-4 | viele Titel noch nicht analysiert | häufige Rückfälle | Grund anzeigen; Stichprobe zuletzt 50 von 50 |
 | R-5 | Lücken im Radius-Lauf | holpriger Übergang | 60 statt 30 holen, keine falsche Behauptung |
 | R-6 | Klangtreffer ohne Genrebezug wirken unpassend | Vertrauensverlust | Herkunft zeigen, Hörprobe in H6 |
@@ -717,12 +729,12 @@ Abgeschlossen. Der Bestand ist in Abschnitt 2 erneut belegt.
 | **Abnahme** | ohne AudioMuse unverändertes Panel; kein Überlauf ab 320 px; Tastatur bedienbar; keine erfundenen Werte |
 | **Tests** | Zeilen „Oberfläche“ und „Browser“ |
 
-### H5 – Playlist-Integration
+### H5 – Playlist-Integration (umgesetzt 2026-12-27)
 
 | | |
 |---|---|
 | **Ziel** | Auswahl aus allen Modi über den vorhandenen Weg speichern |
-| **Dateien** | voraussichtlich nur Tests; `discover_selection.js` nur, falls die Reihenfolge verloren geht |
+| **Dateien** | geändert `discover_selection.js`, `discover_player.js`, Tests |
 | **Änderungen** | Abschnitt 14 |
 | **Abhängigkeiten** | H4 |
 | **Risiken** | gering |

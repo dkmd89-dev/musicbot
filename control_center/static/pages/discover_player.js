@@ -11,7 +11,7 @@ const _DP_STRATEGIES = {
   local: ["Genre und Tempo", "Gemeinsame Genres, ähnliches Tempo, verwandte Künstler"],
   similarity: ["Mit Klang", "Genre und Tempo, dazu Titel, die ähnlich klingen"],
   hybrid: ["Mit Klang, mehr Künstler", "Wie „Mit Klang“, höchstens zwei Titel je Künstler"],
-  flow: ["Klangverlauf", "Nur nach Klang, in einer Reihenfolge zum Durchhören"],
+  flow: ["Klangverlauf", "Nur nach Klang, in einer Reihenfolge zum Durchhören ab diesem Titel"],
 };
 const _DP_FALLBACK = {
   not_analyzed: "Zu diesem Titel gibt es noch keinen Klangvergleich.",
@@ -134,6 +134,8 @@ async function _dpFillSimilar(el, trackId) {
   try {
     const data = await _dpSimilar(trackId);
     if (!current()) return;
+    // Der Klangverlauf beginnt beim Ausgangstitel, eine Playlist daraus deshalb auch.
+    el.dataset.dlLead = data.strategy === "flow" ? _dxPanelRef : "";
     _dpAvailable = data.strategies || ["local"];
     _dpFillStrategy();
     const note = data.fallback_reason ? `<p class="text-secondary" role="status">${ccIcon("info-circle", "icon-sm me-1")}`
