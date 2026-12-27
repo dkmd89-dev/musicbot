@@ -386,7 +386,7 @@ Stand: 198 API-Endpunkte, davon 98 schreibend.
 | `GET /api/v1/navidrome/genres` | `list_genres()` | USER | — | — | `GenreListResponse` | — |
 | `GET /api/v1/navidrome/genres/{genre_name}` | `get_genre_songs()` | USER | — | path `genre_name: str`<br>query `size: int` | `GenreDetailResponse` | — |
 | `GET /api/v1/navidrome/songs/{song_id}` | `get_song()` | USER | — | path `song_id: str` | `SongDetailResponse` | 404 |
-| `GET /api/v1/navidrome/search` | `search()` | USER | — | query `q: str`<br>query `type: str` | `SearchResponse` | — |
+| `GET /api/v1/navidrome/search` | `search()` | USER | — | query `q: str`<br>query `type: str`<br>query `limit: int` (1–200, nur Songs; ohne Angabe 20) | `SearchResponse` | — |
 | `GET /api/v1/navidrome/random` | `random_songs()` | USER | — | query `size: int` | `RandomSongsResponse` | — |
 | `GET /api/v1/navidrome/newest` | `newest_albums()` | USER | — | query `page: int`<br>query `page_size: int` | `NewestAlbumsResponse` | — |
 | `GET /api/v1/navidrome/favorites` | `favorites()` | USER | — | — | `FavoritesResponse` | — |

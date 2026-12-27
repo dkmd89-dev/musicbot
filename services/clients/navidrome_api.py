@@ -272,10 +272,12 @@ class NavidromeAPI:
         # Auch hier KEINE Meldung mehr, wenn keine Daten vorhanden
         return all_playing_data
 
-    async def search(self, query: str) -> Dict[str, Any]:
-        """Führt eine Suche durch."""
+    async def search(self, query: str, song_count: Optional[int] = None) -> Dict[str, Any]:
+        """Führt eine Suche durch. Ohne `song_count` liefert Navidrome höchstens 20 Songs."""
         log_handler_info(f"Suche nach: {query}", context="NavidromeAPI")
-        params = {"query": query}
+        params: Dict[str, Any] = {"query": query}
+        if song_count is not None:
+            params["songCount"] = song_count
         response = await asyncio.to_thread(self.make_request, "search3", params)
         return response.get("subsonic-response", {}).get("searchResult3", {})
 

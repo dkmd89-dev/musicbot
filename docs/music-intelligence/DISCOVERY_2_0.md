@@ -279,6 +279,7 @@ für 7, 30 und 90 Tage: kein einziger Fall. Falsch war die Darstellung:
 | Abspielen | Der angeklickte Titel beginnt, seine Reihe wird zur Warteschlange. Banner, Panel und Merkliste spielen nur den einen Titel. Derselbe Knopf hält an | NEU IMPLEMENTIERT |
 | Menü eines Titels | „Als Nächstes spielen“, „Zur Warteschlange“ | NEU IMPLEMENTIERT |
 | Ähnliche Titel | im Detailpanel jedes Titels und über das Funkeln-Symbol im Player zum laufenden Titel | NEU IMPLEMENTIERT |
+| Titelsuche | Suchfeld über den Empfehlungen, ab zwei Zeichen, Titel oder Künstler, bis zu 100 Treffer (`discover_search.js`); ein Treffer öffnet dasselbe Panel, auch ohne Empfehlung. Treffer zählen nicht als gezeigte Empfehlung | NEU IMPLEMENTIERT (2026-12-27) |
 | Auswahl nach Klang | mit eingerichtetem AudioMuse im Detailpanel wählbar, siehe [Hybrid Discovery](HYBRID_DISCOVERY_BLUEPRINT_1_0.md) | seit 2026-12-27 |
 | Ähnliche Künstler | bis zu fünf auswählen; ab zwei zählen nur Künstler, die zu mindestens zweien passen | ERWEITERT |
 | Verbreitete Genres | „Hip Hop“ oder „Deutschrap“ allein macht Künstler nicht mehr ähnlich | ERWEITERT |

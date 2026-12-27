@@ -117,6 +117,7 @@ async function initPage() {
   document.addEventListener("click", _dsOnClick);
   _dxInit();
   _dpInit();
+  _dqInit();
   document.addEventListener("click", _dlOnClick);
   window.addEventListener("popstate", _dsRoute);
   _dsRoute();

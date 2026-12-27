@@ -245,6 +245,13 @@ class TestSearch:
         _args, kwargs = mock_mr.call_args
         called_args = mock_mr.call_args[0]
         assert "search3" in called_args
+        assert called_args[1] == {"query": "test query"}
+
+    def test_song_count_is_only_sent_when_given(self):
+        api = NavidromeAPI()
+        with patch.object(api, "make_request", return_value={}) as mock_mr:
+            asyncio.run(api.search("x", song_count=100))
+        assert mock_mr.call_args[0] == ("search3", {"query": "x", "songCount": 100})
 
 
 class TestDependencyInjection:

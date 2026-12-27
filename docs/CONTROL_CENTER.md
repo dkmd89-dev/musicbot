@@ -24,7 +24,7 @@ services/  →  utils/, services/clients/
 | Verzeichnis | Inhalt |
 |---|---|
 | `control_center/templates/` | Seiten; `_base.html` = Shell und Navigation, `_icons.html` = SVG-Sprite |
-| `control_center/static/` | `common.js`, `common.css`, `pages/<seite>.js`, `vendor/tabler/` |
+| `control_center/static/` | `common.js`, `common.css`, `pages/<seite>.js`, `vendor/tabler/`; ausgeliefert über `static_files.py` mit `Cache-Control: no-cache`, damit Browser nach einem Update keine alten Dateien verwenden |
 | `control_center/root_path.py` | Betrieb unter einem Subpath (`X-Forwarded-Prefix`) |
 | `control_center/_library_scan.py` | frischer Library-Health-Scan für Health-, Repair- und Metadata-Router |
 
