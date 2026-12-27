@@ -315,7 +315,7 @@ Alle Wege führen in die Vorschau von „Smart Playlists“. Gespeichert wird nu
 
 | Funktion | Verhalten | Status |
 |---|---|---|
-| Empfehlungsreihe | „Als Playlist“ an „Für dich“, „Noch nicht gehört“ und den ähnlichen Titeln nimmt die ganze Reihe, auch eingeklappte Titel | NEU IMPLEMENTIERT |
+| Empfehlungsreihe | „Als Playlist“ an „Für dich“, „Noch nicht gehört“ und den ähnlichen Titeln nimmt die ganze Reihe, auch eingeklappte Titel; beim Klangverlauf steht der Ausgangstitel davor | NEU IMPLEMENTIERT |
 | Einzelne Titel | Menü „Für Playlist auswählen“; der Knopf „Auswahl“ zeigt die Anzahl und öffnet die Vorschau | NEU IMPLEMENTIERT |
 | Künstlergruppe | „Playlist mit diesen Künstlern“ übernimmt die gewählten Künstler und ihre gemeinsamen Treffer, höchstens vier Titel je Künstler | NEU IMPLEMENTIERT |
 | Genre entdecken | bis zu sieben prägende Genres des Zeitraums mit der Zahl nie gespielter Titel; ein Klick stellt sie zusammen | NEU IMPLEMENTIERT |

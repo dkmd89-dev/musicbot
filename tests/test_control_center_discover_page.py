@@ -757,6 +757,32 @@ def test_row_goes_to_the_preview_with_folded_titles_and_without_saving():
 
 
 @needs_node
+@pytest.mark.parametrize("applied, sent", [
+    ("flow", ["u0", "s3", "s1", "s2"]),      # der Verlauf beginnt beim Ausgangstitel
+    ("hybrid", ["s3", "s1", "s2"]),
+    ("local", ["s3", "s1", "s2"]),           # Klangverlauf gewählt, AudioMuse ausgefallen
+])
+def test_similar_titles_are_saved_in_their_order(applied, sent):
+    answer = _similar_answer(strategies=_ALL, requested="flow", strategy=applied, tracks=[_track(i) for i in ("s3", "s1", "s2")],
+                             fallback_reason="unavailable" if applied == "local" else None)
+    flow = _BUILDER + _PANEL + """el.querySelectorAll = () => [...el.innerHTML.matchAll(/data-dp-play="([^"]+)"/g)].map((m) => ({ dataset: { dpPlay: m[1] } }));
+      _dpStrategy = "flow"; await _dpFillSimilar(el, "u0");
+      _dlTakeRow({ dataset: { dlRow: "dp-similar", dlName: "Ähnlich wie T" } }); await tick(); await _spSave();"""
+    saved, = _saves(_run(then=flow, **answer, **_plan()))
+    assert saved["track_ids"] == sent and saved["mode"] == "create"
+
+
+@needs_node
+def test_row_stops_at_the_limit_and_keeps_the_leading_title():
+    flow = _PICK + """const row = document.getElementById("dp-similar"); row.dataset.dlLead = "tracks|track:u0";
+      const refs = Array.from({ length: 205 }, (_, i) => _dcRegisterTrack("viele", { id: `x${i}`, title: "T", artist: "A", genres: [], reasons: [] }));
+      row.querySelectorAll = () => refs.map((ref) => ({ dataset: { dpPlay: ref } }));
+      _dlTakeRow({ dataset: { dlRow: "dp-similar", dlName: "x" } }); const ids = _spState.tracks.map((t) => t.id);
+      return [ids.length, ids[0], ids[199]];"""
+    assert _run(then=flow)["probe"] == [200, "u0", "x198"]
+
+
+@needs_node
 def test_single_titles_are_collected_and_removed_again():
     flow = _PICK + """const n = () => [_spState.tracks.map((t) => t.id), document.getElementById("dl-open").hidden];
       const seen = []; _dlSync(); seen.push(n());

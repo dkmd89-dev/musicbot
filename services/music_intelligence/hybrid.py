@@ -31,9 +31,11 @@ _UNKNOWN = 0.5  # fehlt Tempo oder Genre, zählt der Teil weder für noch gegen 
 @dataclass(frozen=True)
 class FusionSettings:
     """`k`: je kleiner, desto stärker zählen die vordersten Plätze einer einzelnen Liste.
+    Mit 20 kommen die klanglich nächsten Tracks nach vorn, auch wenn die lokale Liste sie
+    nicht nennt; mit dem oft üblichen Wert 60 stünden fast nur Übereinstimmungen vorn.
     `candidates`: so viele Tracks je Quelle gehen ein."""
 
-    k: float = 60.0
+    k: float = 20.0
     weight_local: float = 1.0
     weight_audio: float = 1.0
     candidates: int = 100
