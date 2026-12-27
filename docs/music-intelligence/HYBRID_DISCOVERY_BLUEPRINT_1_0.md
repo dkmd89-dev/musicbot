@@ -216,7 +216,7 @@ Ohne die Kopfzeile `X-Requested-With` beantwortet AudioMuse eine falsche Anmeldu
 **[Code]**. Der Client muss sie senden und zusätzlich prüfen, dass das Cookie gesetzt wurde.
 
 Auch ein Konto mit Rolle `user` darf mehr als lesen. Der Client kennt deshalb nur zwei fest eingetragene Pfade:
-`POST /auth` und `GET /api/similar_tracks`.
+`POST /auth` und `GET /api/similar_tracks`; seit §21 zusätzlich `POST /api/clap/search`.
 
 Der Token des Navidrome-Plugins wird weder gelesen noch mitbenutzt. MusicBot greift nicht auf die Datenbanken von
 Navidrome oder AudioMuse zu, um an Zugangsdaten zu kommen.
@@ -759,6 +759,39 @@ und AudioMuse antwortet schnell.
 jeweils vom Betreiber nach dem Hören entschieden. 41 Ausgangstitel mit allen vier Arten: kein Rückfall, Antwort im Median
 47 bis 157 ms. Nicht gemacht: die Hörprobe von zehn Listen ohne Nennung des Modus. Vollständige Suite am Stand
 `71189f9`: 10.477 bestanden, 1 übersprungen, kein Fehler.
+
+## 21. Nach Stimmung (2026-12-27)
+
+Titel über eine Stimmung oder eine Beschreibung des Klangs. Es gibt keinen Ausgangstitel und deshalb auch keinen
+lokalen Rückfall: Genres und Tempo allein sagen nichts über die Stimmung.
+
+| Teil | Datei |
+|---|---|
+| Textsuche in AudioMuse | `audiomuse_client.py`, `matching_text()` |
+| Störungen und Pause | `audio_similarity.py`, `AudioSource.search()` |
+| Stimmungen, BPM-Bereich, Auswahl | `sound_search.py` |
+| Endpunkte | `GET …/moods`, `GET …/sound-search` |
+| Oberfläche | `discover_moods.js`, Abschnitt `#dc-card-moods` |
+
+### Vertrag von `POST /api/clap/search` [Code, 3.8.3]
+
+Anfrage `{"query", "limit"}`, Antwort `{"results": [{"item_id", "title", "author", "similarity"}]}`. Die Suche ändert
+in AudioMuse nichts und ist mit der Rolle `user` erlaubt. 400 heißt DCLAP aus, 503 noch kein Index; beides meldet MusicBot
+als `search_off`, ohne den Klangvergleich anzuhalten. Nach einer Pause lädt AudioMuse erst das Modell (gemessen 2,2 s, danach
+0,1 bis 0,2 s), deshalb darf diese eine Anfrage 10 s dauern.
+
+### Regeln
+
+- **Suchtexte:** fest hinterlegt und auf Englisch. „ruhige traurige Klavierballade“ erreichte nur 0,19, englische Texte
+  meist 0,4 bis 0,55. Gewählt aus je drei Formulierungen an der eigenen Library. Bei Party und Aggressiv hängt das Ergebnis
+  stärker an der Formulierung als bei den übrigen.
+- **Tempo:** nur aus den eigenen Tags. Von 1.408 Titeln stimmte die Messung von AudioMuse bei 73 % überein (±4 %), 12 % lagen
+  um den Faktor 2 daneben, 11 % im Verhältnis 3:2 oder 4:3. Mit BPM-Bereich fallen Titel ohne Tag weg.
+- **Stimmungswerte von AudioMuse** werden nicht genutzt: Die sechs Werte liegen eng beieinander, traurig und fröhlich
+  steigen sogar gemeinsam (Korrelation 0,76).
+- **Auswahl:** höchstens drei Titel je Künstler, eine Fassung je Lied, nichts unter 45 Sekunden, nichts Abgelehntes.
+  Betrachtet werden die 300 passendsten Treffer, gezeigt bis zu 30.
+- **Platz:** Der genannte Platz gilt in der Liste von AudioMuse, also vor Filter und Auswahl.
 
 ## Zugehörige Dokumentationen
 

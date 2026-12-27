@@ -304,6 +304,26 @@ class SimilarTracksResponse(BaseModel):
     sources: list[SimilarSource] = []
 
 
+class MoodOption(BaseModel):
+    key: str
+    label: str
+
+
+class MoodsResponse(BaseModel):
+    """`available`: AudioMuse ist eingerichtet. Ob es antwortet, zeigt erst die Suche."""
+
+    available: bool
+    moods: list[MoodOption]
+
+
+class SoundSearchResponse(BaseModel):
+    """Bei jedem `status` außer "ok" ist `tracks` leer."""
+
+    status: Literal["ok", "not_configured", "search_off", "unavailable"]
+    label: str
+    tracks: list[TrackSuggestion]
+
+
 class SimilarArtistsResponse(BaseModel):
     """`artist`: der erste gewählte, `artists`: alle."""
 

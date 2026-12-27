@@ -34,7 +34,7 @@ from services.music_intelligence import discovery as discovery_service
 from services.music_intelligence import discovery_state
 from services.music_intelligence import playlists as playlist_service
 from services.music_intelligence import profile as profile_service
-from services.music_intelligence import releases, similar_strategies, track_picks
+from services.music_intelligence import releases, similar_strategies, sound_search, track_picks
 from services.music_intelligence.audio_similarity import get_source
 from services.music_intelligence.covers import CoverIndex
 from services.user_data import get_navidrome_user, load_user_data
@@ -53,6 +53,8 @@ from ..schemas.music_intelligence import (
     DiscoveryStateResponse,
     LibrarySummaryResponse,
     MarkedItem,
+    MoodOption,
+    MoodsResponse,
     NewReleasesResponse,
     PlaylistOptionsResponse,
     PlaylistPlanRequest,
@@ -68,6 +70,7 @@ from ..schemas.music_intelligence import (
     SimilarArtistsResponse,
     SimilarStrategy,
     SimilarTracksResponse,
+    SoundSearchResponse,
     TrackSuggestion,
 )
 
@@ -473,6 +476,43 @@ def similar_tracks(
     if found is None:
         raise _error(404, "TRACK_NOT_FOUND", "Track nicht in Navidrome gefunden")
     return SimilarTracksResponse(**found)
+
+
+@router.get("/moods", response_model=MoodsResponse)
+def moods() -> MoodsResponse:
+    return MoodsResponse(
+        available=get_source().configured,
+        moods=[MoodOption(key=mood.key, label=mood.label) for mood in sound_search.MOODS],
+    )
+
+
+@router.get("/sound-search", response_model=SoundSearchResponse)
+def sound_tracks(
+    mood: Optional[str] = Query(default=None, max_length=40),
+    q: Optional[str] = Query(default=None, max_length=200),
+    bpm_min: Optional[int] = Query(default=None, ge=0, le=400),
+    bpm_max: Optional[int] = Query(default=None, ge=0, le=400),
+    limit: int = Query(default=sound_search.SOUND_LIMIT, ge=1, le=100),
+    user_id: int = Depends(get_current_user_id),
+) -> SoundSearchResponse:
+    """Entweder `mood` oder `q`. Antwortet AudioMuse nicht, steht der Grund in `status`."""
+    text = (q or "").strip()
+    chosen = sound_search.find_mood(mood) if mood else None
+    if bool(mood) == bool(text) or (mood and not chosen) or (text and len(text) < 2):
+        raise _error(422, "INVALID_SOUND_SEARCH", "Bitte eine Stimmung wählen oder den Klang beschreiben")
+    if bpm_min is not None and bpm_max is not None and bpm_min > bpm_max:
+        raise _error(422, "INVALID_SOUND_SEARCH", "„BPM von“ darf nicht über „BPM bis“ liegen")
+    catalog = _catalog()
+    username = _own_username(user_id)
+    history = catalog_service.load_user_history(username)
+    linked = catalog_service.link_history(catalog, history)
+    return SoundSearchResponse(**sound_search.search(
+        catalog, catalog_service.play_counts(catalog, history, username, linked=linked), linked, get_source(),
+        prompt=chosen.prompt if chosen else text, label=chosen.label if chosen else text,
+        bpm_min=bpm_min, bpm_max=bpm_max, limit=limit,
+        use_likes=catalog_service.is_configured_account(username),
+        dismissed=discovery_state.dismissed(_state_store(user_id).read()[0]),
+    ))
 
 
 @router.get("/artist-profile", response_model=ArtistProfileResponse)

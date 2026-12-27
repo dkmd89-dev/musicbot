@@ -69,10 +69,10 @@ class FlowStep:
 
 
 def usable(
-    tracks: Sequence[Track], base: Track, *, use_likes: bool = False, dismissed: Dismissed = NOTHING_DISMISSED,
+    tracks: Sequence[Track], base: Optional[Track], *, use_likes: bool = False, dismissed: Dismissed = NOTHING_DISMISSED,
 ) -> List[Track]:
-    """Ohne den Ausgangstrack, ohne Abgelehntes und sehr Kurzes, jedes Stück nur in der vordersten Version."""
-    seen, result = {song_of(base)}, []
+    """Ohne den Ausgangstrack (falls es einen gibt), ohne Abgelehntes und sehr Kurzes, jedes Stück nur in der vordersten Version."""
+    seen, result = {song_of(base)} if base else set(), []
     for track in tracks:
         song = song_of(track)
         if song not in seen and not is_short(track) and not is_refused(track, dismissed, use_likes):
@@ -129,10 +129,10 @@ def limit_per_artist(ranked: Sequence[FusedTrack], per_artist: int = SIMILAR_PER
     return result
 
 
-def limit_participation(tracks: Sequence[Track], base: Track, per_artist: int = FLOW_PER_ARTIST) -> List[Track]:
+def limit_participation(tracks: Sequence[Track], base: Optional[Track], per_artist: int = FLOW_PER_ARTIST) -> List[Track]:
     """Höchstens `per_artist` Tracks mit demselben Artist, auch als Gast. `base` zählt mit,
     denn eine Playlist aus dem Klangverlauf beginnt mit ihm."""
-    counts = Counter({artist.casefold() for artist in base.artists})
+    counts = Counter({artist.casefold() for artist in base.artists} if base else ())
     result = []
     for track in tracks:
         artists = {artist.casefold() for artist in track.artists}

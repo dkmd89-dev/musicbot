@@ -321,7 +321,7 @@ function _dcStateChanged(reload) {
   Object.keys(_dsDiscoveryRequests).forEach((days) => { delete _dsDiscoveryRequests[days]; });
   if (reload) _dpForget();
   if (!reload || !_dcDays) return null;
-  return Promise.all([_dcLoad(true), _dcLoadSimilar(), _drLoad(true)]);
+  return Promise.all([_dcLoad(true), _dcLoadSimilar(), _drLoad(true), _dmLoad(true)]);
 }
 
 // --- Sprungmarken und Erklärungen ---------------------------------------------------
@@ -394,6 +394,7 @@ function showRecommendations(params) {
     _dcInitChips();
     _dcInitInfo();
     _drInit();
+    _dmInit();
   }
   _dcLoad();
 }

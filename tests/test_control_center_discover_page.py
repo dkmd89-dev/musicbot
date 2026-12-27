@@ -24,7 +24,7 @@ CC_DIR = Path(__file__).resolve().parent.parent / "control_center"
 PAGES = CC_DIR / "static" / "pages"
 SCRIPTS = [CC_DIR / "static" / "common.js"] + [
     PAGES / f"{name}.js"
-    for name in ("statistics_widgets", "navidrome_player", "discover_player", "discover_search", "discover_selection", "discover_releases", "discovery_state", "discovery", "smart_playlists", "artist_intelligence", "discover")
+    for name in ("statistics_widgets", "navidrome_player", "discover_player", "discover_search", "discover_selection", "discover_moods", "discover_releases", "discovery_state", "discovery", "smart_playlists", "artist_intelligence", "discover")
 ]
 _API = "/api/v1/music-intelligence"
 _PREFIX = {"X-Forwarded-Prefix": "/controlcenter"}
@@ -104,7 +104,7 @@ def test_library_link_carries_the_artist_from_the_path():
 
 
 def test_discover_is_read_only_for_mappings_and_metadata():
-    for name in ("discover", "discovery", "discover_search", "artist_intelligence"):
+    for name in ("discover", "discovery", "discover_search", "discover_moods", "artist_intelligence"):
         js = (PAGES / f"{name}.js").read_text(encoding="utf-8")
         assert not re.search(r'"(POST|PUT|PATCH|DELETE)"', js), name
     writes = re.findall(r'ccApi\("(?:POST|PUT|PATCH|DELETE)", ([`"][^,)]+)',
@@ -448,11 +448,11 @@ def test_without_history_the_track_areas_explain_what_is_missing():
 async def test_sections_have_no_card_frames_and_explanations_are_buttons(client):
     html = (await client.get("/discover")).text
     part = html[html.index('id="discover-recommendations"'):html.index('id="dx-panel"')]
-    assert not re.search(r'class="card\b', part) and part.count('class="cc-dc-section') == 7
+    assert not re.search(r'class="card\b', part) and part.count('class="cc-dc-section') == 8
     # Sprungmarken und Zeitraum sind getrennte Bedienelemente.
     chips = part[part.index('id="dc-chips"'):part.index("</nav>")]
-    assert chips.count("btn-pill") == 6 and "days=" not in chips
-    assert part.count("data-dc-info") == part.count('class="visually-hidden" id="dc-') == 9
+    assert chips.count("btn-pill") == 7 and "days=" not in chips
+    assert part.count("data-dc-info") == part.count('class="visually-hidden" id="dc-') == 10
     for target in re.findall(r'href="#([^"]+)"', chips):
         assert f'id="{target}"' in part
 
@@ -783,6 +783,74 @@ async def test_static_files_are_checked_for_updates(client):
         assert res.status_code == 200 and res.headers["cache-control"] == "no-cache"
         again = await client.get(path, headers={"If-None-Match": res.headers["etag"]})
         assert (again.status_code, again.content, again.headers["cache-control"]) == (304, b"", "no-cache")
+
+
+# --- Nach Stimmung ----------------------------------------------------------------------
+
+_MOODS = f"{_API}/moods"
+_SOUND = f"{_API}/sound-search"
+_MOOD = """const box = _dmEl("dm-results"), asked = () => calls.filter((c) => c[1].includes("/sound-search")).map((c) => c[1].split("?")[1]);
+"""
+
+
+def _moods(available=True, status="ok", tracks=(), label="Ruhig"):
+    return {_MOODS: {"body": {"available": available, "moods": [{"key": "calm", "label": "<i>Ruhig"}, {"key": "sad", "label": "Traurig"}]}},
+            _SOUND: {"body": {"status": status, "label": label, "tracks": list(tracks)}}}
+
+
+@needs_node
+def test_moods_are_hidden_without_audiomuse():
+    flow = _MOOD + 'return [_dmEl("dc-card-moods").hidden, _dmEl("dc-chip-moods").hidden, _dmEl("dm-moods").innerHTML, asked()];'
+    page = (CC_DIR / "templates" / "_discover_recommendations.html").read_text(encoding="utf-8")
+    assert re.search(r'id="dc-card-moods"[^>]* hidden>', page) and re.search(r'id="dc-chip-moods" hidden>', page)
+    off = _run(then=flow, **_moods(available=False))["probe"]
+    assert off[2:] == ["", []]
+    shown = _run(then=flow, **_moods())["probe"]
+    assert shown[:2] == [False, False] and shown[3] == [], "ohne Wahl wird nicht gesucht"
+    assert shown[2].count("data-dm-mood=") == 2 and "&lt;i&gt;Ruhig" in shown[2]
+
+
+@needs_node
+def test_mood_with_own_tempo_lists_playable_titles_and_names_the_playlist():
+    flow = _MOOD + """_dmEl("dm-bpm-min").value = 70; _dmEl("dm-bpm-max").value = 100; _dmEl("dm-text").value = "alt";
+      await _dmChoose({ mood: "calm" });
+      const take = _dmEl("dm-take");
+      return [asked(), box.innerHTML, take.hidden, take.dataset.dlName, _dmEl("dm-text").value, _dmEl("dm-status").textContent];"""
+    out = _run(then=flow, **_moods(tracks=[_track(f"m{i}", bpm=80, reasons=["Klingt nach „Ruhig“, Platz 1 von 300"]) for i in range(10)]))
+    asked, html, hidden, name, text, status = out["probe"]
+    assert asked == ["mood=calm&bpm_min=70&bpm_max=100"]
+    assert html.count("data-dp-play=") == 10 and "Alle 10 anzeigen" in html and "80 BPM" in html
+    assert "<b>T" not in html and 'data-dx-item="moods|track:m0"' in html
+    assert (hidden, name, text, status) == (False, "Ruhig, 70 bis 100 BPM", "", "10 Titel zu Ruhig")
+
+
+@needs_node
+def test_own_words_are_searched_and_short_input_is_ignored():
+    flow = _MOOD + """const send = (text) => { _dmEl("dm-text").value = text; _dmSubmit({ preventDefault() {} }); return tick(); };
+      await send(" x "); await send("sad & slow"); return [asked(), _dmEl("dm-take").dataset.dlName];"""
+    asked, name = _run(then=flow, **_moods(label="sad & slow", tracks=[_track("m1")]))["probe"]
+    assert asked == ["q=sad+%26+slow"] and name == "Sad & slow"
+
+
+@needs_node
+@pytest.mark.parametrize("answer, text", [
+    ({"status": "unavailable"}, "gerade nicht erreichbar"), ({"status": "search_off"}, "DCLAP"),
+    ({"status": "not_configured"}, "nicht eingerichtet"), ({}, "Kein passender Titel mit bis 60 BPM"),
+])
+def test_without_titles_the_reason_is_named_and_nothing_can_be_saved(answer, text):
+    flow = _MOOD + '_dmEl("dm-bpm-max").value = 60; await _dmChoose({ mood: "sad" }); return [box.innerHTML, _dmEl("dm-take").hidden];'
+    html, hidden = _run(then=flow, **_moods(**answer))["probe"]
+    assert text in html and "data-dp-play" not in html and hidden is True
+
+
+@needs_node
+def test_late_mood_answer_is_dropped():
+    flow = """const open = {}; ccApi = (method, url) => new Promise((done) => { open[url.match(/mood=(\\w+)/)[1]] = done; });
+      const answer = (id) => ({ status: "ok", label: id, tracks: [{ id, title: id, artist: "A", genres: [], reasons: [] }] });
+      const first = _dmChoose({ mood: "calm" }), second = _dmChoose({ mood: "sad" });
+      open.sad(answer("neu1")); await second; open.calm(answer("alt1")); await first; return _dmEl("dm-results").innerHTML;"""
+    html = _run(then=flow, **_moods())["probe"]
+    assert "track:neu1" in html and "alt1" not in html
 
 
 # --- Empfehlungen als Playlist ---------------------------------------------------------
