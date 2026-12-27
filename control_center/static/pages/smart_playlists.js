@@ -7,6 +7,8 @@ const _spState = {
   // `meta`: Antwort der Regel-Vorschau; null, wenn die Titel in Discover gesammelt wurden.
   presets: [], tracks: [], meta: null, options: null, playlists: [],
   plan: 0, // verwirft überholte Vergleiche mit der Ziel-Playlist
+  preview: 0, // verwirft überholte Vorschau-Antworten
+  edited: false, // aus der Regel-Vorschau wurden Titel entfernt
   started: false, link: "", // zuletzt angewendeter Link aus Discover
   // Mehrfachauswahl je Feld: Auswählen fügt hinzu, der Chip entfernt wieder.
   chosen: { genres: [], exclude_genres: [], artists: [], exclude_artists: [] },
@@ -90,6 +92,7 @@ function _spReset() {
   _spSuggestName("");
   _spState.tracks = [];
   _spState.meta = null;
+  _spState.edited = false;
   _dlSync();
   _spEl("sp-summary").textContent = "";
   _spEl("sp-save").hidden = true;
@@ -188,6 +191,8 @@ function _spSuggestName(name) {
 
 // Titel aus Discover statt aus Regeln.
 function _spUseSelection(tracks) {
+  _spState.preview++; // Die Auswahl ist neuer als eine noch laufende Vorschau.
+  _spState.edited = false;
   if (_spState.meta) {
     _spMarkPreset("");
     _spSuggestName("");
@@ -197,27 +202,35 @@ function _spUseSelection(tracks) {
   _spRenderPreview();
 }
 
-// Von Hand gesammelte Titel gehen nicht ungefragt verloren.
+// Von Hand gesammelte Titel und Änderungen an der Vorschau gehen nicht ungefragt verloren.
 async function _spMayReplaceSelection() {
   const count = _dlSelected().length;
-  return !count || ccConfirm({
-    title: "Auswahl verwerfen?", danger: true, confirmLabel: "Verwerfen",
-    text: `Du hast ${count} Titel aus Discover gesammelt und noch nicht gespeichert. Die neue Vorschau ersetzt sie.`,
+  if (count) {
+    return ccConfirm({
+      title: "Auswahl verwerfen?", danger: true, confirmLabel: "Verwerfen",
+      text: `Du hast ${count} Titel aus Discover gesammelt und noch nicht gespeichert. Die neue Vorschau ersetzt sie.`,
+    });
+  }
+  return !_spState.edited || ccConfirm({
+    title: "Änderungen verwerfen?", danger: true, confirmLabel: "Verwerfen",
+    text: "Du hast Titel aus der Vorschau entfernt und noch nicht gespeichert. Die neue Vorschau verwirft das.",
   });
 }
 
 async function _spPreview() {
-  const body = _spEl("sp-preview");
+  const body = _spEl("sp-preview"), request = ++_spState.preview;
   ccState.loading(body);
   _spEl("sp-save").hidden = true;
   try {
     const result = await ccApi("POST", "/api/v1/music-intelligence/playlists/preview", _spReadRules());
+    if (request !== _spState.preview) return;
     _spState.tracks = result.tracks;
     _spState.meta = result;
+    _spState.edited = false;
     _dlSync();
     _spRenderPreview();
   } catch (err) {
-    _dsError(body, err, _spPreview);
+    if (request === _spState.preview) _dsError(body, err, _spPreview);
   }
 }
 
@@ -381,6 +394,8 @@ async function _spSave() {
       `${result.song_count} Songs in „${plan ? plan.name : target.name}“.`);
     _spEl("sp-saved").innerHTML = `<div class="alert alert-success mb-3">${ccIcon("check", "me-2")}Playlist gespeichert. `
       + `<a href="${_spPlaylistUrl(result.playlist_id)}">Öffnen und abspielen</a></div>`;
+    // Während des Speicherns Entferntes bleibt eine ungespeicherte Änderung.
+    if (ids.length === _spState.tracks.length) _spState.edited = false;
     // Gespeichert ist gespeichert: Die nächste Auswahl beginnt leer.
     if (!_spState.meta) _spReset();
     _spEl("sp-target").value = "";
@@ -475,7 +490,11 @@ function _spInit(params) {
   _spEl("sp-target").addEventListener("change", _spShowPlan);
   for (const [key, id] of Object.entries(_SP_LISTS)) _spBindPicker(key, id);
   _spEl("sp-form").addEventListener("change", _spCountMore);
-  _spEl("sp-reset").addEventListener("click", async () => { if (await _spMayReplaceSelection()) _spReset(); });
+  _spEl("sp-reset").addEventListener("click", async () => {
+    if (!await _spMayReplaceSelection()) return;
+    _spState.preview++; // Eine noch laufende Vorschau füllt die geleerte Seite nicht wieder.
+    _spReset();
+  });
   _spEl("sp-playlists").addEventListener("click", _spOnPlaylistClick);
   if (_spState.tracks.length) _spRenderPreview();
   else _spEmptyPreview();
@@ -484,6 +503,7 @@ function _spInit(params) {
     if (!button) return;
     const open = !!_spEl("sp-preview").querySelector(".cc-st-more.open");
     _spState.tracks.splice(Number(button.dataset.spRemove), 1);
+    if (_spState.meta) _spState.edited = true;
     _spRenderPreview();
     _dlSync();
     // Aufgeklappte Liste bleibt nach dem Entfernen offen.
