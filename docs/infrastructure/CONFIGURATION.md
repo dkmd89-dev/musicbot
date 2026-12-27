@@ -17,7 +17,7 @@
 | `NAVIDROME_URL`, `NAVIDROME_USER`, `NAVIDROME_PASS` | Navidrome (Passwort **geheim**) | leer |
 | `NAVIDROME_CONTAINER_NAME` | Docker-Container | `navidrome` |
 | `NAVIDROME_DB_PATH` | Pfad zur `navidrome.db`, nur lesend (Genre-Analyse) | leer (Analyse deaktiviert) |
-| `AUDIOMUSE_URL`, `AUDIOMUSE_USER`, `AUDIOMUSE_PASSWORD` | AudioMuse-AI (Passwort **geheim**); eigenes Konto mit Rolle `user`, `http` nur auf demselben Rechner. Die Adresse muss direkt zu AudioMuse führen, z. B. `http://127.0.0.1:8000`; ein Reverse Proxy mit eigener Anmeldung lehnt MusicBot ab. Bisher nutzt sie nur `scripts/audiomuse_check.py` | leer (deaktiviert) |
+| `AUDIOMUSE_URL`, `AUDIOMUSE_USER`, `AUDIOMUSE_PASSWORD` | AudioMuse-AI (Passwort **geheim**); eigenes Konto mit Rolle `user`, `http` nur auf demselben Rechner. Die Adresse muss direkt zu AudioMuse führen, z. B. `http://127.0.0.1:8000`; ein Reverse Proxy mit eigener Anmeldung lehnt MusicBot ab. Genutzt von `GET …/similar-tracks` mit `strategy` und von `scripts/audiomuse_check.py`; Änderungen wirken nach einem Neustart des Control Centers | leer (deaktiviert) |
 | `GENIUS_ACCESS_TOKEN` | Lyrics (**geheim**) | leer |
 | `LASTFM_API_KEY`, `LASTFM_API_SECRET` | Genre-Tags (**geheim**) | leer |
 | `FANART_API_KEY` | Cover (**geheim**) | leer |

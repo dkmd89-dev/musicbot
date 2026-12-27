@@ -155,7 +155,8 @@ class Taste:
         return score, reasons
 
 
-def _entry(track: Track, plays: int, last: Optional[datetime], reasons: List[str]) -> dict:
+def describe(track: Track, plays: int, last: Optional[datetime], reasons: List[str]) -> dict:
+    """Angaben für die Oberfläche; an die Gründe kommt, wie oft der Track lief."""
     if not plays:
         state = "Noch nie abgespielt"
     elif last:
@@ -187,7 +188,8 @@ def _pick(ranked: Sequence[tuple], limit: int, per_artist: int, taken: set) -> L
     return chosen
 
 
-def _last_plays(linked: LinkedHistory) -> Dict[tuple, datetime]:
+def last_plays(linked: LinkedHistory) -> Dict[tuple, datetime]:
+    """Letzte Wiedergabe je `Track.key`."""
     return {t.key: when for when, t in linked.plays}
 
 
@@ -217,7 +219,7 @@ def recommend_tracks(
     # Gezählt wie der Filter "höchstens 0 Plays" der Playlists, zu denen die Genres führen.
     never = Counter(g for key, t in unique.items() if not plays[key] for g in set(t.genres))
     result["genres"] = [{"name": g, "count": never[g]} for g in taste.genres() if never[g]][:GENRE_LIMIT]
-    last = _last_plays(linked)
+    last = last_plays(linked)
     rated = []
     for key, track in unique.items():
         if recent[key] or (not plays[key] and key not in unheard):
@@ -234,7 +236,7 @@ def recommend_tracks(
     more = _pick([r for r in rated if r[1].key in unheard], UNHEARD_LIMIT, UNHEARD_PER_ARTIST, taken)
     for name, chosen in (("for_you", for_you), ("unheard", more)):
         result[name] = [
-            {**_entry(t, plays[t.key], last.get(t.key), reasons), "matching_genres": len(taste.matching_genres(t))}
+            {**describe(t, plays[t.key], last.get(t.key), reasons), "matching_genres": len(taste.matching_genres(t))}
             for _, t, reasons in chosen
         ]
     return result
@@ -318,10 +320,10 @@ def similar_tracks(
     if base is None:
         return None
     ranked = rank_similar(catalog, plays, base, use_likes=use_likes, dismissed=dismissed)
-    last = _last_plays(linked)
+    last = last_plays(linked)
     chosen = _pick(ranked, limit, SIMILAR_PER_ARTIST, {song_of(base)})
     return {
-        "track": _entry(base, plays[base.key], last.get(base.key), []),
-        "tracks": [{**_entry(t, plays[t.key], last.get(t.key), reasons), "shared_genres": count}
+        "track": describe(base, plays[base.key], last.get(base.key), []),
+        "tracks": [{**describe(t, plays[t.key], last.get(t.key), reasons), "shared_genres": count}
                    for _, t, reasons, count in chosen],
     }

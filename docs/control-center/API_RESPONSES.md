@@ -323,6 +323,8 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `DiscogsEvidence` | `genres: list[CountedName]`, `styles: list[CountedName]`, `release_count: int` |
 | `DiscoveryPeriod` | `days: int`, `start: Optional[str]`, `end: Optional[str]`, `plays: int` |
 | `TrackSuggestion` | `id: str`, `title: str`, `artist: str`, `year: Optional[int]`, `bpm: Optional[int]`, `genres: list[str]`, `plays: int`, `reasons: list[str]`, `matching_genres: int` (Genres, die im Zeitraum oft liefen), `shared_genres: int`? (nur `/similar-tracks`), `album: str`, `duration: int`, `starred: bool` |
+| `SimilarTrack` | wie `TrackSuggestion`, dazu `sources: list[Literal['local', 'audiomuse']]` (leer bei `local`), `match: Literal['exact', 'matched']`? (nur mit AudioMuse) |
+| `SimilarSource` | `name: Literal['local', 'audiomuse']`, `status: Literal['ok', 'not_configured', 'not_analyzed', 'unavailable']`, `candidates: int`, `matched: int`, `ambiguous: int`, `unmatched: int` |
 | `RecommendationState` | `status: Literal['later', 'not_interested', 'discovered', 'in_playlist']`, `updated_at: str` |
 | `RecommendationStateResponse` | `success: bool`, `keys: list[str]`, `state: RecommendationState`? |
 | `DiscoveryEventsResponse` | `recorded: int` |
@@ -340,7 +342,7 @@ Alle in `response_model` verwendeten Modelle einschließlich ihrer Untermodelle.
 | `PlaylistSaveResponse` | `success: bool`, `playlist_id: str`, `song_count: int` (geschriebene Songs) |
 | `PreviewTrack` | `id: str`, `title: str`, `artist: str`, `album: str`, `year: int`?, `bpm: int`?, `genres: list[str]`, `plays: int`, `duration: int` |
 | `RecentTrack` | `title: str`, `artist: str`, `added: str` |
-| `SimilarTracksResponse` | `track: TrackSuggestion`, `tracks: list[TrackSuggestion]` |
+| `SimilarTracksResponse` | `track: TrackSuggestion`, `tracks: list[SimilarTrack]`, `requested` und `strategy: Literal['local', 'similarity', 'flow', 'hybrid']` (verlangt und angewendet), `fallback_reason: Literal['not_configured', 'not_analyzed', 'unavailable']`?, `strategies: list[…]` (derzeit wählbar), `sources: list[SimilarSource]` |
 | `SimilarArtistsResponse` | `artist: str`, `artists: list[str]`, `similar: list[ArtistSuggestion]` |
 
 ### `control_center/schemas/navidrome.py`

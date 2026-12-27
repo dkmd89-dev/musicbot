@@ -272,9 +272,36 @@ class DiscoveryStateResponse(BaseModel):
     state_available: bool
 
 
+SimilarStrategy = Literal["local", "similarity", "flow", "hybrid"]
+
+
+class SimilarTrack(TrackSuggestion):
+    # Welche Quelle den Track genannt hat; leer bei "local".
+    sources: list[Literal["local", "audiomuse"]] = []
+    # Nur mit AudioMuse: über die ID oder über Artist und Titel zugeordnet.
+    match: Optional[Literal["exact", "matched"]] = None
+
+
+class SimilarSource(BaseModel):
+    name: Literal["local", "audiomuse"]
+    status: Literal["ok", "not_configured", "not_analyzed", "unavailable"]
+    candidates: int = 0
+    matched: int = 0
+    ambiguous: int = 0
+    unmatched: int = 0
+
+
 class SimilarTracksResponse(BaseModel):
+    """`strategy` ist die angewendete Auswahl. Weicht sie von `requested` ab, nennt
+    `fallback_reason` den Grund. `strategies`: was derzeit wählbar ist."""
+
     track: TrackSuggestion
-    tracks: list[TrackSuggestion]
+    tracks: list[SimilarTrack]
+    requested: SimilarStrategy = "local"
+    strategy: SimilarStrategy = "local"
+    fallback_reason: Optional[Literal["not_configured", "not_analyzed", "unavailable"]] = None
+    strategies: list[SimilarStrategy] = ["local"]
+    sources: list[SimilarSource] = []
 
 
 class SimilarArtistsResponse(BaseModel):
