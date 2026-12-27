@@ -14,7 +14,7 @@
 |---|---|
 | Baseline | v16 (DRAFT, angelegt 2026-12-24, Stand 2026-12-27) |
 | Vorgänger | `docs/engineering/MusicBot_ENGINEERING_BASELINE_v15.md` (FROZEN 2026-12-24) |
-| Letzte Full-Suite-Zahl | 10528 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-27, Stand BPM-Tag-Prüfung mit weiter Suche, in drei Teilen) |
+| Letzte Full-Suite-Zahl | 10537 passed, 1 skipped, 11 subtests passed, 0 failed (2026-12-27, Stand PR #536, in drei Teilen) |
 
 ---
 
@@ -22,7 +22,8 @@
 
 | Bereich | Referenz | Beschreibung |
 |---|---|---|
-| Library/Control Center | [BPM Analyzer](../music-intelligence/BPM_ANALYZER.md) 7.7/13 | BPM: Suche im ganzen Tempobereich auch für vorhandene Tags mit unsicherer Analyse; Vorschläge für ungenaue Tags und anderen Takt nur einzeln, Tags ohne messbaren Takt gemeinsam behaltbar, Messung Teil von „Automatisch vorbereiten“ |
+| Library/Control Center | PR #536, [BPM Analyzer](../music-intelligence/BPM_ANALYZER.md) 13.3 | BPM: Werte der Tag-Prüfung vormerken und mit einer Vorschau und Bestätigung gemeinsam schreiben (Serverprüfung, Backup und Journal je Track unverändert); behoben: Tag-Prüfung blieb nach dem Neuladen der Seite leer, kleine Abweichungen hießen „anderer Takt“ |
+| Library/Control Center | PR #535, [BPM Analyzer](../music-intelligence/BPM_ANALYZER.md) 7.7/13 | BPM: Suche im ganzen Tempobereich auch für vorhandene Tags mit unsicherer Analyse; Vorschläge für ungenaue Tags und anderen Takt nur einzeln, Tags ohne messbaren Takt gemeinsam behaltbar, Messung Teil von „Automatisch vorbereiten“ |
 | Library/Control Center | PR #534, [BPM Analyzer](../music-intelligence/BPM_ANALYZER.md) 13 | BPM: Urteil je unsicherem Tag (bestätigt, plausibel, anderes Tempo empfohlen, offen) aus Referenz, Messung und Segmenten; Track-Details mit Ergebnis und Entscheidung oben, Messwerte eingeklappt |
 | Genre/Control Center | PR #466, [Mappings](../control-center/MAPPINGS.md) 2.5/2.6 | Genre-Analyse (nur lesend, neue Variable `NAVIDROME_DB_PATH`) und Entfernen einzelner Genre-Aliase mit Vorschau |
 | Control Center | PR #467, [Mappings](../control-center/MAPPINGS.md) 2.5 | Genre-Analyse Schritt 1: Abschnitte, zwei Filterebenen, Sortierung, Seitengröße, „/“ für die Suche (reine Darstellung, `ccList` additiv erweitert) |
