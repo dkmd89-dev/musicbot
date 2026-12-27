@@ -2,7 +2,7 @@
 
 [Music Intelligence](../MUSIC_INTELLIGENCE.md) · [Discovery 2.0](DISCOVERY_2_0.md) · [Index](../INDEX.md)
 
-**Status:** H1 bis H3 umgesetzt (2026-12-27), H4 bis H6 geplant. In der Oberfläche ist davon noch nichts sichtbar. Jede Phase braucht eine eigene Freigabe.
+**Status:** H1 bis H4 umgesetzt (2026-12-27), H5 und H6 geplant. Jede Phase braucht eine eigene Freigabe.
 **Geprüfter Stand:** MusicBot `main` `c25ec61`, AudioMuse-AI 3.8.3 (Quellcode der laufenden Installation).
 
 Kennzeichnung der Aussagen:
@@ -522,12 +522,11 @@ Alles bleibt im Bereich „Ähnliche Titel“ des vorhandenen Detailpanels. Kein
 | Element | Umsetzung |
 |---|---|
 | Strategieauswahl | ein Auswahlfeld über der Liste; Tasten in einer Reihe wären bei 320 px zu breit |
-| Bezeichnungen | „Genre und Tempo“ (`local`), „Ähnlicher Klang“ (`similarity`), „Fließende Reihenfolge“ (`flow`), „Gemischt“ (`hybrid`) |
+| Bezeichnungen | „Genre und Tempo“ (`local`), „Mit Klang“ (`similarity`), „Mit Klang, mehr Künstler“ (`hybrid`), „Klangverlauf“ (`flow`); darunter je eine erklärende Zeile. „Ähnlicher Klang“ wäre falsch, denn auch `similarity` mischt Genre und Tempo ein |
 | Nicht eingerichtet | die Auswahl fehlt, das Panel sieht aus wie heute |
-| Herkunft | kurzer Text in der Detailzeile: „Library“, „Klang“ oder „Library und Klang“; kein Badge, denn Badges zeigen nur den Status |
+| Herkunft | „Klang“ in der Detailzeile, wenn AudioMuse den Titel nennt; die gemeinsamen Genres und das Tempo stehen daneben. Kein Badge, denn Badges zeigen nur den Status |
 | Gründe | im Detailpanel des Titels, wie heute |
-| Zuordnung | Hinweis nur bei `matched`: „Über Künstler und Titel zugeordnet“ |
-| Rückfall | eine Zeile über der Liste, etwa „Klangvergleich gerade nicht erreichbar, gezeigt wird Genre und Tempo“ |
+| Rückfall | eine Zeile über der Liste, etwa „Der Klangvergleich ist gerade nicht erreichbar. Gezeigt wird die Auswahl nach Genre und Tempo.“ Nach einem Ausfall fragt das nächste Öffnen erneut |
 | Auswahl | vorhandene Menüpunkte und „Als Playlist“ |
 
 **Gründe, die gezeigt werden dürfen:**
@@ -541,8 +540,7 @@ Alles bleibt im Bereich „Ähnliche Titel“ des vorhandenen Detailpanels. Kein
 
 Prozentwerte oder „Übereinstimmung“ gibt es nicht, weil keine Quelle so etwas liefert.
 
-**Technik:** `_dpSimilarRequests` merkt sich Antworten bisher je Titel und braucht künftig Titel und Strategie als
-Schlüssel. Die gewählte Strategie gilt für die geöffnete Seite. Bestehende Zustände (Laden, leer, Fehler), Verwerfen
+**Technik:** `_dpSimilarRequests` merkt sich Antworten je Titel und Strategie. Die gewählte Strategie gilt für die geöffnete Seite. Bestehende Zustände (Laden, leer, Fehler), Verwerfen
 veralteter Antworten und 44-px-Flächen gelten weiter.
 
 Vor der Umsetzung gelten der Skill `musicbot-control-center-ui` und `docs/control-center/UI_STANDARD.md`.
@@ -707,7 +705,7 @@ Abgeschlossen. Der Bestand ist in Abschnitt 2 erneut belegt.
 | **Abnahme** | ohne Parameter dieselben Titel in derselben Folge; bei jeder Störung 200 mit lokaler Liste; Ablehnung wirkt sofort in allen Modi |
 | **Tests** | Zeile „API“ |
 
-### H4 – Frontend
+### H4 – Frontend (umgesetzt 2026-12-27)
 
 | | |
 |---|---|

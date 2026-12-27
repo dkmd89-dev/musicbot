@@ -279,12 +279,13 @@ für 7, 30 und 90 Tage: kein einziger Fall. Falsch war die Darstellung:
 | Abspielen | Der angeklickte Titel beginnt, seine Reihe wird zur Warteschlange. Banner, Panel und Merkliste spielen nur den einen Titel. Derselbe Knopf hält an | NEU IMPLEMENTIERT |
 | Menü eines Titels | „Als Nächstes spielen“, „Zur Warteschlange“ | NEU IMPLEMENTIERT |
 | Ähnliche Titel | im Detailpanel jedes Titels und über das Funkeln-Symbol im Player zum laufenden Titel | NEU IMPLEMENTIERT |
+| Auswahl nach Klang | mit eingerichtetem AudioMuse im Detailpanel wählbar, siehe [Hybrid Discovery](HYBRID_DISCOVERY_BLUEPRINT_1_0.md) | seit 2026-12-27 |
 | Ähnliche Künstler | bis zu fünf auswählen; ab zwei zählen nur Künstler, die zu mindestens zweien passen | ERWEITERT |
 | Verbreitete Genres | „Hip Hop“ oder „Deutschrap“ allein macht Künstler nicht mehr ähnlich | ERWEITERT |
 
 ### Regeln
 
-- **Ähnliche Titel** (`similar_tracks()`): 60 % gemeinsame Genres (seltene zählen mehr), 25 % Tempo, 15 % Künstler.
+- **Ähnliche Titel** (`similar_tracks()`, Auswahl „Genre und Tempo“): 60 % gemeinsame Genres (seltene zählen mehr), 25 % Tempo, 15 % Künstler.
   Voraussetzung ist ein nicht sehr verbreitetes gemeinsames Genre oder ein gemeinsamer Künstler; Tempo allein genügt nicht.
   Höchstens zwei je Künstler, keine andere Version desselben Titels, nichts Abgelehntes.
 - **Verbreitet** ist ein Genre, das mehr als ein Drittel der Künstler hat, ab zehn Künstlern in der Library

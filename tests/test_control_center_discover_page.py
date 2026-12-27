@@ -624,6 +624,65 @@ def test_panel_lists_similar_tracks_once_loaded():
     assert len([c for c in out["calls"] if "/similar-tracks?track=u0" in c[1]]) == 2
 
 
+_ALL = ["local", "similarity", "flow", "hybrid"]
+# Panel mit einem Titel; `choose` wechselt die Auswahl wie ein Nutzer.
+_PANEL = """const el = document.getElementById("dp-similar"), box = document.getElementById("dp-strategy"); el.isConnected = true;
+  _dxPanelRef = "tracks|track:u0"; const hint = document.getElementById("dp-strategy-hint");
+  const choose = (value) => _dpOnChange({ target: { value, matches: () => true } });
+  const urls = () => calls.filter((c) => c[1].includes("/similar-tracks")).map((c) => c[1].split("?")[1]);"""
+
+
+def _similar_answer(**extra):
+    return {f"{_API}/similar-tracks": {"body": {"track": _track("u0"), "tracks": [_track("s1", shared_genres=3)], **extra}}}
+
+
+@needs_node
+def test_without_audiomuse_there_is_no_choice():
+    flow = _PANEL + 'await _dpFillSimilar(el, "u0"); return [box.innerHTML, el.innerHTML, _dxPanelHtml("tracks|track:u0")];'
+    box, html, panel = _run(then=flow, **_similar_answer(strategies=["local"], strategy="local"))["probe"]
+    assert box == "" and 'id="dp-strategy"' in panel
+    assert "3 gemeinsame Genres · 120 BPM" in html and "Klang" not in html
+
+
+@needs_node
+def test_choice_loads_each_strategy_once_and_names_the_source():
+    answer = _similar_answer(strategies=_ALL, strategy="hybrid", tracks=[
+        _track("s1", shared_genres=3, sources=["local", "audiomuse"]), _track("s2", sources=["local"]),
+        _track("s3", bpm=None, sources=["audiomuse"])])
+    flow = _PANEL + """await _dpFillSimilar(el, "u0"); const select = box.innerHTML;
+      for (const s of ["hybrid", "flow", "hybrid", "local", "falsch"]) { choose(s); await tick(); }
+      return [select, urls(), box.innerHTML === select, hint.textContent, el.innerHTML];"""
+    select, urls, kept, hint, html = _run(then=flow, **answer)["probe"]
+    assert re.findall(r'<option value="(\w+)"( selected)?>', select) == [("local", " selected"), *[(s, "") for s in _ALL[1:]]]
+    assert 'for="dp-strategy-select"' in select and 'aria-describedby="dp-strategy-hint"' in select and kept
+    assert urls == ["track=u0", "track=u0&strategy=hybrid", "track=u0&strategy=flow"]
+    assert hint == "Gemeinsame Genres, ähnliches Tempo, verwandte Künstler"
+    assert "Klang · 3 Genres · 120 BPM" in html and html.count("Klang") == 2
+
+
+@needs_node
+@pytest.mark.parametrize("reason, text, loads", [
+    ("not_analyzed", "noch keinen Klangvergleich", 1), ("unavailable", "gerade nicht erreichbar", 2),
+])
+def test_fallback_is_explained_and_an_outage_is_tried_again(reason, text, loads):
+    answer = _similar_answer(strategies=_ALL, requested="hybrid", strategy="local", fallback_reason=reason)
+    flow = _PANEL + '_dpStrategy = "hybrid"; await _dpFillSimilar(el, "u0"); await _dpFillSimilar(el, "u0"); return [el.innerHTML, urls().length];'
+    html, count = _run(then=flow, **answer)["probe"]
+    assert text in html and "Gezeigt wird die Auswahl nach Genre und Tempo" in html and 'data-dx-item="similar-tracks|track:s1"' in html
+    assert count == loads
+
+
+@needs_node
+def test_a_late_answer_does_not_replace_the_newer_choice():
+    flow = _PANEL + """const slow = {}; const real = ccApi;
+      ccApi = (method, url) => new Promise((done) => { slow[url.split("strategy=")[1] || "local"] = done; });
+      const data = (id, strategy) => ({ track: {}, strategy, strategies: ["local", "flow"], tracks: [{ id, title: id, artist: "A", genres: [], reasons: [], plays: 0 }] });
+      const first = _dpFillSimilar(el, "u0"); choose("flow");
+      slow.flow(data("neu", "flow")); await tick(); slow.local(data("alt", "local")); await first; await tick(); return el.innerHTML;"""
+    html = _run(then=flow)["probe"]
+    assert "track:neu" in html and "track:alt" not in html
+
+
 @needs_node
 def test_first_choice_replaces_the_preset_artist_and_more_are_added():
     flow = """const seen = [[..._dcChosen]];

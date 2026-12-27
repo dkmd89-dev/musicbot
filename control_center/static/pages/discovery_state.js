@@ -150,7 +150,7 @@ function _dxPanelHtml(ref) {
     + (item.type === "release" ? _dxReleaseHelp(item) : "")
     + (item.type === "track" ? '<div class="d-flex align-items-center mt-4 mb-2"><h3 class="subheader m-0">Ähnliche Titel</h3>'
       + `<button type="button" class="btn btn-sm btn-ghost-secondary ms-auto" data-dl-row="dp-similar" data-dl-name="${_escapeHtml(`Ähnlich wie ${item.name}`)}">`
-      + `${ccIcon("playlist", "me-1")}Als Playlist</button></div><div id="dp-similar" data-dp-queue></div>` : "");
+      + `${ccIcon("playlist", "me-1")}Als Playlist</button></div><div id="dp-strategy"></div><div id="dp-similar" data-dp-queue></div>` : "");
 }
 
 // Der Weg in die Library bleibt eine bewusste Entscheidung, geladen wird hier nichts.
