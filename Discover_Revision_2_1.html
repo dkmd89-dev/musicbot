@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discover Revision 2.1</title>
+<meta name="claude:search" content="Klickbarer UX-Prototyp der neuen MusicBot-Discovery, Revision 2.1: ruhige Musik-App mit Entdecken, Playlists und Sammlung, Desktop- und Smartphone-Ansicht, ausschließlich Demo-Daten.">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0c0e10; --card: #15181b; --card2: #1e2226; --line: #2b3035;
+  --text: #f2f5f4; --mute: #a2aba8; --accent: #35e0a1; --on: #04170f; --err: #e8707a;
+  --radius: 18px; --pad: 20px; --gap: 32px;
+  --font: "Poppins", "Inter", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: #000; color: var(--text); font: 15px/1.5 var(--font); display: flex; flex-direction: column; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; min-height: 44px; min-width: 44px; padding: 0; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; } h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+h1 { font-size: 1.75rem; } h2 { font-size: 1.2rem; } h3 { font-size: 1rem; }
+.mute { color: var(--mute); } .small { font-size: .82rem; }
+.ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Leiste des Prototyps, gehört nicht zur App */
+.proto { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 6px 10px; background: #000; border-bottom: 1px dashed var(--line); }
+.proto .tag { border: 1px dashed var(--accent); color: var(--accent); border-radius: 6px; padding: 2px 8px; font-size: .75rem; font-weight: 700; }
+.proto select, .proto .seg button { font-size: .82rem; }
+.stage { flex: 1; min-height: 0; display: flex; justify-content: center; }
+
+.app { container: app / inline-size; position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.stage.phone { padding: 12px 0; overflow: auto; }
+.stage.phone .app { width: 390px; height: 100%; max-height: 844px; min-height: 620px; border: 1px solid var(--line); border-radius: 30px; }
+.cols { flex: 1; min-height: 0; display: flex; }
+.rail { width: 200px; flex: none; padding: 16px 10px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--line); }
+.rail button, .tabbar button { display: flex; align-items: center; gap: 12px; border-radius: 10px; padding: 0 14px; color: var(--mute); text-align: left; }
+.rail button:hover { background: var(--card); color: var(--text); }
+.rail [aria-current] { background: var(--card2); color: var(--accent); }
+.rail .gap { flex: 1; }
+.main { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 28px 40px; }
+.wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap); }
+.top { display: flex; gap: 10px; align-items: center; }
+.search { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 999px; padding: 0 18px; flex: 1; max-width: 520px; }
+.search input { background: none; border: 0; outline: 0; min-height: 46px; flex: 1; min-width: 0; }
+.search:focus-within { outline: 2px solid var(--accent); }
+.only-phone { display: none !important; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; padding: 0 20px; background: var(--card2); }
+.btn:hover { filter: brightness(1.2); }
+.btn.go { background: var(--accent); color: var(--on); font-weight: 600; }
+.btn.link { background: none; color: var(--mute); padding: 0 8px; }
+.btn.link:hover { color: var(--text); }
+.btn:disabled { opacity: .4; cursor: default; }
+.icon { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--mute); flex: none; }
+.icon:hover { background: var(--card2); color: var(--text); }
+.icon.on { color: var(--accent); }
+.icon.go { background: var(--accent); color: var(--on); }
+.seg { display: flex; gap: 4px; flex-wrap: wrap; }
+.seg button { border-radius: 999px; padding: 0 16px; color: var(--mute); background: var(--card); }
+.seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); font-weight: 600; }
+.field { width: 100%; min-height: 44px; background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; }
+label.l { display: block; font-size: .82rem; color: var(--mute); margin: 12px 0 4px; }
+.head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.head .end { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.art { display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; overflow: hidden; flex: none; }
+
+.daily { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "art text" "art acts"; grid-template-rows: 1fr auto; column-gap: 28px; padding: var(--pad); border-radius: var(--radius); background: radial-gradient(110% 170% at 0 0, rgba(53,224,161,.34), transparent 62%) var(--card); border: 1px solid rgba(53,224,161,.22); }
+.daily > .art { grid-area: art; width: 208px; box-shadow: 0 20px 44px rgba(0,0,0,.55); }
+.daily > .text { grid-area: text; align-self: end; min-width: 0; }
+.daily > .acts { grid-area: acts; display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.daily h2 { font-size: 2.4rem; }
+.daily .kicker { color: var(--accent); font-weight: 600; font-size: .82rem; }
+.daily .btn.play { min-height: 56px; padding: 0 36px; font-size: 1.05rem; box-shadow: 0 10px 26px rgba(53,224,161,.28); }
+
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.tile, .cardlink { text-align: left; background: var(--card); border-radius: 16px; padding: 10px; transition: background .15s, transform .15s; }
+.tile:hover, .cardlink:hover { background: var(--card2); transform: translateY(-2px); }
+.tile .art { aspect-ratio: 16 / 10; margin-bottom: 8px; }
+.tile strong, .tile span, .cardlink strong, .cardlink span { display: block; }
+.tiles { grid-auto-rows: 1fr; }
+
+.cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.track { position: relative; min-width: 0; }
+.track .cover { position: relative; }
+.track .cover > button { position: absolute; right: 10px; bottom: 10px; transition: transform .15s; box-shadow: 0 8px 20px rgba(0,0,0,.45); }
+.track:hover .cover > button { transform: scale(1.08); }
+.track .cover > .badge { position: absolute; left: 8px; top: 8px; background: rgba(4,23,15,.85); }
+.line { display: flex; align-items: center; gap: 6px; }
+.line > .grow { min-width: 0; flex: 1; }
+.badge { display: inline-block; font-size: .7rem; padding: 0 8px; border-radius: 999px; background: rgba(53,224,161,.16); color: var(--accent); }
+.list { display: flex; flex-direction: column; }
+.item { display: flex; align-items: center; gap: 12px; padding: 8px 6px; border-radius: 12px; }
+.item:hover { background: var(--card); }
+.item.current strong { color: var(--accent); }
+.item .art { width: 52px; border-radius: 8px; }
+.item .grow { flex: 1; min-width: 0; }
+.people { display: flex; gap: 14px; overflow-x: auto; padding: 4px; }
+.person { width: 136px; flex: none; text-align: center; align-self: stretch; }
+.person .art { border-radius: 50%; margin-bottom: 8px; }
+
+details > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::after { content: "+"; margin-left: auto; font-size: 1.3rem; color: var(--mute); }
+details[open] > summary::after { content: "−"; }
+.more { background: var(--card); border-radius: var(--radius); padding: 8px var(--pad); }
+.more[open] { padding-bottom: var(--pad); }
+.more .seg { margin: 8px 0 16px; }
+.more .seg button { background: var(--card2); } .more .seg button[aria-pressed="true"] { background: var(--text); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { border-radius: 999px; padding: 0 18px; border: 1px solid var(--line); }
+.chip:hover, .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+.phases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
+.phases button { width: 100%; text-align: left; border-top: 3px solid var(--line); color: var(--mute); padding-top: 6px; }
+.phases button:disabled, .substeps button:disabled { cursor: default; opacity: .45; }
+.phases .done button { border-color: var(--accent); }
+.phases .now button { border-color: var(--accent); color: var(--text); font-weight: 600; }
+.substeps { display: flex; gap: 8px; margin-top: 8px; }
+.substeps button { border-radius: 999px; padding: 0 16px; font-size: .82rem; color: var(--mute); }
+.substeps [aria-current] { background: var(--card2); color: var(--text); }
+.panel { background: var(--card); border-radius: var(--radius); padding: var(--pad); }
+.presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.presets .cardlink { background: var(--card2); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.foot { display: flex; gap: 8px; justify-content: space-between; align-items: center; margin-top: 18px; flex-wrap: wrap; }
+.note { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.note.err { border-color: var(--err); }
+.empty { text-align: center; padding: 28px 12px; color: var(--mute); }
+.empty strong { display: block; color: var(--text); }
+.skel { border-radius: 16px; background: var(--card2); animation: pulse 1.1s infinite alternate; }
+@keyframes pulse { to { opacity: .45; } }
+
+.selbar { margin: 0 12px 8px; background: var(--accent); color: var(--on); border-radius: 999px; padding: 4px 6px 4px 20px; display: flex; gap: 8px; align-items: center; }
+.selbar strong { flex: 1; min-width: 0; }
+.selbar .btn { background: var(--on); color: var(--text); } .selbar .btn.link { background: none; color: var(--on); }
+.player { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr); gap: 16px; align-items: center; padding: 8px 16px; background: var(--card); border-top: 1px solid var(--line); }
+.player .art { width: 52px; border-radius: 8px; }
+.now { display: flex; gap: 12px; align-items: center; min-width: 0; text-align: left; }
+.ctrl { display: flex; justify-content: center; align-items: center; gap: 4px; }
+.extras { display: flex; justify-content: flex-end; align-items: center; }
+.extras input { width: 110px; accent-color: var(--accent); }
+.queue-open { position: relative; }
+.count { position: absolute; top: 2px; right: 0; min-width: 18px; border-radius: 999px; background: var(--accent); color: var(--on); font-size: .68rem; font-weight: 700; line-height: 18px; }
+.seek { width: 100%; accent-color: var(--accent); display: block; height: 20px; margin: 0; }
+.tabbar { display: none; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); background: var(--bg); padding: 4px 6px; }
+.tabbar button { flex-direction: column; gap: 0; justify-content: center; font-size: .72rem; min-height: 50px; }
+.tabbar [aria-current] { color: var(--accent); }
+
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.65); z-index: 5; }
+.sheet { position: absolute; z-index: 6; top: 0; bottom: 0; right: 0; width: min(420px, 100%); background: var(--card); border-left: 1px solid var(--line); display: flex; flex-direction: column; }
+.sheet header { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 20px; }
+.sheet header h2 { flex: 1; }
+.sheet .body { overflow-y: auto; padding: 0 20px 24px; }
+.sheet .item:hover { background: var(--card2); }
+.sheet .seg button { background: var(--card2); } .sheet .seg button[aria-pressed="true"] { background: var(--text); }
+.menu { position: absolute; z-index: 9; background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 6px; width: 250px; box-shadow: 0 14px 34px rgba(0,0,0,.55); max-height: 92%; overflow-y: auto; }
+.menu button { display: block; width: 100%; text-align: left; padding: 0 12px; border-radius: 8px; }
+.menu button:hover { background: var(--line); }
+.toast { position: absolute; z-index: 10; left: 50%; bottom: 150px; transform: translateX(-50%); width: max-content; max-width: 90%; background: var(--card2); border: 1px solid var(--accent); border-radius: 12px; padding: 10px 16px; }
+dialog { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 18px; width: min(420px, 92vw); padding: 22px; }
+dialog::backdrop { background: rgba(0,0,0,.7); }
+dialog .foot { justify-content: flex-end; }
+
+@media (max-width: 760px) { .proto .view { display: none; } }
+@container app (max-width: 760px) {
+  .rail { display: none; }
+  .only-phone { display: inline-grid !important; }
+  .tabbar { display: grid; }
+  .main { padding: 10px 14px 28px; }
+  .app { --radius: 16px; --pad: 14px; --gap: 20px; }
+  h1 { font-size: 1.45rem; }
+  .daily { grid-template-areas: "art text" "acts acts"; column-gap: 14px; }
+  .daily > .art { width: 120px; }
+  .daily > .text { align-self: center; }
+  .daily h2 { font-size: 1.5rem; }
+  .daily > .acts { margin-top: 14px; flex-wrap: nowrap; }
+  .daily .btn.play { flex: 1; min-height: 52px; }
+  .tiles { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile { display: flex; align-items: center; gap: 8px; padding: 8px; min-width: 0; min-height: 60px; }
+  .tile .art { width: 40px; aspect-ratio: 1; margin: 0; }
+  .tile > div { min-width: 0; }
+  .tile .sub { display: none; }
+  .tile strong { font-size: .76rem; line-height: 1.25; overflow-wrap: anywhere; }
+  .cards.row { display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; gap: 12px; }
+  .cards.row .track { width: 148px; flex: none; scroll-snap-align: start; }
+  .cards { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .more .seg, .seg.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .seg button { flex: none; }
+  .seg.filters { gap: 6px; margin: 0 -14px; padding: 2px 14px; scroll-padding: 0 14px; }
+  .filters button { padding: 0 12px; font-size: .8rem; white-space: nowrap; }
+  .two { grid-template-columns: 1fr; }
+  .phases button { font-size: .85rem; }
+  .player { grid-template-columns: minmax(0,1fr) auto auto; padding: 6px 8px; gap: 4px; }
+  .player .art { width: 44px; }
+  .player .extras, .player .seek, .player .opt, .player [data-act="skip"] { display: none; }
+  .sheet .seg { display: grid; grid-template-columns: 1fr 1fr; }
+  .sheet .seg button { border-radius: 12px; padding: 4px 10px; line-height: 1.3; }
+  .selbar { padding-left: 16px; }
+  .selbar strong { white-space: nowrap; font-size: .85rem; }
+  .selbar .btn { padding: 0 12px; }
+  .selbar .btn svg { display: none; }
+  .sheet { width: 100%; top: 40px; border-radius: 22px 22px 0 0; border-left: 0; }
+  .menu { left: 8px !important; right: 8px; top: auto !important; bottom: 8px; width: auto; }
+  .toast { bottom: 180px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.500 8.500-2 5-5 2 2-5z"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7M17 14v6l5-3z"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20S3 14 3 8.500A4.500 4.500 0 0 1 12 6a4.500 4.500 0 0 1 9 2.500C21 14 12 20 12 20z"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="prev" viewBox="0 0 24 24"><path d="M19 5 9 12l10 7zM5 5v14"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></symbol>
+  <symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 7h4l10 10h4m-3-3 3 3-3 3M3 17h4l3-3m4-4 3-3h4m-3-3 3 3-3 3"/></symbol>
+  <symbol id="repeat" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h13m-3-3 3 3-3 3M20 13v2a3 3 0 0 1-3 3H4m3 3-3-3 3-3"/></symbol>
+  <symbol id="dots" viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M19 12H5m5-5-5 5 5 5"/></symbol>
+</svg>
+
+<div class="proto">
+  <span class="tag">Demo-Daten</span>
+  <span class="seg view" role="group" aria-label="Ansicht des Prototyps">
+    <button data-act="device" data-value="desktop" aria-pressed="true">Desktop</button><button data-act="device" data-value="phone" aria-pressed="false">Smartphone</button>
+  </span>
+  <select class="field" style="width:auto" id="demo" aria-label="Zustand im Prototyp">
+    <option value="">Zustand: Normal</option><option value="loading">Lädt</option><option value="empty">Ohne Hörverlauf</option><option value="error">Navidrome-Fehler</option><option value="noaudio">AudioMuse nicht eingerichtet</option><option value="audiodown">AudioMuse nicht erreichbar</option>
+  </select>
+</div>
+
+<div class="stage" id="stage">
+  <div class="app" id="app">
+    <div class="cols" id="cols">
+      <nav class="rail" id="rail" aria-label="Discovery"></nav>
+      <main class="main" id="main">
+        <div class="wrap">
+          <div class="top">
+            <button class="icon only-phone" data-act="ccmenu" aria-label="Control-Center-Menü"><svg class="i"><use href="#menu"/></svg></button>
+            <form class="search" id="searchform" role="search"><svg class="i"><use href="#search"/></svg><input id="q" type="search" autocomplete="off" placeholder="Titel oder Künstler suchen" aria-label="Titel oder Künstler suchen"></form>
+          </div>
+          <div id="view" style="display:contents"></div>
+        </div>
+      </main>
+    </div>
+    <div id="selbar"></div>
+    <div id="player"></div>
+    <nav class="tabbar" id="tabbar" aria-label="Discovery"></nav>
+    <div id="overlay"></div>
+    <div id="popup"></div>
+    <div id="toast" role="status"></div>
+  </div>
+</div>
+<dialog id="dialog"></dialog>
+
+<script>
+"use strict";
+// Sämtliche Daten sind erfunden. Gespeichert, gelöscht und gestreamt wird nichts.
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const seed = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const ico = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
+
+// Erzeugtes Cover als Platzhalter für die echten Cover aus Navidrome.
+function art(name) {
+  const n = seed(name), h = n % 360, h2 = (h + 40 + (n >>> 4) % 120) % 360, x = 20 + (n >>> 6) % 60, y = 20 + (n >>> 9) % 60;
+  const shapes = [
+    `<circle cx="${x}" cy="${y}" r="34" fill="hsl(${h2} 70% 62%)"/><circle cx="${100 - x}" cy="${100 - y}" r="18" fill="hsl(${h} 30% 12%)"/>`,
+    `<path d="M0 ${y}Q${x} ${y - 40} 100 ${100 - y}V100H0Z" fill="hsl(${h2} 65% 55%)"/><path d="M0 ${y + 24}Q${x} ${y} 100 ${124 - y}V100H0Z" fill="hsl(${h} 35% 12%)"/>`,
+    `<g transform="rotate(${(n >>> 3) % 90} 50 50)"><rect x="-20" y="${y - 14}" width="140" height="16" fill="hsl(${h2} 75% 65%)"/><rect x="-20" y="${y + 10}" width="140" height="7" fill="hsl(${h} 30% 12%)"/></g>`,
+  ][n % 3];
+  return `<span class="art" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" width="100%" height="100%"><rect width="100" height="100" fill="hsl(${h} 55% 30%)"/>${shapes}</svg></span>`;
+}
+
+const T = [
+  ["GEIST","makko"],["Congrats","makko"],["Bigboy","makko"],["SIE RUFT AN","CHAPO102"],["0 ZU 0","CHAPO102"],["Hunde","Levin Liam"],
+  ["Nachtbus","makko"],["Dachkante","Levin Liam"],["Glasboden","Paula Hartmann"],["Freibad","Ski Aggu"],["Watte","t-low"],["Kirmes","Ikkimel"],
+  ["Grauzone","BIG PAT"],["Kassettendeck","Boondawg"],["Flutlicht","Motb"],["Lametta","makko"],["Kein Signal","CHAPO102"],["Nebelhorn","Paula Hartmann"],
+].map(([title, artist], i) => ({ id: i, title, artist, bpm: 92 + (i * 17) % 55, plays: i < 8 ? 4 + i * 3 : (i * 5) % 4, genre: i % 3 ? "Deutschrap" : "Cloud Rap" }));
+const ARTISTS = { Geschmack: ["Ikkimel","BIG PAT","Boondawg","Motb","Yung Kafa","Cato Nord"], Neu: ["Verifiziert","Mira Voss","Juno Falk","Delta Reyes"], Wiederentdecken: ["Delta Reyes","Cato Nord","Boondawg","Kaltstart"] };
+const RELEASES = [["Sternenstaub","makko","Album","ab 8.1."],["Kurzschluss","CHAPO102","Single","vor 6 Tagen"],["Zimmer ohne Uhr","Levin Liam","EP","vor 3 Wochen"],["Halbmond","Paula Hartmann","Single","letzten Monat"]];
+const PRESETS = ["Deutschrap Discovery","Workout","Driving","Ruhiges Tempo","Neu und kaum gehört","Steigendes Tempo","Persönliche Favoriten"];
+const GENRES = ["Deutschrap","Cloud Rap","Trap","Indie Pop","Pop","Techno","Boom Bap"];
+const MOODS = ["Ruhig","Traurig","Fröhlich","Party","Aggressiv","Akustisch","Elektronisch","Abends"];
+const MODES = [
+  ["local","Genre und Tempo","Gemeinsame Genres, ähnliches Tempo, verwandte Künstler"],
+  ["similarity","Mit Klang","Genre und Tempo, dazu Titel, die ähnlich klingen"],
+  ["hybrid","Mit Klang, mehr Künstler","Wie „Mit Klang“, höchstens zwei Titel je Künstler"],
+  ["flow","Klangverlauf","Zum Durchhören ab diesem Titel, höchstens drei Titel je Künstler"],
+];
+const PLAYLISTS = { Nachtfahrt: 24, "Deutschrap Discovery": 32, "Sommer 2026": 17 };
+const STATUS = { later: "Vorgemerkt", found: "Entdeckt", playlist: "In Playlist", no: "Nicht interessiert" };
+const AREAS = [["entdecken","compass","Entdecken"],["playlists","list","Playlists"],["sammlung","heart","Sammlung"]];
+const STEPS = ["Vorlage","Filter","Vorschau","Auswahl","Ziel","Bestätigen"];
+// Sichtbar sind drei Phasen, der Ablauf dahinter behält seine sechs Schritte.
+const PHASES = [["Auswählen", [1, 2]], ["Prüfen", [3, 4]], ["Speichern", [5, 6]]];
+const reachable = () => state.preview.length ? (picked().length ? 6 : 4) : 2;
+// Ziel einer Phase: ihr erster Schritt, in Phase eins mit vorhandener Vorschau direkt die Filter.
+const phaseStart = (i) => i === 0 ? (state.preview.length ? 2 : 1) : PHASES[i][1][0];
+function stepper() {
+  const current = PHASES.findIndex(([, steps]) => steps.includes(state.step));
+  return `<div><ol class="phases" aria-label="Phasen">${PHASES.map(([name], i) => `<li class="${i === current ? "now" : i < current ? "done" : ""}"><button data-act="phase" data-value="${i + 1}" ${phaseStart(i) > reachable() ? "disabled" : ""} ${i === current ? 'aria-current="step"' : ""}>${i + 1} ${name}</button></li>`).join("")}</ol>
+  <div class="substeps" role="group" aria-label="Schritte in dieser Phase">${PHASES[current][1].map((n) => `<button data-act="step" data-value="${n}" ${n > reachable() ? "disabled" : ""} ${n === state.step ? 'aria-current="true"' : ""}>${STEPS[n - 1]}</button>`).join("")}</div></div>`;
+}
+
+const state = {
+  route: "entdecken", back: "entdecken", demo: "", query: "", more: false, panel: "Genre", mood: "", similarTo: "",
+  days: "30", group: "Geschmack", filter: "later", release: "Alle Arten",
+  marks: new Map([[0, "playlist"], [6, "later"], [13, "found"]]),
+  history: ["In Playlist übernommen: GEIST","Vorgemerkt: Nachtbus","Angesehen: Motb","Als entdeckt markiert: Kassettendeck"],
+  selected: new Set(),
+  step: 1, preset: "", genres: new Set(), fields: {}, open: new Set(),
+  preview: [], off: new Set(), source: "", edited: false, target: "new", list: "Nachtfahrt", name: "", saved: "",
+  sheet: null, track: 0, mode: "local",
+  queue: [0, 6, 13], index: 0, playing: false, shuffle: false, repeat: 0, pos: 34, volume: 80,
+};
+const visible = () => T.filter((t) => state.marks.get(t.id) !== "no");
+const picked = () => state.preview.filter((i) => !state.off.has(i));
+
+// --- Bausteine ---------------------------------------------------------------
+const badge = (t) => state.marks.has(t.id) ? `<span class="badge">${STATUS[state.marks.get(t.id)]}</span>` : "";
+const isPlaying = (id) => state.playing && state.queue[state.index] === id;
+const playBtn = (t, cls = "") => `<button class="icon ${cls} ${isPlaying(t.id) ? "playing on" : ""}" data-act="play" data-id="${t.id}" aria-label="${isPlaying(t.id) ? "Pause" : "Abspielen"}: ${esc(t.title)}">${ico(isPlaying(t.id) ? "pause" : "play")}</button>`;
+const dots = (t) => `<button class="icon" data-act="menu" data-id="${t.id}" aria-label="Weitere Aktionen: ${esc(t.title)}">${ico("dots")}</button>`;
+const card = (t) => `<div class="track"><div class="cover">${art(t.title)}${badge(t)}${playBtn(t, "go")}</div><div class="line"><div class="grow"><div class="ell"><strong>${esc(t.title)}</strong></div><div class="small mute ell">${esc(t.artist)}</div></div>${dots(t)}</div></div>`;
+const item = (t, end) => `<div class="item">${art(t.title)}<div class="grow"><div class="ell"><strong>${esc(t.title)}</strong> ${badge(t)}</div><div class="small mute ell">${esc(t.artist)} · ${t.bpm} BPM</div></div>${end ?? playBtn(t) + dots(t)}</div>`;
+const person = (name, note) => `<button class="person cardlink" data-go="kuenstler-${encodeURIComponent(name)}">${art(name)}<strong class="ell">${esc(name)}</strong><span class="small mute">${note}</span></button>`;
+const seg = (act, values, current, label) => `<div class="seg scroll" role="group" aria-label="${label}">${values.map(([v, text]) => `<button data-act="${act}" data-value="${esc(v)}" aria-pressed="${v === current}">${text}</button>`).join("")}</div>`;
+const empty = (title, text) => `<div class="empty"><strong>${title}</strong>${text}</div>`;
+const takeBtn = (ids, text = "Als Playlist") => `<button class="btn" data-act="take" data-ids="${ids.join(",")}">${ico("list")}${text}</button>`;
+const backBtn = (text) => `<button class="icon" data-act="back" aria-label="Zurück">${ico("back")}</button><h1>${text}</h1>`;
+const days = () => `<select class="field" style="width:auto" data-set="days" aria-label="Zeitraum für deinen Geschmack">${["7","30","90"].map((d) => `<option value="${d}" ${state.days === d ? "selected" : ""}>Letzte ${d} Tage</option>`).join("")}</select>`;
+
+// --- Entdecken -----------------------------------------------------------------
+function morePanel() {
+  const noAudio = state.demo === "noaudio";
+  const panels = ["Genre","Stimmung","Noch nicht gehört","Ähnliche Künstler","Ähnliche Titel"].filter((p) => !(noAudio && p === "Stimmung"));
+  if (!panels.includes(state.panel)) state.panel = "Genre";
+  let body = "";
+  if (state.panel === "Genre") body = `<div class="chips">${GENRES.map((g) => `<button class="chip" data-act="genre" data-value="${g}">${g}</button>`).join("")}</div><p class="small mute" style="margin-top:10px">Öffnet den Playlist-Ablauf mit diesem Genre.</p>`;
+  if (state.panel === "Stimmung") {
+    body = state.demo === "audiodown" ? `<div class="note">AudioMuse ist gerade nicht erreichbar. Bitte in einer Minute noch einmal versuchen.</div>` : `<div class="chips">${MOODS.map((m) => `<button class="chip" data-act="mood" data-value="${m}" aria-pressed="${state.mood === m}">${m}</button>`).join("")}</div>
+      <details data-key="moodx" ${state.open.has("moodx") ? "open" : ""}><summary class="small mute">Begriffe kombinieren, Tempo oder eigene Beschreibung</summary><div class="two"><div><label class="l" for="m-a">BPM von</label><input class="field" id="m-a" type="number"></div><div><label class="l" for="m-b">BPM bis</label><input class="field" id="m-b" type="number"></div></div><label class="l" for="m-s">Klang beschreiben</label><input class="field" id="m-s" placeholder="z. B. trauriger Hip-Hop mit Frauenstimme"></details>
+      ${state.mood ? `<div class="head" style="margin-top:14px"><span class="mute">Passend zu „${state.mood}“</span><div class="end">${takeBtn([8,10,5,7])}</div></div><div class="list">${[8,10,5,7].map((i) => item(T[i])).join("")}</div>` : ""}`;
+  }
+  if (state.panel === "Noch nicht gehört") body = state.demo === "empty" ? empty("Noch nichts zu vergleichen", "Dafür braucht es deinen Hörverlauf.") : `<div class="list">${visible().filter((t) => t.id >= 12).slice(0, 4).map((t) => item(t)).join("")}</div><button class="btn link" data-go="alle-ungehoert">Alle anzeigen</button>`;
+  if (state.panel === "Ähnliche Künstler") body = `<div class="chips">${["makko","CHAPO102","Levin Liam","Paula Hartmann"].map((a) => `<button class="chip" data-act="similar" data-value="${a}" aria-pressed="${state.similarTo === a}">wie ${a}</button>`).join("")}</div>${state.similarTo ? `<div class="people" style="margin-top:14px">${["Motb","Yung Kafa","BIG PAT","Verifiziert","Boondawg"].map((n) => person(n, "2 gemeinsame Genres")).join("")}</div>` : ""}`;
+  if (state.panel === "Ähnliche Titel") body = `<p class="small mute">Wähle einen Ausgangstitel aus deinem letzten Hörverlauf.</p><div class="list">${[1,3,5].map((i) => item(T[i], `<button class="btn" data-act="details" data-id="${i}">Ähnliche</button>`)).join("")}</div>`;
+  return `<details class="more" data-key="more" ${state.open.has("more") ? "open" : ""}><summary><h2>Weitere Entdeckungen</h2><span class="small mute ell">Genre, Stimmung und Ähnliches</span></summary>${seg("panel", panels.map((p) => [p, p]), state.panel, "Art der Entdeckung")}${body}</details>`;
+}
+function homeView() {
+  if (state.demo === "loading") return `<div class="skel" style="height:200px" aria-busy="true"></div><div class="tiles">${'<div class="skel" style="height:110px"></div>'.repeat(4)}</div>`;
+  if (state.demo === "error") return `<div class="note err"><strong>Navidrome ist nicht erreichbar.</strong><p class="mute">Ohne den Katalog gibt es keine Empfehlungen.</p><button class="btn" data-act="retry" style="margin-top:10px">Erneut versuchen</button></div>`;
+  if (state.query.length > 1) {
+    const hits = T.filter((t) => `${t.title} ${t.artist}`.toLowerCase().includes(state.query.toLowerCase()));
+    return `<section><div class="head"><h2>${hits.length} Titel zu „${esc(state.query)}“</h2><div class="end"><button class="btn link" data-act="clear">Suche schließen</button></div></div>${hits.length ? `<div class="list">${hits.map((t) => item(t)).join("")}</div>` : empty("Nichts gefunden", "Kein Titel in deiner Library passt dazu.")}</section>`;
+  }
+  const history = state.demo !== "empty", d = T[0];
+  const daily = history && state.marks.get(0) !== "no"
+    ? `<section class="daily">${art(d.title)}<div class="text"><p class="kicker">Dein Vorschlag für heute</p><h2 class="ell">${d.title}</h2><p class="mute ell">${d.artist} ${badge(d)}</p></div><div class="acts"><button class="btn go play" data-act="play" data-id="0">${ico(isPlaying(0) ? "pause" : "play")}${isPlaying(0) ? "Pause" : "Abspielen"}</button><button class="btn link why" data-act="details" data-id="0">Warum?</button></div></section>`
+    : `<div class="note">${history ? "Der heutige Vorschlag ist ausgeblendet." : "Noch keine persönlichen Empfehlungen. Neue Musik und Weitere Entdeckungen gehen schon jetzt."}</div>`;
+  const tiles = [["Für dich","passt zu deinem Geschmack","alle-fuerdich"],["Neue Musik","4 Veröffentlichungen","alle-neu"],["Künstler entdecken","zu deinem Geschmack","alle-kuenstler"],["Wiederentdecken","lange nicht gehört","alle-wieder"]];
+  return `${daily}
+  <nav class="tiles" aria-label="Einstiege">${tiles.map(([name, sub, to]) => `<button class="tile" data-go="${to}">${art(name)}<div><strong>${name}</strong><span class="sub small mute">${sub}</span></div></button>`).join("")}</nav>
+  ${history ? `<section><div class="head"><h2>Für dich</h2><div class="end"><button class="btn link" data-go="alle-fuerdich">Alle anzeigen</button></div></div><div class="cards row">${visible().filter((t) => t.id > 0).slice(0, 5).map(card).join("")}</div></section>` : ""}
+  ${morePanel()}`;
+}
+function allView(kind) {
+  const history = state.demo !== "empty";
+  if (kind === "neu") {
+    const list = RELEASES.filter((r) => state.release === "Alle Arten" || (state.release === "Singles") === (r[2] === "Single"));
+    return `<div class="head" style="margin:0">${backBtn("Neue Musik")}</div><p class="small mute">Quelle MusicBrainz · Stand heute</p>
+    <details data-key="relf" ${state.open.has("relf") ? "open" : ""}><summary>Filter</summary><div class="two"><div><label class="l" for="r-a">Künstler</label><select class="field" id="r-a"><option>Alle Künstler</option><option>Oft gehört</option><option>Mit Herz</option></select></div><div><label class="l" for="r-t">Art</label><select class="field" id="r-t" data-set="release">${["Alle Arten","Alben und EPs","Singles"].map((o) => `<option ${state.release === o ? "selected" : ""}>${o}</option>`).join("")}</select></div></div></details>
+    <div class="list">${list.map(([t, a, type, when]) => `<div class="item">${art(t)}<div class="grow"><div class="ell"><strong>${t}</strong></div><div class="small mute ell">${a} · ${type} · ${when}</div></div><button class="icon" data-act="toast" data-value="Im echten System öffnet sich die Suche bei YouTube Music." aria-label="Suchen: ${t}">${ico("search")}</button></div>`).join("")}</div>`;
+  }
+  if (kind === "kuenstler" || kind === "wieder") {
+    const note = { Geschmack: "3 ungehörte Titel", Neu: "Gast auf 4 Titeln", Wiederentdecken: "zuletzt vor 4 Monaten" }[state.group];
+    return `<div class="head" style="margin:0">${backBtn(kind === "wieder" ? "Wiederentdecken" : "Künstler entdecken")}<div class="end">${days()}</div></div>${seg("group", Object.keys(ARTISTS).map((k) => [k, k]), state.group, "Gruppe")}
+    <div class="cards">${ARTISTS[state.group].map((n) => `<div>${person(n, note).replace("person cardlink", "cardlink").replace('class="cardlink"', 'class="cardlink" style="width:100%;text-align:center"')}</div>`).join("")}</div>`;
+  }
+  const unheard = kind === "ungehoert";
+  const list = visible().filter((t) => unheard ? t.id >= 8 : t.id > 0 && t.id < 11);
+  return `<div class="head" style="margin:0">${backBtn(unheard ? "Noch nicht gehört" : "Für dich")}<div class="end">${days()}</div></div>
+  ${history ? `<div class="head" style="margin:0"><span class="small mute">${list.length} Titel</span><div class="end">${takeBtn(list.map((t) => t.id))}</div></div><div class="list">${list.map((t) => item(t)).join("")}</div>` : empty("Noch keine Empfehlungen", "Dafür braucht es deinen Hörverlauf.")}`;
+}
+function artistView(name) {
+  return `<div class="head" style="margin:0">${backBtn(esc(name))}</div>
+  <section class="daily">${art(name).replace('class="art"', 'class="art" style="border-radius:50%"')}<div class="text"><p class="mute">Deutschrap · Cloud Rap</p><p class="small mute">8 eigene Titel · 3 Alben · 214 Plays · 126 BPM im Median</p></div><div class="acts"><button class="btn go" data-act="artistlist" data-value="${esc(name)}">${ico("list")}Ähnliche Playlist</button></div></section>
+  <section><div class="head"><h2>Titel zum Reinhören</h2></div><div class="list">${T.slice(0, 4).map((t) => item(t)).join("")}</div></section>
+  <section><div class="head"><h2>Ähnliche Künstler</h2></div><div class="people">${["Motb","Yung Kafa","BIG PAT","Boondawg"].map((a) => person(a, "2 gemeinsame Genres")).join("")}</div></section>
+  <p class="small mute">Verteilungen, gemeinsame Titel und Discogs bleiben wie heute und sind hier nicht nachgezeichnet.</p>`;
+}
+
+// --- Playlists -------------------------------------------------------------------
+const field = (key, label, attrs = 'type="text"') => `<div><label class="l" for="f-${key}">${label}</label><input class="field" id="f-${key}" data-field="${key}" ${attrs} value="${esc(state.fields[key] ?? "")}"></div>`;
+function stepBody() {
+  if (state.step === 1) return `<h2>Womit möchtest du anfangen?</h2><div class="presets" style="margin-top:14px">${PRESETS.map((p) => `<button class="cardlink" data-act="preset" data-value="${p}">${art(p)}<strong class="small">${p}</strong></button>`).join("")}<button class="cardlink" data-act="preset" data-value="">${art("Eigene Filter")}<strong class="small">Ohne Vorlage</strong></button></div>`;
+  if (state.step === 2) return `<h2>Filter</h2><p class="small mute">${state.preset ? `Vorlage: ${esc(state.preset)}` : "Ohne Vorlage"}</p>
+    <label class="l">Genres (eines davon)</label><div class="chips">${GENRES.map((g) => `<button class="chip" data-act="fgenre" data-value="${g}" aria-pressed="${state.genres.has(g)}">${g}</button>`).join("")}</div>
+    <div class="two">${field("limit", "Anzahl (≤ 200)", 'type="number" min="1" max="200" placeholder="50"')}<div><label class="l" for="f-sort">Reihenfolge</label><select class="field" id="f-sort" data-field="sort">${["Zufällig","Meistgehört zuerst","Am wenigsten gehört zuerst","Steigendes Tempo","Neueste zuerst"].map((o) => `<option ${state.fields.sort === o ? "selected" : ""}>${o}</option>`).join("")}</select></div></div>
+    <details data-key="filters" ${state.open.has("filters") ? "open" : ""} style="margin-top:8px"><summary>Weitere Filter</summary><div class="two">
+    ${field("artists", "Künstler (einer davon)")}${field("similar", "Ähnlich wie (inklusive)")}${field("bpm1", "BPM von", 'type="number"')}${field("bpm2", "BPM bis", 'type="number"')}${field("per", "Je Künstler", 'type="number" placeholder="alle"')}${field("album", "Album enthält")}${field("y1", "Jahr von", 'type="number"')}${field("y2", "Jahr bis", 'type="number"')}${field("p1", "Plays mindestens", 'type="number"')}${field("p2", "Plays höchstens", 'type="number"')}${field("rate", "Bitrate ab (kbit/s)", 'type="number"')}${field("new", "Neu (Tage)", 'type="number"')}${field("xg", "Genres ausschließen")}${field("xa", "Künstler ausschließen")}</div>
+    <label class="check"><input type="checkbox" data-field="fav" ${state.fields.fav ? "checked" : ""}>Nur Favoriten (Herz oder ab 4 Sternen)</label></details>
+    <div class="foot"><button class="btn link" data-act="step" data-value="1">Zurück</button><button class="btn go" data-act="generate">Vorschau anzeigen</button></div>`;
+  if (state.step === 3) return `<h2>Vorschau</h2><p class="small mute">${state.preview.length} Titel · ${state.source === "rules" ? "aus Filtern" : "deine Auswahl"}</p><div class="list">${state.preview.map((i) => item(T[i], playBtn(T[i]))).join("")}</div>
+    <div class="foot"><button class="btn link" data-act="step" data-value="2">Filter ändern</button><button class="btn go" data-act="step" data-value="4">Titel auswählen</button></div>`;
+  if (state.step === 4) return `<h2>Titel auswählen</h2><p class="small mute">${picked().length} von ${state.preview.length} ausgewählt</p><div class="list">${state.preview.map((i) => `<label class="item check"><input type="checkbox" data-pick="${i}" ${state.off.has(i) ? "" : "checked"}>${art(T[i].title)}<span class="grow"><strong class="ell" style="display:block">${T[i].title}</strong><span class="small mute">${T[i].artist}</span></span></label>`).join("")}</div>
+    <label class="l" for="add">Titel von Hand hinzufügen</label><select class="field" id="add" data-set="add"><option value="">Titel wählen</option>${T.filter((t) => !state.preview.includes(t.id)).map((t) => `<option value="${t.id}">${esc(t.title)} · ${esc(t.artist)}</option>`).join("")}</select>
+    <div class="foot"><button class="btn link" data-act="step" data-value="3">Zurück</button><button class="btn go" data-act="step" data-value="5" ${picked().length ? "" : "disabled"}>Ziel wählen</button></div>`;
+  if (state.step === 5) return `<h2>Ziel-Playlist</h2>${[["new","Neue Playlist anlegen"],["append","An bestehende Playlist anhängen"],["replace","Bestehende Playlist ersetzen"]].map(([v, t]) => `<label class="check"><input type="radio" name="target" data-set="target" value="${v}" ${state.target === v ? "checked" : ""}>${t}</label>`).join("")}
+    ${state.target === "new" ? `<label class="l" for="name">Name der neuen Playlist</label><input class="field" id="name" data-name value="${esc(state.name || state.preset || "Aus Discover")}">` : `<label class="l" for="plist">Playlist</label><select class="field" id="plist" data-set="list">${Object.keys(PLAYLISTS).map((n) => `<option ${state.list === n ? "selected" : ""}>${n}</option>`).join("")}</select>`}
+    <div class="foot"><button class="btn link" data-act="step" data-value="4">Zurück</button><button class="btn go" data-act="step" data-value="6">Weiter</button></div>`;
+  if (state.saved) return `<h2>Gespeichert (nur im Prototyp)</h2><p class="mute">${esc(state.saved)}</p><div class="foot"><button class="btn link" data-act="restart">Neue Playlist beginnen</button><button class="btn" data-act="toast" data-value="Öffnet die Playlist in Navidrome.">In Navidrome öffnen</button></div>`;
+  const n = picked().length, name = state.name || state.preset || "Aus Discover", old = PLAYLISTS[state.list];
+  const change = { new: `Neue Playlist „${name}“ mit ${n} Titeln.`, append: `${n} Titel kommen ans Ende von „${state.list}“ (bisher ${old}).`, replace: `Alle ${old} Titel in „${state.list}“ werden durch ${n} ersetzt.` }[state.target];
+  return `<h2>Änderungen bestätigen</h2><p class="note ${state.target === "replace" ? "err" : ""}" style="margin-top:12px">${esc(change)}</p><p class="small mute" style="margin-top:8px">Bis hierhin wurde nichts in Navidrome geändert.</p>
+    <div class="foot"><button class="btn link" data-act="step" data-value="5">Zurück</button><button class="btn go" data-act="save">${{ new: "Neu anlegen", append: "Ergänzen", replace: "Ersetzen" }[state.target]}</button></div>`;
+}
+function playlistView() {
+  return `<h1>Playlists</h1>
+  ${stepper()}
+  <section class="panel">${stepBody()}</section>
+  <details class="more" data-key="own" ${state.open.has("own") ? "open" : ""}><summary><h2>Deine Playlists</h2><span class="small mute">${Object.keys(PLAYLISTS).length}</span></summary><div class="list">${Object.entries(PLAYLISTS).map(([n, c]) => `<div class="item">${art(n)}<div class="grow"><div class="ell"><strong>${n}</strong></div><div class="small mute">${c} Titel · Abspielen in Navidrome</div></div><button class="icon" data-act="listmenu" data-value="${n}" aria-label="Öffnen, umbenennen oder löschen: ${n}">${ico("dots")}</button></div>`).join("")}</div></details>`;
+}
+
+// --- Sammlung ----------------------------------------------------------------------
+function collectionView() {
+  const count = (k) => [...state.marks.values()].filter((v) => v === k).length;
+  const filters = [...Object.entries(STATUS).map(([k, v]) => [k, `${v} ${count(k)}`]), ["history", "Verlauf"]];
+  const list = [...state.marks].filter(([, s]) => s === state.filter).map(([i]) => item(T[i])).join("");
+  const body = state.filter === "history"
+    ? `<p class="small mute">Die letzten 50 Aktionen. Dein Hörverlauf bleibt davon getrennt.</p>${state.history.slice(0, 50).map((h) => `<div class="item">${esc(h)}</div>`).join("")}`
+    : list || empty("Hier ist noch nichts", "Über ⋯ neben einem Titel legst du ihn hier ab.");
+  return `<h1>Sammlung</h1>${seg("filter", filters, state.filter, "Status").replace("seg scroll", "seg scroll filters")}<div class="list">${body}</div>`;
+}
+
+// --- Rahmen: Navigation, Player, Seitenpanels -----------------------------------------
+function renderNav() {
+  const area = state.route === "playlists" ? "playlists" : state.route === "sammlung" ? "sammlung" : "entdecken";
+  const buttons = AREAS.map(([to, icon, name]) => `<button data-go="${to}" ${area === to ? 'aria-current="page"' : ""}>${ico(icon)}<span>${name}</span></button>`).join("");
+  $("rail").innerHTML = `${buttons}<span class="gap"></span><button data-act="ccmenu">${ico("menu")}<span>Control Center</span></button>`;
+  $("tabbar").innerHTML = buttons;
+}
+function controls(t, full) {
+  const extra = full ? "" : "opt";
+  const rep = ["aus","alle","ein Titel"][state.repeat];
+  return `<button class="icon ${extra} ${state.shuffle ? "on" : ""}" data-act="shuffle" aria-pressed="${state.shuffle}" aria-label="Zufällig">${ico("shuffle")}</button>
+  <button class="icon ${extra}" data-act="skip" data-value="-1" aria-label="Voriger Titel">${ico("prev")}</button>${playBtn(t, "go")}
+  <button class="icon" data-act="skip" data-value="1" aria-label="Nächster Titel">${ico("next")}</button>
+  <button class="icon ${extra} ${state.repeat ? "on" : ""}" data-act="repeat" aria-label="Wiederholen: ${rep}">${ico("repeat")}${state.repeat === 2 ? "<small>1</small>" : ""}</button>`;
+}
+const seekBar = () => `<input class="seek" type="range" min="0" max="100" value="${state.pos}" data-range="pos" aria-label="Position">`;
+const volumeBar = () => `<input type="range" min="0" max="100" value="${state.volume}" data-range="volume" aria-label="Lautstärke">`;
+function renderPlayer() {
+  if (!state.queue.length) { $("player").innerHTML = ""; return; }
+  const t = T[state.queue[state.index]];
+  $("player").innerHTML = `<div class="player" aria-label="Player"><button class="now" data-act="sheet" data-value="full" aria-label="Wiedergabe öffnen: ${esc(t.title)}">${art(t.title)}<span style="min-width:0"><strong class="ell" style="display:block">${t.title}</strong><span class="small mute ell" style="display:block">${t.artist}</span></span></button>
+  <div><div class="ctrl">${controls(t)}</div>${seekBar()}</div>
+  <button class="icon only-phone queue-open" data-act="sheet" data-value="queue" aria-label="Warteschlange, ${state.queue.length} Titel">${ico("list")}<span class="count" aria-hidden="true">${state.queue.length}</span></button>
+  <div class="extras"><button class="icon" data-act="fav" data-id="${t.id}" aria-label="Favorit in Navidrome">${ico("heart")}</button>${volumeBar()}<button class="icon" data-act="sheet" data-value="queue" aria-label="Warteschlange">${ico("list")}</button></div></div>`;
+}
+function sheetContent() {
+  if (state.sheet === "queue") return ["Warteschlange", `<div class="head"><span class="small mute">${state.queue.length} Titel</span><div class="end"><button class="btn link" data-act="qclear">Leeren</button></div></div>${state.queue.map((id, i) => `<div class="item ${i === state.index ? "current" : ""}">${art(T[id].title)}<div class="grow"><div class="ell"><strong>${esc(T[id].title)}</strong></div><div class="small mute ell">${esc(T[id].artist)}${i === state.index ? " · aktuell" : ""}</div></div>${playBtn(T[id])}<button class="icon" data-act="qremove" data-value="${i}" aria-label="Aus Warteschlange entfernen: ${esc(T[id].title)}">${ico("x")}</button></div>`).join("") || empty("Warteschlange ist leer", "")}`];
+  if (state.sheet === "full" && state.queue.length) {
+    const t = T[state.queue[state.index]];
+    return ["Wiedergabe", `<div style="max-width:300px;margin:0 auto">${art(t.title)}</div><h2 style="margin-top:16px">${t.title}</h2><p class="mute">${t.artist}</p>${seekBar()}<div class="ctrl" style="margin:8px 0">${controls(t, true)}</div><div class="line"><button class="icon" data-act="fav" data-id="${t.id}" aria-label="Favorit in Navidrome">${ico("heart")}</button><div class="grow">${volumeBar()}</div><button class="icon" data-act="details" data-id="${t.id}" aria-label="Ähnliche Titel">${ico("compass")}</button><button class="icon" data-act="sheet" data-value="queue" aria-label="Warteschlange">${ico("list")}</button></div>`];
+  }
+  if (state.sheet === "cc") return ["Control Center", `<p class="small mute">Das bestehende Menü bleibt und ist nicht Teil dieses Entwurfs.</p>${["Overview","Downloads","Library","Statistics","Navidrome","BPM Analyzer","Health","Genre-Verwaltung","Artist-Identität","Auto Learn","Mapping Checks","Logs","Administration"].map((n) => `<div class="item mute">${n}</div>`).join("")}`];
+  if (state.sheet === "track") {
+    const t = T[state.track], noAudio = state.demo === "noaudio", down = state.demo === "audiodown";
+    const at = MODES.findIndex((m) => m[0] === state.mode);
+    const shown = noAudio || down ? 0 : at;
+    const sim = visible().filter((x) => x.id !== t.id).slice(shown * 2 + 1, shown * 2 + 6);
+    // Der Klangverlauf beginnt beim Ausgangstitel, eine Playlist daraus deshalb auch.
+    const ids = [...(MODES[shown][0] === "flow" ? [t.id] : []), ...sim.map((x) => x.id)];
+    const mode = noAudio ? '<p class="small mute">Klangvergleich nicht eingerichtet. Gezeigt wird die Auswahl nach Genre und Tempo.</p>'
+      : `${seg("mode", MODES.map(([k, n]) => [k, n]), state.mode, "Art der Ähnlichkeit")}<p class="small mute" style="margin:8px 0">${down && at > 0 ? "Der Klangvergleich ist gerade nicht erreichbar. Gezeigt wird die Auswahl nach Genre und Tempo." : MODES[at][2]}</p>`;
+    return ["Titeldetails", `${item(t, playBtn(t) + dots(t))}<details data-key="why" ${state.open.has("why") ? "open" : ""}><summary>Warum dieser Vorschlag?</summary><ul class="mute"><li>Gemeinsame Genres: ${t.genre}</li><li>Ähnliches Tempo wie zuletzt gehört (${t.bpm} zu 127 BPM)</li><li>${t.plays}-mal gehört</li></ul></details>
+      <div class="head" style="margin-top:12px"><h3>Ähnliche Titel</h3><div class="end">${takeBtn(ids)}</div></div>${mode}${sim.map((x) => item(x)).join("")}`];
+  }
+  return null;
+}
+function renderSheet() {
+  const content = state.sheet && sheetContent();
+  const background = [$("cols"), $("selbar"), $("player"), $("tabbar")];
+  background.forEach((el) => { el.inert = !!content; });
+  if (!content) { state.sheet = null; $("overlay").innerHTML = ""; return; }
+  const scroll = $("overlay").querySelector(".body")?.scrollTop ?? 0;
+  $("overlay").innerHTML = `<div class="scrim" data-act="close"></div><aside class="sheet" role="dialog" aria-modal="true" aria-label="${content[0]}"><header><h2>${content[0]}</h2><button class="icon" data-act="close" aria-label="Schließen">${ico("x")}</button></header><div class="body">${content[1]}</div></aside>`;
+  $("overlay").querySelector(".body").scrollTop = scroll;
+}
+function render() {
+  const main = $("main"), scroll = main.scrollTop, focus = document.activeElement;
+  const rows = () => [...document.querySelectorAll("#view .seg.scroll, #view .people, #view .cards.row")];
+  const offsets = state.route === state.drawn ? rows().map((el) => el.scrollLeft) : [];
+  state.drawn = state.route;
+  const key = focus?.dataset?.act ? `[data-act="${focus.dataset.act}"]${focus.dataset.value !== undefined ? `[data-value="${CSS.escape(focus.dataset.value)}"]` : ""}${focus.dataset.id !== undefined ? `[data-id="${focus.dataset.id}"]` : ""}` : "";
+  const area = focus?.closest?.("#view, #overlay, #player, #selbar");
+  const r = state.route;
+  $("view").innerHTML = r === "playlists" ? playlistView() : r === "sammlung" ? collectionView()
+    : r.startsWith("kuenstler-") ? artistView(decodeURIComponent(r.slice(10))) : r.startsWith("alle-") ? allView(r.slice(5)) : homeView();
+  $("selbar").innerHTML = state.selected.size ? `<div class="selbar"><strong>${state.selected.size} ausgewählt</strong><button class="btn link" data-act="unselect">Verwerfen</button>${takeBtn([...state.selected], "Zur Playlist")}</div>` : "";
+  renderNav();
+  renderPlayer();
+  renderSheet();
+  main.scrollTop = scroll;
+  rows().forEach((el, i) => { el.scrollLeft = offsets[i] ?? 0; });
+  // Nach dem Neuzeichnen bleibt der Tastaturfokus auf demselben Bedienelement.
+  if (area && key && !focus.isConnected) area.querySelector(key)?.focus({ preventScroll: true });
+}
+
+// --- Verhalten -------------------------------------------------------------------------
+let toastTimer, opener;
+function toast(text) {
+  $("toast").innerHTML = `<div class="toast">${esc(text)}</div>`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $("toast").innerHTML = ""; }, 3000);
+}
+function ask(title, text, buttons) {
+  const box = $("dialog");
+  box.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2><p class="mute" style="margin-top:8px">${esc(text)}</p><div class="foot"><button class="btn link" value="">Abbrechen</button>${buttons.map(([v, label]) => `<button class="btn go" value="${v}">${label}</button>`).join("")}</div></form>`;
+  box.returnValue = "";
+  box.showModal();
+  return new Promise((done) => box.addEventListener("close", () => done(box.returnValue), { once: true }));
+}
+function go(to) {
+  state.sheet = null;
+  if (location.hash === `#${to}`) route(); else location.hash = to;
+}
+function route() {
+  const next = decodeURI(location.hash.slice(1)) || "entdecken";
+  if (next !== state.route) state.back = state.route;
+  state.route = next;
+  if (next === "alle-wieder") state.group = "Wiederentdecken";
+  if (next === "alle-kuenstler" && state.group === "Wiederentdecken") state.group = "Geschmack";
+  state.sheet = null;
+  render();
+  $("main").scrollTop = 0;
+}
+// Einziger Weg, die Vorschau zu füllen: Nichts wird ohne Rückfrage ersetzt.
+async function fill(ids, source) {
+  let next = ids;
+  if (state.preview.length) {
+    if (source === "manual" && state.source === "manual") next = [...state.preview, ...ids];
+    else if (source === "manual") {
+      const answer = await ask("Es gibt schon eine Vorschau", `Sollen die ${ids.length} Titel dazukommen oder die ${state.preview.length} Titel der Vorschau ersetzen?`, [["add","Ergänzen"],["replace","Ersetzen"]]);
+      if (!answer) return false;
+      if (answer === "add") next = [...state.preview, ...ids];
+      else state.off.clear();
+    } else if (state.source === "manual" || state.edited) {
+      if (!await ask("Vorschau ersetzen?", `Deine ${state.preview.length} Titel mit eigener Auswahl sind noch nicht gespeichert.`, [["yes","Ersetzen"]])) return false;
+      state.off.clear();
+    } else state.off.clear();
+  }
+  state.preview = [...new Set(next)];
+  state.source = source;
+  state.edited = source === "manual";
+  state.saved = "";
+  return true;
+}
+async function take(ids) {
+  if (!await fill(ids, "manual")) return;
+  state.selected.clear();
+  state.step = 3;
+  go("playlists");
+}
+function mark(id, status) {
+  if (status) state.marks.set(id, status); else state.marks.delete(id);
+  state.history.unshift(`${status ? STATUS[status] : "Zurückgesetzt"}: ${T[id].title}`);
+  toast(status ? `${STATUS[status]}: ${T[id].title}` : `Status zurückgesetzt: ${T[id].title}`);
+}
+function playId(id) {
+  if (state.queue[state.index] === id) { state.playing = !state.playing; return; }
+  let at = state.queue.indexOf(id);
+  if (at < 0) { at = state.queue.length ? state.index + 1 : 0; state.queue.splice(at, 0, id); }
+  state.index = at; state.playing = true; state.pos = 0;
+}
+function popup(anchor, entries) {
+  const app = $("app").getBoundingClientRect(), box = anchor.getBoundingClientRect();
+  $("popup").innerHTML = `<div class="menu" role="menu">${entries.map(([value, label, id]) => `<button role="menuitem" data-act="choose" data-value="${value}" data-id="${id}">${label}</button>`).join("")}</div>`;
+  const menu = $("popup").firstChild;
+  menu.style.left = `${Math.max(8, Math.min(box.right - app.left - menu.offsetWidth, app.width - menu.offsetWidth - 8))}px`;
+  menu.style.top = `${Math.max(8, Math.min(box.bottom - app.top + 4, app.height - menu.offsetHeight - 8))}px`;
+  menu.firstChild.focus();
+}
+
+const actions = {
+  device(el) {
+    $("stage").classList.toggle("phone", el.dataset.value === "phone");
+    document.querySelectorAll('[data-act="device"]').forEach((b) => b.setAttribute("aria-pressed", String(b === el)));
+  },
+  ccmenu() { state.sheet = "cc"; },
+  back() { go(state.back === state.route ? "entdecken" : state.back); },
+  play(el) { playId(Number(el.dataset.id)); },
+  skip(el) { if (!state.queue.length) return; state.index = (state.index + Number(el.dataset.value) + state.queue.length) % state.queue.length; state.playing = true; state.pos = 0; },
+  shuffle() { state.shuffle = !state.shuffle; },
+  repeat() { state.repeat = (state.repeat + 1) % 3; },
+  fav() { toast("Setzt das Herz in Navidrome (im Prototyp ohne Wirkung)."); },
+  sheet(el) { state.sheet = el.dataset.value; },
+  qclear() { state.queue = []; state.index = 0; state.playing = false; state.sheet = null; },
+  qremove(el) {
+    const i = Number(el.dataset.value);
+    state.queue.splice(i, 1);
+    if (i < state.index || state.index >= state.queue.length) state.index = Math.max(0, state.index - 1);
+    if (!state.queue.length) { state.playing = false; state.sheet = null; }
+  },
+  details(el) { state.track = Number(el.dataset.id); state.sheet = "track"; },
+  close() { state.sheet = null; opener?.isConnected && setTimeout(() => opener.focus()); },
+  mode(el) { state.mode = el.dataset.value; },
+  menu(el) {
+    const id = Number(el.dataset.id);
+    popup(el, [["next","Als Nächstes spielen",id],["queue","Zur Warteschlange",id],["select",state.selected.has(id) ? "Aus Auswahl entfernen" : "Für Playlist auswählen",id],["later","Für später",id],["found","Bereits entdeckt",id],["no","Nicht interessiert",id],...(state.marks.has(id) ? [["reset","Status zurücksetzen",id]] : []),["details","Details und Ähnliches",id],["artist","Künstlerprofil",id]]);
+    return false;
+  },
+  choose(el) {
+    const what = el.dataset.value;
+    $("popup").innerHTML = "";
+    if (what.startsWith("list:")) return listAction(what.slice(5), el.dataset.id);
+    const id = Number(el.dataset.id);
+    if (what === "next" || what === "queue") { state.queue.splice(what === "next" && state.queue.length ? state.index + 1 : state.queue.length, 0, id); toast(`Eingereiht: ${T[id].title}`); }
+    else if (what === "select") { if (!state.selected.delete(id)) state.selected.add(id); state.sheet = null; }
+    else if (what === "details") { state.track = id; state.sheet = "track"; }
+    else if (what === "artist") { go(`kuenstler-${encodeURIComponent(T[id].artist)}`); return false; }
+    else mark(id, what === "reset" ? "" : what);
+  },
+  unselect() { state.selected.clear(); },
+  take(el) { take(el.dataset.ids.split(",").map(Number)); return false; },
+  panel(el) { state.panel = el.dataset.value; state.mood = ""; state.similarTo = ""; },
+  mood(el) { state.mood = state.mood === el.dataset.value ? "" : el.dataset.value; },
+  similar(el) { state.similarTo = state.similarTo === el.dataset.value ? "" : el.dataset.value; },
+  genre(el) { state.genres = new Set([el.dataset.value]); state.preset = ""; state.step = 2; state.saved = ""; go("playlists"); return false; },
+  artistlist(el) { state.fields.similar = el.dataset.value; state.preset = ""; state.step = 2; state.saved = ""; state.open.add("filters"); go("playlists"); return false; },
+  group(el) { state.group = el.dataset.value; },
+  filter(el) { state.filter = el.dataset.value; },
+  preset(el) { state.preset = el.dataset.value; state.genres = new Set(state.preset === "Deutschrap Discovery" ? ["Deutschrap"] : []); state.step = 2; state.saved = ""; },
+  fgenre(el) { const g = el.dataset.value; if (!state.genres.delete(g)) state.genres.add(g); },
+  generate() {
+    const shift = (state.preset.length + state.genres.size) % 4;
+    fill([1,3,5,7,9,11].map((i) => i + shift), "rules").then((ok) => { if (ok) { state.step = 3; render(); $("main").scrollTop = 0; } });
+    return false;
+  },
+  step(el) { state.step = Number(el.dataset.value); state.saved = ""; },
+  phase(el) { state.step = phaseStart(Number(el.dataset.value) - 1); state.saved = ""; },
+  async save() {
+    const n = picked().length, name = state.name || state.preset || "Aus Discover";
+    if (state.target === "replace" && !await ask(`„${state.list}“ ersetzen?`, `${PLAYLISTS[state.list]} Titel werden durch ${n} ersetzt. Das lässt sich nicht rückgängig machen.`, [["yes","Ersetzen"]])) return;
+    state.saved = state.target === "new" ? `„${name}“ mit ${n} Titeln angelegt.` : `„${state.list}“ ${state.target === "append" ? "ergänzt" : "ersetzt"}: ${n} Titel.`;
+    state.history.unshift(state.saved);
+    picked().forEach((id) => state.marks.set(id, "playlist"));
+  },
+  restart() { Object.assign(state, { step: 1, preview: [], off: new Set(), source: "", edited: false, saved: "", name: "", target: "new" }); },
+  listmenu(el) { popup(el, [["open","Öffnen"],["rename","Umbenennen"],["delete","Löschen"]].map(([k, label]) => [`list:${k}`, label, el.dataset.value])); return false; },
+  clear() { state.query = ""; $("q").value = ""; },
+  retry() { state.demo = ""; $("demo").value = ""; },
+  toast(el) { toast(el.dataset.value); return false; },
+};
+function listAction(what, name) {
+  if (what === "open") toast(`Öffnet „${name}“ auf der Navidrome-Seite.`);
+  if (what === "rename") toast("Öffnet den Eingabedialog wie heute.");
+  if (what === "delete") ask(`„${name}“ löschen?`, "Das kann nicht rückgängig gemacht werden. Musikdateien bleiben erhalten.", [["yes","Löschen"]]).then((ok) => { if (ok) toast(`Im Prototyp nicht gelöscht: ${name}`); });
+  return false;
+}
+
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(".menu")) $("popup").innerHTML = "";
+  const el = event.target.closest("[data-act], [data-go]");
+  if (!el || el.disabled) return;
+  if (el.dataset.go) { go(el.dataset.go); return; }
+  if (!el.closest("#overlay, #menu")) opener = el;
+  const sheetBefore = state.sheet;
+  const result = actions[el.dataset.act](el);
+  if (result instanceof Promise) { result.then(render); return; }
+  if (result === false) return;
+  render();
+  if (state.sheet && state.sheet !== sheetBefore) $("overlay").querySelector("header button").focus();
+});
+document.addEventListener("change", (event) => {
+  const el = event.target, data = el.dataset;
+  if (el.id === "demo") { state.demo = el.value; state.mood = ""; render(); return; }
+  if (data.field) { state.fields[data.field] = el.type === "checkbox" ? el.checked : el.value; return; }
+  if (data.pick !== undefined) { const id = Number(data.pick); if (el.checked) state.off.delete(id); else state.off.add(id); state.edited = true; render(); return; }
+  if (data.set === "add" && el.value) { state.preview.push(Number(el.value)); state.edited = true; render(); }
+  else if (data.set && data.set !== "add") { state[data.set] = el.value; render(); }
+});
+document.addEventListener("input", (event) => {
+  const el = event.target;
+  if (el.dataset.name !== undefined) state.name = el.value.trim();
+  if (el.dataset.range) state[el.dataset.range] = Number(el.value);
+  if (el.id === "q") { state.query = el.value.trim(); if (state.route !== "entdecken") go("entdecken"); else render(); }
+});
+document.addEventListener("toggle", (event) => {
+  const key = event.target.dataset?.key;
+  if (key) state.open[event.target.open ? "add" : "delete"](key);
+}, true);
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if ($("popup").innerHTML) $("popup").innerHTML = "";
+  else if (state.sheet) { actions.close(); render(); }
+});
+$("searchform").addEventListener("submit", (event) => event.preventDefault());
+window.addEventListener("hashchange", route);
+setInterval(() => {
+  if (!state.playing) return;
+  state.pos = (state.pos + 1) % 101;
+  document.querySelectorAll('[data-range="pos"]').forEach((el) => { el.value = state.pos; });
+}, 1500);
+route();
+</script>
+</body>
+</html>
